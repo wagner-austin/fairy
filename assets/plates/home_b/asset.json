@@ -1,0 +1,17 @@
+{
+  "name": "home_b",
+  "note": "The first full-bleed request for the fairy's home, painted 2026-11-22 by the scratch script gem4k.py on demure before this pipeline existed. Its edges and corners still faded to blank paper, so it is not a plate: home_c is this master with those edges painted in, sent back to Gemini as a PNG.",
+  "model": "gemini-3-pro-image",
+  "aspect_ratio": "21:9",
+  "image_size": "4K",
+  "prompt": {
+    "file": "prompt.txt",
+    "sha256": "0cb95fa0e8066d16d6dafbb6e25aef272b088d0788123170883ff3411168428e"
+  },
+  "inputs": [],
+  "master": {
+    "file": "master.jpg",
+    "sha256": "75b7ed66edd65e605afb7446b0d9212e7d7f0938940a770b9f5ccb4febc8b4e2"
+  },
+  "plate": null
+}
