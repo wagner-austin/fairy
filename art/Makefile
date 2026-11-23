@@ -10,7 +10,9 @@
 # repository (MCPS), which is the fleet project's MCPs companion.
 
 MCPS ?= ../../MCPs
-MAKETOOLS_RUN := python3 $(MCPS)/packages/maketools/scripts/run.py
+# The launcher's path alone, as MCPs' own Makefiles name it: the mutation step
+# takes it as one argument and runs it with its own interpreter.
+MAKETOOLS_RUN := $(MCPS)/packages/maketools/scripts/run.py
 
 # ZLIB FROM THE FLEET'S OWN NIXPKGS. Pillow's wheels stopped bundling zlib
 # (12.2.0 and 13.0.0 both link the system's libz.so.1), and NixOS has none on
@@ -31,7 +33,7 @@ KEY_FILE ?= $(HOME)/PROJECTS/MCPs/.env
 # waited for and printed. A session host runs no make check of its own.
 # `make check-fleet TASK=<uuid>` addresses the verdict to that task.
 check-fleet:
-	python3 -u $(MCPS)/packages/maketools/scripts/run.py check-fleet
+	python3 -u $(MAKETOOLS_RUN) check-fleet
 
 # mcp-shared-py's contract hash is a gitignored module it imports at load,
 # generated into the MCPs checkout, never into this tree.
