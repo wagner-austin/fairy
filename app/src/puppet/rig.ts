@@ -1,137 +1,107 @@
 /**
- * The cut-out puppet: her pieces, pinned at their joints, and how a pose moves them.
+ * Painted paper pieces pinned at measured joints in the character atlas.
  *
- * Each piece is its own display object hung from the joint it turns about,
- * the way a paper puppet's pieces are pinned, so a pose only sets a
- * rotation, a position or a scale and never redraws anything. Until her
- * pieces are painted the pieces are flat shapes in the plate's measured
- * palette (docs/ART_BIBLE.md, section 4) with a darker cut edge; a painted
- * piece replaces a shape and keeps its joint.
- *
- * Her origin is the point between her feet. She stands 300 px tall from it,
- * the art bible's working height (section 6), and her pieces are laid out
- * upward from it, so y is negative everywhere on her.
+ * Six 512px cells share one GPU texture. Each is authored larger than its
+ * stage size. Both faces use the same frame and pivot: blinking crossfades
+ * eyelids without squashing the head or moving the hair.
  */
-
-import { Container, Graphics } from "pixi.js";
+import { Container, Rectangle, Sprite, Texture } from "pixi.js";
 
 import type { Pose } from "./motion.js";
 
-/** The plate's tones the placeholder pieces are cut from. */
-export const PAPER = {
-  wing: 0xf9efed,
-  dress: 0xe2b9b5,
-  skin: 0xf6e4db,
-  hair: 0xbea892,
-  edge: 0xc2b4b1,
-  eye: 0x6e5a5a,
-} as const;
+/** The atlas ships beside the page and background plate. */
+export const CHARACTER_URL = "/character.png";
 
-/** Her height from her feet to the top of her hair, in stage pixels. */
-export const FAIRY_HEIGHT = 300;
-
-/** Where her neck is, the joint her head turns about. */
+/** The head's neck joint relative to the feet. */
 export const NECK = { x: 0, y: -190 } as const;
 
-/** Where her right shoulder is, the joint her waving arm turns about. */
-export const WAVE_SHOULDER = { x: 28, y: -180 } as const;
+/** Shoulder measured on the body painting, beneath the sleeve. */
+export const WAVE_SHOULDER = { x: 16, y: -182 } as const;
 
-/** Where her wings are pinned to her back. */
+/** The two wing pairs attach behind the upper back. */
 export const WING_ROOT = { x: 0, y: -175 } as const;
 
-/** How far up her waving arm turns at the height of a wave, in radians. */
-export const ARM_LIFT = 2.4;
+/** Her arm's rotation at the peak of the existing wave. */
+export const ARM_LIFT = 1.9;
 
-/** How far her eyelids shut her eyes at the height of a blink. */
-export const BLINK_SHUT = 0.9;
-
-/** Her pieces, each hung from its joint. */
+/** One articulated character, with painted open and closed face layers. */
 export interface Rig {
-  /** Everything of her; its position is her feet's. */
   readonly root: Container;
-  /** The wings on her left, turned about their root. */
   readonly leftWings: Container;
-  /** The wings on her right, turned about their root. */
   readonly rightWings: Container;
-  /** Her head with her hair and face, turned about her neck. */
   readonly head: Container;
-  /** Her two eyes, squashed to blink. */
-  readonly eyes: readonly Container[];
-  /** Her right arm, which waves, turned about her shoulder. */
+  readonly openFace: Sprite;
+  readonly closedFace: Sprite;
   readonly waveArm: Container;
 }
 
-/** One piece's shape and its cut edge. */
-function piece(draw: (shape: Graphics) => Graphics, color: number, alpha = 1): Graphics {
-  return draw(new Graphics()).fill({ color, alpha }).stroke({ width: 2, color: PAPER.edge });
-}
-
-/** A pair of wings, an upper and a lower, reaching out to one side. */
-function wings(side: 1 | -1): Container {
-  const pair = new Container();
-  pair.position.set(WING_ROOT.x, WING_ROOT.y);
-  pair.addChild(
-    piece((s) => s.ellipse(side * 55, -40, 58, 34), PAPER.wing, 0.75),
-    piece((s) => s.ellipse(side * 42, 22, 38, 22), PAPER.wing, 0.75),
-  );
-  return pair;
-}
-
-/** An arm hanging from a shoulder. */
-function arm(shoulder: { readonly x: number; readonly y: number }): Container {
-  const limb = new Container();
-  limb.position.set(shoulder.x, shoulder.y);
-  limb.addChild(piece((s) => s.roundRect(-6, 0, 12, 70, 6), PAPER.skin));
-  return limb;
+/**
+ * Cut one authored cell from the shared atlas and pin its painted joint.
+ *
+ * @param atlas - Loaded source texture.
+ * @param column - Cell column, from the left.
+ * @param row - Cell row, from the top.
+ * @param joint - Pivot measured in cell pixels on the painting.
+ * @param scale - Reduction from authored pixels to stage pixels.
+ * @returns A sprite with its joint at the origin.
+ */
+function cut(
+  atlas: Texture,
+  column: number,
+  row: number,
+  joint: { readonly x: number; readonly y: number },
+  scale: number,
+): Sprite {
+  const sprite = new Sprite(new Texture({
+    source: atlas.source,
+    frame: new Rectangle(column * 512, row * 512, 512, 512),
+  }));
+  sprite.pivot.set(joint.x, joint.y);
+  sprite.scale.set(scale);
+  return sprite;
 }
 
 /**
- * Cut and pin her pieces.
+ * Assemble the character's painted pieces, rear wings first.
  *
- * @returns Her pieces, standing in her idle pose with her feet at the origin.
+ * @param atlas - The real six-cell character texture, loaded before drawing.
+ * @returns Her articulated layers, with feet at the origin.
  */
-export function buildRig(): Rig {
+export function buildRig(atlas: Texture): Rig {
   const root = new Container();
-  const leftWings = wings(-1);
-  const rightWings = wings(1);
+  // Atlas padding must not turn the entire room into a touch target.
+  root.hitArea = new Rectangle(-105, -310, 210, 320);
+  const leftWings = new Container();
+  const rightWings = new Container();
+  leftWings.position.set(WING_ROOT.x, WING_ROOT.y);
+  rightWings.position.set(WING_ROOT.x, WING_ROOT.y);
+  leftWings.addChild(cut(atlas, 0, 1, { x: 459, y: 294 }, 0.32));
+  rightWings.addChild(cut(atlas, 1, 1, { x: 53, y: 294 }, 0.32));
 
-  const legs = piece((s) => s.roundRect(-14, -45, 10, 45, 4).roundRect(4, -45, 10, 45, 4), PAPER.skin);
-  const dress = piece((s) => s.poly([-14, -190, 14, -190, 58, -40, -58, -40]), PAPER.dress);
-  const stillArm = arm({ x: -WAVE_SHOULDER.x, y: WAVE_SHOULDER.y });
-  const waveArm = arm(WAVE_SHOULDER);
+  const body = cut(atlas, 0, 0, { x: 258, y: 499 }, 0.42);
+  const waveArm = new Container();
+  waveArm.position.set(WAVE_SHOULDER.x, WAVE_SHOULDER.y);
+  const arm = cut(atlas, 2, 1, { x: 249, y: 64 }, 0.17);
+  arm.scale.x = -0.17;
+  waveArm.addChild(arm);
 
   const head = new Container();
   head.position.set(NECK.x, NECK.y);
-  const eyes = [-15, 15].map((x) => {
-    const eye = new Container();
-    eye.position.set(x, -45);
-    eye.addChild(new Graphics().ellipse(0, 0, 5, 7).fill({ color: PAPER.eye }));
-    return eye;
-  });
-  head.addChild(
-    piece((s) => s.ellipse(0, -55, 52, 50), PAPER.hair),
-    piece((s) => s.circle(0, -45, 42), PAPER.skin),
-    ...eyes,
-  );
-
-  root.addChild(leftWings, rightWings, legs, stillArm, dress, waveArm, head);
-  return { root, leftWings, rightWings, head, eyes, waveArm };
+  const openFace = cut(atlas, 1, 0, { x: 256, y: 447 }, 0.25);
+  const closedFace = cut(atlas, 2, 0, { x: 256, y: 447 }, 0.25);
+  closedFace.alpha = 0;
+  head.addChild(openFace, closedFace);
+  root.addChild(leftWings, rightWings, body, head, waveArm);
+  return { root, leftWings, rightWings, head, openFace, closedFace, waveArm };
 }
 
-/**
- * Set every joint to a pose.
- *
- * @param rig - Her pieces.
- * @param feet - Where her feet rest on the stage when she is not lifted.
- * @param at - The pose.
- */
+/** Set the painted joints and eyelids to the deterministic motion pose. */
 export function applyPose(rig: Rig, feet: { readonly x: number; readonly y: number }, at: Pose): void {
   rig.root.position.set(feet.x, feet.y + at.hoverY);
   rig.leftWings.rotation = -at.wingAngle;
   rig.rightWings.rotation = at.wingAngle;
   rig.head.rotation = at.headTilt;
   rig.waveArm.rotation = -ARM_LIFT * at.armRaise;
-  for (const eye of rig.eyes) {
-    eye.scale.y = 1 - BLINK_SHUT * at.blink;
-  }
+  rig.openFace.alpha = 1 - at.blink;
+  rig.closedFace.alpha = at.blink;
 }
