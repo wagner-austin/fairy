@@ -1,0 +1,38 @@
+# The actual painted assets and shipped bundle are exercised in Chromium.
+name: Fairy app
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  app:
+    name: app
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx tsc --noEmit
+      - run: npx eslint src tests vitest.config.ts --max-warnings=0
+      - run: npx vitest run --coverage
+      - name: Build the delivered page
+        run: |
+          npx esbuild src/entry.ts --bundle --format=esm --target=es2022 --minify --sourcemap --outfile=dist/app.js
+          cp -L static/index.html static/manifest.webmanifest static/plate.png static/character.png dist/
+      - run: node tests/delivery/verify.ts
+      - name: Save native and phone pose screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: fairy-poses
+          path: app/.check-results/visual/*.png
+          if-no-files-found: error
