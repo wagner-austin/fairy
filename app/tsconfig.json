@@ -1,0 +1,25 @@
+{
+  "//": "The same strictness idle and slime carry, inlined because a standalone repository cannot extend the corvis monorepo's tsconfig.base.json. One difference: skipLibCheck is true, because pixi.js 8.23.0's own declarations fail exactOptionalPropertyTypes (AbstractBitmapFont.d.ts line 80, distanceField), which no code here can change; it skips checking library .d.ts files only, and every file of ours is still checked against them at full strictness.",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "noImplicitAny": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "useUnknownInCatchVariables": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "verbatimModuleSyntax": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "sourceMap": true,
+    "esModuleInterop": true,
+    "outDir": "./dist",
+    "rootDir": ".",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"]
+  },
+  "include": ["src/**/*", "tests/**/*", "vitest.config.ts"]
+}

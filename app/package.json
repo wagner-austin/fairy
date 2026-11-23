@@ -1,0 +1,22 @@
+{
+  "name": "fairy-app",
+  "version": "0.1.0",
+  "description": "The fairy's home: a TypeScript and PixiJS page laid out at the touchscreen's 1600x720 and scaled as one picture to whatever screen shows it.",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "pixi.js": "8.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.3",
+    "@typescript-eslint/eslint-plugin": "8.70.1",
+    "@typescript-eslint/parser": "8.70.1",
+    "@vitest/browser-playwright": "5.0.1",
+    "@vitest/coverage-v8": "5.0.1",
+    "esbuild": "0.28.2",
+    "eslint": "10.11.0",
+    "playwright": "1.63.0",
+    "typescript": "5.9.3",
+    "vitest": "5.0.1"
+  }
+}

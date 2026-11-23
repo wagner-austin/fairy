@@ -1,0 +1,49 @@
+# The fairy's app (board task 72b47a51): TypeScript and PixiJS, laid out at
+# the touchscreen's 1600x720.
+#
+# `make check` verifies and writes nothing in this tree: tsc, eslint, and the
+# node and browser suites at 100% of statements, branches, functions and
+# lines. `make build` writes dist/, the page moonstone serves; `make deploy`
+# copies it there.
+#
+# maketools and its make prologue come from the MCPs checkout beside this
+# repository (MCPS), as fairy/art's do.
+
+MCPS ?= ../../MCPs
+include $(MCPS)/scripts/make/shell.mk
+
+# Where the page is served from: moonstone, the Pi behind the touchscreen,
+# over the tailnet (approved by the operator on 2026-11-23).
+DEPLOY_HOST ?= moonstone
+DEPLOY_DIR ?= fairy-app
+
+.PHONY: setup lint _lint-readonly test _test-unlocked check build deploy
+
+setup:
+	npm ci
+	npx playwright install chromium
+
+lint: setup _lint-readonly
+
+_lint-readonly:
+	npx tsc --noEmit
+	npx eslint "src/**/*.ts" "tests/**/*.ts" vitest.config.ts --max-warnings=0
+
+test: setup
+	$(PYTHON) $(MAKETOOLS_RUN) check-lock
+
+_test-unlocked:
+	npx vitest run --coverage
+
+check: setup
+	$(PYTHON) $(MAKETOOLS_RUN) check-lock --beside-lint
+	@echo "=== ALL CHECKS PASSED ==="
+
+# The page: the bundle, the HTML and manifest, and the home plate the link
+# in static/ points at, copied as a file.
+build: setup
+	npx esbuild src/entry.ts --bundle --format=esm --target=es2022 --minify --sourcemap --outfile=dist/app.js --log-level=warning
+	cp -L static/index.html static/manifest.webmanifest static/plate.png dist/
+
+deploy: build
+	rsync -a --delete dist/ $(DEPLOY_HOST):$(DEPLOY_DIR)/

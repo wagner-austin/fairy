@@ -1,0 +1,5 @@
+# What npm, the build and the suites write beside the sources.
+node_modules/
+dist/
+coverage/
+.check-results/
