@@ -6,9 +6,12 @@ pixels, 20:9, landscape, a QLED (backlit LCD) panel with capacitive touch over U
 
 ## What it is made of
 
-- **Art**: soft pastel watercolor plates and hand-cut paper collage objects, layered, in
-  the manner of the reels repository's Lantern Dock and Copying Dusk. Every image is
-  generated with Gemini, painted larger than the screen and only ever reduced to it.
+- **Art**: a richly painted woodland home with warm lamplight, deep plum shadows and a
+  painted cutout fairy. The room directly references Lantern Dock’s actual artwork;
+  Copying Dusk informs the planned separate collage layers. Every image is
+  painted larger than its display size and only ever reduced. The original room uses Gemini;
+  the painted character and furnished room use Codex's built-in image tool. Prompts and
+  generator provenance are kept with the assets.
 - **App**: TypeScript and PixiJS, full screen on the Pi, served from the Pi itself.
 - **Mind**: Goals, Planner, a hierarchical state machine (HFSM), Reflexes and Execution.
   A cloud language model may only propose actions from the fairy's typed action list; the
@@ -17,6 +20,8 @@ pixels, 20:9, landscape, a QLED (backlit LCD) panel with capacitive touch over U
 
 ## Status
 
-Set up on 2026-11-22. Nothing is built yet: the art bible (`docs/ART_BIBLE.md`) comes
-first, then the art pipeline, then the fairy herself. Work is tracked in board room
-`fairy`.
+The PixiJS renderer, responsive stage, wing flutter, hover, blink and touch wave are
+implemented. A painted character and furnished twilight room replace the geometric
+prototype; visual verification is tracked in board task `faf7facb`. Autonomous behavior,
+memory, voice and conversation remain planned. See `docs/PLAN.md` for the current scope
+and `docs/ART_BIBLE.md` for art direction. Work is tracked in board room `fairy`.
