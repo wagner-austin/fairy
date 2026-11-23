@@ -17,7 +17,7 @@ include $(MCPS)/scripts/make/shell.mk
 DEPLOY_HOST ?= moonstone
 DEPLOY_DIR ?= fairy-app
 
-.PHONY: setup lint _lint-readonly test _test-unlocked check build deploy
+.PHONY: setup lint _lint-readonly test _test-unlocked check build verify-visual deploy
 
 setup:
 	npm ci
@@ -43,7 +43,11 @@ check: setup
 # in static/ points at, copied as a file.
 build: setup
 	npx esbuild src/entry.ts --bundle --format=esm --target=es2022 --minify --sourcemap --outfile=dist/app.js --log-level=warning
-	cp -L static/index.html static/manifest.webmanifest static/plate.png dist/
+	cp -L static/index.html static/manifest.webmanifest static/plate.png static/character.png dist/
 
 deploy: build
 	rsync -a --delete dist/ $(DEPLOY_HOST):$(DEPLOY_DIR)/
+
+# Run on a browser-capable worker; photographs the delivered bundle, not Vite.
+verify-visual: build
+	node tests/delivery/verify.ts
