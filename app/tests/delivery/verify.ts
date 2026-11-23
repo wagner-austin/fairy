@@ -52,7 +52,10 @@ try {
     await page.clock.runFor(1475);
     await page.screenshot({ path: `${prefix}-blink.png` });
     await page.touchscreen.tap(1400 * scale, top + 610 * scale);
-    await page.clock.runFor(5000);
+    // The endpoint is time-based. Dispatch the next frame at arrival instead of
+    // queuing 300 software-GPU renders before asking Chromium for its screenshot.
+    // Intermediate motion and retarget continuity are exercised in browser tests.
+    await page.clock.fastForward(5000);
     await page.screenshot({ path: `${prefix}-travel.png` });
     assert.deepEqual(errors, []);
     await page.close();
