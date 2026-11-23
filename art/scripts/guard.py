@@ -38,5 +38,5 @@ def main(package_root: Path = PACKAGE_ROOT, extra_roots: tuple[Path, ...] = EXTR
     return 0
 
 
-if __name__ == "__main__":
+if __name__ in ("__main__",):
     sys.exit(main())

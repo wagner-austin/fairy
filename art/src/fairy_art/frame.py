@@ -68,7 +68,13 @@ def frame_cut(width: int, height: int) -> tuple[int, int, int, int]:
     """
     cut_width = min(width, height * FRAME_WIDTH // FRAME_HEIGHT)
     cut_height = min(height, width * FRAME_HEIGHT // FRAME_WIDTH)
-    if cut_width < FRAME_WIDTH or cut_height < FRAME_HEIGHT:
+    # ONE TEST, BECAUSE THE CUT IS SHORT IN BOTH DIRECTIONS OR IN NEITHER.
+    # cut_height < 720 means height < 720, so cut_width <= 719 * 20 // 9 =
+    # 1597, or width * 9 // 20 < 720, so width < 1600 and cut_width < 1600;
+    # and cut_width < 1600 means width < 1600, so cut_height <= 1599 * 9 //
+    # 20 = 719, or height * 20 // 9 < 1600, so height < 720. A test of the
+    # width beside it would be one no master could tell apart from this one.
+    if cut_height < FRAME_HEIGHT:
         raise MasterTooSmallError(cut_width, cut_height)
     left = (width - cut_width) // 2
     top = (height - cut_height) // 2

@@ -29,5 +29,5 @@ def main(argv: Sequence[str]) -> int:
     return 0
 
 
-if __name__ == "__main__":
+if __name__ in ("__main__",):
     sys.exit(main(sys.argv[1:]))
