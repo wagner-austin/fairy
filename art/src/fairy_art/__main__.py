@@ -19,15 +19,16 @@ def main(argv: Sequence[str]) -> int:
     """Run the step the arguments name and print what it did.
 
     Args:
-        argv: The arguments after the program's name.
+        argv: The process's arguments as ``sys.argv`` holds them, the
+            program's name first; the step and its assets follow it.
 
     Returns:
         0; every refusal propagates as its named error.
     """
-    for line in run(argv, http_post_factory=production_transport):
+    for line in run(argv[1:], http_post_factory=production_transport):
         print(line)
     return 0
 
 
 if __name__ in ("__main__",):
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv))

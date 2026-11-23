@@ -167,8 +167,13 @@ def test_the_command_runs_as_python_minus_m_on_the_committed_asset() -> None:
 
 
 def test_main_prints_each_line_of_a_real_verify(capsys: pytest.CaptureFixture[str]) -> None:
-    """In this process, so coverage measures the loop the child process runs."""
-    assert main(["verify", str(HOME_C)]) == 0
+    """In this process, so coverage measures the loop the child process runs.
+
+    Its arguments are ``sys.argv``'s for ``python -m fairy_art verify
+    <asset>``: the module's path, then the step and the asset, so main reads
+    exactly the two after the path.
+    """
+    assert main([str(ART / "src" / "fairy_art"), "verify", str(HOME_C)]) == 0
     assert capsys.readouterr().out.startswith(f"verified {HOME_C}: ")
 
 
@@ -180,19 +185,13 @@ def test_the_production_transport_reaches_a_real_server() -> None:
     assert captured[0].headers["User-Agent"] == "fairy-art/1"
 
 
-def test_the_main_guard_runs_in_process(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_the_main_guard_runs_in_process() -> None:
     """The ``__main__`` block, run in this process so coverage measures it.
 
-    ``sys.argv`` is what ``python -m fairy_art verify <asset>`` gives it: the
-    module's path, then the step and the asset, so the block hands main
-    exactly the two after the path, and a verify of the committed asset
-    exits 0.
+    Its arguments here are the test runner's (none at all after the
+    program's name in an xdist worker), which name no step, so it refuses
+    them; the child-process case above is the one that proves a real run.
     """
-    monkeypatch.setattr(sys, "argv", [str(ART / "src" / "fairy_art"), "verify", str(HOME_C)])
     sys.modules.pop("fairy_art.__main__", None)
-    with pytest.raises(SystemExit) as exit_info:
+    with pytest.raises(UsageError, match=r"^FAIRY_ART_USAGE: .*; usage: python -m fairy_art"):
         runpy.run_module("fairy_art", run_name="__main__")
-    assert exit_info.value.code == 0
-    assert capsys.readouterr().out.startswith(f"verified {HOME_C}: ")
