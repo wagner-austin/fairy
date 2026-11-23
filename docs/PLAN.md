@@ -14,8 +14,9 @@ touches her, and working without the cloud except for conversation.
   Waveshare 10.4HP-CAPQLED touchscreen, 1600 x 720 (20:9), in a wooden enclosure.
 - **App**: TypeScript and PixiJS, laid out at exactly 1600 x 720 and scaled as one picture
   to whatever screen shows it.
-- **Look**: soft pastel watercolor plates and hand-cut paper collage, layered, painted by
-  Gemini, in the manner of the reels' Lantern Dock (`docs/ART_BIBLE.md`).
+- **Look**: rich painterly depth like Lantern Dock, with a cozy fairy setting (operator
+  direction, 2026-11-23). Warm lamplight, deep plum shadows, tactile painted materials and
+  a luminous twilight garden; a painted cutout character (`docs/ART_BIBLE.md`).
 
 ## Priorities, in the brief's order
 
@@ -28,9 +29,41 @@ touches her, and working without the cloud except for conversation.
 7. Cloud AI integration
 8. Raspberry Pi deployment
 
-Where it stands on 2026-11-23: 8 is done (moonstone is a fleet node on NixOS); 4 has a
-background tool (`art/`, Python) that duplicated coloring-book's TypeScript Gemini client and
-should be retired in its favour; 1, 2, 3, 5, 6 and 7 have not started.
+### Current implementation, 2026-11-23
+
+- **Rendering prototype (3): implemented.** `app/` is a TypeScript/PixiJS canvas with
+  uniform stage fitting, wing flutter, hover, blinking, and a tap-triggered wave. The original
+  geometric puppet was a placeholder and did not meet the intended visual standard.
+- **Visual refresh: implemented and browser-verified.** Board task `faf7facb` replaces the
+  shapes with a painted character atlas and repaints the room using the actual Lantern Dock
+  image as a reference. The character has a petal dress, embroidered bodice, chestnut hair,
+  a botanical crown and separately animated painted wings, head and arm.
+  Open and closed painted faces preserve her proportions during a blink. The twilight
+  room is a static plate; its bed and tea setting are not interactive objects yet.
+- **Art pipeline (4): partial.** `art/` builds reproducible background plates. Its Python
+  Gemini client duplicates coloring-book's TypeScript client; consolidation remains work,
+  not a completed migration. Existing `home_c` art is Gemini-generated. The new character
+  and furnished-room images use Codex's built-in image generation tool, with prompts,
+  untouched masters and derivation records alongside the assets. Do not attribute those
+  new images to Gemini or claim a model identifier the tool did not return.
+- **Touch (part of 6): partial.** Tapping the fairy triggers a wave. Voice is unimplemented.
+- **Deployment (8): prototype served.** Moonstone serves the app over Tailscale; kiosk startup,
+  physical touchscreen operation, long-running stability and on-device frame pacing still
+  need their own verification. Node enrollment alone does not complete deployment.
+- **Behavior architecture/HFSM/planner (1–2), persistent state (5), voice and cloud AI (6–7):
+  not implemented.** Looped animation is not autonomous behavior, memory or conversation.
+
+### Visual acceptance
+
+Inspect the **built app**, not only the source images, at 1600 x 720 and the phone's
+824 x 384 landscape viewport. Save screenshots of idle, blink and the wave's maximum reach.
+Check clean transparency, aligned neck and shoulder joints, consistent paper texture and
+lighting, clear character silhouette, furniture scale, and no clipping at either viewport.
+Retain the existing real-browser touch and layout tests and add a regression that rejects
+geometric character placeholders. Check that every referenced asset ships in the build.
+Software coverage does not decide whether the illustration is attractive; direct visual
+inspection is a separate requirement. Measure motion on the Pi before claiming hardware
+performance. The physical screen and the owner's taste remain distinct checks.
 
 ## How the operator sees it while it is built
 
@@ -100,8 +133,9 @@ and the Pi 4's GPU carries it.
 - Depth and parallax: `src/comfy/workflows/depth-anything.ts`, `src/reader/renderer.ts` (WebGL
   parallax shader), `parallax.ts`, `levels.ts`, `motes.ts`.
 - It depends on `mcp-shared`, so the fairy lifts what it uses into `mcp-shared` (or depends on
-  it) rather than copying it. Nothing there makes layered art or pose sheets: Gemini returns one
-  flat image, so each puppet piece is painted on flat green and keyed.
+  it) rather than copying it. The client returns an image, not a finished rig. Pieces need
+  authored joints and assembly review; the current character atlas has native alpha rather
+  than a green key.
 
 ### reels (`~/PROJECTS/reels`, Python and numpy, offline: port the techniques to shaders)
 
@@ -113,6 +147,26 @@ and the Pi 4's GPU carries it.
 - `copying-dusk/loop.py`: everything a function of loop phase, the model for day and night.
 - The operator's taste from reel feedback: slow, faint, calm; no boil or whole-frame warping, no
   code-drawn water over paintings, nothing fast or loud.
+
+### Reference fidelity and the visual correction (2026-11-23)
+
+Naming a source repository is not visual reuse. The original `home_b/prompt.txt` asked for
+“low contrast” and an “EMPTY” room, while `home_c/prompt.txt` preserved its colors and
+brushwork. The art bible then treated that pale output's measured palette as mandatory.
+Those choices did not reproduce Lantern Dock's depth; the initial geometric character
+also remained a placeholder. Tests of motion did not establish illustration quality.
+
+For the correction, inspect `reels/lantern-dock/assets/painted_b.png` itself and its prompt,
+plus `copying-dusk/assets/ground.png` and its prompt. Lantern Dock uses substantial painted
+brushwork and deep plum shadows; Copying Dusk uses torn printed-paper texture and layered
+edges. Coloring-book's `soft-watercolor.json` also allows deep indigo and glowing gold;
+its separate `whimsical-pastel-watercolor.json` is an airy style, not the only available one.
+
+The delivered room uses Lantern Dock's actual image as a generation reference, with its
+hash recorded in `assets/plates/home_twilight/asset.json`. Preserve this reference lineage,
+judge the assembled scene at both target sizes, and iterate on any visible defects before
+calling a visual release complete. Future behavior must use the same painted character
+identity; do not revert to procedural shapes for new poses.
 
 ### AI and voice
 
@@ -132,7 +186,8 @@ and the Pi 4's GPU carries it.
 
 ## Open decisions
 
-1. Her name, personality and look (the art bible's open decision 1).
+1. Her name and personality. The painted botanical design is the current visual direction;
+   the owner has not yet reviewed it in the assembled app.
 2. Her standing height on the stage (300 px proposed).
 3. Whether the foreground drifts.
 4. The conversation model: a new Anthropic key, the Gemini key, or another.
