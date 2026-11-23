@@ -1,0 +1,14 @@
+{
+  "generator": "Codex built-in image_gen",
+  "model": null,
+  "created": "2026-11-23",
+  "prompt": "prompt.txt",
+  "master": "atlas.png",
+  "sha256": "ac5699dfcbd0ce7129fc3c1cdf1d5540886298fcb9f21ef1466df3e32f076f97",
+  "width": 1536,
+  "height": 1024,
+  "format": "RGBA PNG",
+  "cellSize": 512,
+  "cells": [["body", "open-face", "closed-face"], ["left-wings", "right-wings", "wave-arm"]],
+  "derivation": "Original bytes preserved; PixiJS selects cells at runtime and reduces each piece around its measured joint."
+}
