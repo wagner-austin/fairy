@@ -35,4 +35,5 @@ jobs:
         with:
           name: fairy-poses
           path: app/.check-results/visual/*.png
+          include-hidden-files: true
           if-no-files-found: error
