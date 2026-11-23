@@ -20,8 +20,11 @@ pixels, 20:9, landscape, a QLED (backlit LCD) panel with capacitive touch over U
 
 ## Status
 
-The PixiJS renderer, responsive stage, wing flutter, hover, blink and touch wave are
-implemented. A painted character and furnished twilight room replace the geometric
+The PixiJS renderer, responsive stage, wing flutter, hover, eye-only blink, tap-to-fly and
+touch wave are implemented, with changing lamplight and drifting window fireflies.
+A painted character and furnished twilight room replace the geometric
 prototype; visual verification is tracked in board task `faf7facb`. Autonomous behavior,
 memory, voice and conversation remain planned. See `docs/PLAN.md` for the current scope
-and `docs/ART_BIBLE.md` for art direction. Work is tracked in board room `fairy`.
+and `docs/ART_BIBLE.md` for art direction. The plan also evaluates a shared 3D skeleton for
+future outfit changes and animation; the current character remains a 2D puppet.
+Work is tracked in board room `fairy`.
