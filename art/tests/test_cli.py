@@ -107,23 +107,26 @@ def test_derive_then_verify_through_the_command(tmp_path: Path) -> None:
     assert verified == [derived[0].replace("derived", "verified", 1)]
 
 
-def test_paint_reads_the_key_and_paints_each_asset(tmp_path: Path) -> None:
-    """The key goes in its header, the transport is asked for ten minutes, each master is kept."""
+@pytest.mark.parametrize("count", [1, 2])
+def test_paint_reads_the_key_and_paints_each_asset(tmp_path: Path, count: int) -> None:
+    """The key goes in its header, the transport is asked for ten minutes, each master is kept.
+
+    One asset is the fewest paint takes, and two show it paints each.
+    """
     key_file = tmp_path / ".env"
     key_file.write_text("GEMINI_API_KEY=k-9\n", encoding="utf-8")
-    first = make_asset(tmp_path, "one", master=None)
-    second = make_asset(tmp_path, "two", master=None)
+    assets = [make_asset(tmp_path, f"a{index}", master=None) for index in range(count)]
     asked: list[int] = []
     with serving(200, _answer()) as (root, captured):
         painted = run(
-            ["paint", "--key-file", str(key_file), str(first), str(second)],
+            ["paint", "--key-file", str(key_file), *map(str, assets)],
             http_post_factory=_real_transport(asked),
             models_url=root,
         )
     assert asked == [600]
-    assert [request.headers["x-goog-api-key"] for request in captured] == ["k-9", "k-9"]
-    assert [line.split(":")[0] for line in painted] == [f"painted {first}", f"painted {second}"]
-    assert (second / "master.jpg").read_bytes() == _MASTER
+    assert [request.headers["x-goog-api-key"] for request in captured] == ["k-9"] * count
+    assert [line.split(":")[0] for line in painted] == [f"painted {asset}" for asset in assets]
+    assert [(asset / "master.jpg").read_bytes() for asset in assets] == [_MASTER] * count
 
 
 @pytest.mark.parametrize(
@@ -177,13 +180,19 @@ def test_the_production_transport_reaches_a_real_server() -> None:
     assert captured[0].headers["User-Agent"] == "fairy-art/1"
 
 
-def test_the_main_guard_runs_in_process() -> None:
+def test_the_main_guard_runs_in_process(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     """The ``__main__`` block, run in this process so coverage measures it.
 
-    Its arguments here are the test runner's (none at all in an xdist
-    worker), which name no step, so it refuses them; the child-process case
-    above is the one that proves a real run.
+    ``sys.argv`` is what ``python -m fairy_art verify <asset>`` gives it: the
+    module's path, then the step and the asset, so the block hands main
+    exactly the two after the path, and a verify of the committed asset
+    exits 0.
     """
+    monkeypatch.setattr(sys, "argv", [str(ART / "src" / "fairy_art"), "verify", str(HOME_C)])
     sys.modules.pop("fairy_art.__main__", None)
-    with pytest.raises(UsageError, match=r"^FAIRY_ART_USAGE: .*; usage: python -m fairy_art"):
+    with pytest.raises(SystemExit) as exit_info:
         runpy.run_module("fairy_art", run_name="__main__")
+    assert exit_info.value.code == 0
+    assert capsys.readouterr().out.startswith(f"verified {HOME_C}: ")

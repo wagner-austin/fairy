@@ -50,6 +50,9 @@ def test_the_frame_is_the_panels_1600_by_720() -> None:
         ((2688, 2688), (0, 739, 2688, 1948)),
         # A 16:9 4K picture: 3840 * 9 / 20 = 1728 rows, 216 above.
         ((3840, 2160), (0, 216, 3840, 1944)),
+        # Over twice as wide as its cut: 720 * 20 / 9 = 1600 columns, and
+        # (4000 - 1600) // 2 = 1200 lost at each side.
+        ((4000, 720), (1200, 0, 2800, 720)),
     ],
 )
 def test_the_cut_is_the_largest_centred_20_by_9_box(
