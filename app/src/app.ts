@@ -9,11 +9,13 @@
  * page to its home screen opens it that way.
  */
 
-import { Application, Assets, Container, Sprite, type FederatedPointerEvent, type Texture } from "pixi.js";
+import { Application, Assets, Container, Rectangle, Sprite, type FederatedPointerEvent, type Texture } from "pixi.js";
 
-import { pose, type PuppetInput } from "./puppet/motion.js";
+import { pose, waveProgress, type PuppetInput } from "./puppet/motion.js";
+import { position, travel, type Flight } from "./navigation.js";
+import { animateAtmosphere, buildAtmosphere } from "./atmosphere.js";
 import { applyPose, buildRig, CHARACTER_URL, type Rig } from "./puppet/rig.js";
-import { fitStage } from "./stage.js";
+import { fitStage, STAGE_HEIGHT, STAGE_WIDTH } from "./stage.js";
 
 /** Where her feet rest when she is not lifted: the middle of her stage, above the floor line. */
 export const FEET = { x: 800, y: 560 } as const;
@@ -71,16 +73,25 @@ export async function startFairy(host: Host): Promise<Fairy> {
   const stage = new Container();
   app.stage.addChild(stage);
   const plate = new Sprite(plateTexture);
+  const atmosphere = buildAtmosphere(document.createElement("canvas"));
+  plate.addChild(atmosphere.root);
   stage.addChild(plate);
 
   const rig = buildRig(characterTexture);
   stage.addChild(rig.root);
 
   let input: PuppetInput = { lastTapAt: null };
+  let flight: Flight = { from: FEET, to: FEET, start: host.now(), duration: 1 };
+  stage.eventMode = "static";
+  stage.hitArea = new Rectangle(0, 0, STAGE_WIDTH, STAGE_HEIGHT);
+  stage.on("pointertap", (event: FederatedPointerEvent) => {
+    flight = travel(flight, event.getLocalPosition(stage), host.now());
+  });
   rig.root.eventMode = "static";
   rig.root.cursor = "pointer";
   rig.root.on("pointertap", (event: FederatedPointerEvent) => {
     event.stopPropagation();
+    if (waveProgress(host.now(), input) !== null) return;
     input = { lastTapAt: host.now() };
   });
 
@@ -90,7 +101,9 @@ export async function startFairy(host: Host): Promise<Fairy> {
     stage.position.set(placed.offsetX, placed.offsetY);
   };
   const frame = (): void => {
-    applyPose(rig, FEET, pose(host.now(), input));
+    const time = host.now();
+    applyPose(rig, position(flight, time), pose(time, input));
+    animateAtmosphere(atmosphere, time);
   };
   app.renderer.on("resize", fit);
   fit();
@@ -106,6 +119,7 @@ export async function startFairy(host: Host): Promise<Fairy> {
     fit,
     destroy: (): void => {
       app.destroy(true, { children: true });
+      atmosphere.texture.destroy(true);
     },
   };
 }
