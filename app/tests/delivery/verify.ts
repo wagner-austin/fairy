@@ -51,12 +51,15 @@ try {
     await page.screenshot({ path: `${prefix}-wave.png` });
     await page.clock.runFor(1475);
     await page.screenshot({ path: `${prefix}-blink.png` });
+    await page.touchscreen.tap(1400 * scale, top + 610 * scale);
+    await page.clock.runFor(5000);
+    await page.screenshot({ path: `${prefix}-travel.png` });
     assert.deepEqual(errors, []);
     await page.close();
   }
   assert(requested.has("/plate.png"));
   assert(requested.has("/character.png"));
-  console.log("Built page loaded both painted assets without runtime errors at 1600x720 and 824x384; six pose screenshots saved.");
+  console.log("Built page loaded both painted assets without runtime errors at 1600x720 and 824x384; eight pose/travel screenshots saved.");
 } finally {
   await browser.close();
   server.close();
