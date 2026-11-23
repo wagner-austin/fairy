@@ -38,15 +38,23 @@ touches her, and working without the cloud except for conversation.
   shapes with a painted character atlas and repaints the room using the actual Lantern Dock
   image as a reference. The character has a petal dress, embroidered bodice, chestnut hair,
   a botanical crown and separately animated painted wings, head and arm.
-  Open and closed painted faces preserve her proportions during a blink. The twilight
-  room is a static plate; its bed and tea setting are not interactive objects yet.
+  The first atlas assembly flickered while blinking because it faded two entire heads.
+  The correction keeps one opaque head and changes only cropped eye patches, reduces and
+  recenters the head, and moves the arm pivot beneath its shoulder. A rendered-pixel test
+  checks the crown throughout the blink, alongside real wing-joint and tap tests.
+  The room painting stays still while separate warm lamp/floor glows change and window
+  fireflies drift. Its bed and tea setting are not interactive objects yet.
 - **Art pipeline (4): partial.** `art/` builds reproducible background plates. Its Python
   Gemini client duplicates coloring-book's TypeScript client; consolidation remains work,
   not a completed migration. Existing `home_c` art is Gemini-generated. The new character
   and furnished-room images use Codex's built-in image generation tool, with prompts,
   untouched masters and derivation records alongside the assets. Do not attribute those
   new images to Gemini or claim a model identifier the tool did not return.
-- **Touch (part of 6): partial.** Tapping the fairy triggers a wave. Voice is unimplemented.
+- **Touch (part of 6): partial.** Room taps send her smoothly toward the selected point;
+  retargeting starts at her current position. Destinations keep the whole character inside
+  the stage. A tap on her plays a wave without also moving her, and repeated taps during
+  that reaction do not restart it. Furniture collision, depth occlusion and voice remain
+  unimplemented; she currently flies in front of the painted furniture.
 - **Deployment (8): prototype served.** Moonstone serves the app over Tailscale; kiosk startup,
   physical touchscreen operation, long-running stability and on-device frame pacing still
   need their own verification. Node enrollment alone does not complete deployment.
@@ -59,6 +67,9 @@ Inspect the **built app**, not only the source images, at 1600 x 720 and the pho
 824 x 384 landscape viewport. Save screenshots of idle, blink and the wave's maximum reach.
 Check clean transparency, aligned neck and shoulder joints, consistent paper texture and
 lighting, clear character silhouette, furniture scale, and no clipping at either viewport.
+Check intermediate blink frames, not just open/closed endpoints: hair and crown must stay
+identical when only the eyelids change. Check the actual wing rotations across a beat and
+after a touch; testing pose numbers alone missed a deleted renderer assignment at audit.
 Retain the existing real-browser touch and layout tests and add a regression that rejects
 geometric character placeholders. Check that every referenced asset ships in the build.
 Software coverage does not decide whether the illustration is attractive; direct visual
@@ -85,10 +96,43 @@ Saved memory, the cloud AI client and input and output (touch, microphone, audio
 it as separate injected modules. The language model may only propose capability names; nothing
 runs until the plan checks out against the current facts.
 
-**The fairy is a cut-out paper puppet**, not 3D and not frame-by-frame: separate painted pieces
+**The current fairy is a cut-out paper puppet**, not 3D and not frame-by-frame: separate painted pieces
 (head, hair, body, arms, two pairs of wings) pinned at joints and moved by code (flutter, hover,
 blink, tilt, wave, reach). It is the hand-cut collage style itself, AI paints each piece once,
 and the Pi 4's GPU carries it.
+
+### Proposed character pipeline: 3D fairy with a painted layered room
+
+The operator raised 3D on 2026-11-23 to support outfits and new animations, and supplied
+the phone reference `1_K78ikzusTfw3H6tiALjE-Q.jpg`: a layered town with strong depth,
+lighting and foreground separation. Use those visual qualities as the target; do not
+assume a reference image establishes how its original renderer works.
+
+Recommended next design, not an implemented migration:
+
+- Author one stylized fairy in Blender with a canonical armature, named bones, fixed rest
+  pose and scale. Keep body, hair, wings and garments separate. Fit and weight each garment
+  to that same skeleton; outfit swapping is asset compatibility work, not an automatic
+  benefit of using 3D. The current single painted dress/body cannot supply that wardrobe.
+- Export named clips (idle, fly, wave, sit, reach) plus facial blink/expression morphs to
+  glTF. New clips must target the same rig. Validate deformation, seams, body visibility
+  and clipping on every outfit across the clips, including transitions.
+- Preserve the painterly look with authored/baked textures and controlled lighting. Check
+  the exported GLB itself; the existing tech-wiki investigation
+  `gltf-export-animations-actions-and-apply-modifiers.md` records that Blender procedural
+  effects do not automatically reproduce in the web renderer.
+- Use one scene renderer, likely Three.js, with a controlled orthographic camera, painted
+  planes at explicit depths and simple floor/furniture geometry for occlusion and contact.
+  Keep input, navigation and behavior independent of that renderer. Avoid maintaining
+  separate Pixi and Three worlds with competing cameras and event coordinates.
+- Before committing to the migration, benchmark the actual rig, two garments and several
+  blended clips in the layered room on moonstone at 1600 x 720. Record frame pacing and
+  memory after sustained running, then review the appearance on the physical panel.
+
+Primary implementation references: [Three.js SkinnedMesh](https://threejs.org/docs/pages/SkinnedMesh.html)
+requires a skeleton and per-vertex skin indices/weights;
+[AnimationMixer](https://threejs.org/docs/pages/AnimationMixer.html) plays clips on scene objects.
+These support the proposed mechanism, not a claim that the production assets exist.
 
 ## What to reuse (investigated 2026-11-21)
 
@@ -144,9 +188,22 @@ and the Pi 4's GPU carries it.
 - `common/figure.py`: breathing, sway about the feet, a hem that ripples more toward its edge.
 - `lantern-dock/comp4.py`: water as two offset drifting crossfaded copies (`frame()`,
   `FLOW_T`), fireflies held to land by a mask (`fireflies`, `_land_mask`), `stars`.
+- The same `frame()` blends the giant's eye change through `FACE_M`, preserving the
+  surrounding painting, and separately animates the lantern's core/halo. Fairy now applies
+  that local-change principle to its eyes and independent lighting. The repo preserves
+  v18's source; v15 is retained as a video on demure, so do not attribute the introduction
+  of the technique to v15 without version-specific evidence.
 - `copying-dusk/loop.py`: everything a function of loop phase, the model for day and night.
 - The operator's taste from reel feedback: slow, faint, calm; no boil or whole-frame warping, no
   code-drawn water over paintings, nothing fast or loud.
+
+### Zamanda (`wagner-austin/zamanda`, `src/main.ts`, read 2026-11-23)
+
+Its reading idle alternates with weighted variations, avoiding the previous variation.
+A tap plays the bothered sequence once, ignores restarts during the interruption, and
+returns to idle; the bridge background animates independently. Fairy now follows the
+non-restarting reaction and separate ambient-motion patterns. Its autonomous routines and
+weighted idle variations remain future behavior work, not something a repeated wave supplies.
 
 ### Reference fidelity and the visual correction (2026-11-23)
 
@@ -186,8 +243,9 @@ identity; do not revert to procedural shapes for new poses.
 
 ## Open decisions
 
-1. Her name and personality. The painted botanical design is the current visual direction;
-   the owner has not yet reviewed it in the assembled app.
+1. Her name and personality. The owner reviewed the botanical design on the phone and
+   reported blink, head and shoulder defects; those reports drive the current correction.
 2. Her standing height on the stage (300 px proposed).
 3. Whether the foreground drifts.
 4. The conversation model: a new Anthropic key, the Gemini key, or another.
+5. The proposed 3D rig and layered room, subject to an exported-asset and Pi performance trial.

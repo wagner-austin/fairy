@@ -47,6 +47,8 @@ Consequences:
 - **Character and objects:** painted cutout pieces, with botanical detail and coherent
   lighting. Copying Dusk's actual collage layers inform future separated object edges;
   the current room furniture is baked into the plate, not implemented as collage layers.
+  A stylized 3D fairy with painted textures and a layered room is under consideration for
+  reusable outfits and animation; see `PLAN.md`. The current atlas is not that rig.
 - **No displacement or "boil", ever,** on any layer (the operator rejected it in the reels,
   storm-roof v1). Motion is a layer moving whole, or a character's own animation.
 
@@ -113,7 +115,10 @@ untouched generated master; repeat that command to reproduce the delivered PNG.
 `assets/character/rose/atlas.png` is a 1536 x 1024 RGBA sheet with six 512px cells:
 body and resting arm, open face, closed face, left wings, right wings, waving arm.
 It uses watercolor pigment, botanical embroidery, chestnut hair and a petal dress.
-Each piece is reduced independently around a measured joint. Preserve the original alpha;
+Each piece is reduced independently around a measured joint. The head painting remains
+opaque through every blink; only cropped eye patches change. Never fade two complete heads,
+which changes the silhouette's opacity and exposes mismatched hair between frames.
+Preserve the original alpha;
 the RGB hidden under transparent pixels is not the displayed background.
 
 These additions were generated with Codex's built-in image tool, not the Gemini client.
@@ -126,12 +131,14 @@ recorded in `asset.json`. The earlier versions remain as provenance, not accepta
 The furnished room's furniture is painted into its background for this visual release.
 It does not yet implement section 5's individually addressable furniture layers. Keep the
 central floor clear, and extract or regenerate separate pieces before adding object interaction.
+Separate soft lamp/floor glows and slowly drifting window fireflies now animate over the
+painting without deforming it, following Lantern Dock's local light and particle techniques.
 Check idle, maximum wave and blink in the real page: no floating neck, exposed shoulder gap,
 opaque atlas rectangles, detached wings or face-size change. A detailed sheet alone is not
 acceptance of the character assembled from it.
 
 ## Open decisions
 
-1. Her name and personality; owner review of the current painted botanical look.
+1. Her name and personality; review of the corrected moving character on the phone and panel.
 2. Future poses and furniture interactions; the present visual release does not supply them.
 3. Whether the foreground drifts (section 5).
