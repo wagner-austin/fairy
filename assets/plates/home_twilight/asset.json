@@ -1,0 +1,28 @@
+{
+  "generator": "Codex built-in image_gen",
+  "model": null,
+  "created": "2026-11-23",
+  "prompt": "prompt.txt",
+  "references": [
+    {
+      "repository": "https://github.com/wagner-austin/reels",
+      "path": "lantern-dock/assets/painted_b.png",
+      "sha256": "f1925bce06261aab37db5f77e0c2b60d998185504cc822549598467ea2148aba",
+      "purpose": "Actual painterly texture, shadow depth and luminous lighting reference"
+    },
+    {
+      "path": "../home_furnished/plate.png",
+      "sha256": "4445ed540038c04e0d2726c28430b585c8eac306caac7afeb027848fc7d90e7c",
+      "purpose": "Furniture layout and central character stage only"
+    }
+  ],
+  "master": "master.png",
+  "masterSha256": "70d841fc2a27d1aaeb561ac5db510f72075e8a5574fc43bb4619f1f766417555",
+  "requestedSize": [3200, 1440],
+  "returnedSize": [1870, 841],
+  "delivered": "plate.png",
+  "deliveredSize": [1600, 720],
+  "deliveredSha256": "1e7f88a9c90e49ae9be4ad5ef68c07ae647cf5758764e9f359b3b5229b22f15d",
+  "commandFromRepositoryRoot": "ffmpeg -loglevel error -i assets/plates/home_twilight/master.png -vf 'crop=1868:841,scale=1600:720:flags=lanczos' -frames:v 1 assets/plates/home_twilight/plate.png",
+  "note": "Operator chose rich painterly depth like Lantern Dock with a cozy fairy setting. Crop trims two columns; ratio error below 0.05%. No enlargement. Furniture and lighting remain baked into the plate."
+}
