@@ -1,0 +1,16 @@
+{
+  "generator": "Codex built-in image_gen",
+  "model": null,
+  "created": "2026-11-23",
+  "prompt": "prompt.txt",
+  "reference": "../home_c/plate.png",
+  "master": "master.png",
+  "masterSha256": "6bd1d6ecbb8a7c4c7d9dd6bbef3aed20d198e9584b9c97fe00139e0178f65b87",
+  "requestedSize": [3200, 1440],
+  "returnedSize": [1870, 841],
+  "delivered": "plate.png",
+  "deliveredSize": [1600, 720],
+  "deliveredSha256": "4445ed540038c04e0d2726c28430b585c8eac306caac7afeb027848fc7d90e7c",
+  "commandFromRepositoryRoot": "ffmpeg -loglevel error -i assets/plates/home_furnished/master.png -vf 'crop=1868:841,scale=1600:720:flags=lanczos' -frames:v 1 assets/plates/home_furnished/plate.png",
+  "note": "Crop trims the two outermost columns; the remaining ratio differs from 20:9 by less than 0.05%. No enlargement. Furniture is baked into this plate, not individually interactive."
+}
