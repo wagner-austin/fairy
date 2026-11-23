@@ -24,7 +24,14 @@ export LD_LIBRARY_PATH := $(ZLIB)/lib
 ASSETS := $(sort $(dir $(wildcard ../assets/*/*/asset.json)))
 KEY_FILE ?= $(HOME)/PROJECTS/MCPs/.env
 
-.PHONY: setup lint test check plates paint format
+.PHONY: setup lint test check check-fleet plates paint format
+
+# check-fleet: this package's HEAD checked on a fleet node as the registry's
+# fairy/art (API tools/fleet/registry/projects/fairy/art.json), the verdict
+# waited for and printed. A session host runs no make check of its own.
+# `make check-fleet TASK=<uuid>` addresses the verdict to that task.
+check-fleet:
+	python3 -u $(MCPS)/packages/maketools/scripts/run.py check-fleet
 
 # mcp-shared-py's contract hash is a gitignored module it imports at load,
 # generated into the MCPs checkout, never into this tree.
