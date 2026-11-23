@@ -9,10 +9,10 @@
  * page to its home screen opens it that way.
  */
 
-import { Application, Assets, Container, Sprite, type FederatedPointerEvent } from "pixi.js";
+import { Application, Assets, Container, Sprite, type FederatedPointerEvent, type Texture } from "pixi.js";
 
 import { pose, type PuppetInput } from "./puppet/motion.js";
-import { applyPose, buildRig, type Rig } from "./puppet/rig.js";
+import { applyPose, buildRig, CHARACTER_URL, type Rig } from "./puppet/rig.js";
 import { fitStage } from "./stage.js";
 
 /** Where her feet rest when she is not lifted: the middle of her stage, above the floor line. */
@@ -53,6 +53,11 @@ export interface Fairy {
  * @returns The running page.
  */
 export async function startFairy(host: Host): Promise<Fairy> {
+  // Missing assets must fail before allocating a renderer.
+  const [plateTexture, characterTexture] = await Promise.all([
+    Assets.load<Texture>(host.plateUrl),
+    Assets.load<Texture>(CHARACTER_URL),
+  ]);
   const app = new Application();
   await app.init({
     resizeTo: host.element,
@@ -65,10 +70,10 @@ export async function startFairy(host: Host): Promise<Fairy> {
 
   const stage = new Container();
   app.stage.addChild(stage);
-  const plate = new Sprite(await Assets.load(host.plateUrl));
+  const plate = new Sprite(plateTexture);
   stage.addChild(plate);
 
-  const rig = buildRig();
+  const rig = buildRig(characterTexture);
   stage.addChild(rig.root);
 
   let input: PuppetInput = { lastTapAt: null };
