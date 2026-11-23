@@ -2,8 +2,8 @@
  * Painted paper pieces pinned at measured joints in the character atlas.
  *
  * Six 512px cells share one GPU texture. Each is authored larger than its
- * stage size. Both faces use the same frame and pivot: blinking crossfades
- * eyelids without squashing the head or moving the hair.
+ * stage size. A fixed head sits behind two cropped eye patches, so a blink
+ * never crossfades the hair, crown, neck or silhouette.
  */
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
 
@@ -16,13 +16,17 @@ export const CHARACTER_URL = "/character.png";
 export const NECK = { x: 0, y: -190 } as const;
 
 /** Shoulder measured on the body painting, beneath the sleeve. */
-export const WAVE_SHOULDER = { x: 16, y: -182 } as const;
+export const WAVE_SHOULDER = { x: 22, y: -182 } as const;
 
 /** The two wing pairs attach behind the upper back. */
 export const WING_ROOT = { x: 0, y: -175 } as const;
 
 /** Her arm's rotation at the peak of the existing wave. */
 export const ARM_LIFT = 1.9;
+
+const HEAD_JOINT = { x: 270, y: 447 } as const;
+const HEAD_SCALE = 0.22;
+const EYE_PATCH = { x: 165, y: 226, width: 197, height: 64 } as const;
 
 /** One articulated character, with painted open and closed face layers. */
 export interface Rig {
@@ -61,6 +65,17 @@ function cut(
   return sprite;
 }
 
+/** Crop only the eye area, retaining the head painting's coordinate system. */
+function eyes(atlas: Texture, column: number): Sprite {
+  const sprite = new Sprite(new Texture({
+    source: atlas.source,
+    frame: new Rectangle(column * 512 + EYE_PATCH.x, EYE_PATCH.y, EYE_PATCH.width, EYE_PATCH.height),
+  }));
+  sprite.pivot.set(HEAD_JOINT.x - EYE_PATCH.x, HEAD_JOINT.y - EYE_PATCH.y);
+  sprite.scale.set(HEAD_SCALE);
+  return sprite;
+}
+
 /**
  * Assemble the character's painted pieces, rear wings first.
  *
@@ -81,16 +96,17 @@ export function buildRig(atlas: Texture): Rig {
   const body = cut(atlas, 0, 0, { x: 258, y: 499 }, 0.42);
   const waveArm = new Container();
   waveArm.position.set(WAVE_SHOULDER.x, WAVE_SHOULDER.y);
-  const arm = cut(atlas, 2, 1, { x: 249, y: 64 }, 0.17);
-  arm.scale.x = -0.17;
+  const arm = cut(atlas, 2, 1, { x: 270, y: 65 }, 0.21);
+  arm.scale.x = -0.21;
   waveArm.addChild(arm);
 
   const head = new Container();
   head.position.set(NECK.x, NECK.y);
-  const openFace = cut(atlas, 1, 0, { x: 256, y: 447 }, 0.25);
-  const closedFace = cut(atlas, 2, 0, { x: 256, y: 447 }, 0.25);
+  const painting = cut(atlas, 1, 0, HEAD_JOINT, HEAD_SCALE);
+  const openFace = eyes(atlas, 1);
+  const closedFace = eyes(atlas, 2);
   closedFace.alpha = 0;
-  head.addChild(openFace, closedFace);
+  head.addChild(painting, openFace, closedFace);
   root.addChild(leftWings, rightWings, body, head, waveArm);
   return { root, leftWings, rightWings, head, openFace, closedFace, waveArm };
 }
