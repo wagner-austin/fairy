@@ -10,9 +10,17 @@
 # repository (MCPS), which is the fleet project's MCPs companion.
 
 MCPS ?= ../../MCPs
-# The launcher's path alone, as MCPs' own Makefiles name it: the mutation step
-# takes it as one argument and runs it with its own interpreter.
-MAKETOOLS_RUN := $(MCPS)/packages/maketools/scripts/run.py
+
+# MCPs' OWN MAKE PROLOGUE, INCLUDED FROM THE COMPANION, NOT COPIED. It sets
+# the shell, names the maketools launcher (MAKETOOLS_RUN, its path alone),
+# starts the check's clock, refuses a check on a session host, and declares
+# check-fleet. The suite and the mutation step run under its check lock
+# (`check-lock`), as every MCPs package's do: the lock names the spans file
+# the mutation step records its bounded time in (CORVIS_CHECK_SPANS), and
+# without it the step refused MUTATION_SPAN_UNRECORDED in fleet job 55a91ec7.
+# Its PYTEST_RESULTS and MYPY_RESULTS are not used: their report names are
+# made relative to the MCPs root, which this package is not under.
+include $(MCPS)/scripts/make/shell.mk
 
 # ZLIB FROM THE FLEET'S OWN NIXPKGS. Pillow's wheels stopped bundling zlib
 # (12.2.0 and 13.0.0 both link the system's libz.so.1), and NixOS has none on
@@ -26,14 +34,7 @@ export LD_LIBRARY_PATH := $(ZLIB)/lib
 ASSETS := $(sort $(dir $(wildcard ../assets/*/*/asset.json)))
 KEY_FILE ?= $(HOME)/PROJECTS/MCPs/.env
 
-.PHONY: setup lint test check check-fleet plates paint format
-
-# check-fleet: this package's HEAD checked on a fleet node as the registry's
-# fairy/art (API tools/fleet/registry/projects/fairy/art.json), the verdict
-# waited for and printed. A session host runs no make check of its own.
-# `make check-fleet TASK=<uuid>` addresses the verdict to that task.
-check-fleet:
-	python3 -u $(MAKETOOLS_RUN) check-fleet
+.PHONY: setup lint _lint-readonly test _test-unlocked check plates paint format
 
 # mcp-shared-py's contract hash is a gitignored module it imports at load,
 # generated into the MCPs checkout, never into this tree.
@@ -41,7 +42,9 @@ setup:
 	poetry install --no-cache --with dev
 	poetry run python $(MCPS)/mcp-shared-py/scripts/generate_contract_hash.py
 
-lint: setup
+lint: setup _lint-readonly
+
+_lint-readonly:
 	poetry run python -m mcp_shared_py.guard
 	poetry run python scripts/guard.py
 	poetry run ruff check .
@@ -49,10 +52,14 @@ lint: setup
 	poetry run mypy src tests scripts
 
 test: setup
+	$(PYTHON) $(MAKETOOLS_RUN) check-lock
+
+_test-unlocked:
 	poetry run pytest --cov-branch --cov-report=term-missing --cov=src --cov=scripts --cov-context=test --cov-fail-under=100
 	poetry run python -m mcp_shared_py.mutation $(MAKETOOLS_RUN) record-span
 
-check: lint test
+check: setup
+	$(PYTHON) $(MAKETOOLS_RUN) check-lock --beside-lint
 	poetry run python -m fairy_art verify $(ASSETS)
 	@echo "=== ALL CHECKS PASSED ==="
 
