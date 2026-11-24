@@ -64,6 +64,30 @@ touches her, and working without the cloud except for conversation.
   are perceptible or convincing. These remain open visual defects. The chosen locomotion
   is **mostly walking, with occasional flights**; do not improve the default glide and
   present it as satisfying that choice.
+- **Rigged character study: implemented for review (`bd973496`).** The separate
+  [character study](https://moonstone.tailc6ff2a.ts.net/trial.html) uses Three.js with
+  real 65-bone humanoid skins, two fitted outfits sharing
+  the live skeleton, source animation clips, stride-calibrated walking, turns and
+  whole-body reactions. Quaternius's free Standard assets supply the trial geometry and
+  animations; their embedded CC0 licenses and exact source archives are recorded in
+  `assets/character/rose3d/README.md`. This is an adapted source character, not the final
+  Rose likeness or an automatically generated production model. No Mixamo assets have
+  been imported. A painted fabric treatment, torso-attached painted wings, foreground
+  foliage, moving motes and a local lamp overlay exercise the intended rendering path.
+  The main phone URL still serves the earlier Pixi prototype until a replacement is
+  visually accepted. Facial morphs, petal garments, authored flight, furniture occlusion
+  and a sustained Pi performance benchmark remain work.
+  The app's 50 tests pass with 100% statements, branches, functions and lines;
+  14 scoped mutation checks detect broken rendering, retargeting, garment binding,
+  walking, reactions, touch, light, wings, foliage and listener cleanup. The rest-pose
+  regression first reproduced a roughly 14.6-degree head error before correction.
+  These establish technical behavior, not final visual acceptance.
+  Built-artifact review saved fourteen study views and eight existing-app views at
+  1600×720 and 824×384, with no page errors. Inspected idle, intermediate walking,
+  arrival, reaction and alternate outfit views: the corrected head stays aligned and
+  clothing follows the body, but the angular source face and adventurer silhouette
+  still need redesign. No physical-phone or Pi frame-rate claim follows from these
+  worker-browser captures.
 - **Deployment (8): prototype served.** Moonstone serves the app over Tailscale; kiosk startup,
   physical touchscreen operation, long-running stability and on-device frame pacing still
   need their own verification. Node enrollment alone does not complete deployment.
@@ -120,7 +144,8 @@ assume a reference image establishes how its original renderer works.
 
 The operator subsequently selected walking as her normal movement and asked about a 3D
 model that looks 2D/hand-drawn, rigged for animations from Mixamo or other libraries.
-This establishes the direction; the model, animation assets and migration are not built yet.
+This establishes the direction. A reusable-asset character study now exercises the rig,
+outfits, animation and renderer; the bespoke model and production migration are not complete.
 
 Implementation requirements:
 
@@ -146,6 +171,9 @@ Implementation requirements:
   separately rigged wings and fitted garments in Blender. Keep the canonical bone mapping,
   asset source, license and import settings with every imported clip. Facial expressions,
   wing motion and fairy-specific performances need separate authoring.
+  The current trial uses Quaternius's Universal Animation Library instead. Matching bone
+  names alone is insufficient: preserve target limb lengths and account for different
+  rest rotations when retargeting, and reject incompatible garment inverse-bind matrices.
 - Use one scene renderer, likely Three.js, with a controlled orthographic camera, painted
   planes at explicit depths and simple floor/furniture geometry for occlusion and contact.
   Keep input, navigation and behavior independent of that renderer. Avoid maintaining
@@ -300,3 +328,14 @@ identity; do not revert to procedural shapes for new poses.
 5. Production 3D asset source and rendering details. The desired hand-drawn 3D character,
    layered room and walking-first behavior are established; the exported-asset and Pi
    performance trial must still demonstrate them.
+
+## Tracking this continuation
+
+- `faf7facb`: painted cutout refresh, software audit passed; later operator feedback
+  rejects its locomotion/reaction quality and imperceptible ambience.
+- `bd973496`: current rigged character and motion study, including exported-asset checks,
+  browser inspection, source provenance and documentation. A trial passing technical
+  checks does not mark the complete companion or final visual design finished.
+- Project wiki: MCPs `wiki/pages/project-fairy.md`, addressable as `project-fairy` in the
+  `mcps-codebase` wiki. This is the existing project register; no separate Fairy wiki is
+  registered. Keep its live-versus-trial status consistent with this plan.

@@ -3,6 +3,14 @@
 The rules every image in the fairy follows. A generated asset that breaks one is regenerated,
 not patched. Decisions still open are marked **OPEN** and wait for the operator.
 
+**Character direction, 2026-11-23.** The existing cutout below is the current asset set,
+not the final rigging strategy. The operator requested a hand-drawn-looking 3D fairy,
+mostly walking with occasional flights, reusable animations and interchangeable outfits.
+The separate character study uses adapted Quaternius meshes to prove that pipeline;
+its face, hair, silhouette and clothing are not yet the approved Rose design. See
+`PLAN.md` for performance acceptance and `assets/character/rose3d/README.md` for sources.
+Judge the animated exported character at phone size before promoting it to the main home.
+
 ## 1. The frame
 
 | | value | source |
