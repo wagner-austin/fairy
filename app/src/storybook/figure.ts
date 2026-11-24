@@ -1,4 +1,5 @@
 /** Registered facial artwork over a single held three-quarter drawing. */
+import { headHeight, headLayers } from "./turns.js";
 interface Feature {
   readonly x: number; readonly y: number;
   readonly rx: number; readonly ry: number;
@@ -7,25 +8,6 @@ interface Expression {
   readonly left: Feature; readonly right: Feature; readonly mouth: Feature;
   readonly strength: number;
 }
-interface Bounds {
-  readonly left: number; readonly top: number;
-  readonly width: number; readonly height: number;
-}
-
-// Visible artwork at alpha >= 128, measured on the original 362-pixel cells.
-// Fractions register the figure independently of transparent cell padding.
-const turnBounds: Readonly<Record<number, Bounds>> = {
-  0: { left: 36 / 362, top: 22 / 362, width: 306 / 362, height: 331 / 362 },
-  1: { left: 36 / 362, top: 22 / 362, width: 307 / 362, height: 331 / 362 },
-  2: { left: 35 / 362, top: 22 / 362, width: 307 / 362, height: 330 / 362 },
-  3: { left: 36 / 362, top: 23 / 362, width: 306 / 362, height: 330 / 362 },
-  4: { left: 35 / 362, top: 21 / 362, width: 307 / 362, height: 331 / 362 },
-  5: { left: 36 / 362, top: 21 / 362, width: 307 / 362, height: 332 / 362 },
-};
-// The held master uses these bounds inside its 512-pixel cell. Its existing
-// placement and registered facial features are the reference for every turn.
-const restingBounds: Bounds = { left: 29, top: 9, width: 465, height: 492 };
-
 // Pixel landmarks inspected on expressions.png (1536 by 1024). Source cells
 // have different registration; never replace the master head or body with them.
 const master: Expression = {
@@ -55,17 +37,16 @@ function feature(c: CanvasRenderingContext2D, image: HTMLImageElement, source: F
 }
 
 export function drawFigure(c: CanvasRenderingContext2D, turns: HTMLImageElement, expressions: HTMLImageElement, frame: number, seconds: number): void {
-  const bounds = turnBounds[frame];
-  if (frame < 6 && bounds === undefined) throw new Error("FAIRY_STUDY_TURN: A registered turn frame from zero through five is required.");
+  if (frame < 6 && (!Number.isInteger(frame) || frame < 0)) throw new Error("FAIRY_STUDY_TURN: A registered turn frame from zero through five is required.");
   const breath = Math.sin(seconds * Math.PI / 2.4) * 0.7;
   c.save(); c.translate(450, 580 - breath); c.scale(400 / 512, (400 + breath) / 512);
-  if (bounds !== undefined) {
-    const size = turns.width / 4; const height = turns.height / 3;
-    const width = restingBounds.width / bounds.width;
-    const tall = restingBounds.height / bounds.height;
-    c.drawImage(turns, (frame % 4) * size, Math.floor(frame / 4) * height, size, height,
-      restingBounds.left - bounds.left * width, restingBounds.top - bounds.top * tall, width, tall);
+  c.save(); c.beginPath(); c.rect(0, headHeight, 512, 512 - headHeight); c.clip();
+  c.drawImage(expressions, 0, 0, 512, 512, 0, 0, 512, 512);
+  c.restore();
+  if (frame < 6) {
+    c.drawImage(headLayers(turns, expressions), frame * 512, 0, 512, headHeight, 0, 0, 512, headHeight);
   } else {
+    c.beginPath(); c.rect(0, 0, 512, headHeight); c.clip();
     c.drawImage(expressions, 0, 0, 512, 512, 0, 0, 512, 512);
     const expression = features[frame];
     if (expression !== undefined) {

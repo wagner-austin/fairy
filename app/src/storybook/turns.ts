@@ -1,0 +1,52 @@
+/** Head layers registered to the held drawing; seated anatomy never comes from a turn. */
+const cell = 512;
+export const headHeight = 200;
+const layers = new WeakMap<HTMLImageElement, WeakMap<HTMLImageElement, HTMLCanvasElement>>();
+
+/** Prepare the six head layers once, including the painted hair/neck overlap. */
+export function composeTurns(canvas: HTMLCanvasElement, turns: HTMLImageElement, expressions: HTMLImageElement): void {
+  const c = canvas.getContext("2d", { willReadFrequently: true });
+  if (c === null) throw new Error("FAIRY_STUDY_HEAD_CANVAS: Head composition requires a two-dimensional canvas.");
+  canvas.width = cell * 6; canvas.height = headHeight;
+  // Alpha-128 source bounds measured on turns-v2.png's 362-pixel square cells.
+  const bounds = [
+    { left: 12, width: 343 }, { left: 11, width: 344 }, { left: 12, width: 343 },
+    { left: 12, width: 344 }, { left: 12, width: 343 }, { left: 12, width: 343 },
+  ];
+  for (const [frame, bound] of bounds.entries()) {
+    // Measured endpoint eye centers after silhouette registration were (270,101)
+    // and (309,94), versus master (272,94)/(310,88). Register crown and eye line,
+    // not the lower body's bounds: the generated head was too tall.
+    const width = 465 * 362 / bound.width; const height = 492 * 362 / 353 * 0.925;
+    const x = 30.5 - bound.left * width / 362; const y = 9 - 7 * height / 362;
+    // The last two drawings settle toward the exact held head. Only this
+    // head layer blends: the body and feet do not dissolve or move.
+    const settle = Math.max(0, (frame - 3) / 3);
+    for (let row = 0; row < headHeight; row += 1) {
+      const overlap = Math.max(0, (row - 140) / 59);
+      const smooth = overlap * overlap * (3 - 2 * overlap);
+      const held = settle + (1 - settle) * smooth;
+      c.save(); c.translate(frame * cell, 0);
+      c.beginPath(); c.rect(0, row, cell, 1); c.clip();
+      c.globalAlpha = 1 - held;
+      c.drawImage(turns, (frame % 4) * turns.width / 4, Math.floor(frame / 4) * turns.height / 3,
+        turns.width / 4, turns.height / 3, x, y, width, height);
+      // Add premultiplied contributions instead of source-over, which would
+      // darken a partially transparent join. The weights always sum to one.
+      c.globalCompositeOperation = "lighter"; c.globalAlpha = held;
+      c.drawImage(expressions, 0, 0, cell, cell, 0, 0, cell, cell);
+      c.restore();
+    }
+  }
+}
+
+export function headLayers(turns: HTMLImageElement, expressions: HTMLImageElement): HTMLCanvasElement {
+  let masters = layers.get(turns);
+  if (masters === undefined) { masters = new WeakMap(); layers.set(turns, masters); }
+  let atlas = masters.get(expressions);
+  if (atlas === undefined) {
+    atlas = document.createElement("canvas"); composeTurns(atlas, turns, expressions);
+    masters.set(expressions, atlas);
+  }
+  return atlas;
+}

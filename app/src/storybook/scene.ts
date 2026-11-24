@@ -19,7 +19,7 @@ async function painting(name: string): Promise<HTMLImageElement> {
 }
 
 export async function loadPaintings(): Promise<Paintings> {
-  const [background, mushroom, rock, grasses, fairy, expressions] = await Promise.all([painting("background"), painting("mushroom"), painting("rock"), painting("grasses"), painting("fairy"), painting("expressions")]);
+  const [background, mushroom, rock, grasses, fairy, expressions] = await Promise.all([painting("background"), painting("mushroom"), painting("rock"), painting("grasses"), painting("turns-v2"), painting("expressions")]);
   return { background, mushroom, rock, grasses, fairy, expressions };
 }
 
