@@ -42,6 +42,34 @@ pose. All facing expressions share that one master drawing. Only registered elli
 eye/mouth regions are composited from the expression sheet. Generated registration
 differences therefore cannot move the skull, neck, hair, shoulders or clothing during idle.
 
+## Turn-to-idle size registration
+
+Board task `bccdd3ba` follows the operator's report that the character changes size.
+Equal image-cell dimensions did not mean equal character dimensions: at held time zero,
+turn frame 5 occupied 339 by 367 scene pixels, while facing frame 6 occupied 363 by 384.
+The transition enlarged her width by 7.1% and height by 4.6%, and moved the left/top edges
+by 17/16 pixels. This was a renderer registration error between the two generated sheets.
+
+The six turn cells now use their measured alpha-128 artwork bounds, expressed as cell
+fractions, to align their visible width, height and seat with the held master. The master
+occupies source bounds (29, 9, 465, 492) in its 512-pixel cell. The entire original cell
+is transformed, preserving its soft outer pixels rather than trimming them at that bound.
+Horizontal and vertical registration compensate the slight differences in generated
+proportions as well as transparent padding. At scene scale one and time zero, all seven
+turn/facing poses measure 363–364 pixels wide and 384–385 tall, with seat edges at 970–971.
+These are rasterized bounds; hair and dress details still vary between turning drawings.
+
+Real-asset tests sample all twelve poses at three scales and three breathing phases,
+requiring each extent to remain within two output pixels of the master for raster-edge
+rounding. The original rendering fails this test. A second case renders all seven forward
+poses and their reverse order, requiring distinct drawings and an exact retraced return.
+Unregistered turn indices are explicitly rejected. The earlier facial, ambient, timing
+and touch regressions remain unchanged.
+
+The full app check passes all 90 tests with 100% statement, branch, function and line
+coverage. Six targeted mutations are rejected: cell-width scaling, cell-height scaling,
+lost horizontal anchor, lost seat anchor, a frozen turn and a missing registration guard.
+
 ## What this demonstrates, and what it does not
 
 This is illustrated sprite playback, not a rigged 2D model. The Storybook/coloring-book

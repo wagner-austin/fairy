@@ -10,6 +10,7 @@ What was investigated on 2026-11-21 is recorded here so it is not lost with a co
 | --- | --- | --- |
 | be356dad | Published and deployed ground movement phases, eased starts/stops and double-tap running in `87abdb4`; 78 tests, full coverage, 18 mutation checks and built phone/Pi-size review pass. Plan and project wiki updated; latest study opened and confirmed on S23. | Exact foot-contact locking, authored first/last-step clips and the woodland character/wardrobe remain unfinished; physical Pi frame pacing and artistic acceptance still need review. |
 | 0a437e36 | Added a separate painted turn/idle/touch example at `storybook.html` with Reels forest layers. After the operator accepted the turn but rejected the facing/idle head, replaced its endpoint with a three-quarter master and registered eye/mouth expressions. | Review the revised facing pose on the phone; the example is sprite playback, not a rigged 2D model or an outfit system. Turning drawings still vary. See `2D_STUDY.md` for provenance and limits. |
+| bccdd3ba | Corrected the turn-to-idle size jump: the resting artwork was 7.1% wider and 4.6% taller despite equal image-cell scaling. Measured visible bounds now register every turn against the same master size and seat. | Review the registered turn on the phone; all-pose raster tests cover three scales and breathing phases. Generated hair/dress differences remain. |
 
 ## What it is
 
