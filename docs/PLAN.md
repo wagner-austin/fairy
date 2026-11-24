@@ -9,6 +9,7 @@ What was investigated on 2026-11-21 is recorded here so it is not lost with a co
 | Task | Landed | Next |
 | --- | --- | --- |
 | be356dad | Published and deployed ground movement phases, eased starts/stops and double-tap running in `87abdb4`; 78 tests, full coverage, 18 mutation checks and built phone/Pi-size review pass. Plan and project wiki updated; latest study opened and confirmed on S23. | Exact foot-contact locking, authored first/last-step clips and the woodland character/wardrobe remain unfinished; physical Pi frame pacing and artistic acceptance still need review. |
+| 0a437e36 | Added a separate painted turn/idle/touch example at `storybook.html`, using a twelve-pose illustrated atlas and Reels forest layers. The operator can compare Zamanda-style frame animation with the 3D study. | Judge the visual direction; the example is sprite playback, not a rigged 2D model or an outfit system. See `2D_STUDY.md` for provenance and limits. |
 
 ## What it is
 
@@ -22,9 +23,11 @@ touches her, and working without the cloud except for conversation.
   to whatever screen shows it.
 - **Look**: rich painterly depth like Lantern Dock, with a cozy fairy setting (operator
   direction, 2026-11-23). Warm lamplight, deep plum shadows, tactile painted materials and
-  a luminous twilight garden. The current character is a painted cutout; the requested
-  next direction is a rigged 3D fairy rendered to look painted/hand-drawn, with a layered
-  room. `docs/ART_BIBLE.md` describes the existing cutout assets, not a finished 3D pipeline.
+  a luminous twilight garden. After reviewing the 3D study, the operator requested a
+  painted 2D animation comparison with turn frames and idle loops like Zamanda. The
+  separate `storybook.html` example explores that direction; choosing 2D rigging,
+  illustrated frame animation or rendered 3D remains an art decision. `docs/2D_STUDY.md`
+  records exactly what the example demonstrates.
 
 ## Priorities, in the brief's order
 
