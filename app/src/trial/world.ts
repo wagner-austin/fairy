@@ -82,6 +82,7 @@ export async function createWorld(canvas: HTMLCanvasElement): Promise<World> {
   return {
     scene, camera, renderer, character, performance, shadow, lamp, motes, decor,
     render(time): void {
+      camera.getWorldDirection(performance.attention.direction).negate();
       performance.step(Math.max(0, time - previous));
       previous = time;
       decor.animate(time, performance.lift);
