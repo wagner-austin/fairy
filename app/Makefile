@@ -44,9 +44,12 @@ check: setup
 build: setup
 	npx esbuild src/entry.ts --bundle --format=esm --target=es2022 --minify --sourcemap --outfile=dist/app.js --log-level=warning
 	npx esbuild src/trial/entry.ts --bundle --format=esm --target=es2022 --minify --sourcemap --outfile=dist/trial.js --log-level=warning
+	npx esbuild src/storybook/entry.ts --bundle --format=esm --target=es2022 --minify --sourcemap --outfile=dist/storybook.js --log-level=warning
 	cp -L static/index.html static/manifest.webmanifest static/plate.png static/character.png dist/
 	cp static/trial.html dist/
 	cp -rL static/rose3d dist/
+	cp static/storybook.html dist/
+	cp -rL static/storybook dist/
 
 deploy: build
 	rsync -a --delete dist/ $(DEPLOY_HOST):$(DEPLOY_DIR)/
@@ -55,3 +58,4 @@ deploy: build
 verify-visual: build
 	node tests/delivery/verify.ts
 	node tests/delivery/trial.ts
+	node tests/delivery/storybook.ts
