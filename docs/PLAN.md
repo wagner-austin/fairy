@@ -225,14 +225,35 @@ clip machine portions. `Behavior` owns activity transitions and navigation inten
 Room decoration consumes lift intensity for wings rather than choosing its own flight
 state. The original Pixi home remains a separate migration artifact until visual review.
 
-**Animation-handler maturity (November 24).** This is a real state controller and single
-shared mixer, but the animation layer currently maps activity to clips with a 0.22-second
-crossfade and timer-based transitions. It does not yet implement dedicated start/stop
-steps, gait-phase-aware foot contact transitions or separate walking/running behavior.
-The next locomotion work needs authored start/loop/stop clips, transitions driven by the
-clip/contact phase, and ground travel calibrated to each motion. Keep these animation
-states below the behavior planner rather than treating a faster walk as a running state.
+**Animation-handler maturity (November 24, task `be356dad`).** `Movement` now sits beneath
+behavior intent and exposes still, turn, start, travel and stop phases with independent
+walking/running paces. It ramps ground speed at 650 scene units/s² and starts braking from
+the stopping-distance equation at 300 scene units/s². That speed drives both navigation
+and clip playback. Normal floor taps walk; two taps within 320 ms and 32 CSS pixels request
+a light run. Arrival returns the pace to walking for the next autonomous activity. Landing
+and greeting preserve a queued destination and pace.
+
+The run uses the actual `Jog_Fwd_Loop`, relaxed toward the resting upper-body pose, with
+45% forward foot reach and 80% source cadence. Its root-motion export travels 5.0 metres in
+0.933333 seconds, separately calibrated from the walk's 1.30 metres in 1.333333 seconds and
+scaled to this character's legs. Pace transitions preserve normalized cycle time rather
+than restarting a stride. Paused actions retain their leg correction while fading out;
+dropping that correction when playback speed reached zero reproduced a knee jump.
+
+These are implemented speed envelopes and cycle-preserving blends, not independently
+authored first/last-step clips or contact-marker-driven foot locking. Exact planted-foot
+locking, bespoke start/stop/turn performances and furniture-aware routes remain work.
+The run is an adapted reusable clip, not artistic acceptance of the woodland fairy.
 No claim of a finished animation handler follows from the present state's existence.
+
+Movement verification: 78 tests pass on the worker with 100% statements, branches,
+functions and lines, plus TypeScript and ESLint. Ten added tests cover acceleration and
+braking, generated headings/frame rates, real run playback and distance per cycle, pace
+changes, knee continuity, outfit swaps, flight interruptions and double-tap boundaries.
+All 68 earlier tests remain unchanged. Eighteen scoped faults fail assertions. Built
+review captures 60 study views plus eight existing-home views at 1600×720 and 824×384,
+including a running outfit swap, with no page errors. These checks do not establish
+physical Pi frame pacing or the owner's artistic acceptance.
 
 Saved memory, the cloud AI client and input and output (touch, microphone, audio) sit beside
 it as separate injected modules. The language model may only propose capability names; nothing
