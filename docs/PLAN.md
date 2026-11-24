@@ -116,6 +116,30 @@ touches her, and working without the cloud except for conversation.
   shoulders, a lifted head and tucked legs. No new character mesh was authored.
   Eight scoped mutation checks reject missing flight, skipped/restarted landing,
   repeated reactions, slow turns, stiff arms, weak aerial wings and a grounded shadow.
+- **Attention and gait follow-up (`d47ca159`).** The next phone review still found
+  her gaze downward, her behavior lifeless and her walk military. Softening the arms
+  had not addressed the source stride or the camera's roughly 21-degree downward angle.
+  The real-asset reproduction measured a head/view direction dot product of 0.800
+  (about 37 degrees apart) and walking travel of 175 scene units/second.
+  `character/attention.ts` calibrates face-forward from the actual head inverse bind,
+  shares the gaze correction between neck and head, and follows the orthographic
+  camera's viewing direction. Rest/look use small smooth glances; a greeting focuses
+  on the viewer, while walking and flight keep attention ahead. Tracking is bounded
+  relative to the body. After arrival, the head leads before a stepping body turn
+  returns her toward the screen; this does not delay touch-directed turns.
+  `character/gait.ts` uses two-bone leg IK to narrow walking stance to 84% and shorten
+  forward foot travel to 68%; root travel uses the same stride factor, approximately
+  119 scene units/second. Foot height, orientation and limb lengths are preserved.
+  Upper/lower arm motion is relaxed further, retaining articulated movement.
+  Five added real-asset tests cover camera changes, bounded gaze, moving attention,
+  neck participation, glances, viewer return and 32 stride samples under changed
+  scale, position and heading. Twelve scoped faults are detected by assertions.
+  The worker's full `make check` passes 64 tests at 100% statements, branches,
+  functions and lines, with TypeScript and ESLint clean.
+  Built-artifact review saves 30 study views and eight existing-app views at both
+  display sizes. The fixed facial expression, angular source mesh, boot/trouser
+  silhouette and recognizable source gait remain artistic limitations: this is
+  a movement correction, not final acceptance of a whimsical fairy performance.
 - **Deployment (8): prototype served.** Moonstone serves the app over Tailscale; kiosk startup,
   physical touchscreen operation, long-running stability and on-device frame pacing still
   need their own verification. Node enrollment alone does not complete deployment.
