@@ -41,6 +41,10 @@ try {
     assert(Math.abs(bounds.height - 720 * scale) < 0.1);
     const prefix = `.check-results/trial/${String(viewport.width)}`;
     await page.screenshot({ path: `${prefix}-idle.png` });
+    for (let frame = 1; frame <= 180; frame += 1) {
+      await page.clock.fastForward(100);
+      if ([36, 113, 127, 146, 166, 180].includes(frame)) await page.screenshot({ path: `${prefix}-autonomy-${String(frame)}.png` });
+    }
     await page.touchscreen.tap(1100 * scale, top + 610 * scale);
     for (let frame = 1; frame <= 40; frame += 1) {
       await page.clock.fastForward(100);
@@ -58,7 +62,7 @@ try {
     await page.close();
   }
   for (const asset of ["head.glb", "hair.glb", "home.glb", "garden.glb", "motions.glb", "home-fabric.png", "foliage.png"]) assert(requests.has(`/rose3d/${asset}`));
-  console.log("Built 3D study loaded all seven model/texture assets, handled real touch and outfit switching at 1600x720 and 824x384; fourteen screenshots saved, no page errors.");
+  console.log("Built 3D study loaded all seven model/texture assets, handled real touch and outfit switching at 1600x720 and 824x384; twenty-six screenshots saved, no page errors.");
 } finally {
   await browser.close();
   server.close();
