@@ -30,6 +30,15 @@ try {
     await page.clock.pauseAt(new Date(0));
     await page.goto(`http://127.0.0.1:${String(address.port)}/storybook.html`);
     await page.waitForFunction(() => document.querySelector("canvas")?.width === 1080);
+    for (const selector of ["canvas", "button"]) {
+      const feedback = await page.locator(selector).evaluate(element => {
+        const style = getComputedStyle(element);
+        return { tint: style.getPropertyValue("-webkit-tap-highlight-color"), select: style.userSelect };
+      });
+      assert.deepEqual(feedback, { tint: "rgba(0, 0, 0, 0)", select: "none" });
+    }
+    await page.keyboard.press("Tab");
+    assert.equal(await page.locator("button").evaluate(element => element.matches(":focus-visible") && Number.parseFloat(getComputedStyle(element).outlineWidth) >= 2), true);
     const prefix = `.check-results/storybook/${String(viewport.width)}`;
     for (let i = 0; i < 120; i += 1) {
       await page.clock.fastForward(100);
@@ -41,6 +50,10 @@ try {
     for (let tap = 0; tap < 15; tap += 1) { await page.locator("button").tap(); await page.clock.fastForward(100); }
     assert.notEqual(await page.locator("canvas").getAttribute("data-moment"), "turn");
     await page.screenshot({ path: `${prefix}-touch.png` });
+    for (let i = 0; i < 25; i += 1) await page.clock.fastForward(100);
+    await page.locator("canvas").tap({ position: { x: 30, y: 30 } });
+    for (let i = 0; i < 9; i += 1) await page.clock.fastForward(100);
+    assert.equal(await page.locator("canvas").getAttribute("data-moment"), "hello");
     assert.deepEqual(errors, []);
     console.log(`STORYBOOK ${String(viewport.width)}: painted poses and real touch; no page errors`);
     await page.close();
