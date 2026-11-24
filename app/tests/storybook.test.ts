@@ -36,7 +36,7 @@ it("queues attention during bridges, ignores repeated taps during hello, and kee
 });
 
 it("selects weighted idle variations without repeating the previous one", () => {
-  for (const [random, expected] of [[0, Moment.Blink], [0.7, Moment.Tilt], [0.95, Moment.Nod]]) {
+  for (const [random, expected] of [[0, Moment.Blink], [0.7, Moment.Glance], [0.95, Moment.Smile]]) {
     if (typeof random !== "number" || typeof expected !== "string") throw new Error("Malformed variation case");
     const sequence = new Sequence(() => random);
     sequence.step(7040); expect(sequence.moment).toBe(expected);
