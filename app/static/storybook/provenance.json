@@ -1,5 +1,6 @@
 {
   "fairy": {"method": "built-in imagegen", "reference": "mushroom-fairy-v6.mp4 at 4 seconds", "sha256": "4aed1b50fd5bde1be75cabaa82486d9e5d4b9cf6a3e658d796f3ef0cf2524fd0"},
+  "turns-v2": {"method": "built-in imagegen edit", "reference": "expressions.png, first resting character", "prompt": "turns-v2-prompt.txt", "sha256": "028f5863ed1e9ebcccbf541b8efa1eee640fecbcf1d73de9f7a4f984886a9def", "usage": "Only head layers; all seated body pixels come from the existing expression master"},
   "expressions": {"method": "built-in imagegen edit", "reference": "fairy.png cell 6, enlarged for inspection", "prompt": "expressions-prompt.txt", "sha256": "8953c6dc84c6b0862bd20489dfe6e000411e9de81f1ec05373f39a98bee195e8"},
   "background": {"source": "reels/mushroom-fairy/assets/background.png", "sha256": "b12660b97dc742a515a4d1c2115e1e01f5b0a8de9f70f8d0667301b100de4e4d"},
   "mushroom": {"source": "reels/mushroom-fairy/out/mushroom_rgba.png", "sha256": "dc38f2e673ee680a45a467dbeaed719a0df910d9258cdeea27769ba3021169b8"},
