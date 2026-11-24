@@ -67,11 +67,19 @@ try {
       await page.clock.fastForward(50);
       if ([3, 12, 24, 42, 75, 100].includes(frame)) await page.screenshot({ path: `${prefix}-redirect-${String(frame)}.png` });
     }
+    await page.touchscreen.tap(450 * scale, top + 610 * scale);
+    await page.clock.fastForward(100);
+    await page.touchscreen.tap(450 * scale, top + 610 * scale);
+    for (let frame = 1; frame <= 80; frame += 1) {
+      if (frame === 24) await page.getByRole("button", { name: "Garden outfit" }).tap();
+      await page.clock.fastForward(50);
+      if ([3, 8, 14, 20, 28, 36, 48, 64, 80].includes(frame)) await page.screenshot({ path: `${prefix}-run-${String(frame)}.png` });
+    }
     assert.deepEqual(errors, []);
     await page.close();
   }
   for (const asset of ["head.glb", "hair.glb", "home.glb", "garden.glb", "motions.glb", "home-fabric.png", "foliage.png"]) assert(requests.has(`/rose3d/${asset}`));
-  console.log("Built 3D study loaded all seven model/texture assets, handled real touch, reversed destinations and outfit switching at 1600x720 and 824x384; forty-two screenshots saved, no page errors.");
+  console.log("Built 3D study loaded all seven model/texture assets, handled real touch, running, reversed destinations and outfit switching at 1600x720 and 824x384; sixty screenshots saved, no page errors.");
 } finally {
   await browser.close();
   server.close();
