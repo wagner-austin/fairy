@@ -28,12 +28,18 @@ jobs:
       - name: Build the delivered page
         run: |
           npx esbuild src/entry.ts --bundle --format=esm --target=es2022 --minify --sourcemap --outfile=dist/app.js
+          npx esbuild src/trial/entry.ts --bundle --format=esm --target=es2022 --minify --sourcemap --outfile=dist/trial.js
           cp -L static/index.html static/manifest.webmanifest static/plate.png static/character.png dist/
+          cp static/trial.html dist/
+          cp -rL static/rose3d dist/
       - run: node tests/delivery/verify.ts
+      - run: node tests/delivery/trial.ts
       - name: Save native and phone pose screenshots
         uses: actions/upload-artifact@v4
         with:
           name: fairy-poses
-          path: app/.check-results/visual/*.png
+          path: |
+            app/.check-results/visual/*.png
+            app/.check-results/trial/*.png
           include-hidden-files: true
           if-no-files-found: error
