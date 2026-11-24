@@ -5,10 +5,12 @@
   "type": "module",
   "private": true,
   "dependencies": {
-    "pixi.js": "8.23.0"
+    "pixi.js": "8.23.0",
+    "three": "0.187.0"
   },
   "devDependencies": {
     "@types/node": "26.6.3",
+    "@types/three": "0.183.1",
     "@typescript-eslint/eslint-plugin": "8.70.1",
     "@typescript-eslint/parser": "8.70.1",
     "@vitest/browser-playwright": "5.0.1",
