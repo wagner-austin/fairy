@@ -4,7 +4,7 @@ Board task: 0a437e36. Open `storybook.html` on the existing Fairy host.
 
 This is a playable visual comparison for the requested painted 2D direction. The fairy
 looks into the forest, turns through seven illustrated poses toward the viewer, holds eye
-contact, plays a weighted blink, tilt or nod, and turns back. Tapping the picture or Say
+contact, plays a weighted blink, eye glance or smile, and turns back. Tapping the picture or Say
 hello queues attention through an unfinished turn, plays the greeting once, and returns
 to facing idle. Taps during the greeting do not restart it. Rain, warm light and the
 foreground move independently. Hidden-tab gaps are capped so returning does not skip
@@ -32,6 +32,16 @@ It contains twelve painted poses in four columns and three rows, 1448 by 1086 pi
 with real alpha transparency. The exact prompt is in
 `app/static/storybook/prompt.txt`; `provenance.json` records the asset hashes.
 
+The first phone review accepted the turn but rejected the facing head and idle gestures.
+The original face turned squarely toward the camera above shoulders still facing away;
+whole-sprite idle replacements also shifted the hair, neck and body. The follow-up uses
+`expressions.png`, a 1536 by 1024 six-expression sheet made with built-in imagegen edit
+mode from the enlarged facing cell. Its exact prompt is `expressions-prompt.txt`.
+The first six turning drawings remain intact; the endpoint is now a relaxed three-quarter
+pose. All facing expressions share that one master drawing. Only registered elliptical
+eye/mouth regions are composited from the expression sheet. Generated registration
+differences therefore cannot move the skull, neck, hair, shoulders or clothing during idle.
+
 ## What this demonstrates, and what it does not
 
 This is illustrated sprite playback, not a rigged 2D model. The Storybook/coloring-book
@@ -41,18 +51,27 @@ There is no trained character model, automatic skeletal posing, interchangeable 
 system or continuous arbitrary-angle turn here. A future rig would need layered art,
 view changes and authored deformation controls.
 
-Generated frames have small differences in hair, silhouette and dress folds. They
+The turning frames still have small differences in hair, silhouette and dress folds. They
 demonstrate the proposed animation language; they do not establish final production
 consistency. The modest image count intentionally resembles Zamanda's illustrated
 motion rather than continuous 3D motion. The existing home and 3D study remain available.
 
 ## Verification
 
-The worker suite passes 84 tests at 100% statements, branches, functions and lines;
-the existing 78 tests are unchanged. Eleven deliberate faults are caught, including
-skipped/reversed bridges, lost queued attention, restarting greetings, repeated or
-misweighted idle choices, invalid time, frozen character/background, disconnected taps
-and the initial clock mismatch.
+The follow-up worker check passes 87 tests at 100% statements, branches, functions
+and lines, with TypeScript and ESLint clean.
+
+The original worker suite passed 84 tests at full coverage. Its ambient assertion was
+incomplete: freezing only the forest while preserving fairy breathing still passed.
+The follow-up adds a dedicated browser test comparing regions outside the entire fairy
+rectangle. The auditor's exact frozen-ambient/live-breath counterexample now fails it.
+New expression tests require zero changed pixels outside the eyes/mouth at a held time,
+and actual changes inside them. They first failed on the old whole-sprite blink with
+99,643 out-of-region changed pixels. Repeated pixel reads explicitly select a CPU canvas
+in the test to avoid Chromium changing raster backend and color rounding mid-comparison.
+Dimension tests reject both wrong widths and wrong heights before landmark rendering.
+Six scoped faults are caught: frozen ambient with live breathing, whole-figure expression
+replacement, frozen expressions, displaced eyes, and either ignored sheet dimension.
 
 Real browser cases load the actual atlas and forest cutouts, draw distinct facing poses,
 measure independent ambient changes, drive canvas/button events and verify disposal.

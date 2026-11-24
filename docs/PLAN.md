@@ -9,7 +9,7 @@ What was investigated on 2026-11-21 is recorded here so it is not lost with a co
 | Task | Landed | Next |
 | --- | --- | --- |
 | be356dad | Published and deployed ground movement phases, eased starts/stops and double-tap running in `87abdb4`; 78 tests, full coverage, 18 mutation checks and built phone/Pi-size review pass. Plan and project wiki updated; latest study opened and confirmed on S23. | Exact foot-contact locking, authored first/last-step clips and the woodland character/wardrobe remain unfinished; physical Pi frame pacing and artistic acceptance still need review. |
-| 0a437e36 | Added a separate painted turn/idle/touch example at `storybook.html`, using a twelve-pose illustrated atlas and Reels forest layers. The operator can compare Zamanda-style frame animation with the 3D study. | Judge the visual direction; the example is sprite playback, not a rigged 2D model or an outfit system. See `2D_STUDY.md` for provenance and limits. |
+| 0a437e36 | Added a separate painted turn/idle/touch example at `storybook.html` with Reels forest layers. After the operator accepted the turn but rejected the facing/idle head, replaced its endpoint with a three-quarter master and registered eye/mouth expressions. | Review the revised facing pose on the phone; the example is sprite playback, not a rigged 2D model or an outfit system. Turning drawings still vary. See `2D_STUDY.md` for provenance and limits. |
 
 ## What it is
 
