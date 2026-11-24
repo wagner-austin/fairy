@@ -1,11 +1,9 @@
 /** Registered facial artwork over a single held three-quarter drawing. */
 import { headHeight, headLayers } from "./turns.js";
-interface Feature {
-  readonly x: number; readonly y: number;
-  readonly rx: number; readonly ry: number;
-}
+import { featurePatch } from "./features.js";
+import type { Feature } from "./features.js";
 interface Expression {
-  readonly left: Feature; readonly right: Feature; readonly mouth: Feature;
+  readonly left: Feature; readonly right: Feature;
   readonly strength: number;
 }
 // Pixel landmarks inspected on expressions.png (1536 by 1024). Source cells
@@ -14,27 +12,16 @@ const master: Expression = {
   strength: 1,
   left: { x: 272, y: 94, rx: 12, ry: 9 },
   right: { x: 310, y: 88, rx: 14, ry: 9 },
-  mouth: { x: 294, y: 129, rx: 18, ry: 9 },
 };
 // A quarter source pixel is 0.20 scene pixels. Reuse the resting eye artwork so
 // a glance does not replace her eyelids, lashes or eye shape with another drawing.
 const glance = 0.25;
 const features: Readonly<Record<number, Expression>> = {
-  7: { strength: 1, left: { x: 762, y: 98, rx: 12, ry: 9 }, right: { x: 799, y: 93, rx: 14, ry: 9 }, mouth: master.mouth },
-  8: { strength: 1, left: { x: 1253, y: 98, rx: 12, ry: 9 }, right: { x: 1289, y: 91, rx: 14, ry: 9 }, mouth: master.mouth },
-  9: { strength: 0.5, left: { ...master.left, x: master.left.x + glance }, right: { ...master.right, x: master.right.x + glance }, mouth: master.mouth },
-  10: { strength: 1, left: master.left, right: master.right, mouth: { x: 786, y: 640, rx: 18, ry: 9 } },
-  11: { strength: 0.5, left: { ...master.left, x: master.left.x - glance }, right: { ...master.right, x: master.right.x - glance }, mouth: master.mouth },
+  7: { strength: 1, left: { x: 762, y: 98, rx: 12, ry: 9 }, right: { x: 799, y: 93, rx: 14, ry: 9 } },
+  8: { strength: 1, left: { x: 1253, y: 98, rx: 12, ry: 9 }, right: { x: 1289, y: 91, rx: 14, ry: 9 } },
+  9: { strength: 0.5, left: { ...master.left, x: master.left.x + glance }, right: { ...master.right, x: master.right.x + glance } },
+  11: { strength: 0.5, left: { ...master.left, x: master.left.x - glance }, right: { ...master.right, x: master.right.x - glance } },
 };
-
-function feature(c: CanvasRenderingContext2D, image: HTMLImageElement, source: Feature, target: Feature): void {
-  if (source === target) return;
-  c.save(); c.beginPath();
-  c.ellipse(target.x, target.y, target.rx, target.ry, 0, 0, Math.PI * 2); c.clip();
-  c.drawImage(image, source.x - source.rx, source.y - source.ry, source.rx * 2, source.ry * 2,
-    target.x - target.rx, target.y - target.ry, target.rx * 2, target.ry * 2);
-  c.restore();
-}
 
 export function drawFigure(c: CanvasRenderingContext2D, turns: HTMLImageElement, expressions: HTMLImageElement, frame: number, seconds: number): void {
   if (frame < 6 && (!Number.isInteger(frame) || frame < 0)) throw new Error("FAIRY_STUDY_TURN: A registered turn frame from zero through five is required.");
@@ -51,9 +38,10 @@ export function drawFigure(c: CanvasRenderingContext2D, turns: HTMLImageElement,
     const expression = features[frame];
     if (expression !== undefined) {
       c.globalAlpha *= expression.strength;
-      feature(c, expressions, expression.left, master.left);
-      feature(c, expressions, expression.right, master.right);
-      feature(c, expressions, expression.mouth, master.mouth);
+      for (const eye of [{ source: expression.left, target: master.left }, { source: expression.right, target: master.right }]) {
+        const target = eye.target;
+        c.drawImage(featurePatch(expressions, eye.source), target.x - target.rx, target.y - target.ry, target.rx * 2, target.ry * 2);
+      }
     }
   }
   c.restore();
