@@ -1,5 +1,5 @@
 /** Painted poses, with timed bridges and non-restarting touch interruptions. */
-export enum Moment { Away = "away", Turn = "turn", Face = "face", Blink = "blink", Tilt = "tilt", Nod = "nod", Hello = "hello", Return = "return" }
+export enum Moment { Away = "away", Turn = "turn", Face = "face", Blink = "blink", Glance = "glance", Smile = "smile", Hello = "hello", Return = "return" }
 
 interface Pose { readonly frame: number; readonly ms: number }
 interface Clip { readonly poses: readonly Pose[] }
@@ -8,12 +8,12 @@ const clips: Readonly<Record<Moment, Clip>> = {
   turn: { poses: [0, 1, 2, 3, 4, 5, 6].map(frame => ({ frame, ms: 120 })) },
   face: { poses: [{ frame: 6, ms: 2600 }] },
   blink: { poses: [{ frame: 8, ms: 70 }, { frame: 7, ms: 110 }, { frame: 8, ms: 70 }, { frame: 6, ms: 1100 }] },
-  tilt: { poses: [{ frame: 9, ms: 650 }, { frame: 6, ms: 650 }, { frame: 11, ms: 650 }, { frame: 6, ms: 1100 }] },
-  nod: { poses: [{ frame: 10, ms: 400 }, { frame: 6, ms: 1100 }] },
+  glance: { poses: [{ frame: 9, ms: 650 }, { frame: 6, ms: 650 }, { frame: 11, ms: 650 }, { frame: 6, ms: 1100 }] },
+  smile: { poses: [{ frame: 10, ms: 400 }, { frame: 6, ms: 1100 }] },
   hello: { poses: [{ frame: 6, ms: 160 }, { frame: 9, ms: 460 }, { frame: 10, ms: 240 }, { frame: 9, ms: 420 }, { frame: 6, ms: 900 }] },
   return: { poses: [6, 5, 4, 3, 2, 1, 0].map(frame => ({ frame, ms: 120 })) },
 };
-const variations = [{ moment: Moment.Blink, weight: 65 }, { moment: Moment.Tilt, weight: 20 }, { moment: Moment.Nod, weight: 15 }];
+const variations = [{ moment: Moment.Blink, weight: 65 }, { moment: Moment.Glance, weight: 20 }, { moment: Moment.Smile, weight: 15 }];
 
 export class Sequence {
   moment = Moment.Away;
