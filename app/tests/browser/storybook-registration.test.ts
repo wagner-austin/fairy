@@ -48,14 +48,14 @@ it("still paints each distinct turn pose and retraces it on the return bridge", 
   const canvas = document.createElement("canvas"); canvas.width = 1080; canvas.height = 1350;
   const c = canvas.getContext("2d", { willReadFrequently: true });
   if (c === null) throw new Error("Expected real canvas");
-  const sequence = new Sequence(() => 0); sequence.step(3600);
+  const sequence = new Sequence(() => 0); sequence.tap();
   const forward: string[] = [];
   for (let i = 0; i < 7; i += 1) {
     c.clearRect(0, 0, 1080, 1350); drawFigure(c, art.fairy, art.expressions, sequence.pose.frame, 0);
     forward.push(canvas.toDataURL()); sequence.step(120);
   }
   expect(new Set(forward).size).toBe(7);
-  sequence.step(3950);
+  sequence.step(800);
   for (let i = 0; i < 7; i += 1) {
     c.clearRect(0, 0, 1080, 1350); drawFigure(c, art.fairy, art.expressions, sequence.pose.frame, 0);
     expect(canvas.toDataURL()).toBe(forward[6 - i]); sequence.step(120);

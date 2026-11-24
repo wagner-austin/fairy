@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { loadPaintings, Scene } from "../../src/storybook/scene.js";
 import { Moment } from "../../src/storybook/sequence.js";
 
-it("keeps the resting head, hair and body fixed while painted eyes and mouth change", async () => {
+it("keeps the resting head, hair and body fixed while painted eyelids and eyes change", async () => {
   const paintings = await loadPaintings();
   const canvas = document.createElement("canvas");
   // Select one raster backend before drawing: repeated GPU readbacks otherwise
@@ -14,7 +14,7 @@ it("keeps the resting head, hair and body fixed while painted eyes and mouth cha
   const master = c.getImageData(0, 0, 1080, 1350).data;
   // Screen-space bounds measured from the registered face: eyes and mouth only.
   // Everything outside these two small regions must remain pixel-identical.
-  for (const [moment, elapsed] of [[Moment.Blink, 0], [Moment.Blink, 70], [Moment.Glance, 0], [Moment.Glance, 1300], [Moment.Smile, 0], [Moment.Hello, 620]]) {
+  for (const [moment, elapsed] of [[Moment.Blink, 0], [Moment.Blink, 70], [Moment.Glance, 0], [Moment.Glance, 320], [Moment.Doze, 220], [Moment.Hello, 330]]) {
     if (typeof moment !== "string" || typeof elapsed !== "number") throw new Error("Invalid expression case");
     const expression = new Scene(canvas, paintings);
     expression.sequence.moment = moment; expression.sequence.step(elapsed); expression.draw(0);
