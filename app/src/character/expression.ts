@@ -1,7 +1,7 @@
 import { AnimationClip, Euler, Quaternion, QuaternionKeyframeTrack } from "three";
 
 /** Edit joint rotation tracks on the real rig; lengths and weight bindings stay untouched. */
-export function expressive(source: AnimationClip, name: string, kind: "rest" | "look" | "walk" | "fly" | "launch", relaxed: AnimationClip): AnimationClip {
+export function expressive(source: AnimationClip, name: string, kind: "rest" | "look" | "walk" | "run" | "fly" | "launch", relaxed: AnimationClip): AnimationClip {
   const clip = source.clone();
   clip.name = name;
   for (const track of clip.tracks) {
@@ -19,6 +19,11 @@ export function expressive(source: AnimationClip, name: string, kind: "rest" | "
       }
       if (track.name.startsWith("upperarm") && kind === "walk") rotation.slerp(reference, 0.78);
       if (track.name.startsWith("lowerarm") && kind === "walk") rotation.slerp(reference, 0.65);
+      if (kind === "run") {
+        // Upright carriage and loose arms retain the leg cycle without the athletic hunch.
+        if (/^(Head|neck|spine|clavicle)/.test(track.name)) rotation.slerp(reference, 0.85);
+        if (/^(upperarm|lowerarm|hand)/.test(track.name)) rotation.slerp(reference, 0.65);
+      }
       if (kind === "fly" || kind === "launch") {
         // Release the superhero's outstretched arms and downward gaze.
         if (/^(Head|neck|spine|clavicle|hand|index|middle|ring|pinky|thumb)/.test(track.name)) rotation.copy(reference);

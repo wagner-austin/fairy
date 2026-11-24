@@ -81,7 +81,7 @@ export class Behavior {
     return difference;
   }
 
-  step(seconds: number): void {
+  step(seconds: number, groundSpeed = this.speed): void {
     this.turning = false;
     this.clock += seconds;
     this.age += seconds;
@@ -114,7 +114,7 @@ export class Behavior {
         const difference = this.turn(Math.atan2(delta.x, delta.z), seconds);
         if (Math.abs(difference) < 0.3) {
           this.state = Activity.Walk;
-          this.position.addScaledVector(delta, Math.min(distance, this.speed * seconds) / distance);
+          this.position.addScaledVector(delta, Math.min(distance, groundSpeed * seconds) / distance);
         }
         break;
       }

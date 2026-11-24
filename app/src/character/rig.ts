@@ -9,6 +9,7 @@ export interface Character {
   readonly outfits: readonly Group[];
   readonly clips: readonly AnimationClip[];
   readonly walkStride: number;
+  readonly runStride: number;
 }
 
 /** Require an actual skin; an unrigged illustration cannot satisfy this contract. */
@@ -122,7 +123,9 @@ export function assembleCharacter(head: Group, hair: Group, outfits: readonly Gr
   const source = requireSkin(motion).skeleton;
   const legLength = (rig: Skeleton): number => requireBone(rig, "calf_l").position.length() + requireBone(rig, "foot_l").position.length();
   // UAL1 Walk_Loop root-motion export travels 1.30 metres in 1.333333 seconds.
-  return { root, skeleton, outfits: fitted, clips: retargetClips(clips, source, skeleton), walkStride: 1.3 * legLength(skeleton) / legLength(source) };
+  const ratio = legLength(skeleton) / legLength(source);
+  // The same root-motion archive's Jog_Fwd_Loop travels 5.0 metres in 0.933333 seconds.
+  return { root, skeleton, outfits: fitted, clips: retargetClips(clips, source, skeleton), walkStride: 1.3 * ratio, runStride: 5 * ratio };
 }
 
 export function wear(character: Character, index: number): void {

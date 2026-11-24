@@ -5,6 +5,7 @@ import type { Character } from "./rig.js";
 
 /** Shared by root travel and foot placement: shortening a stride must change both. */
 export const strideScale = 0.68;
+export const runStrideScale = 0.45;
 
 function aim(bone: Bone, from: Vector3, to: Vector3): void {
   const world = bone.getWorldQuaternion(new Quaternion());
@@ -25,7 +26,7 @@ export class Gait {
     }));
   }
 
-  step(weight: number): void {
+  step(weight: number, reach = strideScale): void {
     if (weight === 0) return;
     const root = this.character.root;
     root.updateMatrixWorld(true);
@@ -36,7 +37,7 @@ export class Gait {
       const footRotation = foot.getWorldQuaternion(new Quaternion());
       const target = root.worldToLocal(c.clone());
       target.x *= 1 - 0.16 * weight;
-      target.z *= 1 - (1 - strideScale) * weight;
+      target.z *= 1 - (1 - reach) * weight;
       root.localToWorld(target);
       const upper = a.distanceTo(b);
       const lower = b.distanceTo(c);
