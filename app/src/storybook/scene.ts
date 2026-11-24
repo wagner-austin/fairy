@@ -1,5 +1,6 @@
 /** A live composition of Reels paintings and the registered twelve-pose atlas. */
 import { Sequence } from "./sequence.js";
+import { drawFigure } from "./figure.js";
 
 export interface Paintings {
   readonly background: HTMLImageElement;
@@ -7,6 +8,7 @@ export interface Paintings {
   readonly rock: HTMLImageElement;
   readonly grasses: HTMLImageElement;
   readonly fairy: HTMLImageElement;
+  readonly expressions: HTMLImageElement;
 }
 
 async function painting(name: string): Promise<HTMLImageElement> {
@@ -17,8 +19,8 @@ async function painting(name: string): Promise<HTMLImageElement> {
 }
 
 export async function loadPaintings(): Promise<Paintings> {
-  const [background, mushroom, rock, grasses, fairy] = await Promise.all([painting("background"), painting("mushroom"), painting("rock"), painting("grasses"), painting("fairy")]);
-  return { background, mushroom, rock, grasses, fairy };
+  const [background, mushroom, rock, grasses, fairy, expressions] = await Promise.all([painting("background"), painting("mushroom"), painting("rock"), painting("grasses"), painting("fairy"), painting("expressions")]);
+  return { background, mushroom, rock, grasses, fairy, expressions };
 }
 
 export class Scene {
@@ -26,6 +28,7 @@ export class Scene {
   private readonly context: CanvasRenderingContext2D;
   constructor(readonly canvas: HTMLCanvasElement, private readonly paintings: Paintings) {
     if (paintings.fairy.width % 4 !== 0 || paintings.fairy.height % 3 !== 0) throw new Error("FAIRY_STUDY_ATLAS: The atlas must have four columns and three rows.");
+    if (paintings.expressions.width !== 1536 || paintings.expressions.height !== 1024) throw new Error("FAIRY_STUDY_EXPRESSIONS: Facial landmarks require the 1536 by 1024 expression sheet.");
     const context = canvas.getContext("2d");
     if (context === null) throw new Error("FAIRY_STUDY_CANVAS: A two-dimensional canvas is required.");
     this.context = context;
@@ -53,10 +56,7 @@ export class Scene {
     c.save(); c.translate(655, 967); c.scale(1, 0.1); c.translate(-655, -967);
     c.fillStyle = shadow; c.fillRect(470, 790, 380, 350); c.restore();
     const frame = this.sequence.pose.frame;
-    const size = p.fairy.width / 4;
-    const height = p.fairy.height / 3;
-    const breath = Math.sin(seconds * Math.PI / 2.4) * 0.7;
-    c.drawImage(p.fairy, (frame % 4) * size, Math.floor(frame / 4) * height, size, height, 450, 580 - breath, 400, 400 + breath);
+    drawFigure(c, p.fairy, p.expressions, frame, seconds);
     c.strokeStyle = "#dcd4bd7a"; c.lineWidth = 1.1;
     for (let i = 0; i < 70; i += 1) {
       const x = (i * 137.23 + seconds * 18) % 1080;
