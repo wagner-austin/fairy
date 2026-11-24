@@ -25,6 +25,15 @@ touch wave are implemented, with changing lamplight and drifting window fireflie
 A painted character and furnished twilight room replace the geometric
 prototype; visual verification is tracked in board task `faf7facb`. Autonomous behavior,
 memory, voice and conversation remain planned. See `docs/PLAN.md` for the current scope
-and `docs/ART_BIBLE.md` for art direction. The plan also evaluates a shared 3D skeleton for
-future outfit changes and animation; the current character remains a 2D puppet.
+and `docs/ART_BIBLE.md` for art direction. The main page remains a 2D puppet.
+
+A separate [character study](https://moonstone.tailc6ff2a.ts.net/trial.html) uses a real
+65-bone 3D rig with painted textures. Tap the floor to walk, tap her for a reaction,
+and use the outfit button to switch between two fitted garments while animations
+continue. The room has a changing lamp glow, drifting motes and swaying foreground
+foliage. This tests the character pipeline; the source model's face, proportions
+and clothes are not Rose's final design. Facial animation, a petal dress, occasional
+flight, furniture navigation and sustained Pi performance remain work. Asset sources,
+licenses and derivations are in `assets/character/rose3d/README.md`.
+
 Work is tracked in board room `fairy`.
