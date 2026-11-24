@@ -3,10 +3,9 @@
 Board task: 0a437e36. Open `storybook.html` on the existing Fairy host.
 
 This is a playable visual comparison for the requested painted 2D direction. The fairy
-looks into the forest, turns through seven illustrated poses toward the viewer, holds eye
-contact, plays a weighted blink, eye glance or smile, and turns back. Tapping the picture or Say
-hello queues attention through an unfinished turn, plays the greeting once, and returns
-to facing idle. Taps during the greeting do not restart it. Rain, warm light and the
+looks into the forest, watches the rain, briefly acknowledges the viewer or rests her eyes.
+Tapping the picture or Say hello queues attention through an unfinished turn, plays a
+short greeting once, and turns away. Taps during the greeting do not restart it. Rain, warm light and the
 foreground move independently. Hidden-tab gaps are capped so returning does not skip
 the entire greeting.
 
@@ -39,7 +38,7 @@ whole-sprite idle replacements also shifted the hair, neck and body. The follow-
 mode from the enlarged facing cell. Its exact prompt is `expressions-prompt.txt`.
 The first six turning drawings initially remained intact; the endpoint became a relaxed three-quarter
 pose. All facing expressions share that one master drawing. Only registered elliptical
-eye/mouth regions are composited from the expression sheet. Generated registration
+eye/mouth regions were composited from the expression sheet in that pass. Generated registration
 differences therefore cannot move the skull, neck, hair, shoulders or clothing during idle.
 
 ## Turn-to-idle size registration
@@ -125,7 +124,7 @@ reuse the resting eyes with a quarter-source-pixel horizontal offset, about 0.20
 scene pixels, blended at half strength to soften the resampled edge. Blink frames
 still close and reopen the eyelids at full strength. Unchanged features
 are no longer redrawn, avoiding extra resampling of the held mouth and eyes.
-The turn order, idle probabilities and greeting timing remain unchanged.
+That pass left the turn order, idle probabilities and greeting timing unchanged.
 
 The canvas and greeting button suppress the browser's native tap tint and selection.
 The greeting button retains a two-pixel cream keyboard focus outline. This removes
@@ -141,6 +140,45 @@ visible focus outline. Eight targeted faults are rejected by these assertions.
 The contrast limit is an authored visual restraint, not a perceptual quality score.
 The full worker check passes all 93 tests at 100% statements, branches, functions
 and lines, with TypeScript and ESLint clean. All 90 earlier tests remain unchanged.
+
+## Brief attention and quiet idle activities
+
+Board task `e14ce613` follows the next phone review: the mouth briefly changes shape,
+she stares too long, and the loop has little variety. The old greeting borrowed a mouth
+from a different generated drawing for 240 ms, then followed its 2180 ms greeting with
+a 2600 ms facing hold and another expression. The mouth overlay is now removed entirely;
+every facing pose retains the master mouth and surrounding skin.
+
+A tap now receives an 800 ms acknowledgment with one blink, then the 840 ms reverse
+turn. Autonomous eye contact lasts 650 ms before a short expression and return.
+The idle chooser also selects a rainward partial head turn or a sleepy pause, with
+no immediate repetition of the previous activity. Rain-watching traverses frames
+0, 1, 2, 1, 0 and pauses at the intermediate view. A sleepy pause closes the eyes for
+1800 ms. Tapping while watching continues the turn from its current head frame;
+tapping while resting opens from the current eyelid phase before greeting. Repeated
+taps during those bridges and the greeting do not restart them.
+
+The longer closed-eye pose exposed hard skin edges around the old elliptical eyelid
+overlays. Prepared eyelid patches now feather their outer 35% radius while preserving
+the painted center, with a cache keyed by source image and feature. The mouth is not
+part of this compositing path. Close-up inspection covers watching, facing, closed
+and half-open eyes alongside the whole seated figure.
+
+This phone-review requirement supersedes the earlier exact long-hold and smile-mouth
+test expectations. Their bridge-order, interruption, no-repeat and frame-rate checks
+are retained with the revised authored timing. New tests first fail on the old mouth,
+prolonged greeting and absent idle activities. The fixed seated body is still shared
+through every state. These are additional head/eye performances, not whole-body
+activities: reaching for objects, changing posture and moving around still need
+authored art or a rig. Artistic acceptance remains separate from software checks.
+
+The worker passes all 102 tests at 100% statements, branches, functions and lines,
+with clean TypeScript and ESLint. Twenty-one scoped mutation runs reject mouth
+replacement, prolonged or restarted attention, frozen watching, open-eyed sleep,
+lost interruption phases, repeated activity choices, invalid randomness, broken
+reverse turns and missing eyelid paint, feathering, caching or context validation.
+The previously surviving open-eyed-sleep fault is now caught by a direct check of
+the closed-eye hold and reopening sequence.
 
 ## What this demonstrates, and what it does not
 
