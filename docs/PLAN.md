@@ -4,6 +4,12 @@ The operator's brief of 2026-11-21 (pasted into the first session) is the source
 its priorities are kept in its order, and every reuse below names the file it comes from.
 What was investigated on 2026-11-21 is recorded here so it is not lost with a conversation.
 
+## Progress
+
+| Task | Landed | Next |
+| --- | --- | --- |
+| be356dad | Published and deployed ground movement phases, eased starts/stops and double-tap running in `87abdb4`; 78 tests, full coverage, 18 mutation checks and built phone/Pi-size review pass. Plan and project wiki updated; latest study opened and confirmed on S23. | Exact foot-contact locking, authored first/last-step clips and the woodland character/wardrobe remain unfinished; physical Pi frame pacing and artistic acceptance still need review. |
+
 ## What it is
 
 A persistent, autonomous fairy inspired by Pixel Chix, a Christmas gift: her own routines,
