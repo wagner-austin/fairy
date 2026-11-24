@@ -147,6 +147,47 @@ touches her, and working without the cloud except for conversation.
   states. The needs planner and nested routine HFSM, persistent state (5), voice and
   cloud AI (6–7) remain unimplemented.
 
+### November 24 review: woodland aesthetic and knee stability (`5cd46c2e`)
+
+The operator rejected the previous visual result again: her chin still appeared low,
+the leg twitched while walking, and the walk remained unsatisfying. He clarified that
+**whimsical is an aesthetic, not an action or size**, and supplied six images in his S23
+Downloads. All six were inspected through authorized Termux SSH. Their filenames, hashes
+and observed visual qualities are recorded in `ART_BIBLE.md` § Woodland direction.
+
+The references establish an illustrated woodland fairy: flowing botanical garments,
+loose curved hair, a soft expressive painted face, delicate translucent wings, mossy
+forest depth and warm focal light. A stock adventurer mesh with a crown and wings misses
+that silhouette and material language. Gesture changes and technical test passes do not
+close this art requirement. The next art deliverable is the original character and fitted
+garments in the real renderer, reviewed as still images and then in motion at phone size.
+This remains unfinished; the imported model has not become an accepted final design.
+
+The operator also suggested trying a run. Raw `Jog_Fwd_Loop` and `Sprint_Loop` pose samples
+were compared with `Walk_Loop` on the real rig. Their athletic forward lean and pumping
+arms do not provide the desired light woodland performance. An authored buoyant run is
+a candidate; replacing or speeding up the walk is not a substitute for correcting its
+leg discontinuity, and no new running mode is claimed by this review.
+
+The knee regression samples the real shortened walk at 120 Hz across four headings.
+Before correction the knee moved 0.1385 model metres in one sample, failing the 0.03 m
+continuity bound. Projecting the source knee against the shortened foot target could
+reverse its bend direction near extension. The solver now measures the anatomical bend
+against the source pose's original hip-to-foot axis, then projects that direction onto
+the corrected leg plane. It retains the same foot targets, foot orientation and segment
+lengths, and stays continuous as the correction fades out with the walking clip.
+At zero walking weight it leaves the clip pose untouched. The mixer establishes its
+initial resting pose before accepting input, avoiding a first-step jump from the bind pose.
+Resting attention adds an eight-degree chin lift above camera aim, checked independently
+from the previous camera-alignment test. These are movement/posture corrections, not
+completion of the woodland character aesthetic.
+
+Verification: the worker's full check passes 68 tests with 100% statements, branches,
+functions and lines, plus TypeScript and ESLint. Four new real-asset cases cover full-cycle
+knee continuity across four headings, startup/reversed taps/settling with an outfit swap,
+an unchanged zero-weight pose and the requested chin elevation. Ten scoped mutation faults
+are caught by assertions. The published 64 tests remain unchanged.
+
 ### Visual acceptance
 
 Inspect the **built app**, not only the source images, at 1600 x 720 and the phone's
@@ -183,6 +224,15 @@ clip machine portions. `Behavior` owns activity transitions and navigation inten
 `Performance` maps those states to the one mixer shared by the body and garments.
 Room decoration consumes lift intensity for wings rather than choosing its own flight
 state. The original Pixi home remains a separate migration artifact until visual review.
+
+**Animation-handler maturity (November 24).** This is a real state controller and single
+shared mixer, but the animation layer currently maps activity to clips with a 0.22-second
+crossfade and timer-based transitions. It does not yet implement dedicated start/stop
+steps, gait-phase-aware foot contact transitions or separate walking/running behavior.
+The next locomotion work needs authored start/loop/stop clips, transitions driven by the
+clip/contact phase, and ground travel calibrated to each motion. Keep these animation
+states below the behavior planner rather than treating a faster walk as a running state.
+No claim of a finished animation handler follows from the present state's existence.
 
 Saved memory, the cloud AI client and input and output (touch, microphone, audio) sit beside
 it as separate injected modules. The language model may only propose capability names; nothing

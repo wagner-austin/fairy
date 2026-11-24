@@ -11,6 +11,57 @@ its face, hair, silhouette and clothing are not yet the approved Rose design. Se
 `PLAN.md` for performance acceptance and `assets/character/rose3d/README.md` for sources.
 Judge the animated exported character at phone size before promoting it to the main home.
 
+## Woodland direction from the phone references, 2026-11-24
+
+The operator clarified: **whimsical is a vibe and aesthetic, not an action or size**.
+The references below were read from the S23's `/sdcard/Download` through Termux SSH.
+They establish a storybook woodland direction, refining the earlier cozy painterly home.
+The current angular adventurer in boots and trousers does not meet it. Shorter strides,
+a head tilt, a smaller character, extra particles or a dance cannot constitute art acceptance.
+
+| Downloaded reference | Observed qualities to carry into original artwork | SHA-256 |
+| --- | --- | --- |
+| `il_fullxfull.7693152101_kta3.jpg` | Painted storybook figure; long dark curling hair; moss-green flowing dress; fine translucent wings; muted blue-green forest and one warm magical light | `efb3f559712f85162b7ba2ed18beab5ee82e187886051d1c07a3ec8a1849ce6e` |
+| `enchanted-forest-fairy-stockcake (1).jpg` | Deep mossy trees, shafts of warm light, delicate flowers, flowing pale fabric and luminous insect-like wings | `b7cdce52f8a732095f472a5e47669456118bd57a6f9095149da5c1efd9933e48` |
+| `enchanted-forest-fairy-stockcake.jpg` | Botanical ornament, purple draped cloth, a calm enchanted clearing and warm focal glow | `4add913be5b2ab8c83e111ee2f0d177c6d5e1bb97c8fb246133e1a8cd46885ae` |
+| `images (1) (14).jpeg` | Floral textiles, lace-like sheer sleeves, long loose hair and naturally fitted garments | `3f25ee806632ddec4e3a411b6f74ca50cf2a8663c722f0ac55ac75a604f9d1fb` |
+| `images (1) (15).jpeg` | Quiet vintage woodland illustration, earthy paper texture, delicate wings and an intimate mushroom setting | `00a6c6c9f2fe32ed4f695b1fc76fb204fb643bdad0d69c0dfb2933eea4cf3797` |
+| `magical-forests-uk-65c63afd52556.jpg` | Real moss-covered twisting branches, fern layers, dappled light and irregular organic forms | `ce7537871c21bb10d20fd04183ea8274ded2d1b13d16055319b93d3bf9be4886` |
+
+These are visual references, not production assets or verified creator attributions.
+Their filenames do not establish licenses; their image bytes are not shipped in the app.
+The descriptions record direct inspection, not an inference about how they were rendered.
+
+### Character and environment requirements
+
+- Build an original fairy whose still silhouette already belongs in this world: flowing
+  botanical fabric, loose curved hair shapes, delicate veined wings and a softly painted
+  expressive face. Retain natural proportions; changing her size is not the aesthetic fix.
+- Replace the trial's armored/cuffed boot, trouser and stiff torso silhouette with fitted
+  fairy garments. Author and weight the garment volume for walking, running, sitting and
+  flight; a dress painted onto the current trousers would leave the wrong silhouette.
+- Use moss, fern and muted blue-green tones, with cream, dusty violet and restrained warm
+  gold. Cloth, hair, skin and wings need distinct painted material treatment. Keep the
+  lamplit home cozy while giving the garden richer botanical depth.
+- Preserve broad, readable light and shadow shapes, visible brush texture and translucent
+  wing edges. Avoid plastic highlights or a uniformly bright character pasted over a painting.
+- Review the still character at phone size before interpreting any gesture as personality.
+  Then review turning and motion with both fitted outfits. The exported web appearance,
+  not a separate concept painting or a Blender preview, decides the art delivery.
+
+### Movement belongs to the design
+
+The operator suggested a run after rejecting the walking performance. A light, buoyant
+run is a candidate: upright carriage, relaxed shoulders and hands, gentle body follow-through,
+clear push-off and contact, with garment/hair response. It needs its own authored performance
+and calibrated ground travel. Do not speed up the existing march or conceal a leg twitch
+under faster playback. The current library's raw jog/sprint pose samples were inspected in
+the real renderer; their forward lean, bent pumping arms and athletic stance do not yet
+provide that character. Running is not delivered by this reference review.
+
+The shared rig and outfit contract remain requirements. This direction calls for new
+character/garment assets and suitable clips, not abandonment of the reusable 3D pipeline.
+
 ## 1. The frame
 
 | | value | source |
@@ -55,7 +106,7 @@ Consequences:
 - **Character and objects:** painted cutout pieces, with botanical detail and coherent
   lighting. Copying Dusk's actual collage layers inform future separated object edges;
   the current room furniture is baked into the plate, not implemented as collage layers.
-  A stylized 3D fairy with painted textures and a layered room is under consideration for
+  A stylized 3D fairy with painted textures and a layered room is the selected direction for
   reusable outfits and animation; see `PLAN.md`. The current atlas is not that rig.
 - **No displacement or "boil", ever,** on any layer (the operator rejected it in the reels,
   storm-roof v1). Motion is a layer moving whole, or a character's own animation.
