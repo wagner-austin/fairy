@@ -16,7 +16,9 @@ touches her, and working without the cloud except for conversation.
   to whatever screen shows it.
 - **Look**: rich painterly depth like Lantern Dock, with a cozy fairy setting (operator
   direction, 2026-11-23). Warm lamplight, deep plum shadows, tactile painted materials and
-  a luminous twilight garden; a painted cutout character (`docs/ART_BIBLE.md`).
+  a luminous twilight garden. The current character is a painted cutout; the requested
+  next direction is a rigged 3D fairy rendered to look painted/hand-drawn, with a layered
+  room. `docs/ART_BIBLE.md` describes the existing cutout assets, not a finished 3D pipeline.
 
 ## Priorities, in the brief's order
 
@@ -55,6 +57,13 @@ touches her, and working without the cloud except for conversation.
   the stage. A tap on her plays a wave without also moving her, and repeated taps during
   that reaction do not restart it. Furniture collision, depth occlusion and voice remain
   unimplemented; she currently flies in front of the painted furniture.
+- **Operator review after delivery: animation quality not accepted.** Straight translation
+  of the cutout reads as cheap floating; rotating one arm does not provide an expressive
+  touch response. The operator also cannot perceive the room movement or lighting changes.
+  Pixel differences and passing interaction tests establish that effects run, not that they
+  are perceptible or convincing. These remain open visual defects. The chosen locomotion
+  is **mostly walking, with occasional flights**; do not improve the default glide and
+  present it as satisfying that choice.
 - **Deployment (8): prototype served.** Moonstone serves the app over Tailscale; kiosk startup,
   physical touchscreen operation, long-running stability and on-device frame pacing still
   need their own verification. Node enrollment alone does not complete deployment.
@@ -96,31 +105,47 @@ Saved memory, the cloud AI client and input and output (touch, microphone, audio
 it as separate injected modules. The language model may only propose capability names; nothing
 runs until the plan checks out against the current facts.
 
-**The current fairy is a cut-out paper puppet**, not 3D and not frame-by-frame: separate painted pieces
-(head, hair, body, arms, two pairs of wings) pinned at joints and moved by code (flutter, hover,
-blink, tilt, wave, reach). It is the hand-cut collage style itself, AI paints each piece once,
-and the Pi 4's GPU carries it.
+**The current fairy is a cutout paper puppet**, not 3D or frame-by-frame: a body with a
+resting arm, two head images, two wing pieces and a separate waving arm. These pieces
+support the existing flutter, hover, blink, tilt and arm lift. They do not supply a walking
+skeleton, articulated legs, separate interchangeable garments, or the proposed reach/sit
+performances. This is the implementation being replaced, not the target character pipeline.
 
-### Proposed character pipeline: 3D fairy with a painted layered room
+### Character direction: hand-painted 3D fairy with a layered room
 
 The operator raised 3D on 2026-11-23 to support outfits and new animations, and supplied
 the phone reference `1_K78ikzusTfw3H6tiALjE-Q.jpg`: a layered town with strong depth,
 lighting and foreground separation. Use those visual qualities as the target; do not
 assume a reference image establishes how its original renderer works.
 
-Recommended next design, not an implemented migration:
+The operator subsequently selected walking as her normal movement and asked about a 3D
+model that looks 2D/hand-drawn, rigged for animations from Mixamo or other libraries.
+This establishes the direction; the model, animation assets and migration are not built yet.
+
+Implementation requirements:
 
 - Author one stylized fairy in Blender with a canonical armature, named bones, fixed rest
   pose and scale. Keep body, hair, wings and garments separate. Fit and weight each garment
   to that same skeleton; outfit swapping is asset compatibility work, not an automatic
   benefit of using 3D. The current single painted dress/body cannot supply that wardrobe.
-- Export named clips (idle, fly, wave, sit, reach) plus facial blink/expression morphs to
+- Export named clips (idle, walk, turn, takeoff, fly, land, react, sit, reach) plus facial blink/expression morphs to
   glTF. New clips must target the same rig. Validate deformation, seams, body visibility
   and clipping on every outfit across the clips, including transitions.
 - Preserve the painterly look with authored/baked textures and controlled lighting. Check
   the exported GLB itself; the existing tech-wiki investigation
   `gltf-export-animations-actions-and-apply-modifiers.md` records that Blender procedural
   effects do not automatically reproduce in the web renderer.
+- Use a fixed orthographic or restrained-perspective camera, painted color textures and
+  soft, limited shading to keep the illustrated appearance as she turns. A toon material
+  is one rendering ingredient, not an automatic painterly treatment. Avoid shiny plastic
+  surfaces, indiscriminate heavy outlines, or unstable screen-space noise. Implement and
+  judge the final materials in the web renderer; a Blender-only shader is not the deliverable.
+- Use Mixamo or another licensed animation library for suitable humanoid base motions.
+  Adobe documents that extra appendages, including wings, and bulky hair/clothing can
+  interfere with automatic rigging. Prepare a clean humanoid rigging mesh, then attach
+  separately rigged wings and fitted garments in Blender. Keep the canonical bone mapping,
+  asset source, license and import settings with every imported clip. Facial expressions,
+  wing motion and fairy-specific performances need separate authoring.
 - Use one scene renderer, likely Three.js, with a controlled orthographic camera, painted
   planes at explicit depths and simple floor/furniture geometry for occlusion and contact.
   Keep input, navigation and behavior independent of that renderer. Avoid maintaining
@@ -129,10 +154,34 @@ Recommended next design, not an implemented migration:
   blended clips in the layered room on moonstone at 1600 x 720. Record frame pacing and
   memory after sustained running, then review the appearance on the physical panel.
 
+#### Performance and environment acceptance
+
+- **Walking:** look toward the destination, turn, start stepping, travel at a speed matched
+  to the walk cycle, stop and settle. Feet must visibly meet the floor without skating.
+  Resolve taps onto walkable floor and route around furniture instead of sliding through it.
+- **Occasional flight:** use an authored takeoff, wingbeats, turning/banking and landing
+  sequence. Aerial movement must be visibly different from walking and remain exceptional.
+- **Touch reaction:** respond with coordinated gaze, face, torso and limb animation, such as
+  looking up with surprise and then acknowledging the touch. Provide several performances,
+  avoid immediate repetition, and blend back into the interrupted activity. Reuse Zamanda's
+  behavior-selection ideas; a single-arm rotation does not meet this requirement.
+- **Room:** separate relevant painted layers so garden foliage can sway, individual motes
+  can travel and lamp light can visibly warm nearby surfaces. Keep fixed architecture still.
+  Judge movement and localized lighting changes over a short recording at phone size,
+  with the fairy stationary. An observer should see the room animate without being told
+  which tiny pixels to watch. Do not substitute whole-image pulsing for local illumination.
+- **First asset review:** show the actual exported character turning, walking, reacting,
+  blinking and wearing each of two outfits in the target renderer. Review transitions,
+  silhouettes and seams. A concept image, procedural mannequin, static screenshot or
+  coverage report cannot pass this character-performance review.
+
 Primary implementation references: [Three.js SkinnedMesh](https://threejs.org/docs/pages/SkinnedMesh.html)
 requires a skeleton and per-vertex skin indices/weights;
 [AnimationMixer](https://threejs.org/docs/pages/AnimationMixer.html) plays clips on scene objects.
 These support the proposed mechanism, not a claim that the production assets exist.
+Additional primary references: [Mixamo rigging requirements](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html),
+[custom character and skeleton mapping](https://helpx.adobe.com/creative-cloud/help/mixamo-rigging-animation.html),
+and [Three.js toon materials](https://threejs.org/docs/pages/MeshToonMaterial.html).
 
 ## What to reuse (investigated 2026-11-21)
 
@@ -248,4 +297,6 @@ identity; do not revert to procedural shapes for new poses.
 2. Her standing height on the stage (300 px proposed).
 3. Whether the foreground drifts.
 4. The conversation model: a new Anthropic key, the Gemini key, or another.
-5. The proposed 3D rig and layered room, subject to an exported-asset and Pi performance trial.
+5. Production 3D asset source and rendering details. The desired hand-drawn 3D character,
+   layered room and walking-first behavior are established; the exported-asset and Pi
+   performance trial must still demonstrate them.
