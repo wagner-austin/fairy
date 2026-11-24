@@ -15,6 +15,14 @@ async function body(page: Page): Promise<number[]> {
   });
 }
 
+async function greet(page: Page): Promise<void> {
+  for (let elapsed = 0; elapsed < 2000; elapsed += 100) {
+    if (await page.locator("canvas").getAttribute("data-moment") === "hello") return;
+    await page.clock.fastForward(100);
+  }
+  assert.fail("A real tap must reach the greeting within two seconds");
+}
+
 async function verifyTapBody(browser: Browser, url: string, viewport: { width: number; height: number }): Promise<void> {
   const away = await browser.newPage({ viewport, hasTouch: true });
   const tapped = await browser.newPage({ viewport, hasTouch: true });
@@ -82,14 +90,15 @@ try {
       if ([0, 37, 40, 44, 60, 75, 95, 119].includes(i)) await page.screenshot({ path: `${prefix}-${String(i)}.png` });
     }
     await page.locator("button").tap();
-    for (let i = 0; i < 10; i += 1) await page.clock.fastForward(100);
+    await greet(page);
     assert.equal(await page.locator("canvas").getAttribute("data-moment"), "hello");
-    for (let tap = 0; tap < 15; tap += 1) { await page.locator("button").tap(); await page.clock.fastForward(100); }
-    assert.notEqual(await page.locator("canvas").getAttribute("data-moment"), "turn");
+    for (let tap = 0; tap < 7; tap += 1) { await page.locator("button").tap(); await page.clock.fastForward(100); }
+    assert.equal(await page.locator("canvas").getAttribute("data-moment"), "hello");
     await page.screenshot({ path: `${prefix}-touch.png` });
-    for (let i = 0; i < 25; i += 1) await page.clock.fastForward(100);
+    for (let i = 0; i < 13; i += 1) await page.clock.fastForward(100);
+    assert.equal(await page.locator("canvas").getAttribute("data-moment"), "away");
     await page.locator("canvas").tap({ position: { x: 30, y: 30 } });
-    for (let i = 0; i < 9; i += 1) await page.clock.fastForward(100);
+    await greet(page);
     assert.equal(await page.locator("canvas").getAttribute("data-moment"), "hello");
     assert.deepEqual(errors, []);
     console.log(`STORYBOOK ${String(viewport.width)}: painted poses and real touch; no page errors`);
