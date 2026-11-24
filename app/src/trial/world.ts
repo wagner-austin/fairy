@@ -84,7 +84,10 @@ export async function createWorld(canvas: HTMLCanvasElement): Promise<World> {
     render(time): void {
       performance.step(Math.max(0, time - previous));
       previous = time;
-      decor.animate(time);
+      decor.animate(time, performance.lift);
+      const height = character.root.position.y;
+      shadow.scale.set(55 + height * 0.18, 28 + height * 0.09, 1);
+      shadow.material.opacity = 0.35 / (1 + height / 65);
       shadow.position.x = character.root.position.x;
       shadow.position.z = character.root.position.z;
       lamp.intensity = 2.5 + 0.45 * Math.sin(time * 1.7) + 0.12 * Math.sin(time * 4.1);

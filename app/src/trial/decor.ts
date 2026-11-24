@@ -9,7 +9,7 @@ export interface Decor {
   readonly wings: readonly Mesh[];
   readonly light: Sprite;
   readonly foliage: Mesh;
-  animate: (time: number) => void;
+  animate: (time: number, lift: number) => void;
 }
 
 /** Attach painted wings to the torso bone and a small botanical crown to the head. */
@@ -61,9 +61,13 @@ export function dressFairy(character: Character, atlas: Texture, camera: Orthogr
   foliage.position.set(-810, -375, -900);
   foliage.renderOrder = 30;
   camera.add(foliage);
-  return { wings, light, foliage, animate(time): void {
+  let wingPhase = 0;
+  let previous = 0;
+  return { wings, light, foliage, animate(time, lift): void {
+    wingPhase += Math.max(0, time - previous) * (5.5 + lift * 27);
+    previous = time;
     wings.forEach((wing, index) => {
-      wing.rotation.set(0, (index === 0 ? -1 : 1) * (0.25 + Math.sin(time * 5.5) * 0.16), 0);
+      wing.rotation.set(0, (index === 0 ? -1 : 1) * (0.25 + Math.sin(wingPhase) * (0.16 + lift * 0.65)), 0);
     });
     light.material.opacity = 0.35 + 0.22 * Math.sin(time * 1.7) + 0.06 * Math.sin(time * 4.1);
     foliage.rotation.z = Math.sin(time * 0.8) * 0.025;
