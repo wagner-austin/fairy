@@ -46,6 +46,8 @@ export function perform(character: Character): Performance {
   let danced = true;
   let lift = 0;
   idle.play();
+  // Establish the first visible pose before input can start a crossfade from rest.
+  mixer.update(0);
   function transition(next: AnimationAction): void {
     if (active === next) return;
     next.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).play();

@@ -30,7 +30,7 @@ export class Attention {
     const engaged = state === Activity.Rest || state === Activity.Look || state === Activity.React;
     const scan = state === Activity.React ? 0 : 0.1 * Math.sin(clock * 0.73) + 0.045 * Math.sin(clock * 1.43);
     const yaw = engaged ? Math.atan2(local.x, local.z) + scan : scan;
-    const pitch = engaged ? Math.atan2(local.y, Math.hypot(local.x, local.z)) + 0.025 * Math.sin(clock * 1.1) : 0.08;
+    const pitch = engaged ? Math.atan2(local.y, Math.hypot(local.x, local.z)) + 0.14 + 0.025 * Math.sin(clock * 1.1) : 0.08;
     const easing = 1 - Math.exp(-seconds * 7);
     this.yaw += (Math.max(-0.9, Math.min(0.9, yaw)) - this.yaw) * easing;
     this.pitch += (Math.max(-0.25, Math.min(0.6, pitch)) - this.pitch) * easing;

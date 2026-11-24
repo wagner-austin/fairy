@@ -26,6 +26,7 @@ export class Gait {
   }
 
   step(weight: number): void {
+    if (weight === 0) return;
     const root = this.character.root;
     root.updateMatrixWorld(true);
     for (const { hip, knee, foot } of this.legs) {
@@ -42,8 +43,12 @@ export class Gait {
       const axis = target.clone().sub(a).normalize();
       const distance = Math.min(upper + lower - 0.0001, Math.max(Math.abs(upper - lower) + 0.0001, a.distanceTo(target)));
       const along = (upper * upper - lower * lower + distance * distance) / (2 * distance);
-      // Use the source knee's bend plane, preserving the artist's knee direction.
-      const bend = b.clone().sub(a).addScaledVector(axis, -b.clone().sub(a).dot(axis)).normalize();
+      // Measure the source bend against its ORIGINAL foot, never the shortened target.
+      // Keep that anatomical bend plane as the foot target and clip weight change.
+      const sourceAxis = c.clone().sub(a).normalize();
+      const pole = b.clone().sub(a);
+      pole.addScaledVector(sourceAxis, -pole.dot(sourceAxis));
+      const bend = pole.addScaledVector(axis, -pole.dot(axis)).normalize();
       const nextKnee = a.clone().addScaledVector(axis, along).addScaledVector(bend, Math.sqrt(Math.max(0, upper * upper - along * along)));
       aim(hip, b.clone().sub(a), nextKnee.clone().sub(a));
       const movedKnee = knee.getWorldPosition(new Vector3());
