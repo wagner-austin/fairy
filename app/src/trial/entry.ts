@@ -10,7 +10,7 @@ export async function startTrial(doc: Document): Promise<() => void> {
   }
   const world = await createWorld(canvas);
   const unbind = bindControls(world, button);
-  status.textContent = "Tap the floor to walk · Tap her to say hello";
+  status.textContent = "Tap the floor to walk · Double-tap to run · Tap her to say hello";
   const start = performance.now();
   world.renderer.setAnimationLoop(() => { world.render((performance.now() - start) / 1000); });
   return () => {
