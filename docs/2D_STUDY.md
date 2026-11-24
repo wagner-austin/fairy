@@ -66,9 +66,35 @@ poses and their reverse order, requiring distinct drawings and an exact retraced
 Unregistered turn indices are explicitly rejected. The earlier facial, ambient, timing
 and touch regressions remain unchanged.
 
-The full app check passes all 90 tests with 100% statement, branch, function and line
+The worker app check passes all 90 tests with 100% statement, branch, function and line
 coverage. Six targeted mutations are rejected: cell-width scaling, cell-height scaling,
 lost horizontal anchor, lost seat anchor, a frozen turn and a missing registration guard.
+
+## Calmer eyes and touch feedback
+
+Board task `251f9a67` follows the phone review that the eyes do too much and the
+whole image flashes blue on tap. The large side glances previously replaced both
+eyes with separately generated drawings, changing eyelid and iris shapes. They now
+reuse the resting eyes with a quarter-source-pixel horizontal offset, about 0.20
+scene pixels, blended at half strength to soften the resampled edge. Blink frames
+still close and reopen the eyelids at full strength. Unchanged features
+are no longer redrawn, avoiding extra resampling of the held mouth and eyes.
+The turn order, idle probabilities and greeting timing remain unchanged.
+
+The canvas and greeting button suppress the browser's native tap tint and selection.
+The greeting button retains a two-pixel cream keyboard focus outline. This removes
+the browser overlay; it does not change scene lighting or cancel the tap response.
+The restrained eye motion is an artistic adjustment for review, not a claim of a
+finished facial rig or final visual acceptance.
+
+Real-image checks constrain glance contrast to less than one fifth of the closed
+blink contrast at three display scales, require distinct glance directions, and
+require untouched eyes or mouth to remain pixel-identical. Browser checks load the
+actual page styles and require transparent tap feedback, disabled selection and a
+visible focus outline. Eight targeted faults are rejected by these assertions.
+The contrast limit is an authored visual restraint, not a perceptual quality score.
+The full worker check passes all 93 tests at 100% statements, branches, functions
+and lines, with TypeScript and ESLint clean. All 90 earlier tests remain unchanged.
 
 ## What this demonstrates, and what it does not
 
