@@ -3,11 +3,14 @@ import type { AnimationClip, Vector3 } from "three";
 import type { Character } from "./rig.js";
 import { Activity, Behavior } from "./behavior.js";
 import { expressive } from "./expression.js";
+import { Attention } from "./attention.js";
+import { Gait, strideScale } from "./gait.js";
 
 export interface Performance {
   readonly mixer: AnimationMixer;
   readonly destination: Vector3;
   readonly behavior: Behavior;
+  readonly attention: Attention;
   readonly lift: number;
   move: (point: Vector3) => void;
   react: () => void;
@@ -35,7 +38,9 @@ export function perform(character: Character): Performance {
     action.setLoop(LoopOnce, 1);
     action.clampWhenFinished = true;
   }
-  const behavior = new Behavior(character.root.position, character.root.rotation.y, character.walkStride * character.root.scale.x / walk.getClip().duration);
+  const behavior = new Behavior(character.root.position, character.root.rotation.y, character.walkStride * strideScale * character.root.scale.x / walk.getClip().duration);
+  const attention = new Attention(character);
+  const gait = new Gait(character);
   let active = idle;
   let reaction = greeting;
   let danced = true;
@@ -54,7 +59,8 @@ export function perform(character: Character): Performance {
       [Activity.Land]: landing, [Activity.React]: reaction,
     };
     const descending = behavior.state === Activity.Land && behavior.age < 0.65;
-    transition(descending ? fly : actions[behavior.state]);
+    const settling = (behavior.state === Activity.Rest || behavior.state === Activity.Look) && behavior.turning;
+    transition(descending ? fly : settling ? walk : actions[behavior.state]);
     walk.setEffectiveTimeScale(behavior.state === Activity.Turn ? 1.4 : 1);
     takeoff.setEffectiveTimeScale(takeoff.getClip().duration / 1.1);
     // Descend in a tucked aerial pose; play the contact/recovery clip near the floor.
@@ -62,11 +68,13 @@ export function perform(character: Character): Performance {
     character.root.position.copy(behavior.position);
     character.root.rotation.y = behavior.yaw;
     character.root.rotation.z = behavior.bank;
+    gait.step(walk.getEffectiveWeight() * Number(walk.isRunning()));
+    attention.step(behavior.state, behavior.clock, seconds);
     const target = behavior.airborne && (behavior.state !== Activity.Land || behavior.age < 0.8) ? 1 : 0;
     lift += (target - lift) * (1 - Math.exp(-seconds * 8));
   }
   return {
-    mixer, destination: behavior.destination, behavior,
+    mixer, destination: behavior.destination, behavior, attention,
     get lift(): number { return lift; },
     move(point): void { behavior.move(point); },
     react(): void {
@@ -82,6 +90,7 @@ export function perform(character: Character): Performance {
       let remaining = Math.min(seconds, 60);
       while (remaining > 0) {
         const delta = Math.min(1 / 60, remaining);
+        behavior.viewerYaw = Math.atan2(attention.direction.x, attention.direction.z);
         behavior.step(delta);
         animate(delta);
         remaining = Math.max(0, remaining - delta);

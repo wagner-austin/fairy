@@ -14,6 +14,8 @@ export class Behavior {
   clock = 0;
   bank = 0;
   yaw: number;
+  viewerYaw = 0;
+  turning = false;
   readonly position: Vector3;
   readonly destination: Vector3;
   private readonly origin = new Vector3();
@@ -71,6 +73,7 @@ export class Behavior {
   /** Exact acceleration integral gives a quick eased pivot, independent of frame rate. */
   private turn(target: number, seconds: number): number {
     const difference = Math.atan2(Math.sin(target - this.yaw), Math.cos(target - this.yaw));
+    this.turning = Math.abs(difference) > 0.01;
     const ramp = Math.min(seconds, (9 - this.turnSpeed) / 90);
     const travel = this.turnSpeed * ramp + 45 * ramp * ramp + 9 * (seconds - ramp);
     this.turnSpeed = Math.min(9, this.turnSpeed + seconds * 90);
@@ -79,11 +82,14 @@ export class Behavior {
   }
 
   step(seconds: number): void {
+    this.turning = false;
     this.clock += seconds;
     this.age += seconds;
     this.bank *= Math.exp(-seconds * 8);
     switch (this.state) {
       case Activity.Rest:
+        // Let her eyes/head acknowledge the viewer before her feet follow.
+        if (this.age > 1.2) this.turn(this.viewerYaw, seconds);
         if (this.destination.distanceTo(this.position) > 0.5) this.enter(Activity.Turn);
         else if (this.clock >= Math.max(this.quietUntil, this.nextIdle)) {
           this.choice += 1;
@@ -97,6 +103,7 @@ export class Behavior {
         }
         break;
       case Activity.Look:
+        this.turn(this.viewerYaw, seconds);
         if (this.age >= 2.8) this.rest();
         break;
       case Activity.Turn:

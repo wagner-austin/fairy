@@ -17,8 +17,8 @@ export function expressive(source: AnimationClip, name: string, kind: "rest" | "
       if (track.name === "Head.quaternion") {
         offset.set(0.035 * Math.sin(phase), (kind === "look" ? 0.24 : 0.055) * Math.sin(phase), 0.065 * Math.sin(phase + 0.6));
       }
-      if (track.name.startsWith("upperarm") && kind === "walk") rotation.slerp(reference, 0.55);
-      if (track.name.startsWith("lowerarm") && kind === "walk") rotation.slerp(reference, 0.35);
+      if (track.name.startsWith("upperarm") && kind === "walk") rotation.slerp(reference, 0.78);
+      if (track.name.startsWith("lowerarm") && kind === "walk") rotation.slerp(reference, 0.65);
       if (kind === "fly" || kind === "launch") {
         // Release the superhero's outstretched arms and downward gaze.
         if (/^(Head|neck|spine|clavicle|hand|index|middle|ring|pinky|thumb)/.test(track.name)) rotation.copy(reference);
