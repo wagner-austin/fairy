@@ -37,7 +37,7 @@ The original face turned squarely toward the camera above shoulders still facing
 whole-sprite idle replacements also shifted the hair, neck and body. The follow-up uses
 `expressions.png`, a 1536 by 1024 six-expression sheet made with built-in imagegen edit
 mode from the enlarged facing cell. Its exact prompt is `expressions-prompt.txt`.
-The first six turning drawings remain intact; the endpoint is now a relaxed three-quarter
+The first six turning drawings initially remained intact; the endpoint became a relaxed three-quarter
 pose. All facing expressions share that one master drawing. Only registered elliptical
 eye/mouth regions are composited from the expression sheet. Generated registration
 differences therefore cannot move the skull, neck, hair, shoulders or clothing during idle.
@@ -50,7 +50,7 @@ turn frame 5 occupied 339 by 367 scene pixels, while facing frame 6 occupied 363
 The transition enlarged her width by 7.1% and height by 4.6%, and moved the left/top edges
 by 17/16 pixels. This was a renderer registration error between the two generated sheets.
 
-The six turn cells now use their measured alpha-128 artwork bounds, expressed as cell
+The first registration pass used the six turn cells' measured alpha-128 artwork bounds, expressed as cell
 fractions, to align their visible width, height and seat with the held master. The master
 occupies source bounds (29, 9, 465, 492) in its 512-pixel cell. The entire original cell
 is transformed, preserving its soft outer pixels rather than trimming them at that bound.
@@ -69,6 +69,52 @@ and touch regressions remain unchanged.
 The worker app check passes all 90 tests with 100% statement, branch, function and line
 coverage. Six targeted mutations are rejected: cell-width scaling, cell-height scaling,
 lost horizontal anchor, lost seat anchor, a frozen turn and a missing registration guard.
+
+## Held body through the turn and greeting
+
+The next phone review exposed the limit of outer-bound registration: the feet and
+knees still shifted within that rectangle at the final turn frame. Equal silhouette
+extents did not establish consistent anatomy. The new real-asset body regression
+failed on the previous implementation, including frame zero at half display scale.
+The built-page comparison also failed on the old bundle at tap step two.
+
+`turns-v2.png` is a replacement four-by-three atlas made with built-in imagegen edit
+mode from the first resting drawing in `expressions.png`. Its prompt and SHA256 are
+recorded beside the asset. The renderer takes only its upper head region. Every pose
+uses the existing resting drawing for the seated body, including hands, knees, skirt
+and feet. The old `fairy.png` remains a provenance reference, not a runtime input.
+
+The upper 200 source pixels are prepared once per pair of source images. A smooth
+overlap from source rows 140 through 199 joins the hair and neck to the held drawing;
+premultiplied additive blending preserves the source opacity through that join. The
+new endpoint's measured eye centers were (270,101)/(309,94) after silhouette fitting,
+versus the master's (272,94)/(310,88). A 0.925 vertical head scale anchored at the
+crown and a 1.5-pixel horizontal adjustment align those landmarks. The final two
+head layers progressively approach the exact idle drawing. No body dissolve or
+whole-character replacement occurs at the turn-to-greeting boundary.
+
+Both idle and turn render the held body through the same clipped draw operation,
+avoiding scale-dependent raster differences between two otherwise equivalent image
+draws. The prepared head canvas selects CPU rasterization from the start so repeated
+draws do not change color rounding when Chromium migrates its raster backend.
+
+The regression compares all body pixels below scene y=740 across twelve poses,
+three display scales and three breathing phases, plus the actual tap sequence.
+Additional checks require decreasing final-head differences, an exact final overlap
+row, preserved source opacity, cache separation by both images, and rejection of a
+real canvas already bound to WebGL. The delivery check compares untouched and tapped
+pages at identical clock times through ten actual animation frames, at phone and Pi
+viewport sizes. These checks establish body continuity and the tested compositing
+properties; generated head texture still varies, and this is not a skeletal rig or
+an outfit system. Visual acceptance remains the operator's phone review.
+
+The final worker check passes all 96 tests at 100% statement, branch, function and
+line coverage, with TypeScript and ESLint clean. Eight scoped faults fail assertions:
+a shifted body, absent head settling, a frozen turn, the old turn asset, source-over
+opacity loss, missing overlap, omitted caching and an absent canvas-context guard.
+The operator approved correcting the new draft test's mistaken opacity floor of
+254: the source paintings themselves have alpha 253 at that pixel, which the test
+now reads from the master artwork. Existing published tests remain unchanged.
 
 ## Calmer eyes and touch feedback
 
