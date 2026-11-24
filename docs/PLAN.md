@@ -75,9 +75,9 @@ touches her, and working without the cloud except for conversation.
   been imported. A painted fabric treatment, torso-attached painted wings, foreground
   foliage, moving motes and a local lamp overlay exercise the intended rendering path.
   The main phone URL still serves the earlier Pixi prototype until a replacement is
-  visually accepted. Facial morphs, petal garments, authored flight, furniture occlusion
+  visually accepted. Facial morphs, petal garments, bespoke flight clips, furniture occlusion
   and a sustained Pi performance benchmark remain work.
-  The app's 50 tests pass with 100% statements, branches, functions and lines;
+  The initial study passed 50 tests with 100% statements, branches, functions and lines;
   14 scoped mutation checks detect broken rendering, retargeting, garment binding,
   walking, reactions, touch, light, wings, foliage and listener cleanup. The rest-pose
   regression first reproduced a roughly 14.6-degree head error before correction.
@@ -88,11 +88,40 @@ touches her, and working without the cloud except for conversation.
   clothing follows the body, but the angular source face and adventurer silhouette
   still need redesign. No physical-phone or Pi frame-rate claim follows from these
   worker-browser captures.
+- **Idle and locomotion states: implemented in the study (`da053635`).** The operator
+  found the first rig study too soldier-like and requested faster turns and occasional
+  idle flight. `character/behavior.ts` now owns explicit rest, look, turn, walk, takeoff,
+  fly, land and reaction states, with deterministic timing and interrupted destinations.
+  Her idle routine alternates looking, resting, short walks and occasional curved flights.
+  A floor tap takes priority over autonomy and reserves 25 seconds from autonomous choices.
+  A tap during flight lands her first; a body tap queues one greeting after landing.
+  Repeated taps during descent update the destination without restarting the landing.
+  Turns accelerate briefly to 9 radians/second; stepping pivots replace the motionless
+  rotation, and walking arm swing is softened. Head/torso animation adds small asymmetry.
+  Takeoff and landing adapt the source jump clips; flight uses an edited tucked-leg pose,
+  a shallow curved path and banking. Wingbeats strengthen during lift, and the floor
+  shadow broadens and fades with height. These are authored runtime adaptations of the
+  licensed source clips, not newly exported Blender flight animations.
+  This controller is a renderer-independent locomotion/idle layer below the eventual
+  needs planner. It does not yet supply a nested needs/routine HFSM, saved memory or
+  furniture-aware navigation. The source face, boots and trouser silhouette still need
+  a bespoke fairy art pass; motion changes do not complete Rose's character design.
+  The updated app passes 59 tests at 100% statements, branches, functions and lines,
+  plus TypeScript and ESLint. Tests cover a reproducible simulated hour, touch during
+  takeoff/flight/landing, queued reactions, airborne garment attachment, wing strength,
+  height-dependent shadows, softened arm swing and bounded browser-resume catch-up.
+  Built-browser review captures 26 study views and eight existing-app views at panel
+  and phone sizes. The initial source jump's spread arms and downward gaze failed
+  visual review and were relaxed before delivery; the resulting flight has lowered
+  shoulders, a lifted head and tucked legs. No new character mesh was authored.
+  Eight scoped mutation checks reject missing flight, skipped/restarted landing,
+  repeated reactions, slow turns, stiff arms, weak aerial wings and a grounded shadow.
 - **Deployment (8): prototype served.** Moonstone serves the app over Tailscale; kiosk startup,
   physical touchscreen operation, long-running stability and on-device frame pacing still
   need their own verification. Node enrollment alone does not complete deployment.
-- **Behavior architecture/HFSM/planner (1–2), persistent state (5), voice and cloud AI (6–7):
-  not implemented.** Looped animation is not autonomous behavior, memory or conversation.
+- **Behavior architecture (1–2): partial.** The study has autonomous idle/locomotion
+  states. The needs planner and nested routine HFSM, persistent state (5), voice and
+  cloud AI (6–7) remain unimplemented.
 
 ### Visual acceptance
 
@@ -123,7 +152,13 @@ Behavior runs headless and deterministic, so a whole simulated day runs in a tes
 
 `world clock + needs` -> `goal scoring` -> `planner (capability-checked)` -> `nested state
 machine (resumes where it left off)` -> `reflex arbiter` -> `animation clip machine` ->
-`PixiJS renderer`
+`scene renderer`
+
+The separate Three.js study currently implements the locomotion/idle state machine and
+clip machine portions. `Behavior` owns activity transitions and navigation intent;
+`Performance` maps those states to the one mixer shared by the body and garments.
+Room decoration consumes lift intensity for wings rather than choosing its own flight
+state. The original Pixi home remains a separate migration artifact until visual review.
 
 Saved memory, the cloud AI client and input and output (touch, microphone, audio) sit beside
 it as separate injected modules. The language model may only propose capability names; nothing
