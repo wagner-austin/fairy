@@ -3,6 +3,7 @@ export enum Moment { Away = "away", Watch = "watch", Doze = "doze", Wake = "wake
 
 interface Pose { readonly frame: number; readonly ms: number }
 interface Clip { readonly poses: readonly Pose[] }
+export interface HeadTransition { readonly from: number; readonly to: number; readonly weight: number }
 const clips: Readonly<Record<Moment, Clip>> = {
   away: { poses: [{ frame: 0, ms: 3600 }] },
   watch: { poses: [{ frame: 0, ms: 120 }, { frame: 1, ms: 160 }, { frame: 2, ms: 1700 }, { frame: 1, ms: 160 }, { frame: 0, ms: 120 }] },
@@ -44,6 +45,14 @@ export class Sequence {
     const pose = clips[this.moment].poses[this.index];
     if (pose === undefined) throw new Error("FAIRY_STUDY_POSE: Clip cursor is outside its painted poses.");
     return pose;
+  }
+
+  get headTransition(): HeadTransition | null {
+    if (this.moment !== Moment.Turn && this.moment !== Moment.Return) return null;
+    const next = clips[this.moment].poses[this.index + 1];
+    if (next === undefined || next.frame < 3 || this.pose.frame < 3) return null;
+    const progress = this.elapsed / this.pose.ms;
+    return { from: this.pose.frame, to: next.frame, weight: progress * progress * (3 - 2 * progress) };
   }
 
   private enter(moment: Moment): void {

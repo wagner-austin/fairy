@@ -2,12 +2,14 @@
 const cell = 512;
 export const headHeight = 200;
 const layers = new WeakMap<HTMLImageElement, WeakMap<HTMLImageElement, HTMLCanvasElement>>();
+const transitions = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
 
-/** Prepare the six head layers once, including the painted hair/neck overlap. */
+/** Prepare six turn layers and the exact held head, including the hair/neck overlap. */
 export function composeTurns(canvas: HTMLCanvasElement, turns: HTMLImageElement, expressions: HTMLImageElement): void {
   const c = canvas.getContext("2d", { willReadFrequently: true });
   if (c === null) throw new Error("FAIRY_STUDY_HEAD_CANVAS: Head composition requires a two-dimensional canvas.");
-  canvas.width = cell * 6; canvas.height = headHeight;
+  canvas.width = cell * 7; canvas.height = headHeight;
+  c.drawImage(expressions, 0, 0, cell, headHeight, cell * 6, 0, cell, headHeight);
   // Alpha-128 source bounds measured on turns-v2.png's 362-pixel square cells.
   const bounds = [
     { left: 12, width: 343 }, { left: 11, width: 344 }, { left: 12, width: 343 },
@@ -49,4 +51,24 @@ export function headLayers(turns: HTMLImageElement, expressions: HTMLImageElemen
     masters.set(expressions, atlas);
   }
   return atlas;
+}
+
+/** Blend only the registered head, preserving premultiplied edge opacity. */
+export function composeHeadTransition(canvas: HTMLCanvasElement, atlas: HTMLCanvasElement, from: number, to: number, weight: number): void {
+  const c = canvas.getContext("2d", { willReadFrequently: true });
+  if (c === null) throw new Error("FAIRY_STUDY_TRANSITION_CANVAS: Head interpolation requires a two-dimensional canvas.");
+  canvas.width = cell; canvas.height = headHeight;
+  const blend = Math.round(weight * 255) / 255;
+  for (const { frame, alpha } of [{ frame: from, alpha: 1 - blend }, { frame: to, alpha: blend }]) {
+    c.globalAlpha = alpha; c.globalCompositeOperation = "lighter";
+    c.drawImage(atlas, frame * cell, 0, cell, headHeight, 0, 0, cell, headHeight);
+  }
+}
+
+export function transitionHead(turns: HTMLImageElement, expressions: HTMLImageElement, from: number, to: number, weight: number): HTMLCanvasElement {
+  const atlas = headLayers(turns, expressions);
+  let canvas = transitions.get(atlas);
+  if (canvas === undefined) { canvas = document.createElement("canvas"); transitions.set(atlas, canvas); }
+  composeHeadTransition(canvas, atlas, from, to, weight);
+  return canvas;
 }

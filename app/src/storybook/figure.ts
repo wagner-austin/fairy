@@ -1,5 +1,6 @@
 /** Registered facial artwork over a single held three-quarter drawing. */
-import { headHeight, headLayers } from "./turns.js";
+import { headHeight, transitionHead } from "./turns.js";
+import type { HeadTransition } from "./sequence.js";
 import { featurePatch } from "./features.js";
 import type { Feature } from "./features.js";
 interface Expression {
@@ -23,18 +24,17 @@ const features: Readonly<Record<number, Expression>> = {
   11: { strength: 0.5, left: { ...master.left, x: master.left.x - glance }, right: { ...master.right, x: master.right.x - glance } },
 };
 
-export function drawFigure(c: CanvasRenderingContext2D, turns: HTMLImageElement, expressions: HTMLImageElement, frame: number, seconds: number): void {
+export function drawFigure(c: CanvasRenderingContext2D, turns: HTMLImageElement, expressions: HTMLImageElement, frame: number, seconds: number, transition: HeadTransition | null = null): void {
   if (frame < 6 && (!Number.isInteger(frame) || frame < 0)) throw new Error("FAIRY_STUDY_TURN: A registered turn frame from zero through five is required.");
   const breath = Math.sin(seconds * Math.PI / 2.4) * 0.7;
   c.save(); c.translate(450, 580 - breath); c.scale(400 / 512, (400 + breath) / 512);
   c.save(); c.beginPath(); c.rect(0, headHeight, 512, 512 - headHeight); c.clip();
   c.drawImage(expressions, 0, 0, 512, 512, 0, 0, 512, 512);
   c.restore();
-  if (frame < 6) {
-    c.drawImage(headLayers(turns, expressions), frame * 512, 0, 512, headHeight, 0, 0, 512, headHeight);
-  } else {
+  const head = transition ?? { from: Math.min(frame, 6), to: Math.min(frame, 6), weight: 0 };
+  c.drawImage(transitionHead(turns, expressions, head.from, head.to, head.weight), 0, 0);
+  if (frame >= 6 && transition === null) {
     c.beginPath(); c.rect(0, 0, 512, headHeight); c.clip();
-    c.drawImage(expressions, 0, 0, 512, 512, 0, 0, 512, 512);
     const expression = features[frame];
     if (expression !== undefined) {
       c.globalAlpha *= expression.strength;
