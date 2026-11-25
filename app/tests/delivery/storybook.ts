@@ -6,6 +6,54 @@ import { createServer } from "node:http";
 import { chromium } from "playwright";
 import type { Browser, Page } from "playwright";
 
+async function seekEnvironment(page: Page, seconds: number): Promise<void> {
+  await page.locator("video").evaluate(async (video, time) => {
+    if (!(video instanceof HTMLVideoElement)) throw new Error("Expected environment video");
+    video.pause();
+    await new Promise<void>(resolve => {
+      video.addEventListener("seeked", () => resolve(), { once: true });
+      video.currentTime = time;
+    });
+    if (Math.abs(video.currentTime - time) > 0.001) throw new Error("Media server did not deliver the requested seek position");
+  }, seconds);
+}
+
+async function verifyLoading(browser: Browser, url: string): Promise<void> {
+  const page = await browser.newPage({ viewport: { width: 412, height: 850 } });
+  let resume: () => void = () => { throw new Error("Media delay not initialized"); };
+  const delayed = new Promise<void>(resolve => { resume = resolve; });
+  await page.route("**/environment.webm", async route => { await delayed; await route.continue(); });
+  try {
+    await page.goto(url, { waitUntil: "domcontentloaded" });
+    assert.equal(await page.locator(".poster").count(), 1, "Show the scene while media is still loading");
+    await page.locator(".poster").evaluate(async image => {
+      if (!(image instanceof HTMLImageElement)) throw new Error("Expected loading poster");
+      await image.decode();
+    });
+    assert.equal(await page.locator("button").isDisabled(), true);
+    assert.equal(await page.locator("output").textContent(), "Opening the glade…");
+    await page.screenshot({ path: ".check-results/storybook/412-loading.png" });
+    resume();
+    await page.waitForFunction(() => document.querySelector("output")?.textContent === "Tap to catch her attention");
+    assert.equal(await page.locator("button").isEnabled(), true);
+    const media = await page.locator("video").evaluate(video => {
+      if (!(video instanceof HTMLVideoElement)) throw new Error("Expected environment video");
+      return { time: video.currentTime, paused: video.paused };
+    });
+    assert.equal(media.paused, false);
+    await page.waitForFunction(time => {
+      const video = document.querySelector("video"); return video !== null && video.currentTime > time + 0.2;
+    }, media.time);
+    const images = await page.evaluate(() => performance.getEntriesByType("resource").filter(entry => entry.name.endsWith(".png") || entry.name.endsWith(".webp")).map(entry => entry.name));
+    assert.equal(images.length, 3, "Only the small poster and two character sheets are loaded");
+    assert(images.every(name => name.endsWith(".webp")), "No large PNG startup downloads");
+    assert(readFileSync("dist/storybook/poster.webp").length < 100_000, "Initial scene preview stays below 100 KB");
+    const sheets = readFileSync("dist/storybook/expressions.webp").length + readFileSync("dist/storybook/turns-v2.webp").length;
+    assert(sheets < 3_000_000, "Lossless character sheets stay below 3 MB combined");
+    console.log(`STORYBOOK LOADING: visible before delayed media; ${String(sheets)} sheet bytes; real video playback advances`);
+  } finally { resume(); await page.close(); }
+}
+
 async function body(page: Page): Promise<number[]> {
   return page.locator("canvas").evaluate(canvas => {
     if (!(canvas instanceof HTMLCanvasElement)) throw new Error("Expected scene canvas");
@@ -27,14 +75,16 @@ async function verifyWeatherAndHandoff(browser: Browser, url: string, viewport: 
   const page = await browser.newPage({ viewport, hasTouch: true });
   try {
     await page.clock.install({ time: new Date(0) }); await page.clock.pauseAt(new Date(0));
-    await page.goto(url); await page.waitForFunction(() => document.querySelector("canvas")?.width === 1080);
+    await page.goto(url); await page.waitForFunction(() => document.querySelector("canvas")?.width === 1080 && document.querySelector("button")?.disabled === false);
+    await seekEnvironment(page, 0);
     const region = async (x: number, y: number, width: number, height: number): Promise<number[]> => page.locator("canvas").evaluate((canvas, box) => {
       if (!(canvas instanceof HTMLCanvasElement)) throw new Error("Expected scene canvas");
       const c = canvas.getContext("2d"); if (c === null) throw new Error("Expected rendered canvas");
       return Array.from(c.getImageData(box.x, box.y, box.width, box.height).data);
     }, { x, y, width, height });
     await page.clock.runFor(32);
-    const sky = await region(0, 0, 1080, 160); await page.clock.runFor(64);
+    const sky = await region(0, 0, 1080, 160);
+    await seekEnvironment(page, 0.08); await page.clock.runFor(64);
     const wetSky = await region(0, 0, 1080, 160);
     let lighter = 0; let darker = 0;
     wetSky.forEach((value, i) => {
@@ -42,7 +92,7 @@ async function verifyWeatherAndHandoff(browser: Browser, url: string, viewport: 
       if (i % 4 === 0 && value - before > 10) lighter += 1;
       if (i % 4 === 0 && before - value > 10) darker += 1;
     });
-    assert(lighter > 100 && darker > 100, "Exported page must show moving rain above the mushroom");
+    assert(lighter > 100 && darker > 100, `Exported page must show moving rain above the mushroom (${String(lighter)} lighter, ${String(darker)} darker pixels)`);
     await page.locator("canvas").tap({ position: { x: 30, y: 30 } });
     let previous: number[] = []; let previousFrame = ""; let measured = false;
     for (let i = 0; i < 55; i += 1) {
@@ -70,7 +120,8 @@ async function verifyTapBody(browser: Browser, url: string, viewport: { width: n
     for (const page of [away, tapped]) {
       await page.clock.install({ time: new Date(0) }); await page.clock.pauseAt(new Date(0));
       await page.goto(url);
-      await page.waitForFunction(() => document.querySelector("canvas")?.width === 1080);
+      await page.waitForFunction(() => document.querySelector("canvas")?.width === 1080 && document.querySelector("button")?.disabled === false);
+      await seekEnvironment(page, 0);
     }
     await tapped.locator("canvas").tap({ position: { x: 30, y: 30 } });
     for (let i = 0; i < 10; i += 1) {
@@ -96,8 +147,17 @@ const server = createServer((request, response) => {
   const path = request.url ?? "/";
   const bytes = files.get(path);
   if (bytes === undefined) { response.writeHead(404).end(); return; }
-  const mime = path.endsWith(".js") ? "text/javascript" : path.endsWith(".html") ? "text/html" : "image/png";
-  response.writeHead(200, { "content-type": mime }).end(bytes);
+  const mime = path.endsWith(".js") ? "text/javascript" : path.endsWith(".html") ? "text/html" : path.endsWith(".webm") ? "video/webm" : path.endsWith(".webp") ? "image/webp" : "image/png";
+  if (request.headers.range !== undefined) {
+    const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range);
+    if (range === null) { response.writeHead(416).end(); return; }
+    const start = Number(range[1]);
+    const end = range[2] === "" ? bytes.length - 1 : Math.min(Number(range[2]), bytes.length - 1);
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end) { response.writeHead(416).end(); return; }
+    response.writeHead(206, { "content-type": mime, "accept-ranges": "bytes", "content-range": `bytes ${String(start)}-${String(end)}/${String(bytes.length)}`, "content-length": end - start + 1 }).end(bytes.subarray(start, end + 1));
+    return;
+  }
+  response.writeHead(200, { "content-type": mime, "accept-ranges": "bytes", "content-length": bytes.length }).end(bytes);
 });
 server.listen(0, "127.0.0.1");
 await once(server, "listening");
@@ -106,6 +166,7 @@ assert(address !== null && typeof address !== "string");
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 mkdirSync(".check-results/storybook", { recursive: true });
 try {
+  await verifyLoading(browser, `http://127.0.0.1:${String(address.port)}/storybook.html`);
   for (const viewport of [{ width: 412, height: 850 }, { width: 1600, height: 720 }]) {
     await verifyWeatherAndHandoff(browser, `http://127.0.0.1:${String(address.port)}/storybook.html`, viewport);
     await verifyTapBody(browser, `http://127.0.0.1:${String(address.port)}/storybook.html`, viewport);
@@ -115,7 +176,7 @@ try {
     await page.clock.install({ time: new Date(0) });
     await page.clock.pauseAt(new Date(0));
     await page.goto(`http://127.0.0.1:${String(address.port)}/storybook.html`);
-    await page.waitForFunction(() => document.querySelector("canvas")?.width === 1080);
+    await page.waitForFunction(() => document.querySelector("canvas")?.width === 1080 && document.querySelector("button")?.disabled === false);
     for (const selector of ["canvas", "button"]) {
       const feedback = await page.locator(selector).evaluate(element => {
         const style = getComputedStyle(element);
