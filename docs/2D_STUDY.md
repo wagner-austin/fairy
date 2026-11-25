@@ -258,7 +258,7 @@ load average was 0.05. This sample points to transfer plus startup gating;
 it does not prove every reported delay had that cause or measure Chrome's
 complete time to interactivity.
 
-HTML now displays a 79,902-byte scene poster while media loads. Only the two
+HTML now displays an 85,038-byte scene poster while media loads. Only the two
 character sheets are requested as still artwork; their lossless WebP versions
 total 2,749,392 bytes. All alpha values and all nontransparent source RGBA pixels
 are preserved. Browser decoding is normalized through an unpremultiplied bitmap
@@ -266,7 +266,7 @@ and one canvas raster before scaled head drawing: using a WebP image or the
 bitmap directly changes browser alpha rounding and broke the existing head
 settling regression. The original full-size PNGs remain as provenance masters,
 not startup requests. Playback begins at the first decoded video frame, without
-waiting for the entire 7,544,546-byte loop to transfer. The native media clock
+waiting for the entire 6,127,878-byte loop to transfer. The native media clock
 advances the environment; the fairy's state clock still controls her reactions.
 
 Delivery verification deliberately holds the real media request: the poster
@@ -292,6 +292,42 @@ exported-page reruns also caught an unchanged sky after a completed seek. The
 seek helpers now check the captured frame timestamp, not just `currentTime` or
 `seeked`, retaining all existing pixel and motion assertions. The fixed source
 is 24 fps with millisecond WebM timestamps.
+
+## Calmer mushroom impacts (2026-11-25)
+
+The operator described the cap splashes as explosions and requested slower rain
+with slightly larger drops. The unchanged Reels renderer now uses the checked-in
+`app/static/storybook/weather.json` profile. Far/near speeds are 650/1050 rather
+than 1050/1750 pixels per second, and widths are 1.9/3.2 rather than 1.4/2.4 pixels.
+Counts fall from 350/100 to 280/80, with shorter streaks so the heavier drops do
+not become long bright rods. This changes rain parameters, not video playback
+speed: grass, lighting, rim drips and runoff retain their original timing.
+
+Near impacts use two spray particles instead of five, crown height 22 instead
+of 70, initial rise 35–75 instead of 140–320, and mist strength 2 instead of 25.
+Far impacts are reduced similarly. Shorter lifetimes, smaller particles and
+lower opacity retain contact at the cap without the broad burst cloud.
+
+To reproduce, load that JSON before exporting the pinned Reels frames. Replace
+`fairy.FAR_RAIN` and `fairy.NEAR_RAIN` with `fairy.Rain(fairy.W, fairy.H,
+fairy.LOOP, **profile[name])`, and `fairy.SPLASHES` / `fairy.FAR_SPLASHES` with
+`fairy.Splashes(fairy.W, fairy.H, **profile[name])`. Then use the existing export
+and BT.709 encoding recipe above. No copy or fork of the rain implementation is
+introduced. The two lossless source-frame fixtures and poster are regenerated
+from this same profile; provenance records the profile and film hashes.
+
+The shelter regression holds the fairy's pose and animation clock fixed while
+seeking the real film from zero to two seconds. It requires nearby weather to
+move and bounds changes inside her painting by the source alpha transmission
+plus one rounding level. The artwork's interior alpha is 253, so an exact
+zero-change requirement would incorrectly reject background transmission.
+The auditor's foreground-film counterexample (alpha 0.3 after the fairy draw)
+fails with 36,058 channels exceeding that bound; restored layering passes.
+The source-frame comparison also rejects the previous, excessive-splash film.
+The final sequential worker `make check` passes 111 tests at full statement,
+branch, function and line coverage, with clean TypeScript and ESLint. Exported
+phone and Pi-size checks pass loading, weather, head handoff, held-body and touch
+cases; their screenshots were inspected separately from the assertions.
 
 ## What this demonstrates, and what it does not
 
