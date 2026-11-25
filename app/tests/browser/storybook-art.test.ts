@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { loadPaintings, Scene } from "../../src/storybook/scene.js";
 import { Moment } from "../../src/storybook/sequence.js";
+import { seekEnvironment } from "./storybook-media.js";
 
 it("keeps the resting head, hair and body fixed while painted eyelids and eyes change", async () => {
   const paintings = await loadPaintings();
@@ -34,14 +35,16 @@ it("keeps the resting head, hair and body fixed while painted eyelids and eyes c
 it("changes ambient pixels outside the fairy even when her timeline is held", async () => {
   const canvas = document.createElement("canvas");
   const c = canvas.getContext("2d", { willReadFrequently: true });
-  const scene = new Scene(canvas, await loadPaintings());
+  const art = await loadPaintings();
+  const scene = new Scene(canvas, art);
   if (c === null) throw new Error("Expected a real canvas");
   // These regions exclude her entire 450..850 by 580..980 drawing rectangle.
   const regions = [{ x: 60, y: 500, w: 300, h: 400 }, { x: 900, y: 400, w: 150, h: 800 }];
   for (const region of regions) {
+    await seekEnvironment(art.environment, 0);
     scene.draw(0);
     const before = c.getImageData(region.x, region.y, region.w, region.h).data;
-    scene.draw(2);
+    await seekEnvironment(art.environment, 2); scene.draw(2);
     const after = c.getImageData(region.x, region.y, region.w, region.h).data;
     expect(after.some((value, index) => value !== before[index])).toBe(true);
   }
