@@ -23,6 +23,46 @@ async function greet(page: Page): Promise<void> {
   assert.fail("A real tap must reach the greeting within two seconds");
 }
 
+async function verifyWeatherAndHandoff(browser: Browser, url: string, viewport: { width: number; height: number }): Promise<void> {
+  const page = await browser.newPage({ viewport, hasTouch: true });
+  try {
+    await page.clock.install({ time: new Date(0) }); await page.clock.pauseAt(new Date(0));
+    await page.goto(url); await page.waitForFunction(() => document.querySelector("canvas")?.width === 1080);
+    const region = async (x: number, y: number, width: number, height: number): Promise<number[]> => page.locator("canvas").evaluate((canvas, box) => {
+      if (!(canvas instanceof HTMLCanvasElement)) throw new Error("Expected scene canvas");
+      const c = canvas.getContext("2d"); if (c === null) throw new Error("Expected rendered canvas");
+      return Array.from(c.getImageData(box.x, box.y, box.width, box.height).data);
+    }, { x, y, width, height });
+    await page.clock.runFor(32);
+    const sky = await region(0, 0, 1080, 160); await page.clock.runFor(64);
+    const wetSky = await region(0, 0, 1080, 160);
+    let lighter = 0; let darker = 0;
+    wetSky.forEach((value, i) => {
+      const before = sky[i]; if (before === undefined) throw new Error("Missing sky pixel");
+      if (i % 4 === 0 && value - before > 10) lighter += 1;
+      if (i % 4 === 0 && before - value > 10) darker += 1;
+    });
+    assert(lighter > 100 && darker > 100, "Exported page must show moving rain above the mushroom");
+    await page.locator("canvas").tap({ position: { x: 30, y: 30 } });
+    let previous: number[] = []; let previousFrame = ""; let measured = false;
+    for (let i = 0; i < 55; i += 1) {
+      await page.clock.runFor(16);
+      const frame = await page.locator("canvas").getAttribute("data-frame");
+      const pixels = await region(650, 635, 100, 80);
+      if (frame === "6" && previousFrame === "5") {
+        // Within the opaque face/hair, a 16 ms last step should be a small
+        // continuation. The old asset switch changed channels by over 50.
+        const peak = pixels.reduce((max, value, index) => Math.max(max, Math.abs(value - (previous[index] ?? 0))), 0);
+        assert(peak <= 18, `Exported final head jump: ${String(peak)}/255`); measured = true;
+      }
+      previous = pixels; previousFrame = frame ?? "";
+    }
+    assert(measured, "Observe the actual frame-five to frame-six transition");
+    await page.screenshot({ path: `.check-results/storybook/${String(viewport.width)}-rain-handoff.png` });
+    console.log(`STORYBOOK WEATHER/HANDOFF ${String(viewport.width)}: visible rain and a continuous final turn`);
+  } finally { await page.close(); }
+}
+
 async function verifyTapBody(browser: Browser, url: string, viewport: { width: number; height: number }): Promise<void> {
   const away = await browser.newPage({ viewport, hasTouch: true });
   const tapped = await browser.newPage({ viewport, hasTouch: true });
@@ -67,6 +107,7 @@ const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--ena
 mkdirSync(".check-results/storybook", { recursive: true });
 try {
   for (const viewport of [{ width: 412, height: 850 }, { width: 1600, height: 720 }]) {
+    await verifyWeatherAndHandoff(browser, `http://127.0.0.1:${String(address.port)}/storybook.html`, viewport);
     await verifyTapBody(browser, `http://127.0.0.1:${String(address.port)}/storybook.html`, viewport);
     const page = await browser.newPage({ viewport, hasTouch: true });
     const errors: string[] = [];
