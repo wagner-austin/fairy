@@ -2,9 +2,10 @@
 import { Sequence } from "./sequence.js";
 import { drawFigure } from "./figure.js";
 import { loadEnvironment } from "./environment.js";
+import type { Environment } from "./environment.js";
 
 export interface Paintings {
-  readonly environment: HTMLVideoElement;
+  readonly environment: Environment;
   readonly fairy: HTMLImageElement | HTMLCanvasElement;
   readonly expressions: HTMLImageElement | HTMLCanvasElement;
 }
@@ -44,7 +45,7 @@ export class Scene {
   draw(seconds: number): void {
     const c = this.context;
     const p = this.paintings;
-    c.drawImage(p.environment, 0, 0, 1080, 1350);
+    c.drawImage(p.environment.frame, 0, 0, 1080, 1350);
     const frame = this.sequence.pose.frame;
     drawFigure(c, p.fairy, p.expressions, frame, seconds, this.sequence.headTransition);
   }

@@ -9,8 +9,8 @@ export async function startStorybook(doc: Document): Promise<() => void> {
   const paintings = await loadPaintings();
   const scene = new Scene(canvas, paintings);
   scene.draw(0);
-  doc.body.append(paintings.environment);
-  await paintings.environment.play();
+  doc.body.append(paintings.environment.video);
+  await paintings.environment.video.play();
   button.disabled = false;
   const tap = (): void => { scene.sequence.tap(); };
   canvas.addEventListener("pointerdown", tap);
@@ -30,5 +30,5 @@ export async function startStorybook(doc: Document): Promise<() => void> {
     request = requestAnimationFrame(animate);
   };
   request = requestAnimationFrame(animate);
-  return (): void => { cancelAnimationFrame(request); canvas.removeEventListener("pointerdown", tap); button.removeEventListener("click", tap); paintings.environment.pause(); paintings.environment.remove(); };
+  return (): void => { cancelAnimationFrame(request); canvas.removeEventListener("pointerdown", tap); button.removeEventListener("click", tap); paintings.environment.dispose(); };
 }
