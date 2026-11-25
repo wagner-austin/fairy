@@ -53,8 +53,8 @@ it("preserves the original renderer's cap splashes and runoff in the actual scen
   const c = canvas.getContext("2d", { willReadFrequently: true });
   if (c === null) throw new Error("Expected real canvas");
   const scene = new Scene(canvas, art);
-  // Independent lossless frames from Reels 814be39, with its fairy hidden
-  // and camera zoom zero. 3/255 mean error allows video quantization only.
+  // Independent lossless frames from Reels 814be39 using weather.json, with
+  // its fairy hidden and camera zoom zero. 3/255 allows video quantization only.
   const reference = document.createElement("canvas"); reference.width = 1080; reference.height = 1350;
   const r = reference.getContext("2d", { willReadFrequently: true });
   if (r === null) throw new Error("Expected reference canvas");
