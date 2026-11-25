@@ -10,8 +10,17 @@ async function seekEnvironment(page: Page, seconds: number): Promise<void> {
   await page.locator("video").evaluate(async (video, time) => {
     if (!(video instanceof HTMLVideoElement)) throw new Error("Expected environment video");
     video.pause();
+    const target = Math.round(Math.floor(time * 24) * 1000 / 24) / 1000;
+    if (Number(video.dataset.frameTime) === target && video.currentTime === time) return;
     await new Promise<void>(resolve => {
-      video.addEventListener("seeked", () => resolve(), { once: true });
+      if (Number(video.dataset.frameTime) === target) video.addEventListener("seeked", () => resolve(), { once: true });
+      else {
+        const presented = (_now: number, metadata: VideoFrameCallbackMetadata): void => {
+          if (Math.abs(metadata.mediaTime - target) < 0.001) resolve();
+          else video.requestVideoFrameCallback(presented);
+        };
+        video.requestVideoFrameCallback(presented);
+      }
       video.currentTime = time;
     });
     if (Math.abs(video.currentTime - time) > 0.001) throw new Error("Media server did not deliver the requested seek position");
@@ -129,6 +138,18 @@ async function verifyTapBody(browser: Browser, url: string, viewport: { width: n
       // Both runs have the same breathing and room lighting. Observe the
       // actual turn and arrival at greeting in the exported bundle.
       const expected = await body(away); const actual = await body(tapped);
+      if (!actual.every((value, index) => value === expected[index])) {
+        console.log("DIFFERENCES", actual.flatMap((value, index) => value === expected[index] ? [] : [{
+          x: 450 + Math.floor(index / 4) % 400, y: 740 + Math.floor(index / 1600),
+          channel: index % 4, value, expected: expected[index],
+        }]).slice(0, 12));
+        for (const page of [away, tapped]) console.log("FRAME", await page.evaluate(() => ({
+          now: performance.now(), data: { ...document.querySelector("canvas")?.dataset },
+          media: document.querySelector("video")?.currentTime,
+          captured: document.querySelector("video")?.dataset.frameTime,
+          output: document.querySelector("output")?.textContent,
+        })));
+      }
       assert.equal(actual.every((value, index) => value === expected[index]), true,
         `Tap moved the rendered seated body at step ${String(i)} / width ${String(viewport.width)}`);
     }
