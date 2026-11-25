@@ -6,16 +6,17 @@ import { seekEnvironment } from "./storybook-media.js";
 it("loads the actual Reels environment as a decoded twelve-second film", async () => {
   const art = await loadPaintings();
   expect("environment" in art, "Use the original Reels rendering, not reconstructed strokes").toBe(true);
-  if (!("environment" in art) || !(art.environment instanceof HTMLVideoElement)) throw new Error("Expected decoded Reels film");
-  expect([art.environment.videoWidth, art.environment.videoHeight]).toEqual([1080, 1350]);
-  expect(art.environment.duration).toBeCloseTo(12, 2);
-  expect(art.environment.currentTime).toBe(0);
-  expect(art.environment.readyState).toBeGreaterThanOrEqual(2);
-  expect(art.environment.muted && art.environment.loop && art.environment.playsInline).toBe(true);
+  if (!("environment" in art) || !(art.environment.video instanceof HTMLVideoElement)) throw new Error("Expected decoded Reels film");
+  expect([art.environment.video.videoWidth, art.environment.video.videoHeight]).toEqual([1080, 1350]);
+  expect(art.environment.video.duration).toBeCloseTo(12, 2);
+  expect(art.environment.video.currentTime).toBe(0);
+  expect(art.environment.video.dataset.frameTime).toBe("0");
+  expect(art.environment.video.readyState).toBeGreaterThanOrEqual(2);
+  expect(art.environment.video.muted && art.environment.video.loop && art.environment.video.playsInline).toBe(true);
   const canvas = document.createElement("canvas"); canvas.width = 1080; canvas.height = 1350;
   const c = canvas.getContext("2d"); if (c === null) throw new Error("Expected real canvas");
   // Read the first frame immediately, without a test-side seek or playback.
-  c.drawImage(art.environment, 0, 0);
+  c.drawImage(art.environment.frame, 0, 0);
   const first = c.getImageData(0, 0, 100, 100).data;
   const reference = new Image(); reference.src = "/tests/fixtures/reels-environment-0.png"; await reference.decode();
   c.drawImage(reference, 0, 0); const expected = c.getImageData(0, 0, 100, 100).data;
@@ -25,6 +26,8 @@ it("loads the actual Reels environment as a decoded twelve-second film", async (
 
 it("reports an actual unavailable media asset instead of leaving a frozen scene", async () => {
   await expect(loadEnvironment("/storybook/missing-environment.webm")).rejects.toThrow("FAIRY_STUDY_FILM");
+  const incompatibleFilm = document.createElement("canvas"); incompatibleFilm.getContext("webgl2");
+  await expect(loadEnvironment("/storybook/environment.webm", incompatibleFilm)).rejects.toThrow("FAIRY_STUDY_FILM_CANVAS");
   const incompatible = document.createElement("canvas"); incompatible.getContext("webgl2");
   await expect(painting("expressions", incompatible)).rejects.toThrow("FAIRY_STUDY_PAINTING");
 });
