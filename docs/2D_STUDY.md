@@ -224,6 +224,64 @@ comparison; the added direct source-portrait comparison now detects it. The
 old exported page also fails the new visible-sky-rain check. Worker verification
 uses the actual assets and browser rather than mocked canvas operations.
 
+## Original Reels weather and earlier first paint
+
+The operator rejected the preceding Canvas weather's appearance and asked to
+reuse the other session's rain. That implementation and its geometry-specific
+tests have been replaced. The head handoff correction remains. The new
+`environment.webm` comes from the actual Reels `mushroom-fairy/fairy.py` at
+`814be39be51f00272a0be106370485ac1dc41fbc`, importing its unchanged
+`common/rain.py`. It includes the original far/near rain, cap impacts, Gaussian
+spray and mist, gathered rim drops, continuous-to-droplet streams, lighting and
+grass. It is a 1080×1350, 24 fps, twelve-second silent loop. The film has no baked
+fairy and no camera zoom; the existing live fairy draws over her sheltered seat.
+Changing the scenery or its collision geometry requires a new environment
+export. This is direct rendered reuse, not a new browser fluid simulation.
+
+On demure, import the existing `mushroom-fairy/fairy.py` with its source and
+prepared assets available. Set `fairy.FAIRY.sprite.fill(0)`,
+`fairy.CAMERA.zoom = 0.0` and `fairy.OUT` to a separate export directory; run
+`fairy.frame(i)` for `range(fairy.N)`. Encode `c%04d.png` with FFmpeg at 24 fps,
+`libvpx-vp9 -crf 18 -b:v 0 -row-mt 1 -threads 6 -g 144 -pix_fmt yuv420p`.
+Source and artifact SHA-256s are in `app/static/storybook/provenance.json`.
+Independent lossless Reels frames zero and 48 are retained in `app/tests/fixtures`
+for comparison with the actual decoded and composited film's sky, cap and runoff.
+
+The old startup waited for six PNGs, approximately 10 MB. S23 Termux measurements
+on November 24 Pacific found first response bytes in 0.23–0.28 seconds and all
+six concurrent image downloads completed in 4.215 seconds, before browser
+decoding. The Pi-to-phone Tailscale connection was direct at 61 ms and the Pi's
+load average was 0.05. This sample points to transfer plus startup gating;
+it does not prove every reported delay had that cause or measure Chrome's
+complete time to interactivity.
+
+HTML now displays a 79,902-byte scene poster while media loads. Only the two
+character sheets are requested as still artwork; their lossless WebP versions
+total 2,749,392 bytes. All alpha values and all nontransparent source RGBA pixels
+are preserved. Browser decoding is normalized through an unpremultiplied bitmap
+and one canvas raster before scaled head drawing: using a WebP image or the
+bitmap directly changes browser alpha rounding and broke the existing head
+settling regression. The original full-size PNGs remain as provenance masters,
+not startup requests. Playback begins at the first decoded video frame, without
+waiting for the entire 7,639,540-byte loop to transfer. The native media clock
+advances the environment; the fairy's state clock still controls her reactions.
+
+Delivery verification deliberately holds the real media request: the poster
+must already be visible, and interaction becomes ready after media resumes.
+Real playback must advance. Existing head, body and touch assertions remain;
+tests that compare animation frames explicitly seek the actual video decoder,
+because a paused JavaScript test clock does not pause native media playback.
+The lifecycle test uses an active document for real video playback. These
+checks and the source-frame comparison do not establish artistic acceptance or
+sustained physical Pi decoding performance.
+
+The worker `make check` passes 110 tests with 100% statements, branches,
+functions and lines, and clean TypeScript/ESLint. Thirteen scoped faults fail
+assertions. The new original-film test first failed on the preceding Canvas
+implementation, and the delayed-media poster check failed on its exported page.
+The decoder now completes its initial seek before exposing the scene for the
+first draw; a full-suite run had otherwise observed an empty initial rain frame.
+
 ## What this demonstrates, and what it does not
 
 This is illustrated sprite playback, not a rigged 2D model. The Storybook/coloring-book
