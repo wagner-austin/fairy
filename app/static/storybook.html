@@ -8,7 +8,8 @@
     * { box-sizing: border-box; }
     html,body { margin:0; width:100%; height:100%; overflow:hidden; background:#292a22; color:#fff2d6; font-family:Georgia,serif; }
     main { position:absolute; inset:0; margin:auto; width:min(100vw,80vh); height:min(125vw,100vh); }
-    canvas { display:block; width:100%; height:100%; touch-action:manipulation; cursor:pointer; }
+    .poster { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+    canvas { position:relative; display:block; width:100%; height:100%; touch-action:manipulation; cursor:pointer; }
     canvas,button { -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
     header { position:absolute; top:16px; left:20px; color:#433a2c; font-size:12px; letter-spacing:.13em; pointer-events:none; }
     footer { position:absolute; bottom:22px; left:0; right:0; text-align:center; }
@@ -18,7 +19,7 @@
   </style>
 </head>
 <body>
-  <main><canvas aria-label="A painted fairy sheltered beneath a mushroom"></canvas><header>A PAINTED MOMENT</header><footer><button type="button">Say hello</button><output>Opening the glade…</output></footer></main>
+  <main><img class="poster" src="/storybook/poster.webp" width="540" height="675" alt="" fetchpriority="high"><canvas aria-label="A painted fairy sheltered beneath a mushroom"></canvas><header>A PAINTED MOMENT</header><footer><button type="button">Say hello</button><output>Opening the glade…</output></footer></main>
   <script type="module">
     import { startStorybook } from './storybook.js';
     startStorybook(document).then(dispose => window.addEventListener('pagehide',dispose,{once:true})).catch(error => {document.querySelector('output').textContent=error.message;console.error(error);});
