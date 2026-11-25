@@ -180,6 +180,50 @@ reverse turns and missing eyelid paint, feathering, caching or context validatio
 The previously surviving open-eyed-sleep fault is now caught by a direct check of
 the closed-eye hold and reopening sequence.
 
+## Final head handoff and mushroom rain
+
+Board task `944502d5` follows the S23 report that the final turn frame changes
+the face and hair, and that rain is missing and should interact with the mushroom
+as it did in Reels. The earlier head registration reduced differences between
+drawings but still switched the remaining one-third residual to the idle head
+instantaneously. The real-scene reproduction measured a 55/255 channel jump at
+the 720 ms boundary. Size and body-continuity tests did not cover this defect.
+
+The last three head intervals now interpolate with elapsed time in both directions.
+The sequence owns the progress; the renderer blends only registered head layers,
+using premultiplied additive contributions. Moving and held heads use the same
+raster path, including the exact master endpoint. Eyelid patches start only in
+held expression states, and the body still uses its single unchanged painting.
+This makes the handoff continuous; it does not make separately generated head
+drawings into a consistent skeletal model. The faint intermediate texture change
+is still an artwork limitation, and artistic acceptance remains the phone review.
+
+The old seventy-drop effect drew only in the lower-left opening. The new browser
+weather follows `reels/mushroom-fairy/fairy.py` and `common/rain.py`: two depths
+of rain, first surface contact along slanted paths, short-lived crown/spray at
+the same impacts, gathering rim drops, gravity-driven falls and two thin broken
+streams off the low left rim. This is a TypeScript/canvas implementation of that
+design, not an import of its offline NumPy renderer or audio.
+
+Collision geometry is read from the real mushroom alpha and transformed with the
+same placement and sway as its painting. The upper 37% isolates the cap from the
+stem and collar. The rock alpha supplies drip landing heights. Rain in front
+stops at the cap; background rain and runoff are drawn behind the fairy. Rain
+uses cool gray against the warm glade so it remains visible at phone size.
+
+Regression checks cover the precise head boundary, real alpha geometry, changed
+placement/scale/rotation, splash-to-drop identity, sheltered foreground pixels,
+visible sky streaks, runoff motion and the exported page. These are visual and
+geometric software checks, not a fluid simulation or a measured Pi performance
+budget. Existing body, expression and touch regressions remain in place.
+
+The worker check passes all 111 tests at full statement, branch, function and
+line coverage, with clean TypeScript and ESLint. Thirty-one scoped faults fail
+assertions. A missing-master-head fault initially survived the earlier mouth-only
+comparison; the added direct source-portrait comparison now detects it. The
+old exported page also fails the new visible-sky-rain check. Worker verification
+uses the actual assets and browser rather than mocked canvas operations.
+
 ## What this demonstrates, and what it does not
 
 This is illustrated sprite playback, not a rigged 2D model. The Storybook/coloring-book
