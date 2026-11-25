@@ -242,7 +242,10 @@ On demure, import the existing `mushroom-fairy/fairy.py` with its source and
 prepared assets available. Set `fairy.FAIRY.sprite.fill(0)`,
 `fairy.CAMERA.zoom = 0.0` and `fairy.OUT` to a separate export directory; run
 `fairy.frame(i)` for `range(fairy.N)`. Encode `c%04d.png` with FFmpeg at 24 fps,
-`libvpx-vp9 -crf 18 -b:v 0 -row-mt 1 -threads 6 -g 144 -pix_fmt yuv420p`.
+`libvpx-vp9 -crf 18 -b:v 0 -row-mt 1 -threads 6 -g 144 -pix_fmt yuv420p`,
+with `-vf scale=out_color_matrix=bt709 -color_range tv -color_primaries bt709
+-color_trc bt709 -colorspace bt709`. The original export left its colour matrix
+unspecified; `ffprobe` now reports `color_space=bt709` and `color_range=tv`.
 Source and artifact SHA-256s are in `app/static/storybook/provenance.json`.
 Independent lossless Reels frames zero and 48 are retained in `app/tests/fixtures`
 for comparison with the actual decoded and composited film's sky, cap and runoff.
@@ -263,7 +266,7 @@ and one canvas raster before scaled head drawing: using a WebP image or the
 bitmap directly changes browser alpha rounding and broke the existing head
 settling regression. The original full-size PNGs remain as provenance masters,
 not startup requests. Playback begins at the first decoded video frame, without
-waiting for the entire 7,639,540-byte loop to transfer. The native media clock
+waiting for the entire 7,544,546-byte loop to transfer. The native media clock
 advances the environment; the fairy's state clock still controls her reactions.
 
 Delivery verification deliberately holds the real media request: the poster
@@ -276,11 +279,19 @@ checks and the source-frame comparison do not establish artistic acceptance or
 sustained physical Pi decoding performance.
 
 The worker `make check` passes 110 tests with 100% statements, branches,
-functions and lines, and clean TypeScript/ESLint. Thirteen scoped faults fail
+functions and lines, and clean TypeScript/ESLint. Sixteen scoped faults fail
 assertions. The new original-film test first failed on the preceding Canvas
 implementation, and the delayed-media poster check failed on its exported page.
-The decoder now completes its initial seek before exposing the scene for the
-first draw; a full-suite run had otherwise observed an empty initial rain frame.
+The loader registers a video-frame callback before loading and captures each
+presented frame through a `VideoFrame` snapshot into a canvas, then closes it.
+It waits for both loaded data and the first captured frame. Fairy redraws reuse
+that frame instead of repeatedly copying the video surface. Disposal cancels
+both clocks and removes
+the media element. A full-suite run had observed an empty initial rain frame;
+exported-page reruns also caught an unchanged sky after a completed seek. The
+seek helpers now check the captured frame timestamp, not just `currentTime` or
+`seeked`, retaining all existing pixel and motion assertions. The fixed source
+is 24 fps with millisecond WebM timestamps.
 
 ## What this demonstrates, and what it does not
 
