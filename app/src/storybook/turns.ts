@@ -1,11 +1,11 @@
 /** Head layers registered to the held drawing; seated anatomy never comes from a turn. */
 const cell = 512;
 export const headHeight = 200;
-const layers = new WeakMap<HTMLImageElement, WeakMap<HTMLImageElement, HTMLCanvasElement>>();
+const layers = new WeakMap<HTMLImageElement | HTMLCanvasElement, WeakMap<HTMLImageElement | HTMLCanvasElement, HTMLCanvasElement>>();
 const transitions = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
 
 /** Prepare six turn layers and the exact held head, including the hair/neck overlap. */
-export function composeTurns(canvas: HTMLCanvasElement, turns: HTMLImageElement, expressions: HTMLImageElement): void {
+export function composeTurns(canvas: HTMLCanvasElement, turns: HTMLImageElement | HTMLCanvasElement, expressions: HTMLImageElement | HTMLCanvasElement): void {
   const c = canvas.getContext("2d", { willReadFrequently: true });
   if (c === null) throw new Error("FAIRY_STUDY_HEAD_CANVAS: Head composition requires a two-dimensional canvas.");
   canvas.width = cell * 7; canvas.height = headHeight;
@@ -42,7 +42,7 @@ export function composeTurns(canvas: HTMLCanvasElement, turns: HTMLImageElement,
   }
 }
 
-export function headLayers(turns: HTMLImageElement, expressions: HTMLImageElement): HTMLCanvasElement {
+export function headLayers(turns: HTMLImageElement | HTMLCanvasElement, expressions: HTMLImageElement | HTMLCanvasElement): HTMLCanvasElement {
   let masters = layers.get(turns);
   if (masters === undefined) { masters = new WeakMap(); layers.set(turns, masters); }
   let atlas = masters.get(expressions);
@@ -65,7 +65,7 @@ export function composeHeadTransition(canvas: HTMLCanvasElement, atlas: HTMLCanv
   }
 }
 
-export function transitionHead(turns: HTMLImageElement, expressions: HTMLImageElement, from: number, to: number, weight: number): HTMLCanvasElement {
+export function transitionHead(turns: HTMLImageElement | HTMLCanvasElement, expressions: HTMLImageElement | HTMLCanvasElement, from: number, to: number, weight: number): HTMLCanvasElement {
   const atlas = headLayers(turns, expressions);
   let canvas = transitions.get(atlas);
   if (canvas === undefined) { canvas = document.createElement("canvas"); transitions.set(atlas, canvas); }

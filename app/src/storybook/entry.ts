@@ -5,7 +5,13 @@ export async function startStorybook(doc: Document): Promise<() => void> {
   const button = doc.querySelector("button");
   const output = doc.querySelector("output");
   if (!(canvas instanceof HTMLCanvasElement) || !(button instanceof HTMLButtonElement) || output === null) throw new Error("FAIRY_STUDY_MARKUP: Canvas, greeting button and output are required.");
-  const scene = new Scene(canvas, await loadPaintings());
+  button.disabled = true;
+  const paintings = await loadPaintings();
+  const scene = new Scene(canvas, paintings);
+  scene.draw(0);
+  doc.body.append(paintings.environment);
+  await paintings.environment.play();
+  button.disabled = false;
   const tap = (): void => { scene.sequence.tap(); };
   canvas.addEventListener("pointerdown", tap);
   button.addEventListener("click", tap);
@@ -24,5 +30,5 @@ export async function startStorybook(doc: Document): Promise<() => void> {
     request = requestAnimationFrame(animate);
   };
   request = requestAnimationFrame(animate);
-  return (): void => { cancelAnimationFrame(request); canvas.removeEventListener("pointerdown", tap); button.removeEventListener("click", tap); };
+  return (): void => { cancelAnimationFrame(request); canvas.removeEventListener("pointerdown", tap); button.removeEventListener("click", tap); paintings.environment.pause(); paintings.environment.remove(); };
 }
