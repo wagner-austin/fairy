@@ -11,6 +11,7 @@ derived, is ``null``.
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from typing import Final, TypedDict
 
 from mcp_shared_py.gemini_image import AspectRatio, ImageSize
@@ -87,11 +88,23 @@ class AssetRecord(TypedDict):
     plate: FileRef | None
 
 
-def _encode_ref(ref: FileRef | None) -> dict[str, str] | None:
+def encode_ref(ref: FileRef) -> dict[str, str]:
+    """A file reference as JSON.
+
+    Args:
+        ref: The reference.
+
+    Returns:
+        Its ``file`` and ``sha256``, in that order.
+    """
+    return {"file": ref["file"], "sha256": ref["sha256"]}
+
+
+def _encode_optional_ref(ref: FileRef | None) -> dict[str, str] | None:
     """A file reference as JSON, ``None`` as ``null``."""
     if ref is None:
         return None
-    return {"file": ref["file"], "sha256": ref["sha256"]}
+    return encode_ref(ref)
 
 
 def encode_record(record: AssetRecord) -> str:
@@ -110,30 +123,89 @@ def encode_record(record: AssetRecord) -> str:
         "model": record["model"],
         "aspect_ratio": record["aspect_ratio"].value,
         "image_size": record["image_size"].value,
-        "prompt": _encode_ref(record["prompt"]),
-        "inputs": [_encode_ref(ref) for ref in record["inputs"]],
-        "master": _encode_ref(record["master"]),
-        "plate": _encode_ref(record["plate"]),
+        "prompt": encode_ref(record["prompt"]),
+        "inputs": [encode_ref(ref) for ref in record["inputs"]],
+        "master": _encode_optional_ref(record["master"]),
+        "plate": _encode_optional_ref(record["plate"]),
     }
     return json.dumps(document, indent=2, ensure_ascii=False) + "\n"
 
 
-def _decode_ref(value: object, field: str, source: str) -> FileRef:
-    """A file reference read from JSON."""
-    ref = require_mapping(value, field)
-    if sorted(ref) != ["file", "sha256"]:
-        raise RecordMalformedError(source, f"{field} holds {sorted(ref)}, not file and sha256")
-    digest = require_str(ref["sha256"], f"{field}.sha256")
+def require_digest(value: object, field: str, source: str) -> str:
+    """A SHA-256 read from JSON.
+
+    Args:
+        value: The JSON value.
+        field: Its field, for refusals.
+        source: Where it was read from, for refusals.
+
+    Returns:
+        The digest.
+
+    Raises:
+        RecordMalformedError: When it is not 64 lowercase hex digits.
+        JSONTypeError: When it is not a string.
+    """
+    digest = require_str(value, field)
     if len(digest) != 64 or digest.strip("0123456789abcdef"):
-        raise RecordMalformedError(source, f"{field}.sha256 {digest!r} is not a lowercase SHA-256")
-    return FileRef(file=require_str(ref["file"], f"{field}.file"), sha256=digest)
+        raise RecordMalformedError(source, f"{field} {digest!r} is not a lowercase SHA-256")
+    return digest
+
+
+def require_keys(
+    value: object, keys: tuple[str, ...], field: str, source: str
+) -> Mapping[str, object]:
+    """A JSON object holding exactly the keys given, in any order.
+
+    Args:
+        value: The JSON value.
+        keys: The keys it must hold.
+        field: Its field, for refusals.
+        source: Where it was read from, for refusals.
+
+    Returns:
+        The object.
+
+    Raises:
+        RecordMalformedError: When it holds a key not given, or lacks one.
+        JSONTypeError: When it is not an object.
+    """
+    document = require_mapping(value, field)
+    if sorted(document) != sorted(keys):
+        raise RecordMalformedError(
+            source, f"{field} holds {sorted(document)}, not {' and '.join(keys)}"
+        )
+    return document
+
+
+def decode_ref(value: object, field: str, source: str) -> FileRef:
+    """A file reference read from JSON.
+
+    Args:
+        value: The JSON value.
+        field: Its field, for refusals.
+        source: Where it was read from, for refusals.
+
+    Returns:
+        The reference.
+
+    Raises:
+        RecordMalformedError: When it holds keys other than ``file`` and
+            ``sha256``, or the digest is not a lowercase SHA-256.
+        JSONTypeError: When a value is of the wrong type.
+    """
+    ref = require_keys(value, ("file", "sha256"), field, source)
+    return FileRef(
+        file=require_str(ref["file"], f"{field}.file"),
+        sha256=require_digest(ref["sha256"], f"{field}.sha256", source),
+    )
 
 
 def _decode_optional_ref(value: object, field: str, source: str) -> FileRef | None:
     """A file reference, or ``null`` for one not yet made."""
     if value is None:
         return None
-    return _decode_ref(value, field, source)
+    return decode_ref(value, field, source)
 
 
 def decode_record(text: str, source: str) -> AssetRecord:
@@ -166,9 +238,9 @@ def decode_record(text: str, source: str) -> AssetRecord:
         model=require_str(document["model"], "model"),
         aspect_ratio=require_member(document["aspect_ratio"], "aspect_ratio", AspectRatio),
         image_size=require_member(document["image_size"], "image_size", ImageSize),
-        prompt=_decode_ref(document["prompt"], "prompt", source),
+        prompt=decode_ref(document["prompt"], "prompt", source),
         inputs=tuple(
-            _decode_ref(raw, f"inputs[{index}]", source)
+            decode_ref(raw, f"inputs[{index}]", source)
             for index, raw in enumerate(require_list(document["inputs"], "inputs"))
         ),
         master=master,
@@ -183,5 +255,9 @@ __all__ = [
     "FileRef",
     "RecordMalformedError",
     "decode_record",
+    "decode_ref",
     "encode_record",
+    "encode_ref",
+    "require_digest",
+    "require_keys",
 ]

@@ -1,10 +1,11 @@
 """The pipeline's command line: ``python -m fairy_art <step> <asset directory>...``.
 
-``verify`` reads every asset given and fails on the first that does not
-hold; ``derive`` makes each asset's plate; ``paint --key-file <file>`` asks
-Gemini for each asset's master, reading the key from the ``GEMINI_API_KEY=``
-line of the file named (the operator's ``~/PROJECTS/MCPs/.env``), so the key
-is never on a command line or in the repository.
+``verify`` reads every asset given, whichever kind of record it holds
+(:mod:`.assets`), and fails on the first that does not hold; ``derive``
+makes each asset's plate; ``paint --key-file <file>`` asks Gemini for each
+asset's master, reading the key from the ``GEMINI_API_KEY=`` line of the
+file named (the operator's ``~/PROJECTS/MCPs/.env``), so the key is never on
+a command line or in the repository.
 """
 
 from __future__ import annotations
@@ -17,7 +18,8 @@ from mcp_shared_py.event_poster import HttpPostFn
 from mcp_shared_py.file_io import read_file
 from mcp_shared_py.gemini_image import GEMINI_MODELS_URL
 
-from .pipeline import derive_asset, paint_asset, verify_asset
+from .assets import verify_any
+from .pipeline import derive_asset, paint_asset
 
 #: How the command is run, for a refusal of its arguments.
 USAGE: Final[str] = (
@@ -108,7 +110,7 @@ def run(
     if not rest:
         raise UsageError(f"{step} takes at least one asset")
     if step == "verify":
-        return [f"verified {asset}: {verify_asset(Path(asset))['plate']}" for asset in rest]
+        return [f"verified {asset}: {verify_any(Path(asset))['plate']}" for asset in rest]
     if step == "derive":
         return [f"derived {asset}: {derive_asset(Path(asset))['plate']}" for asset in rest]
     raise UsageError(f"{step!r} is not a step")

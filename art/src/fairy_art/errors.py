@@ -42,6 +42,12 @@ class AssetPlateStaleError(AssetError):
     code = "FAIRY_ASSET_PLATE_STALE"
 
 
+class AssetImageSizeError(AssetError):
+    """A picture whose pixel size is not the one its record names."""
+
+    code = "FAIRY_ASSET_IMAGE_SIZE"
+
+
 class AssetUnpaintedError(AssetError):
     """A plate asked for before the master it is made from."""
 
@@ -58,6 +64,7 @@ __all__ = [
     "AssetAlreadyPaintedError",
     "AssetError",
     "AssetFileChangedError",
+    "AssetImageSizeError",
     "AssetNameMismatchError",
     "AssetPlateStaleError",
     "AssetUnpaintedError",
