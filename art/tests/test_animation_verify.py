@@ -170,6 +170,28 @@ def test_the_command_validates_and_says_how_much_it_examined(tmp_path: Path) -> 
     assert lines == [f"validated {animation}: 2 files and 1 source assets"]
 
 
+def test_the_command_validates_every_animation_named(tmp_path: Path) -> None:
+    """Two animations after one root: one line each, in the order named.
+
+    The second is the first's manifest under another name, naming the same files.
+    """
+    first = _repository(tmp_path)
+    copied = tmp_path / "animations" / "walk-again"
+    copied.mkdir()
+    text = (first / ANIMATION_NAME).read_text(encoding="utf-8")
+    (copied / ANIMATION_NAME).write_text(
+        text.replace('"name": "walk"', '"name": "walk-again"'), encoding="utf-8"
+    )
+    lines = run(
+        ["validate-animation", "--root", str(tmp_path), str(first), str(copied)],
+        http_post_factory=lambda seconds: pytest.fail(f"no transport is made, asked {seconds}"),
+    )
+    assert lines == [
+        f"validated {first}: 2 files and 1 source assets",
+        f"validated {copied}: 2 files and 1 source assets",
+    ]
+
+
 @pytest.mark.parametrize(
     "argv",
     [
