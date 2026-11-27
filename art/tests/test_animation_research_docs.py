@@ -84,6 +84,7 @@ def test_the_research_documents_are_the_six_written() -> None:
         "experiments.md",
         "inventory.md",
         "reproducibility.md",
+        "route-c.md",
         "routes.md",
         "runtime.md",
     ]
