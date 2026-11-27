@@ -18,8 +18,11 @@ MCPS ?= ../../MCPs
 # (`check-lock`), as every MCPs package's do: the lock names the spans file
 # the mutation step records its bounded time in (CORVIS_CHECK_SPANS), and
 # without it the step refused MUTATION_SPAN_UNRECORDED in fleet job 55a91ec7.
-# Its PYTEST_RESULTS and MYPY_RESULTS are not used: their report names are
-# made relative to the MCPs root, which this package is not under.
+# Its PYTEST_RESULTS writes the suite's JUnit report to PYTEST_REPORT, which
+# the mutation step reads its case times from (--suite-report, required since
+# MCPs board task 37ab1578). Outside the MCPs root the report's name is this
+# directory's whole path with each / as +, still one file in the lock's
+# results directory. MYPY_RESULTS is not used.
 include $(MCPS)/scripts/make/shell.mk
 
 # ZLIB FROM THE FLEET'S OWN NIXPKGS. Pillow's wheels stopped bundling zlib
@@ -58,8 +61,8 @@ test: setup
 	$(PYTHON) $(MAKETOOLS_RUN) check-lock
 
 _test-unlocked:
-	poetry run pytest --cov-branch --cov-report=term-missing --cov=src --cov=scripts --cov-context=test --cov-fail-under=100
-	poetry run python -m mcp_shared_py.mutation $(MAKETOOLS_RUN) record-span $(MAKETOOLS_RUN) span-bound
+	poetry run pytest --cov-branch --cov-report=term-missing --cov=src --cov=scripts --cov-context=test --cov-fail-under=100 $(PYTEST_RESULTS)
+	poetry run python -m mcp_shared_py.mutation $(MAKETOOLS_RUN) record-span $(MAKETOOLS_RUN) span-bound --suite-report $(PYTEST_REPORT)
 
 check: setup
 	$(PYTHON) $(MAKETOOLS_RUN) check-lock --beside-lint
