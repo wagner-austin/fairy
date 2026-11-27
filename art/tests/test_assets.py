@@ -111,9 +111,30 @@ def test_the_imported_records_keep_what_their_first_records_said() -> None:
     assert furnished["references"][0]["sha256"] == (
         "008a6d4853d31c090ccd254852bdca3aca794ea8c00ffdf9b705fdb3a20db5f2"
     )
-    assert twilight["derivation"].startswith(
-        "ffmpeg -loglevel error -i assets/plates/home_twilight"
-    )
+    assert [record["derivation"] for record in (rose, furnished, twilight)] == [
+        "Original bytes preserved; PixiJS selects cells at runtime and reduces each piece around"
+        " its measured joint.",
+        "ffmpeg -loglevel error -i assets/plates/home_furnished/master.png -vf"
+        " 'crop=1868:841,scale=1600:720:flags=lanczos' -frames:v 1"
+        " assets/plates/home_furnished/plate.png",
+        "ffmpeg -loglevel error -i assets/plates/home_twilight/master.png -vf"
+        " 'crop=1868:841,scale=1600:720:flags=lanczos' -frames:v 1"
+        " assets/plates/home_twilight/plate.png",
+    ]
+
+
+def test_roses_atlas_layout_is_kept_in_its_note() -> None:
+    """Its old record's format, cellSize and cells, which the imported kind keeps as prose.
+
+    The old record held ``"format": "RGBA PNG"``, ``"cellSize": 512`` and the
+    cells ``[["body", "open-face", "closed-face"], ["left-wings",
+    "right-wings", "wave-arm"]]`` (``git show 10d8d03``); each row is written
+    in order, its cells joined by commas and the rows by a semicolon.
+    """
+    note = verify_imported(IMPORTED[0])["note"]
+    assert "RGBA PNG atlas of 512 px cells in two rows: " in note
+    rows = [["body", "open-face", "closed-face"], ["left-wings", "right-wings", "wave-arm"]]
+    assert "; ".join(", ".join(row) for row in rows) in note
 
 
 def test_the_imported_prompts_are_the_bytes_first_committed() -> None:
