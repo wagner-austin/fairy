@@ -6,7 +6,7 @@ here was changed by this research.
 
 ## Fairy: the current mushroom storybook scene
 
-The production scene is `app/storybook.html`, built from `app/src/storybook/` (seven modules,
+The production scene is `app/static/storybook.html`, built from `app/src/storybook/` (seven modules,
 388 lines: `entry.ts`, `environment.ts`, `features.ts`, `figure.ts`, `scene.ts`, `sequence.ts`,
 `turns.ts`) and the files in `app/static/storybook/`.
 

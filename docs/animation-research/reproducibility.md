@@ -100,6 +100,6 @@ FFmpeg) are replayed and compared by digest where the tool is bit-reproducible o
 
 ## Both historical scenes
 
-The 3D study (`assets/character/rose3d/`, `trial.html`) and the storybook scene
-(`app/storybook.html`, `app/static/storybook/`) are left in place. Nothing in this research
+The 3D study (`assets/character/rose3d/`, `app/static/trial.html`) and the storybook scene
+(`app/static/storybook.html`, `app/static/storybook/`) are left in place. Nothing in this research
 modifies or deletes them; new work goes under `animations/` and new experiment directories.

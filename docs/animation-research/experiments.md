@@ -3,7 +3,7 @@
 Each route is its own board task and its own directory, so none can disturb the production
 scene: route A is task 51e841c5, route B is 25893817, route C is b80db936. Each waits on this
 research (fa076f1f) and records every output, failed ones included, with an animation manifest
-(`reproducibility.md`). The original mushroom scene, `app/storybook.html` over
+(`reproducibility.md`). The original mushroom scene, `app/static/storybook.html` over
 `environment.webm`, is the visual baseline for all three.
 
 ## The same four tests for every route
