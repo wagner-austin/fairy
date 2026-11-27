@@ -62,7 +62,8 @@ def test_the_constants_are_the_documented_ones() -> None:
     assert PAINT_TIMEOUT_SECONDS == 600
     assert USAGE == (
         "python -m fairy_art verify|derive <asset directory>... | "
-        "python -m fairy_art paint --key-file <file> <asset directory>..."
+        "python -m fairy_art paint --key-file <file> <asset directory>... | "
+        "python -m fairy_art validate-animation --root <repository> <animation directory>..."
     )
 
 
