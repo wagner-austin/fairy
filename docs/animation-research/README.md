@@ -16,6 +16,12 @@ production scene or either historical scene.
 | `reproducibility.md` | The registry that exists, and the animation manifest that extends it |
 | `experiments.md` | The four tests, the metrics and the hardware for each route |
 | `bench/lbs-bench.mjs` | The skinning benchmark run on moonstone |
+| `route-c.md` | Route C's prototype, under the operator's ruling of 2026-11-27 |
+
+**Superseded in part, 2026-11-27.** The operator ruled that he likes the storybook look and wants
+no limbs moved manually (ruling `2116f4f4` on board task `b80db936`). Route A is cancelled, and
+route C now takes its key poses from generated paintings, not from a rig. The recommendation below
+is kept as it was written; `route-c.md` records what replaced it.
 
 ## Recommendation
 
