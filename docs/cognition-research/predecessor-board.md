@@ -224,6 +224,25 @@ L79 and L100.
 | Operator digest | Each interval's closures, reopens, stalls and asks, posted in room coordination | `session_audit/operator_digest/__init__.py` L1-12; `tools/operator-digest.ts` L1-14 | **running** (`digests` on) |
 | Context continuation | After compaction or a claim, re-reads the board and injects the operator's rulings first, then changed files, then each task | `packages/claude-hooks/session_brief/render.py` L1-11; `post-claim-brief.py` L1-15 | **running** (it opened this session's own continuation) |
 
+**The tests that hold each layer.** The files below are under `packages/session-audit/tests/`
+unless they name another package. Each was read at its case name and line at the pin, not run.
+
+| Layer | Test file and case |
+| --- | --- |
+| Audit program | `review/test_audit_mode.py` L77 `test_the_program_writes_as_its_own_service_identity`; `manager_run/test_audits.py` L48 `test_each_audit_is_counted_by_the_line_it_printed` |
+| Manager review | `manager_run/test_cut_short.py` L70 `test_code_review_precedes_verification_and_does_not_require_maintenance_artifacts` |
+| Manager posts | `manager_posts/test_mode.py` L29 `test_pending_check_review_launches_judgment_and_quiet_pass_clears_the_artifact` |
+| Supervision pass | `supervision/test_lifecycle_real.py` L234 `test_the_one_decision_never_restarts_a_task_inside_an_hour_or_keeps_an_idle_worker` |
+| Compaction | `supervision/test_compaction.py` L36 `test_a_worker_past_the_threshold_holding_a_claim_is_compacted`; for the verb, `test_compact.py` L36 `test_an_idle_session_holding_a_claim_is_compacted_and_measured` |
+| Hand-backs | `supervision/test_handbacks.py` L61 `test_handbacks_sql_reads_the_rooms_hand_backs_recorded_since_the_instant` |
+| Lead | `lead/test_split.py` L77 `test_a_split_due_task_gets_one_fresh_pass_under_the_dated_supervisor_label`; `lead/test_run.py` L56 `test_a_room_owed_nothing_starts_nothing_and_says_how_much_it_read` |
+| Worker start | `test_worker_start.py` L96 `test_a_start_that_registers_on_its_first_attempt_opens_one_window` |
+| Handoff | `test_handoff.py` L135 `test_a_handed_over_task_starts_interactive_in_a_window_of_main` |
+| Revive, restart, kill, exit | `revive/test_mode.py` L32 `test_revive_mode_exits_zero_only_when_revived` |
+| Director digest | `taskboard-mcp/tests/tools/director-digest.test.ts` L102 ("says every section is empty on an empty board, and carries the same rooms table task_rooms prints") and L119 ("lists a blocked task, a waiting task, the errand and the queued job, from one call") |
+| Operator digest | `operator_digest/test_post.py` L36 `test_the_window_is_the_interval_that_ended_at_the_last_boundary`; `taskboard-mcp/tests/tools/asks.test.ts` L206 ("answers a digest and runs the miss audit, posting on the standing task") |
+| Context continuation | `packages/claude-hooks/session_brief_render.test.py`, the case at L97 ("over 100 shuffles of 9a983942's lines ... every line lands once"); `packages/claude-hooks/post-claim-brief.test.py`, the case at L138-139 ("a granted claim exits 0 with PostToolUse context, reading the task and its verdict") |
+
 **Retired, with what replaced it:**
 - **Model-written verdicts.** "Until 2026-10-04 an audit's verdict was a `claude -p` pass's
   judgement" (`session_audit/criterion_checks.py` L3-7). Since then the verdict is computed from
@@ -305,7 +324,8 @@ the world, or she will carry open objectives forever.
   docstring** (`verdicts.ts` L1-23), not line by line.
 - **The supervision, lead, handoff, revive, compaction, digest and continuation modules in § 2
   were read at their module docstrings.** `lifecycle.py`, `selection.py`, `endings.py` and
-  `handbacks.py` were not traced function by function.
+  `handbacks.py` were not traced function by function. Their tests in § 2 were read at the case
+  name and line only, so what each case asserts beyond its name is unread here.
 - **The live state in § 0 is one reading** at 2026-11-27T22:16Z. Switches change; `task_rooms` is
   the source.
 - **Every number in § 2 under "What the plan measured" is the plan page's own reading.** None was
