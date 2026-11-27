@@ -1,10 +1,10 @@
 # Cognition inventory: what decides her behavior today, and what came before
 
-Board task `1c27371d`, under goal `bdc36996` ("Fairy lives her own life, not a script"). This is
-the cognition side of the operator's 2026-11-27 FAIRY brief: what she decides to do. How she is
-drawn and animated is board task `fa076f1f`'s report in `docs/animation-research/`; the two
-sessions agreed that split on 2026-11-27. Nothing here changes code. Every claim names the file
-it was read from, at these commits:
+Board task `4c2b83db` (filed first as `1c27371d`), under goal `bdc36996` ("Fairy lives her own
+life, not a script"). This is the cognition side of the operator's 2026-11-27 FAIRY brief: what
+she decides to do. How she is drawn and animated is board task `fa076f1f`'s report in
+`docs/animation-research/`; the two sessions agreed that split on 2026-11-27. Nothing here
+changes code. Every claim names the file it was read from, at these commits:
 
 | Repository | Commit | What was read |
 | --- | --- | --- |
@@ -90,7 +90,7 @@ planner, a nested state machine that resumes, a reflex arbiter, a clip machine a
 and § What to reuse (investigated 2026-11-21) already reads osrs-lab's `Contracts.java`,
 `Coordinator.java` and `SequencePlanner.java`, Rabbit's input arbiter and Zamanda. None of that
 pipeline exists in code: the storybook has only the arbiter-like tap preemption and the clip
-machine. Board task `8375dc02` tests that proposal against the alternatives.
+machine. Board task `88c71d62` tests that proposal against the alternatives.
 
 ## 2. moonstone: what she can sense and show
 
@@ -107,7 +107,7 @@ Measured over ssh from ziggurat; moonstone's clock read 2026-11-27T20:10:23Z.
 | Browser | `ps -eo comm= \| grep -i -E 'chrom\|firefox\|cage\|weston\|cog\|wpe'` | nothing, of 147 processes | no kiosk running |
 
 So today she has no input from the room except touch, and touch on the physical panel is itself
-unverified. Every perception stream (board task `6401fa73`) starts from hardware the operator has
+unverified. Every perception stream (board task `a47622ac`) starts from hardware the operator has
 not chosen to buy. Board task `fa076f1f`'s `runtime.md` separately measured video decode and
 skinning cost on moonstone with tools fetched for that run only.
 
@@ -165,7 +165,7 @@ mechanism of the board that has a single-character counterpart.
 
 What does not transfer: the board's actors are language-model sessions, its audit is a separate
 process, and its time scale is hours. Her arbiter, memory and completion checks run in one
-process every frame, and the evaluation harness (board task `cd6e4582`) plays the auditor's role
+process every frame, and the evaluation harness (board task `b0440db3`) plays the auditor's role
 offline.
 
 ## 4. What is missing
