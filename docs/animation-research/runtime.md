@@ -59,10 +59,17 @@ character, and whether that browser exposes WebGL 2.0 on the VideoCore VI.
 
 ## Independent channels on the existing state machine
 
-`app/src/character/behavior.ts` already owns explicit rest, look, turn, walk, takeoff, fly, land
-and reaction states with deterministic timing and interruptible destinations (`docs/PLAN.md`
-L 104-110). The new character keeps that machine for the body and adds channels that run beside it,
-each with its own clock, so none restarts another:
+Two machines exist, and only one drives the storybook. The live scene's is
+`app/src/storybook/sequence.ts`: a `Moment` enum (away, watch, doze, wake, turn, face, blink,
+glance, hello, return), a weighted `choose()` that excludes the previous pick, and tap preemption
+through a `pending` flag, emitting a frame and a `headTransition` to the compositor.
+`app/src/character/behavior.ts`, with rest, look, turn, walk, takeoff, fly, land and reaction states
+(`docs/PLAN.md` L 104-110), belongs to the Three.js trial (`trial.html`): it imports three's
+`Vector3`, and `performance.ts` drives an `AnimationMixer`. A rig played in the storybook therefore
+takes its body intent from `Sequence`, or from a replacement for it, not from `behavior.ts`. (This
+correction came from the fairy cognition research session, which owns what she decides to do; this
+report owns how she is drawn.) The body keeps one such machine, and channels run beside it, each
+with its own clock, so none restarts another:
 
 - **Breath**: a continuous sine on torso and shoulder bones, never paused.
 - **Blink**: Poisson-timed with a refractory gap, eyelid patches per view.
@@ -71,8 +78,9 @@ each with its own clock, so none restarts another:
 - **Expression**: masked face patches with eased in and out, interruptible by touch.
 - **Secondary motion**: springs on hair, skirt and wings, driven by body bone velocities.
 
-Idle choice follows Zamanda's pattern: weighted picks that exclude the last choice
-(`zamanda/src/main.ts` L 87-102), and touch as an interrupt that does not restart the channels.
+Idle choice already follows Zamanda's pattern in `Sequence`: weighted picks that exclude the last
+choice (`zamanda/src/main.ts` L 87-102), and touch as an interrupt that must not restart the
+channels.
 Rabbit's arbiter (`Dashboards/rabbit/README.md` L 44-51) is the model for deciding between touch,
 autonomy and schedule as sources of the body's next intent.
 

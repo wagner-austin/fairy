@@ -30,9 +30,11 @@ intervals, then eyelid patches in held expression states (`docs/2D_STUDY.md` L 1
   Characters, Modular Outfits and Universal Animation Library, 65-bone skeleton, archive
   hashes and licences preserved (`assets/character/rose3d/README.md` L 1-30). Served as the
   character study at `trial.html`.
-- `app/src/character/`: the home study's state machine and rig code (`behavior.ts` 149 lines
+- `app/src/character/`: the Three.js trial's state machine and rig code (`behavior.ts` 149 lines
   with rest, look, turn, walk, takeoff, fly, land and reaction states; `movement.ts`, `gait.ts`,
-  `attention.ts`, `rig.ts`, `performance.ts`, `expression.ts`), 591 lines in all.
+  `attention.ts`, `rig.ts`, `performance.ts` driving an `AnimationMixer`, `expression.ts`), 591
+  lines in all, each importing `three`. The storybook does not use it: its own machine is
+  `app/src/storybook/sequence.ts`.
 - `assets/plates/*` and `assets/character/rose/`: Gemini-painted plates and the 2D atlas, each
   with an `asset.json` record (see Reproducibility).
 
