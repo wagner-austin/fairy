@@ -169,6 +169,14 @@ derived the PNG from it. The existing Gemini plate pipeline is code with tests. 
 `home_twilight` plate records its explicit FFmpeg crop/downsample command alongside its
 untouched generated master; repeat that command to reproduce the delivered PNG.
 
+`asset.json` holds one of two records, told apart by their exact field lists. A plate painted
+by the Gemini pipeline holds `art/src/fairy_art/record.py`'s record. An asset made by a tool
+the pipeline does not drive (Codex's built-in image tool, for `rose`, `home_furnished` and
+`home_twilight`) holds `art/src/fairy_art/imported.py`'s: generator, model or `null`, day,
+prompt, references here or in another repository, master and plate with their pixel sizes,
+and the derivation. `make check` in `art/` verifies both kinds, refusing a changed byte or a
+picture of another size (board task 96ffbaba).
+
 ## Painted character and furnished room, 2026-11-23
 
 `assets/character/rose/atlas.png` is a 1536 x 1024 RGBA sheet with six 512px cells:
