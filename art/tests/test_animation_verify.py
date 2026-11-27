@@ -209,7 +209,7 @@ def test_validate_animation_without_a_root_and_an_animation_is_refused(argv: lis
 
 def test_the_animations_are_the_ones_committed() -> None:
     """A manifest left out of the glob would go unverified."""
-    assert [path.parent.name for path in COMMITTED] == ["storybook-environment"]
+    assert [path.parent.name for path in COMMITTED] == ["seated-yawn", "storybook-environment"]
 
 
 def test_the_committed_environment_film_verifies_and_matches_its_provenance() -> None:
