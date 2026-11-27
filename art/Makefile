@@ -32,6 +32,9 @@ include $(MCPS)/scripts/make/shell.mk
 ZLIB := $(shell nix build --no-link --print-out-paths --inputs-from $(MCPS)/fleet-mcp/nixos nixpkgs\#zlib.out)
 export LD_LIBRARY_PATH := $(ZLIB)/lib
 ASSETS := $(sort $(dir $(wildcard ../assets/*/*/asset.json)))
+# Every animation's manifest (docs/animation-research/reproducibility.md),
+# validated against the repository root its paths are relative to.
+ANIMATIONS := $(sort $(dir $(wildcard ../animations/*/animation.json)))
 KEY_FILE ?= $(HOME)/PROJECTS/MCPs/.env
 
 .PHONY: setup lint _lint-readonly test _test-unlocked check plates paint format
@@ -61,6 +64,7 @@ _test-unlocked:
 check: setup
 	$(PYTHON) $(MAKETOOLS_RUN) check-lock --beside-lint
 	poetry run python -m fairy_art verify $(ASSETS)
+	poetry run python -m fairy_art validate-animation --root .. $(ANIMATIONS)
 	@echo "=== ALL CHECKS PASSED ==="
 
 # Writing targets.
