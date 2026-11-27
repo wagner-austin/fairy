@@ -43,12 +43,12 @@ def test_the_peak_key_was_painted_from_the_master_on_white() -> None:
 
 
 def test_a_changed_cell_is_not_the_master() -> None:
-    """The comparison sees one changed pixel, so it is not passing on any picture."""
-    changed = _master_on_white()
-    red, green, blue = changed.getpixel((256, 256))
-    changed.putpixel((256, 256), (255 - red, green, blue))
+    """The comparison sees one changed byte, so it is not passing on any picture."""
+    master = bytearray(_master_on_white().tobytes())
+    middle = (256 * 512 + 256) * 3
+    master[middle] = 255 - master[middle]
     with Image.open(PEAK / "rest.png") as rest:
-        assert rest.tobytes() != changed.tobytes()
+        assert rest.tobytes() != bytes(master)
 
 
 def test_the_manifest_verifies_and_names_the_peak_as_its_one_source() -> None:
