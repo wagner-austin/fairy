@@ -7,23 +7,35 @@ from pathlib import Path
 import pytest
 from mcp_shared_py.gemini_image import AspectRatio, ImageSize
 
+from fairy_art.assets import verify_any, verify_imported
 from fairy_art.frame import derive_plate
 from fairy_art.pipeline import read_checked, sha256_hex, verify_asset
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets"
 RECORDS = sorted(ASSETS.glob("*/*/asset.json"))
+PAINTED = [ASSETS / "plates" / "home_b", ASSETS / "plates" / "home_c"]
+IMPORTED = [
+    ASSETS / "character" / "rose",
+    ASSETS / "plates" / "home_furnished",
+    ASSETS / "plates" / "home_twilight",
+]
 
 
 def test_the_assets_are_the_ones_committed() -> None:
-    """A record left out of the glob would go unverified."""
-    assert [path.parent.name for path in RECORDS] == ["home_b", "home_c"]
+    """A record left out of the glob would go unverified; each is one kind or the other."""
+    assert [path.parent for path in RECORDS] == sorted([*PAINTED, *IMPORTED])
 
 
 @pytest.mark.parametrize("record", RECORDS, ids=[path.parent.name for path in RECORDS])
 def test_every_committed_asset_verifies(record: Path) -> None:
-    """Every named file is the bytes recorded, and every plate its master's."""
-    verified = verify_asset(record.parent)
-    assert verified["name"] == record.parent.name
+    """Every named file is the bytes recorded, whichever kind of record names it."""
+    assert verify_any(record.parent)["name"] == record.parent.name
+
+
+@pytest.mark.parametrize("asset", PAINTED, ids=[path.name for path in PAINTED])
+def test_every_painted_asset_is_a_gemini_record(asset: Path) -> None:
+    """The pipeline's own records: 21:9 at 4K, with every plate its master's."""
+    verified = verify_asset(asset)
     assert (verified["aspect_ratio"], verified["image_size"]) == (
         AspectRatio.LANDSCAPE_21_9,
         ImageSize.FOUR_K,
@@ -48,3 +60,54 @@ def test_home_cs_input_is_the_file_that_was_sent() -> None:
     assert [ref["sha256"] for ref in record["inputs"]] == [
         "8742e3b93b969ea5cbc8ef25084f400033e720e963ffa81c4deb8b16928947be"
     ]
+
+
+def test_the_imported_records_keep_what_their_first_records_said() -> None:
+    """Board task 96ffbaba, A2: every digest, size and command of faf7facb's records, carried over.
+
+    The expected values are those records' own, read from ``git show
+    10d8d03:assets/<kind>/<name>/asset.json`` before they were rewritten.
+    """
+    rose, furnished, twilight = (verify_imported(asset) for asset in IMPORTED)
+    assert {record["generator"] for record in (rose, furnished, twilight)} == {
+        "Codex built-in image_gen"
+    }
+    assert {record["model"] for record in (rose, furnished, twilight)} == {None}
+    assert {record["created"] for record in (rose, furnished, twilight)} == {"2026-11-23"}
+    assert rose["master"] == {
+        "file": "atlas.png",
+        "sha256": "ac5699dfcbd0ce7129fc3c1cdf1d5540886298fcb9f21ef1466df3e32f076f97",
+        "width": 1536,
+        "height": 1024,
+    }
+    assert (rose["plate"], rose["references"], rose["requested_size"]) == (None, (), None)
+    assert [(record["master"]["sha256"], record["plate"]) for record in (furnished, twilight)] == [
+        (
+            "6bd1d6ecbb8a7c4c7d9dd6bbef3aed20d198e9584b9c97fe00139e0178f65b87",
+            {
+                "file": "plate.png",
+                "sha256": "4445ed540038c04e0d2726c28430b585c8eac306caac7afeb027848fc7d90e7c",
+                "width": 1600,
+                "height": 720,
+            },
+        ),
+        (
+            "70d841fc2a27d1aaeb561ac5db510f72075e8a5574fc43bb4619f1f766417555",
+            {
+                "file": "plate.png",
+                "sha256": "1e7f88a9c90e49ae9be4ad5ef68c07ae647cf5758764e9f359b3b5229b22f15d",
+                "width": 1600,
+                "height": 720,
+            },
+        ),
+    ]
+    assert twilight["references"][0] == {
+        "repository": "https://github.com/wagner-austin/reels",
+        "file": "lantern-dock/assets/painted_b.png",
+        "sha256": "f1925bce06261aab37db5f77e0c2b60d998185504cc822549598467ea2148aba",
+        "purpose": "Actual painterly texture, shadow depth and luminous lighting reference",
+    }
+    assert [reference["file"] for reference in furnished["references"]] == ["../home_c/plate.png"]
+    assert twilight["derivation"].startswith(
+        "ffmpeg -loglevel error -i assets/plates/home_twilight"
+    )
