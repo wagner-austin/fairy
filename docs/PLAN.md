@@ -8,6 +8,7 @@ What was investigated on 2026-11-21 is recorded here so it is not lost with a co
 
 | Task | Landed | Next |
 | --- | --- | --- |
+| 1c27371d | Opened goal `bdc36996` for what she decides to do, under the operator's 2026-11-27 FAIRY brief, and wrote `cognition-research/inventory.md`. It covers fairy's three separate behavior machines with file and line, moonstone's measured inputs (no microphone, camera or sensor; touch unverified; no kiosk running), and the Tankpit, OSRS brain and board coordination primitives, marking which shipped and which transfer as TypeScript contracts. | Evaluation spec `cd6e4582`, literature hub `46bdf5cc` and perception feasibility `6401fa73` are open. Architecture `8375dc02` waits on the inventory, and learned affect `6e6eefb4` waits on architecture and evaluation. See § Cognition research. |
 | fa076f1f | Researched animation routes for a graceful watercolor fairy: 27 captured primary sources in the tech-wiki hub `character-animation-pipelines`, an inventory of fairy, Reels, Rabbit and Zamanda, a canonical layered asset contract, the offline/runtime split with moonstone measurements (VP9 film decode 163 fps on four threads, 5,000-vertex skinning 0.39 ms per frame) and an animation manifest in `fairy_art`. Recommends an internal PixiJS mesh rig with painted key poses where a rig cannot reach (route C on A); pose-driven video stays offline. | Prototype routes A (51e841c5), B (25893817) and C (b80db936) in their own directories against the same four tests; first measure kiosk frame pacing on moonstone. See `animation-research/README.md` for blockers and tradeoffs. |
 | 944502d5 | Smoothed the final head handoff and reused the actual Reels v7 environment renderer. Following feedback that impacts looked like explosions, reduced spray, crown height and mist; rain now falls about 40% slower with roughly one-third wider drops. Rim drips and runoff retain their original timing. Updated the immediate scene poster. | Review the calmer weather on S23. Parameters are recorded in `app/static/storybook/weather.json`; the environment remains a fixed-composition film with an interactive fairy. Head artwork still varies between drawings, and sustained Pi frame pacing remains unmeasured. See `2D_STUDY.md`. |
 | e14ce613 | Removed the changing mouth overlay and shortened viewer attention: an 800 ms greeting now turns away instead of chaining a long facing hold. Added a rainward head look and sleepy pause, with taps continuing from the current head or eyelid phase. | Verify the revised behavior on S23. These remain seated head/eye performances; full-body activities require authored artwork or a rig. See `2D_STUDY.md`. |
@@ -224,6 +225,43 @@ The app is built as a static page and served from moonstone itself with `tailsca
 over Tailscale on any network, mobile data included, turns landscape and goes full screen.
 The S23 Ultra's landscape viewport is about 824 x 384 CSS px (19.3:9), so the 20:9 stage is
 scaled to fit and shows thin bars above and below; the touchscreen shows it edge to edge.
+
+## Cognition research (2026-11-27, goal `bdc36996`)
+
+The operator's FAIRY brief of 2026-11-27 asks for a persistent, nonverbal companion with her own
+ongoing life, activities, personality, relationships, moods and choices, even when nobody
+interacts. It rules out canned gestures, context-driven obsession and randomness posing as
+personality. It asks for research and an approved plan before any implementation, training,
+purchase or deployment. Two lines of work answer it:
+
+- **How she is drawn and animated** is board task `fa076f1f` (`animation-research/`) and its
+  route prototypes `51e841c5`, `25893817` and `b80db936`.
+- **What she decides to do** is goal `bdc36996`, in documentation tasks:
+
+| Task | Deliverable | Waits on |
+| --- | --- | --- |
+| `1c27371d` | `cognition-research/inventory.md`: existing machines, moonstone inputs, predecessor primitives | nothing |
+| `cd6e4582` | `cognition-research/evaluation.md`: seeded replay, scenarios, metrics and thresholds, written before any design | nothing |
+| `46bdf5cc` | tech-wiki `believable-agents` hub: Oz, FAtiMA, Generative Agents, OCC, motivation and habituation, and the brief's two references checked | nothing |
+| `6401fa73` | `cognition-research/perception.md`: sensing candidates, consent and data boundary, the interpreter packet and provider comparison | nothing |
+| `8375dc02` | `cognition-research/architecture.md`: the architecture choice, typed memory and world schema, and the intent-to-performance interface | `1c27371d` |
+| `6e6eefb4` | `cognition-research/learned-affect.md`: a learned model's data, loss, footprint and go or no-go against the baseline | `8375dc02`, `cd6e4582` |
+
+Facts from the inventory that constrain the plan:
+
+- The live storybook's behavior is `app/src/storybook/sequence.ts`, not `character/behavior.ts`,
+  which drives only the trial. A decision layer replaces `Sequence`'s `next()` and `choose()`
+  and leaves `drawFigure` alone.
+- The storybook can perform one seated body, 12 head and eye poses and a baked rain film. Most
+  of what the brief imagines (an umbrella, walking, a shrug) waits on `fa076f1f`'s route, so
+  `8375dc02` specifies the performance side as an interface. The animation session's asset
+  contract answers it: view ids, expression patches, a gaze target, body motion, and breath,
+  blink and springs as independent channels. A head turn ends on an approved view, never an
+  arbitrary angle, and cognition never requests secondary motion directly.
+- moonstone has no microphone, camera or sensor (measured 2026-11-27). Voice and sensing start
+  with a purchase only the operator can approve.
+- Tankpit, the OSRS brain and the board are Python, Java and TypeScript in three repositories.
+  What carries over are contracts and their tests, not shared code.
 
 ## Architecture
 
@@ -468,10 +506,14 @@ identity; do not revert to procedural shapes for new poses.
    reported blink, head and shoulder defects; those reports drive the current correction.
 2. Her standing height on the stage (300 px proposed).
 3. Whether the foreground drifts.
-4. The conversation model: a new Anthropic key, the Gemini key, or another.
+4. The conversation model: a new Anthropic key, the Gemini key, or another. The 2026-11-27
+   brief names DeepSeek or an interchangeable provider as an optional interpreter, not a
+   personality owner; board task `6401fa73` compares them.
 5. Production 3D asset source and rendering details. The desired hand-drawn 3D character,
    layered room and walking-first behavior are established; the exported-asset and Pi
    performance trial must still demonstrate them.
+6. Whether to add a microphone (and which) to moonstone. Every voice and sound stream waits on
+   it; the research may only evaluate candidates on paper until the operator decides.
 
 ## Tracking this continuation
 
@@ -480,6 +522,9 @@ identity; do not revert to procedural shapes for new poses.
 - `bd973496`: current rigged character and motion study, including exported-asset checks,
   browser inspection, source provenance and documentation. A trial passing technical
   checks does not mark the complete companion or final visual design finished.
+- `bdc36996`: the cognition goal, with tasks `1c27371d`, `cd6e4582`, `46bdf5cc`, `6401fa73`,
+  `8375dc02` and `6e6eefb4` (§ Cognition research). Documentation only until the operator
+  approves the resulting plan.
 - Project wiki: MCPs `wiki/pages/project-fairy.md`, addressable as `project-fairy` in the
   `mcps-codebase` wiki. This is the existing project register; no separate Fairy wiki is
   registered. Keep its live-versus-trial status consistent with this plan.
