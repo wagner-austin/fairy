@@ -83,6 +83,14 @@ tap. `app/src/navigation.ts` L29-34 plans a glide to a tapped point. `app.ts` L8
 two taps. It makes no choices at all. `docs/PLAN.md` L275-279 calls it the implementation
 being replaced.
 
+- **What it can perform.** The cut-out pieces PLAN.md L275-279 lists (a body with a resting arm,
+  two head images, two wing pieces and a separate waving arm) support the flutter, the 10 px
+  hover over a 2.5 s breath, the 0.15 s blink, and the tap wave with its head tilt, hop and wider
+  wing beat (`motion.ts` L10-14), plus the glide to a tapped point. Nothing else.
+- **Where a decision layer connects.** Nowhere: this page is being replaced, so no decision layer
+  is planned for it. Its only inputs are the clock and the last tap, and a layer added here
+  would drive pieces PLAN.md retires. The live page's seam is `Sequence` (section 1.1).
+
 ### 1.4 What PLAN.md already proposed
 
 `docs/PLAN.md` § Architecture proposes world clock and needs, goal scoring, a capability-checked
@@ -142,7 +150,7 @@ The HFSM plan's phase text before 2026-06-24 is historical: `RECOVER_FUEL` and
 | Runtime with an epoch per connection and a revision per distinct tick; identical snapshots do not renew freshness; reconnect never auto-activates | `exec/SkillRuntime.java`; `brain/RUNTIME.md` § Runtime ownership | shipped code; `RUNTIME.md`'s live run is a historical checkpoint of 2026-10-30 whose native executor `PLAN.md` calls retired | epochs on restart and on an interpreter reconnect; a frozen input must not look fresh |
 | Planner interface: `select`, `halt`, `interrupt`, `recover`, `answer`, `unsent`, `reset`; it never dispatches | `activity/SequencePlanner.java` (L10-96) | shipped interface | interrupt and resume, recovery after a timed-out performance, forgetting a step that never started |
 | Bounded sequences: next objective only after verified completion; action and tick limits; no retry of a failed prerequisite | `exec/SkillSequence.java`; `brain/SKILLS.md` § Shared execution | shipped code; the 30-action and 300-tick limits are the preview's settings | completion evidence for an activity; a cap on retries so a stuck activity is abandoned, not looped |
-| General reasoning planner from instructions to a typed goal graph | `PLAN.md` § Architecture decision | **proposed, not built**: "the general reasoning planner remains proposed" | nothing yet; the fairy interpreter (board task `6401fa73`) would be the first instance |
+| General reasoning planner from instructions to a typed goal graph | `PLAN.md` § Architecture decision | **proposed, not built**: "the general reasoning planner remains proposed" | nothing yet; the fairy interpreter (board task `a47622ac`) would be the first instance |
 
 Two design limits `docs/PLAN.md` § What to reuse already records: the brain is one bounded run
 that stops on failure, while she runs forever and falls back to an idle; and its facts are
