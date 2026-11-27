@@ -111,6 +111,9 @@ def test_the_imported_records_keep_what_their_first_records_said() -> None:
     assert furnished["references"][0]["sha256"] == (
         "008a6d4853d31c090ccd254852bdca3aca794ea8c00ffdf9b705fdb3a20db5f2"
     )
+    assert twilight["derivation"].startswith(
+        "ffmpeg -loglevel error -i assets/plates/home_twilight"
+    )
 
 
 def test_the_imported_prompts_are_the_bytes_first_committed() -> None:
@@ -126,6 +129,3 @@ def test_the_imported_prompts_are_the_bytes_first_committed() -> None:
         "4bca89057698bae11410e246065140e815069868de6455812fe7186d813a37c7",
         "ae6b676b6d535e8ca98c6ffd724c862e092e0785d1c6049afae1a89d749ff5a4",
     ]
-    assert twilight["derivation"].startswith(
-        "ffmpeg -loglevel error -i assets/plates/home_twilight"
-    )
