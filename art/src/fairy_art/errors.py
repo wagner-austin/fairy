@@ -54,6 +54,18 @@ class AssetUnpaintedError(AssetError):
     code = "FAIRY_ASSET_UNPAINTED"
 
 
+class AnimationFileMissingError(AssetError):
+    """A file an animation's manifest names that is not in the repository."""
+
+    code = "FAIRY_ANIMATION_FILE_MISSING"
+
+
+class AnimationPathOutsideError(AssetError):
+    """A path an animation's manifest names that resolves outside the repository."""
+
+    code = "FAIRY_ANIMATION_PATH_OUTSIDE"
+
+
 class AssetAlreadyPaintedError(AssetError):
     """A master asked for again: a master is kept, never painted over."""
 
@@ -61,6 +73,8 @@ class AssetAlreadyPaintedError(AssetError):
 
 
 __all__ = [
+    "AnimationFileMissingError",
+    "AnimationPathOutsideError",
     "AssetAlreadyPaintedError",
     "AssetError",
     "AssetFileChangedError",

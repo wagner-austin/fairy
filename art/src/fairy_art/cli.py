@@ -5,7 +5,9 @@
 makes each asset's plate; ``paint --key-file <file>`` asks Gemini for each
 asset's master, reading the key from the ``GEMINI_API_KEY=`` line of the
 file named (the operator's ``~/PROJECTS/MCPs/.env``), so the key is never on
-a command line or in the repository.
+a command line or in the repository. ``validate-animation --root <repository>``
+verifies each animation directory's manifest (:mod:`.animation_verify`) and
+says how many files and source assets it examined.
 """
 
 from __future__ import annotations
@@ -18,13 +20,16 @@ from mcp_shared_py.event_poster import HttpPostFn
 from mcp_shared_py.file_io import read_file
 from mcp_shared_py.gemini_image import GEMINI_MODELS_URL
 
+from .animation import manifest_files
+from .animation_verify import verify_animation
 from .assets import verify_any
 from .pipeline import derive_asset, paint_asset
 
 #: How the command is run, for a refusal of its arguments.
 USAGE: Final[str] = (
     "python -m fairy_art verify|derive <asset directory>... | "
-    "python -m fairy_art paint --key-file <file> <asset directory>..."
+    "python -m fairy_art paint --key-file <file> <asset directory>... | "
+    "python -m fairy_art validate-animation --root <repository> <animation directory>..."
 )
 
 #: The line of the key file that holds the key.
@@ -72,6 +77,31 @@ def read_key(path: Path) -> str:
     return key
 
 
+def _validate_animations(rest: Sequence[str]) -> list[str]:
+    """Validate each animation named after ``--root <repository>``.
+
+    Args:
+        rest: The arguments after ``validate-animation``.
+
+    Returns:
+        One line per animation, saying how many files and source assets it holds.
+
+    Raises:
+        UsageError: When the root is not named by its flag, or no animation follows.
+    """
+    if len(rest) < 3 or rest[0] not in ("--root",):
+        raise UsageError("validate-animation takes --root <repository> and at least one animation")
+    root = Path(rest[1])
+    validated = []
+    for animation in rest[2:]:
+        manifest = verify_animation(root, Path(animation))
+        validated.append(
+            f"validated {animation}: {len(manifest_files(manifest))} files and "
+            f"{len(manifest['sources'])} source assets"
+        )
+    return validated
+
+
 def run(
     argv: Sequence[str],
     *,
@@ -90,7 +120,7 @@ def run(
         One line per asset, saying what was done.
 
     Raises:
-        UsageError: When the arguments name no step or no asset.
+        UsageError: When the arguments name no step, no asset or no animation.
     """
     if not argv:
         raise UsageError("no step given")
@@ -107,6 +137,8 @@ def run(
             )
             done.append(f"painted {asset}: {record['master']}")
         return done
+    if step == "validate-animation":
+        return _validate_animations(rest)
     if not rest:
         raise UsageError(f"{step} takes at least one asset")
     if step == "verify":
