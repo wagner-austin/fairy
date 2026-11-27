@@ -1,0 +1,52 @@
+{
+  "name": "seated-yawn",
+  "note": "Route C's first seated gesture (board task b80db936), under the operator's 2026-11-27 ruling that he likes the storybook look and wants no limbs moved manually. The approved storybook master (the top-left cell of app/static/storybook/expressions.png) is the rest key, kept byte for byte. The one new key is keys/yawn-peak, painted by Gemini image editing from that master and approved by the operator on 2026-11-27 after viewing it beside the master on his phone. The in-between frames and the composite over the scene are later steps of this manifest; until they exist the status is experiment.",
+  "route": "hybrid",
+  "status": "experiment",
+  "sources": [
+    "animations/seated-yawn/keys/yawn-peak"
+  ],
+  "licences": [
+    {
+      "subject": "The storybook master and the yawn-peak key",
+      "licence": "The operator's own artwork: the master came from the built-in imagegen edit recorded in app/static/storybook/provenance.json, and the key from his Gemini API key",
+      "evidence": "app/static/storybook/provenance.json (expressions entry); animations/seated-yawn/keys/yawn-peak/asset.json"
+    }
+  ],
+  "steps": [
+    {
+      "tool": "fairy_art paint (make paint in art/), Gemini generateContent",
+      "version": "fairy 141d7d2 art pipeline, Gemini API v1beta",
+      "model": "gemini-3-pro-image",
+      "seed": null,
+      "settings": {
+        "aspect_ratio": "1:1",
+        "image_size": "1K",
+        "host": "demure, 2026-11-27T22:45Z"
+      },
+      "command": "On demure: cd art && make paint ASSET=../animations/seated-yawn/keys/yawn-peak KEY_FILE=$HOME/PROJECTS/MCPs/.env",
+      "inputs": [
+        {
+          "file": "animations/seated-yawn/keys/yawn-peak/prompt.txt",
+          "sha256": "3210f372f6fa8bf9f787d971352d466ee8fc4f6f207bf135373d4f2b52238f5c"
+        },
+        {
+          "file": "animations/seated-yawn/keys/yawn-peak/rest.png",
+          "sha256": "5581712f5e5224cc9e1977d5a22928210c5b74cebd85b32cd174628505828db2"
+        }
+      ],
+      "outputs": [
+        {
+          "file": "animations/seated-yawn/keys/yawn-peak/master.jpg",
+          "sha256": "7cfb0d34e9b362d7b45b5f2cd814ac70ae8bb0104d67b9b79208d37dc9480031"
+        }
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "file": "animations/seated-yawn/keys/yawn-peak/master.jpg",
+      "sha256": "7cfb0d34e9b362d7b45b5f2cd814ac70ae8bb0104d67b9b79208d37dc9480031"
+    }
+  ]
+}
