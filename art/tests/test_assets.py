@@ -108,6 +108,24 @@ def test_the_imported_records_keep_what_their_first_records_said() -> None:
         "purpose": "Actual painterly texture, shadow depth and luminous lighting reference",
     }
     assert [reference["file"] for reference in furnished["references"]] == ["../home_c/plate.png"]
+    assert furnished["references"][0]["sha256"] == (
+        "008a6d4853d31c090ccd254852bdca3aca794ea8c00ffdf9b705fdb3a20db5f2"
+    )
+
+
+def test_the_imported_prompts_are_the_bytes_first_committed() -> None:
+    """Board task 96ffbaba, A2: no prompt changed when its digest was first written down.
+
+    The old records named each prompt without a digest, so the expected values
+    are the SHA-256 of each ``prompt.txt`` as committed at ``10d8d03``, read
+    with ``git show 10d8d03:<asset>/prompt.txt | sha256sum``; verify then
+    holds the file to it.
+    """
+    assert [verify_imported(asset)["prompt"]["sha256"] for asset in IMPORTED] == [
+        "e07fe6fe1d5e3b7096448d4dfaad8d07c349e946a8439784e4c6a03f698c5213",
+        "4bca89057698bae11410e246065140e815069868de6455812fe7186d813a37c7",
+        "ae6b676b6d535e8ca98c6ffd724c862e092e0785d1c6049afae1a89d749ff5a4",
+    ]
     assert twilight["derivation"].startswith(
         "ffmpeg -loglevel error -i assets/plates/home_twilight"
     )
