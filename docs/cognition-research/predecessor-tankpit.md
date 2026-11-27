@@ -197,8 +197,8 @@ No Python is shared.
 | Durable owner with separate enter and exit gates | `ai_strategy.py` L266-273; `mode_gates.py` L25, L102, L230, L418 | an activity is held until its own exit condition; entry and exit thresholds differ, so a need near its threshold cannot flip her back and forth |
 | Ordered rules above, ranking only within a rung | § 1 | arbitration is ordered and explainable; ranking (by tuple or argmax) chooses among options of one kind |
 | A closed reason vocabulary on every decision | `scoring_types.py` L22-68, L129-147 | every choice carries a typed reason, which is what a seeded replay and the metrics in `b0440db3` read |
-| No new decision while an action resolves; per-kind stall budgets | `tick_body.py` L126-127; `tick_loop_actions.py` L56-117 | one in-flight performance; a stalled one times out with a recorded reason |
-| Commit state only when the action was sent | `tick_body.py` L196-197 | a refused or interrupted performance leaves no speculative memory |
+| No new decision while an action resolves; per-kind stall budgets | `tick_body.py` L128-129; `tick_loop_actions.py` L56-117 | one in-flight performance; a stalled one times out with a recorded reason |
+| Commit state only when the action was sent | `tick_body.py` L202-203 | a refused or interrupted performance leaves no speculative memory |
 | Completion on an authoritative signal | `completions.py` L1-6 | an activity is complete when the world model shows its effect, not when an animation ends |
 | Committed plan with a validity check and one recorded release | `intent.py` L292, L309, L345 | she abandons an activity only with a reason, so churn is measurable |
 | Consent and relationship from observed evidence | `threat_primitives.py` L124-157 | relationship updates only from sensed events (spoke, touched, came back), never from inference |
