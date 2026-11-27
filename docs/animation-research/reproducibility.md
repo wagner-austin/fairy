@@ -72,6 +72,15 @@ missing (`FAIRY_ANIMATION_FILE_MISSING`), a named file whose bytes changed
 It prints how many files and source assets each manifest held. `make check` in `art/` runs it
 over every `animations/*/animation.json`.
 
+## Existing assets are pinned, not only verified
+
+Verification proves a file is the bytes its record names, but a file regenerated together with
+its record's digest would still verify. So `art/tests/test_asset_bytes.py` (board task 96ffbaba)
+also holds every file under `assets/` other than the three rewritten imported records to its
+SHA-256 at fairy `10d8d03`, failing on a changed byte, an added file or a removed one. A
+deliberate new version of an asset therefore goes in as a new asset directory, the earlier one
+kept, as the brief asks of approved source assets.
+
 ## Storage
 
 Manifests, prompts, rigs and small images are committed. A file over the repository's comfortable
