@@ -37,6 +37,29 @@ inside a rung are candidates ranked, by lexicographic sort or by an argmax over 
   pin `HUNT` or `COLLECT`, or hold with `UNSET` (`ai_strategy.py` L76-84, L173-175).
   `bot/control.py` delivers the pin to a running fleet bot as a file read at the top of each
   tick.
+- **The decision context feeds every rung and arbitrates nothing.** `bot/ai/context.py`
+  `DecideCtx` (L40-49) is built once per tick (`ai_strategy.py` L85-96) before the owner is
+  chosen (L97):
+  - It reads the map answer stamp before its dots, so every step sees one consistent pair
+    (L99-109).
+  - It computes the settled-knowledge floors (L118-125), the rank-scaled fuel reserves
+    (L132-147), the desired equipment (L152) and the expired kill and block lists (L154-160).
+  - Every rung reads that one snapshot rather than re-deriving it. A copy with a replaced AI
+    state is built through the same constructor (L203-215).
+  - Every rung returns through `make_decision` (L223-260), which wraps a mode, a score and a
+    `ReasonKind` into a `BehaviorScore` and the tick's `TickDecisionDict`. At the pin 20 other `bot/ai`
+    modules call it.
+- **Tactics supplies thresholds, not choices.** The `bot/ai/tactics.py` docstring (L1-5) says it
+  decides when to radar, when to open the map and which equipment is active. At the pin it holds
+  three pure functions and no radar or map decision. Those decisions live in the rungs, for
+  example `combat_prep.open_map_for_target` (L115) and `resource_search._open_map_for_dots`
+  (L417). The three functions are:
+  - `combat_radar_min` (L12-31): the radar floor, capacity minus 5. It is read by the HUNT gates
+    (`mode_gates.py` L221, L410) and by the forage frontier (`forage_frontier.py` L153).
+  - `wartime_inventory_ready` (L44-65): the 80% weapons and 50% radar bar. It is read by
+    `mode_gates.py` L403 and `tick_body.py` L327.
+  - `compute_desired_equipment` (L68-100): radar always on, dual and homing shots while stocked.
+    It is read only through `context.py` `compute_equipment` (L297-313).
 - **The score is a label, not a utility.** `BehaviorScoreDict.score` (`bot/ai/scoring_types.py`
   L71-92) says "Higher wins", but no code compares two scores:
   - every collect rung passes the constant `COLLECT_SCORE = 925` (`bot/ai/collect_common.py`
@@ -89,7 +112,10 @@ The tick never blocks forever:
 
 This is the part closest to a companion:
 
-- **Who is human.** `bot/ai/humans.py` classifies by name: practice bots are `<color>-<n>`.
+- **Who is human.** `bot/ai/humans.py` classifies by name, because the wire never says who is
+  human (docstring L3-9): practice bots are `<color>-<n>`, while humans carry account names or
+  `guest`. The test is `protocol/naming.py` `is_human_name` (L39), called at `humans.py` L69 and
+  L86.
   - `threat_priority_tier` (L72-88) ranks a configured account first, then any human, then bots.
   - `is_human_rank_protected` (L41-69) spares humans outside a configured rank window. An
     unsynced rank defaults to 0, "briefly spared rather than briefly attacked" (L56-58).
@@ -288,7 +314,7 @@ above, **doc** means its docstring and signatures only.
 | `ai/resource_search.py` | hop to the nearest clean fuel dot | shipped | doc | no |
 | `ai/scope_scout.py` | free viewport pan before a ferry boarding | shipped | doc | partly: look before committing |
 | `ai/scoring_types.py` | behaviour modes, reason kinds, the score record | shipped | full | yes: the reason vocabulary (§ 1) |
-| `ai/tactics.py` | when to radar, open the map, which equipment is active | shipped | doc | no |
+| `ai/tactics.py` | HUNT readiness floors and desired equipment; its docstring's radar and map timing is not in it (§ 1) | shipped | full | no |
 | `ai/threat_acquisition.py` | choose a new target with named rejection reasons | shipped | full (L114-115) | yes: named rejection reasons |
 | `ai/threat_primitives.py` | freshness, enemy predicate, consent gate, sort | shipped | full | yes (§ 3) |
 | `ai/threats.py` | per-tick threat scan and pursuit | shipped | doc | partly: freshness windows on percepts |
