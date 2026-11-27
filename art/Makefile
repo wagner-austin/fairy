@@ -56,7 +56,7 @@ test: setup
 
 _test-unlocked:
 	poetry run pytest --cov-branch --cov-report=term-missing --cov=src --cov=scripts --cov-context=test --cov-fail-under=100
-	poetry run python -m mcp_shared_py.mutation $(MAKETOOLS_RUN) record-span
+	poetry run python -m mcp_shared_py.mutation $(MAKETOOLS_RUN) record-span $(MAKETOOLS_RUN) span-bound
 
 check: setup
 	$(PYTHON) $(MAKETOOLS_RUN) check-lock --beside-lint
