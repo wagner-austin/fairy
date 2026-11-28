@@ -189,6 +189,7 @@ Three disturbances:
 | **GOAP** (Orkin 2006: STRIPS-like actions with preconditions and effects, A* over action cost, replanning that records failures in working memory) | A replan from O6 finds `network.mobile_data.enable` because its effect satisfies `send`'s precondition (pp. 10-12) | No notion; needs the outer layer | Strong: after a failure the agent records what it learned and replans around it (p. 10, the blocked door) | Rejected as the phone default. Any catalog action whose effect satisfies a precondition is eligible, so a catalog of dozens of writes yields plans nobody wrote or reviewed, and the cost table becomes the safety policy. F.E.A.R. kept each character's Action Set small and its world state a fixed array (pp. 6, 12); the phone catalog grows with every app |
 | **HTN** (SHOP2: methods decompose a task under a precondition, operators carry preconditions and effects, planning runs forward in execution order against the known current state, alternatives are tried in a stated order, a time limit returns the best plan so far; GTPyhop skips an already satisfied goal) | Re-refining the remaining task from O6 picks the authored method "ensure online, then send" when its precondition holds, else no method applies and the run stops with a reason (tech-wiki `shop2-htn-planner-forward-state-and-anytime-search`; `osrs-gtpyhop-prerequisite-planning` § Planning against declared methods) | Needs the outer layer; on resume, refinement from the current observation skips satisfied goals | GTPyhop's lazy lookahead replans with a bounded retry count (`osrs-gtpyhop-prerequisite-planning` § Planning and acting differ); the brain's repeated-failure rule bounds it further | **Chosen** (§ 4.4) |
 | **Behavior tree** (Colledanchise and Ögren: a structure for switching between tasks that is modular and reactive, and generalizes earlier switching structures, arXiv 1709.00084v6 abstract) | A fallback node "ensure online" handles it if someone authored it | A higher-priority branch preempts | Retry decorators | Rejected: a tree commits node by node with no whole-plan check before the first irreversible write, and it would be a third framework beside the session machine and the Coordinator, which already re-evaluate on every observation (`exec/Coordinator.java` L154-171; `exec/SkillSequence.java` L136-147) |
+| **Blackboard with an event log** (the board's append-only trail read through cursors, `predecessor-board.md` § 3) | Not a sequencer: it is where the changed fact is written | Not a sequencer | Not a sequencer | Not a planner. Its role is already filled: the planner's state is the lifted `Observation` read from the executor, and the executor's receipts are the append-only log, so a separate blackboard would be a second store of the same facts |
 | **Utility arbitration** (Tankpit ranks within a rung, never across modes, `predecessor-tankpit.md` § 1) | Not a sequencer | Not a sequencer | Not a sequencer | Not a planner. It belongs to the objective layer, if two objectives ever compete for the phone; none does in this task |
 | **A learned or remote proposer** (FunctionGemma, or a remote agent through the MCP bridge) | Proposes a new plan, which must pass `Coordinator.accept` like any other | Same as the others | Same | An optional proposer, never the planner: the offline action model page rejects FunctionGemma as the default chooser and puts every learned output behind the deterministic checks (tech-wiki `corvis-os-offline-action-model-choice` § Which are warranted). This is the LLM-Modulo split of tech-wiki `osrs-planning-architecture-evidence` |
 
@@ -263,9 +264,13 @@ replay corpus.
 
 ### 4.5 What `88c71d62` could still change
 
-The evidence above is the evidence `88c71d62` lists for fairy (HFSM, utility, GOAP, HTN, behavior
-trees, a blackboard), and its spec says fairy's choice does not by itself decide phone task
-planning. If `88c71d62` finds a property of one family this page has missed (for example a GOAP
+`88c71d62`'s first criterion names its evidence: it compares HFSM with utility arbitration, GOAP,
+HTN, behavior trees and a blackboard "against the inventory's evidence and PLAN.md's proposal".
+This page reuses that same evidence: `inventory.md` and the three predecessor deep reads it waited
+on (`predecessor-tankpit.md`, `predecessor-osrs.md`, `predecessor-board.md`), and PLAN.md §
+Architecture, each re-read at its source lines in § 1 to § 3. What `88c71d62` has not written yet
+is its verdict for fairy, and this task's link to it says fairy's choice does not by itself decide
+phone task planning. If `88c71d62` finds a property of one family this page has missed (for example a GOAP
 measurement on a growing action set, or a behavior-tree formalism that supplies whole-plan
 validation), § 4.2's verdict on that row is reopened. Until then the decision stands, and the
 thread's `NEEDS TASK 88c71d62` line records what is owed.
