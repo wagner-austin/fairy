@@ -35,7 +35,7 @@ it cites for an interface it proposes to reuse.
 | --- | --- | --- | --- | --- |
 | osrs-lab | `bc1f8a18554031afb0d8b6665fb97755ff1b9f7f` (origin main, 2026-11-28) | `brain/` tree `d8c82cba` | `8755109c` (`predecessor-osrs.md`), `69d65c59` (tech-wiki execution contract) | none: `brain/` is tree `d8c82cba` at all three. The inventory's `4b9df955` has `brain/` tree `8fa44a40`, already corrected by `predecessor-osrs.md` § 1 |
 | API | `03e68d4f72e3f9a7555028562e01c8e8785cf8cc` (origin main) | TankpitBot `src` `553c7542`, `docs` `24f08155`, `tests` `56bb2087` | `ddc13599` (`predecessor-tankpit.md`, `inventory.md`) | none: all three trees are identical at both commits |
-| fairy | `68daf8e` (origin main) | `app/src` tree `bc6cd813` | `050df8e3` (`inventory.md`) | none in `app/src`. `docs/cognition-research/architecture.md` does not exist (§ 1.2) |
+| fairy | `68daf8e` (origin main) for `app/src` and `docs/PLAN.md`; `f4b7301` (origin main, 2026-11-28) for `docs/cognition-research/architecture.md` | `app/src` tree `bc6cd813`; `architecture.md` blob `4fd84e47`, the same at `c253076` and `f4b7301` | `050df8e3` (`inventory.md`) | none in `app/src`. `architecture.md` is new since the first version of this page; its drift from PLAN.md's proposal is § 1.2 |
 | MCPs | `b6dda42cec23271cdaa972e91a29166fc978d394` | read at file level only | none | `phone-companion` read at the lines cited |
 | tech-wiki | `dc92fdc` | read at page level | none | the pages cited in § 4 and § 5 |
 
@@ -78,28 +78,45 @@ name another root.
    `ai/scoring_types.py` `ReasonKind` has 40 members at L22-68 (counted), and `bot/tick_body.py`
    L126-129 and L197-203 are where `predecessor-tankpit.md` § 2 says.
 
-### 1.2 What this page cannot read yet
+### 1.2 fairy's architecture, and its drift from PLAN.md's proposal
 
-fairy's `architecture.md` is board task `88c71d62`, open and unclaimed when this page was written
-(2026-11-28T00:50Z), and fairy origin main `68daf8e` holds no such file. This task's thread
-records `NEEDS TASK 88c71d62` (post `7bcb8acb`). So the fairy column of § 2 is read from what
-exists: the live storybook `Sequence` (`storybook/sequence.ts`) and `docs/PLAN.md` § Architecture
-(L278-331), the proposal `88c71d62` tests. § 4 compares the planner families on the evidence
-`88c71d62` would draw on, and § 4.5 says which conclusions its verdict could still change.
+fairy's column is `docs/cognition-research/architecture.md` (board task `88c71d62`), read at
+fairy `f4b7301`; this page's first version was written before that file existed and read the
+column from PLAN.md. Its § 1 (L37-48) splits ownership between the two pages: this page owns
+the six-layer map, the interfaces re-read for reuse, the phone planner, the shared Java core and
+the intent shape; `architecture.md` owns fairy's architecture verdict, her state, her world and
+her performance interface. So the fairy column of § 2 cites `architecture.md` by section and line
+and does not restate it. Everything `architecture.md` specifies is **proposed** (its L22); the
+storybook `Sequence` stays the **implemented** and **tested** behavior today.
+
+Drift between PLAN.md's proposal, which `inventory.md` § 1.4 and this page's first version read,
+and `architecture.md`, as its § 4.3 table records it:
+
+1. **"planner (capability-checked)"** (PLAN.md L282) becomes authored methods refined forward
+   against her believed world, with **no separate whole-plan validator** (`architecture.md` § 4.2
+   L162-168, § 4.5 L211-232).
+2. **"nested state machine (resumes where it left off)"** becomes three life modes with separate
+   gates plus at most one suspended objective, and "resumes" means re-refined from the current
+   observation, never restored (§ 4.2 L124-135, L170-179).
+3. **"goal scoring"** becomes utility arbitration with ordered tiers, a commitment margin, a closed
+   reason vocabulary and ties broken only by a seeded stream (§ 4.2 L137-160).
+4. **"Saved memory ... as separate injected modules"** (PLAN.md L322-323) becomes stores derived
+   from one append-only event log (§ 5.1 from L255).
+5. **The clip machine** leaves cognition for the player adapter of the animation line (§ 4.3).
 
 ## 2. The six layers, across the lineage
 
 Each cell names the owning code, the line re-read, and its status. "Corvis" is the proposal this
 page makes, built nowhere.
 
-| Layer | TankpitBot (API) | osrs-lab brain | fairy | Corvis OS phone (proposed) |
+| Layer | TankpitBot (API) | osrs-lab brain | fairy (`architecture.md`, proposed; the storybook, implemented) | Corvis OS phone (proposed) |
 | --- | --- | --- | --- | --- |
-| **Objective**: what the agent is trying to make true | No objective record. The durable owner mode is the de facto objective, chosen once per tick by ordered predicates (`bot/ai_strategy.py` L197-273). The collect plan is a first-class object (`ai/intent.py` L1-34). **tested**: `tests/bot/ai/test_mode_gates.py` L162, L175 | A goal is a fact set: `Contracts.Proposal(revision, catalog, goals, steps)` refuses an empty goal set (`exec/Contracts.java` L40-48). **tested**: `exec/CoordinatorTest.java`. `TutorialStages.Goal` says what ends a run (L25-30). **live-verified** for one tutorial step per `brain/STAGES.md` L197-219 (2026-11-10, the first guide conversation; the run passed no stage) | Storybook: none; it picks weighted idle moments (`storybook/sequence.ts` L19-20). PLAN.md L282: `world clock + needs` -> `goal scoring`, **proposed**. `predecessor-board.md` § 3: at most a few objectives, each closing on its own criteria, **proposed** | A request or event resolved into a goal fact set, the lifted `Proposal.goals`, with the request's own record kept beside it |
-| **Information and state**: what is known, and how fresh | `DecideCtx`, one immutable context per decision (`ai/context.py` L40-49), built before the owner is chosen. **implemented** | Typed absence: every observed field is present-or-absent, never null (`observe/GameView.java` L7-26). Observation identity: epoch UUID per session, source revision, monotonic receipt age; a changed duplicate is refused (`exec/SkillRuntime.java` L75-101). **tested**: `skill/UnavailableControlsTest.java`, `exec/UnavailableInventoryTest.java` | Storybook: two remembered picks, nothing across a reload (`storybook/sequence.ts` L39-40). **implemented** | Facts read by the executor's read capabilities, carried as the lifted `Observation(session, revision, observedNanos, facts)` (`exec/Contracts.java` L32-38). An unreadable inbox is absent, never empty (the `GameView` rule) |
-| **Planning**: how a sequence of steps is chosen | None across steps. Every tick re-derives the decision; a committed collect plan survives flicker through `validate_collect_plan` (`ai/intent.py` L345) and one recorded release (L309-320). **tested**: `tests/bot/ai/test_intent.py` L158, L168 | Whole-plan simulation before any step: prerequisites against simulated facts, every step observable, the goal after the last (`exec/Coordinator.java` L77-106). **tested** (`exec/CoordinatorTest.java` L60), production one step only (§ 1.1 item 1). The planner seam `select`, `halt`, `interrupt`, `complete`, `recover`, `answer`, `unsent`, `reset`, which "never dispatches actions" (`activity/SequencePlanner.java` L9-95). **tested** | PLAN.md L282: a `planner (capability-checked)`; L323-324: the language model may only propose capability names, and nothing runs until the plan checks out. **proposed**. Storybook: a fixed transition table (`storybook/sequence.ts` L82-99) | Declared method refinement in execution order, validated whole by the lifted Coordinator (§ 4.4) |
-| **Decision and policy**: which option, and why | Ordered owner rules, with ranking only inside a rung; every decision carries one of 40 `ReasonKind` values (`ai/scoring_types.py` L22-68), rendered by one function (L129-147). **implemented** | Failure and stop codes as constants (`BRAIN_*` at `exec/Coordinator.java` L21-25, `SEQUENCE_*` at `exec/SkillSequence.java` L25-33); `select` and `interrupt` choose. **tested**: `exec/SequenceRecoveryTest.java` L156 | A weighted pick that never repeats the previous one (`storybook/sequence.ts` L22-32). **tested**: `app/tests/storybook.test.ts` L40 | The deterministic core alone at first; a ranker or encoder later, inside the planner process (tech-wiki `corvis-os-offline-action-model-choice`) |
-| **HFSM**: durable modes above the planner | A durable two-mode owner with separate entry and exit gates (`ai/mode_gates.py` `should_enter_collect` L25, `should_exit_collect` L102, `should_enter_hunt` L230, `should_exit_hunt` L418), a hold rule (`bot/ai_strategy.py` L266-273) and a manual pin (`ai/mode_controller.py` L116). **tested**: `tests/bot/ai/test_mode_gates.py` L162, L175 | A stage machine over the planner it wraps; nothing the planner reports passes a stage (`activity/tutorial/TutorialStages.java` L12-28). **tested**: `activity/tutorial/TutorialStagesTest.java`; **live-verified** per `brain/STAGES.md` L197-219 for one step | Storybook transition table with non-restarting touch preemption (`storybook/sequence.ts` L64-80). **tested**: `app/tests/storybook.test.ts` L24. PLAN.md L282-283: a nested state machine that resumes, **proposed** | A session machine (idle, running, suspended, ended) written as one `SequencePlanner` wrapper, the `TutorialStages` pattern (§ 4.3) |
-| **Execution**: one action, its deadline, its evidence | No decision while an action is in flight (`bot/tick_body.py` L126-129); state is committed only if the command was sent (L197-203); completion only on an authoritative server signal (`bot/completions.py` L1-8). **implemented** | One `Intent(session, sequence, observationRevision, capability)` per ready step (`exec/Coordinator.java` L154-171); the deadline runs from dispatch and polling never renews it (L174-179); the intent is claimed once on its exact frame (`exec/SkillSession.java` L169-184). **tested**: `exec/SkillSessionTest.java` L69 | `Sequence.step(ms)` advances painted poses, refusing a step outside 0 to 60,000 ms (`storybook/sequence.ts` L101-111). **tested**: `app/tests/storybook.test.ts` L62 | The privileged executor of the tech-wiki `corvis-os-native-execution-contract` page: atomic admission, an action id bound to its arguments, an `UNKNOWN` receipt when readback cannot prove the outcome. All **proposed** there, and not redefined here |
+| **Objective**: what the agent is trying to make true | No objective record. The durable owner mode is the de facto objective, chosen once per tick by ordered predicates (`bot/ai_strategy.py` L197-273). The collect plan is a first-class object (`ai/intent.py` L1-34). **tested**: `tests/bot/ai/test_mode_gates.py` L162, L175 | A goal is a fact set: `Contracts.Proposal(revision, catalog, goals, steps)` refuses an empty goal set (`exec/Contracts.java` L40-48). **tested**: `exec/CoordinatorTest.java`. `TutorialStages.Goal` says what ends a run (L25-30). **live-verified** for one tutorial step per `brain/STAGES.md` L197-219 (2026-11-10, the first guide conversation; the run passed no stage) | Objectives compete under utility arbitration with ordered tiers and a commitment margin, one foreground and at most one suspended (`architecture.md` § 4.2 L137-160, L170-179; the `Objective` record § 5.7 from L451). **proposed**. Today the storybook has none; it picks weighted idle moments (`storybook/sequence.ts` L19-20). **implemented** | A request or event resolved into a goal fact set, the lifted `Proposal.goals`, with the request's own record kept beside it |
+| **Information and state**: what is known, and how fresh | `DecideCtx`, one immutable context per decision (`ai/context.py` L40-49), built before the owner is chosen. **implemented** | Typed absence: every observed field is present-or-absent, never null (`observe/GameView.java` L7-26). Observation identity: epoch UUID per session, source revision, monotonic receipt age; a changed duplicate is refused (`exec/SkillRuntime.java` L75-101). **tested**: `skill/UnavailableControlsTest.java`, `exec/UnavailableInventoryTest.java` | A `WorldObservation` of typed facts with presence or absence and a world revision (`architecture.md` § 6.2, the interface at L592), and one append-only event log as the single owner of her history (§ 5.1 from L255). **proposed**. Today: two remembered picks, nothing across a reload (`storybook/sequence.ts` L39-40). **implemented** | Facts read by the executor's read capabilities, carried as the lifted `Observation(session, revision, observedNanos, facts)` (`exec/Contracts.java` L32-38). An unreadable inbox is absent, never empty (the `GameView` rule) |
+| **Planning**: how a sequence of steps is chosen | None across steps. Every tick re-derives the decision; a committed collect plan survives flicker through `validate_collect_plan` (`ai/intent.py` L345) and one recorded release (L309-320). **tested**: `tests/bot/ai/test_intent.py` L158, L168 | Whole-plan simulation before any step: prerequisites against simulated facts, every step observable, the goal after the last (`exec/Coordinator.java` L77-106). **tested** (`exec/CoordinatorTest.java` L60), production one step only (§ 1.1 item 1). The planner seam `select`, `halt`, `interrupt`, `complete`, `recover`, `answer`, `unsent`, `reset`, which "never dispatches actions" (`activity/SequencePlanner.java` L9-95). **tested** | Authored methods refined forward against her believed world, each step re-checked on a fresh observation, and no separate whole-plan validator because her plans have one producer (`architecture.md` § 4.2 L162-168, § 4.5 L211-232). **proposed**. Today: a fixed transition table (`storybook/sequence.ts` L82-99). **implemented** | Declared method refinement in execution order, validated whole by the lifted Coordinator (§ 4.4) |
+| **Decision and policy**: which option, and why | Ordered owner rules, with ranking only inside a rung; every decision carries one of 40 `ReasonKind` values (`ai/scoring_types.py` L22-68), rendered by one function (L129-147). **implemented** | Failure and stop codes as constants (`BRAIN_*` at `exec/Coordinator.java` L21-25, `SEQUENCE_*` at `exec/SkillSequence.java` L25-33); `select` and `interrupt` choose. **tested**: `exec/SequenceRecoveryTest.java` L156 | Scores as products of considerations, each with a reason code, minus habituation; ties broken only by a seeded stream; `linger` always a candidate (`architecture.md` § 4.2 L149-160). **proposed**. Today: a weighted pick that never repeats the previous one (`storybook/sequence.ts` L22-32). **tested**: `app/tests/storybook.test.ts` L40 | The deterministic core alone at first; a ranker or encoder later, inside the planner process (tech-wiki `corvis-os-offline-action-model-choice`) |
+| **HFSM**: durable modes above the planner | A durable two-mode owner with separate entry and exit gates (`ai/mode_gates.py` `should_enter_collect` L25, `should_exit_collect` L102, `should_enter_hunt` L230, `should_exit_hunt` L418), a hold rule (`bot/ai_strategy.py` L266-273) and a manual pin (`ai/mode_controller.py` L116). **tested**: `tests/bot/ai/test_mode_gates.py` L162, L175 | A stage machine over the planner it wraps; nothing the planner reports passes a stage (`activity/tutorial/TutorialStages.java` L12-28). **tested**: `activity/tutorial/TutorialStagesTest.java`; **live-verified** per `brain/STAGES.md` L197-219 for one step | Three life modes, asleep, drowsy and awake, with entry and exit gates apart (`architecture.md` § 4.2 L124-135). **proposed**. Today: the storybook transition table with non-restarting touch preemption (`storybook/sequence.ts` L64-80). **tested**: `app/tests/storybook.test.ts` L24 | A session machine (idle, running, suspended, ended) written as one `SequencePlanner` wrapper, the `TutorialStages` pattern (§ 4.3) |
+| **Execution**: one action, its deadline, its evidence | No decision while an action is in flight (`bot/tick_body.py` L126-129); state is committed only if the command was sent (L197-203); completion only on an authoritative server signal (`bot/completions.py` L1-8). **implemented** | One `Intent(session, sequence, observationRevision, capability)` per ready step (`exec/Coordinator.java` L154-171); the deadline runs from dispatch and polling never renews it (L174-179); the intent is claimed once on its exact frame (`exec/SkillSession.java` L169-184). **tested**: `exec/SkillSessionTest.java` L69 | One intent per step, the deadline from dispatch, the effect landing only at the performance's effect point, completion on observed world evidence (`architecture.md` § 4.2 L170-179, § 6.4 L697-704); the request is a `PerformanceRequest` (§ 7.1, L887-901). **proposed**. Today: `Sequence.step(ms)` advances painted poses, refusing a step outside 0 to 60,000 ms (`storybook/sequence.ts` L101-111). **tested**: `app/tests/storybook.test.ts` L62 | The privileged executor of the tech-wiki `corvis-os-native-execution-contract` page: atomic admission, an action id bound to its arguments, an `UNKNOWN` receipt when readback cannot prove the outcome. All **proposed** there, and not redefined here |
 
 What the table shows:
 
@@ -107,7 +124,12 @@ What the table shows:
   Tankpit fuses planning into per-tick derivation and keeps a single committed plan; the
   storybook fuses everything into one transition table; osrs-lab has one owner per layer
   (`predecessor-osrs.md` § 2) with the planner forbidden to dispatch (`activity/SequencePlanner.java`
-  L9).
+  L9). fairy's `architecture.md` proposes the same separation for her (its § 4.1 diagram).
+- **fairy and the phone part at two layers, for stated reasons.** Her objectives are generated by
+  arbitration among needs; the phone's are requested. Her plans have one trusted producer, so she
+  needs no whole-plan validator (`architecture.md` § 4.5 L211-232); the phone's plans may come
+  from a remote or learned proposer, so it validates every one (§ 4.4 here). Below those two
+  layers, both run one intent per step with a deadline from dispatch and completion on evidence.
 - **Every predecessor completes on evidence, never on its own say-so**: Tankpit's server signals
   (`bot/completions.py` L1-8), osrs-lab's observed effects (`exec/Coordinator.java` L121-133), and
   the board's program-computed verdict (`predecessor-board.md` § 3). The phone keeps this rule.
@@ -262,33 +284,47 @@ whole expansions through the same path. One composition path, not two. Its regre
 osrs-lab's own `exec` suite (33 test files under `brain/src/test/java/org/osrslab/brain/exec`) and
 replay corpus.
 
-### 4.5 What `88c71d62` could still change
+### 4.5 `88c71d62`'s evidence, and what its verdict changes here
 
 `88c71d62`'s first criterion names its evidence: it compares HFSM with utility arbitration, GOAP,
 HTN, behavior trees and a blackboard "against the inventory's evidence and PLAN.md's proposal".
 This page reuses that same evidence: `inventory.md` and the three predecessor deep reads it waited
 on (`predecessor-tankpit.md`, `predecessor-osrs.md`, `predecessor-board.md`), and PLAN.md §
-Architecture, each re-read at its source lines in § 1 to § 3. What `88c71d62` has not written yet
-is its verdict for fairy, and this task's link to it says fairy's choice does not by itself decide
-phone task planning. If `88c71d62` finds a property of one family this page has missed (for example a GOAP
-measurement on a growing action set, or a behavior-tree formalism that supplies whole-plan
-validation), § 4.2's verdict on that row is reopened. Until then the decision stands, and the
-thread's `NEEDS TASK 88c71d62` line records what is owed.
+Architecture, each re-read at its source lines in § 1 to § 3. Its comparison is now written
+(`architecture.md` § 3, the candidate table) and reuses this page's GOAP and behavior-tree sources
+(Orkin 2006; Colledanchise and Ögren), so the two comparisons rest on one body of evidence.
+
+Its verdict, read row by row against § 4.2 (`architecture.md` § 4.6, L233-247):
+
+- **GOAP.** fairy rejects it on her own grounds, cheapest-plan repetition and costs as hidden
+  personality. Her small closed catalog weakens the growing-catalog objection for her only; the
+  phone's catalog grows with every app. **The phone row stands.**
+- **Behavior trees.** It found no whole-plan validation formalism for a tree. **The row stands.**
+- **Blackboard with an event log.** Both pages reject the blackboard as a second store of facts.
+  fairy adopts the event log because she has no executor receipts to serve as one; the phone's
+  log is its executor's receipts. **The two decisions agree.**
+- **Utility arbitration.** Central for fairy because her objectives always compete; for the phone
+  it stays at the objective layer, unneeded in this task. **The row stands.**
+
+So `88c71d62` reopens no row of § 4.2, and § 4.4's decision stands.
 
 ### 4.6 What transfers from fairy, and why
 
-fairy has no planner in code yet, so what transfers is rules from the storybook and the derived
-board analogue:
+fairy has no planner in code yet. What transfers is rules from the storybook, which is tested,
+and from `architecture.md`, which is proposed:
 
 | From fairy | Source | Transfers to the phone as | Why |
 | --- | --- | --- | --- |
 | A greeting in progress is never restarted, and a tap during a bridge is queued | `storybook/sequence.ts` L64-65, L76-79; tested `app/tests/storybook.test.ts` L24 | a new request never preempts an admitted intent; it waits for the receipt, as the brain defers a selection made while input is in flight (`exec/SkillSequence.java` L46-51, L157-168) | a half-sent action is the case the execution contract writes `UNKNOWN` for; preempting it creates one |
 | Injected randomness and elapsed time | `storybook/sequence.ts` L42, L101-111; tested L62 | the planner takes its clock and any chooser as injected inputs, so a recorded run replays exactly | replay is how every predecessor proves behavior (`predecessor-osrs.md` § 6 replay corpus) |
-| The decision layer names what to perform; the renderer owns how | `inventory.md` § 1.1; PLAN.md L282-286 | the planner names capability intents; the executor owns how they reach an app | the same split is the privilege boundary of § 6 |
-| One foreground objective, one suspended, attempts counted | `predecessor-board.md` § 3 | E2's suspension and the bounded re-attempt | it is the board's measured lifecycle reduced to one process |
+| The decision layer names what to perform; the player owns how | `architecture.md` § 4.1 (its decision) and § 7.1 (L887-901); first in `inventory.md` § 1.1 | the planner names capability intents; the executor owns how they reach an app | the same split is the privilege boundary of § 6 |
+| One foreground objective, at most one suspended, resumed by fresh refinement, dropped after three failed attempts | `architecture.md` § 4.2 L170-179, from `predecessor-board.md` § 3 | E2's suspension and the bounded re-attempt | the same rule on both pages keeps one description of resumption; it is the board's measured lifecycle reduced to one process |
+| A world effect lands only at the performance's effect point; an interrupted performance before it changes nothing | `architecture.md` § 6.4 L697-700 | a capability's facts change only on the executor's receipt of the effect, never on dispatch | it is Tankpit's commit-on-send rule (§ 3) as fairy restates it, and the same rule the receipt carries |
+| An expressive output is not a world capability, because a step that changes nothing is refused `BRAIN_UNOBSERVABLE_STEP` | `architecture.md` § 7.1 (the paragraph after the receipts, from L939) | a phone notification sound or haptic acknowledgement is a performance, not a catalog capability | keeps the catalog to steps with observable effects, as `Coordinator.accept` requires (`exec/Coordinator.java` L90-93) |
 
-What does not transfer: needs, affect and goal scoring (phone objectives are requested, not
-generated), the clip machine, and weighted idle variety. A phone must never act at random; the
+What does not transfer: needs, affect, life modes and utility arbitration over objectives (phone
+objectives are requested, not generated; `architecture.md` § 4.2), the player adapter, and
+weighted idle variety. A phone must never act at random; the
 storybook's weighted pick (`storybook/sequence.ts` L22-32) is right for a companion's idle life and
 wrong for an executor of user requests.
 
@@ -332,17 +368,20 @@ No copy is vendored into MCPs, and no class keeps an OSRS-only twin.
 | Session machine | the Corvis planner module, one `SequencePlanner` wrapper | its states and halt reasons | none | a separate HFSM framework |
 | Typed arguments and results, side-effect class, admission, id binding, receipts | the Corvis executor, per the execution contract (proposed there) | one argument record per capability, declared once in the catalog | AIDL, JSON Schema, and the AppFunctions `GenericDocument` adapter at the AppFunctions edge (execution contract § Schema format) | any argument shape declared outside the catalog |
 | Chooser model, if one is ever trained | inside the planner process (tech-wiki `corvis-os-offline-action-model-choice`) | it chooses among valid expansions; its output passes `accept` | none | a chain of models falling back to rules |
-| fairy's behavioral vocabulary and performance interface | fairy, per `88c71d62` | `88c71d62`'s typed sketches | none | a phone catalog entry for a fairy gesture |
+| fairy's architecture, state, world, behavioral vocabulary and performance interface | fairy, as `architecture.md` § 1 (L37-48) assigns them to that page | its type sketches: `SemanticIntent` (L866), `PerformanceRequest` (L887-901), `PerformanceReceipt` (L922), `WorldCapability` (L674) | none | a phone catalog entry for a fairy gesture; a restatement of her types on this page |
 | Stop and reason codes | the core's existing constants, unrenamed, plus catalog codes per capability | the code strings | none | renaming a code, which would need an alias |
 
 **fairy's side of the decision.** fairy shares the record shapes and the rules of § 3, not code.
-Whether her architecture needs a whole-plan validator at all is `88c71d62`'s decision, since her
-planner is proposed as goal scoring over needs (PLAN.md L282). If it does, the owner stays the
-Java core and fairy consumes a JavaScript build of it, so there is one maintained source. A
-Java-to-JavaScript compiler such as TeaVM is the candidate; whether it handles the core's records
-and `Optional` and what it costs on the Pi 4 are **unverified** and would be measured before that
-choice. A second TypeScript implementation held level by shared test vectors is not proposed:
-vectors detect divergence only after it has been written.
+`architecture.md` § 4.5 (L211-232) decides that she needs no whole-plan validator: her plans have
+one producer, her own forward refinement over authored methods, and her one untrusted source, the
+optional interpreter, may propose only an objective, never a plan. So she consumes no build of
+the Java core, and no Java-to-JavaScript compiler is proposed. Her contracts are re-expressed in
+TypeScript with their own tests (`architecture.md` § 4.4). The phone's method refinement (Java)
+and hers (TypeScript) are two implementations in two runtimes with no common VM, and they differ
+in what each owns: hers picks among methods by utility score (`architecture.md` § 4.2 L162-168),
+the phone's by authored order, with every plan validated by the Coordinator. So they are two
+domain planners behind one contract, not one concern forked. No runtime holds two implementations
+of a concern.
 
 **API's side.** No API service consumes the core. TankpitBot's three rules (§ 2) are adopted as
 design rules. A future remote planner reaches the phone through the MCP bridge with JSON Schema
@@ -370,9 +409,14 @@ capability from a versioned catalog. Nothing it emits is free text or a screen c
 - **Arguments and result.** One typed record per capability, declared in the catalog (execution
   contract, proposed).
 - **On fairy.** Her discrete behavioral outputs (a nod, a wave, an expression, a goal, a task, an
-  animation) take the same shape: an intent naming a typed id from her own catalog, performed by
-  her renderer, which holds no privilege. The vocabulary and its parameters are `88c71d62`'s;
-  this page fixes only the shape.
+  animation) take the same shape. Her `PerformanceRequest` carries the identity fields above, an
+  epoch, a sequence never reset within it and the world revision it was decided on, and names
+  ids from her own versioned vocabulary rather than free text or coordinates (`architecture.md`
+  § 7.1 L887-901; the intents at L866, the storybook's vocabulary in § 7.3 from L971). It is
+  performed by her player adapter, which holds no privilege, and answered by a typed
+  `PerformanceReceipt` (L922). A world step she takes is a `WorldCapability` in a versioned
+  catalog, the lifted `Capability` shape (§ 6.4, L674). This page fixes the shape; her vocabulary
+  and parameters are owned there.
 
 ### 6.2 The process boundary
 
@@ -416,7 +460,6 @@ the executor never becomes, for OSRS and other unmodified apps.
   Binder service, and whether a sent mail can be read back (the execution contract's open item).
 - Whether Settings' device-state functions are enabled on the built image (default off), which
   decides whether `network.mobile_data.enable` exists as a native capability.
-- TeaVM's fit for the core on fairy (§ 5.3), only if `88c71d62` adopts whole-plan validation.
 - Every planning and validation latency: no source here publishes one for the phone. Timed on the
   device under tech-wiki `corvis-os-inference-benchmark-protocol`.
 - Every live result named in § 2, which this page carries from dated documents and did not re-run.
