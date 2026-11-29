@@ -16,8 +16,9 @@ MCPS ?= ../../MCPs
 # starts the check's clock, refuses a check on a session host, and declares
 # check-fleet. The suite and the mutation step run under its check lock
 # (`check-lock`), as every MCPs package's do: the lock names the spans file
-# the mutation step records its bounded time in (CORVIS_CHECK_SPANS), and
-# without it the step refused MUTATION_SPAN_UNRECORDED in fleet job 55a91ec7.
+# the mutation step records its diagnostic duration in (CORVIS_CHECK_SPANS,
+# MCPs board task 8ac6826d), and without it the step refused
+# MUTATION_SPAN_UNRECORDED in fleet job 55a91ec7.
 # Its PYTEST_RESULTS writes the suite's JUnit report to PYTEST_REPORT, which
 # the mutation step reads its case times from (--suite-report, required since
 # MCPs board task 37ab1578). Outside the MCPs root the report's name is this
@@ -62,7 +63,7 @@ test: setup
 
 _test-unlocked:
 	poetry run pytest --cov-branch --cov-report=term-missing --cov=src --cov=scripts --cov-context=test --cov-fail-under=100 $(PYTEST_RESULTS)
-	poetry run python -m mcp_shared_py.mutation $(MAKETOOLS_RUN) record-span $(MAKETOOLS_RUN) span-bound --suite-report $(PYTEST_REPORT)
+	poetry run python -m mcp_shared_py.mutation $(MAKETOOLS_RUN) record-span --suite-report $(PYTEST_REPORT)
 
 check: setup
 	$(PYTHON) $(MAKETOOLS_RUN) check-lock --beside-lint
