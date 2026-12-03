@@ -1,8 +1,14 @@
-# Canonical character asset contract
+# Historical layered character rig contract
 
-The contract every route consumes and every authoring step produces. It exists so a new hair
-style, outfit or expression can be added without regenerating every clip, and so a route can be
-swapped without repainting the character.
+**Superseded as a production contract, 2026-12-03.** The selected character is stop-motion;
+2D layering is for background, midground and foreground scenery. The skeleton, cutout,
+skin-weight, spring and same-rig outfit requirements below belong to the former route A
+proposal, not to the current character. `docs/PLAN.md` owns the current direction.
+
+Preserving approved identity, recording coordinates and occlusion, retaining source
+masters and hashing outputs remain useful. A finished stop-motion asset contract still
+has to be demonstrated by the selected authoring method; this document does not supply it.
+The original proposal is retained below so its experiments and references remain readable.
 
 ## 1. One coherent master first
 

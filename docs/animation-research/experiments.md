@@ -1,12 +1,16 @@
-# Experimental plan
+# Historical route comparison protocol
 
-Each route is its own board task and its own directory, so none can disturb the production
-scene: route A is task 51e841c5, route B is 25893817, route C is b80db936. Each waits on this
-research (fa076f1f) and records every output, failed ones included, with an animation manifest
-(`reproducibility.md`). The original mushroom scene, `app/static/storybook.html` over
-`environment.webm`, is the visual baseline for all three.
+**Current scope, 2026-12-03:** stop-motion character, layered 2D scenery. Route A (`51e841c5`)
+and route B (`25893817`) are cancelled; route C (`b80db936`) remains unfinished. The original
+three-route comparison below is retained as research history, not a requirement to run
+all three. Its rig-specific outfit and motion-data tests do not choose the new pipeline.
 
-## The same four tests for every route
+Identity, loop seams, texture flicker, contact, occlusion, actual-device playback and human
+review remain relevant to the selected stop-motion work. Record outputs, including failed
+ones, with an animation manifest (`reproducibility.md`). The historical visual baseline
+is `app/static/storybook.html` over `environment.webm`.
+
+## Original four-test comparison
 
 | Test | Passes when |
 | --- | --- |

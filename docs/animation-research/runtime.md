@@ -1,5 +1,11 @@
 # Offline authoring and runtime playback
 
+**Dated research:** measurements below were made on November 27, not during the
+December 3 cleanup. Rig-skinning results describe the former mesh proposal and do not
+prove the chosen stop-motion character's performance. The current target is a stop-motion
+fairy in layered 2D scenery (`docs/PLAN.md`); measure the finished assembled playback on
+moonstone before claiming it meets the device budget.
+
 Authoring runs on the fleet (Gemini, matting, rigging, propagation, any video model); playback runs
 on moonstone and does nothing generative. "Avoid runtime generative inference unless justified":
 nothing in this report justifies it, and the target has no accelerator beyond a 500 MHz VideoCore VI

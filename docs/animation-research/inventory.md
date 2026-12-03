@@ -1,5 +1,9 @@
 # Inventory: what exists before any new animation work
 
+**Historical snapshot.** This is the November 27 inventory, not a live deployment read.
+The December 3 direction is a stop-motion character with layered 2D scenery; see
+`docs/PLAN.md` and `route-c.md` for the current scope and unfinished animation boundary.
+
 Read on 2026-11-27 for board task fa076f1f from fairy `10d8d03`, reels `814be39b`, Dashboards
 (rabbit) and zamanda `9ecbae18`. Every path is relative to the repository named. Nothing listed
 here was changed by this research.

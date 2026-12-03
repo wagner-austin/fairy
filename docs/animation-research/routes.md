@@ -1,5 +1,11 @@
 # Routes compared
 
+**Historical comparison, November 27.** The current choice is a stop-motion fairy with
+layered 2D scenery (`docs/PLAN.md`). Routes A and B are cancelled; the unfinished route C
+work is recorded in `route-c.md`. Prices, capabilities and hardware observations below
+are the captured research's claims, not fresh measurements or an authorization to run
+the retired routes.
+
 Every capability claim below is pinned in the tech-wiki hub `character-animation-pipelines`
 (tech-wiki `800ce81`), one page per captured primary source; the page slug is given in
 brackets. Claims marked *measured* were measured on moonstone for this report (see

@@ -1,5 +1,19 @@
 # Fairy animation research (board task fa076f1f)
 
+## Current decision, 2026-12-03
+
+The fairy character is stop-motion, with layered 2D background, midground and foreground.
+The character is not a 2D mesh puppet. Route A (`51e841c5`) was cancelled on November 27;
+route B (`25893817`) was cancelled as superseded on December 3. Route C (`b80db936`) is
+unfinished. Its landed artwork and the later off-main experiments are distinguished in
+`route-c.md`; an approved key pose is not an accepted finished animation.
+
+`docs/PLAN.md` and `docs/ART_BIBLE.md` own the current direction. The comparisons below
+record the November 27 research, not instructions to revive abandoned routes or finish
+the old 3D study. No physical-puppet process or new authoring tool is selected here.
+
+## Original research and retained evidence
+
 Research for an interactive watercolor storybook fairy that keeps the exact look of the mushroom
 and rain scene, moves with ballet-derived grace instead of the earlier soldier-like walk, and has
 blink, breath, gaze, expression, hair and wing motion that each run on their own clock. This
@@ -11,10 +25,10 @@ production scene or either historical scene.
 | --- | --- |
 | `inventory.md` | What exists: assets, runtimes, generation scripts, registries and prior failures, with paths |
 | `routes.md` | Each candidate tool's licence, format, hardware and automation, and routes A, B and C against the brief |
-| `asset-contract.md` | The canonical character asset contract: views, canvas, layers, z-order, pivots, weights, hair, wings, outfits |
+| `asset-contract.md` | Historical rig contract, with its current applicability stated before the original proposal |
 | `runtime.md` | Offline authoring versus playback on moonstone, with this task's Pi measurements |
 | `reproducibility.md` | The registry that exists, and the animation manifest that extends it |
-| `experiments.md` | The four tests, the metrics and the hardware for each route |
+| `experiments.md` | Historical route comparison protocol; useful measurements remain, cancelled routes are not required work |
 | `bench/lbs-bench.mjs` | The skinning benchmark run on moonstone |
 | `route-c.md` | Route C's prototype, under the operator's ruling of 2026-11-27 |
 
@@ -23,7 +37,7 @@ no limbs moved manually (ruling `2116f4f4` on board task `b80db936`). Route A is
 route C now takes its key poses from generated paintings, not from a rig. The recommendation below
 is kept as it was written; `route-c.md` records what replaced it.
 
-## Recommendation
+## Historical recommendation, superseded
 
 **Lead with route C built on route A: an internal layered mesh rig, played by the PixiJS the app
 already ships, with painted key poses where a rig cannot reach.** Keep route B (pose-driven video)
@@ -52,7 +66,11 @@ crossing the face), painted key poses at the extremes, propagated with EbSynth-s
 synthesis, which its authors demonstrate on watercolor
 (`stylizing-video-by-example-keyframe-propagation`), and composited deterministically.
 
-## Blockers
+## Blockers recorded for the original comparison
+
+These are dated research observations. Route A/B authoring and equipment are not
+current blockers for the chosen stop-motion direction, and deployment facts require
+a new measurement before being described as current.
 
 | Blocker | What clears it |
 | --- | --- |
@@ -63,7 +81,7 @@ synthesis, which its authors demonstrate on watercolor
 | fairy art's `make check` was red at `10d8d03` on three asset records that the pipeline did not read (fleet job ec227a5c) | Fixed by board task 96ffbaba: an imported record kind that `make check` verifies |
 | No fetch command for release-stored large files yet | The first route experiment that produces one (`reproducibility.md`) |
 
-## Unresolved tradeoffs
+## Tradeoffs of the historical rig proposal
 
 - **Rig stretch against painted fidelity.** A mesh bent too far smears brushwork. Where that line
   falls for this painting is an experiment result, not something documentation can answer.
