@@ -1021,6 +1021,7 @@ develop = true
 [package.dependencies]
 fastapi = ">=0.124,<1.0"
 olefile = "^0.47"
+process-stop = {path = "../packages/process-stop", develop = true}
 starlette = ">=0.40,<2.0"
 typing-extensions = "^4.12.2"
 wordfreq = "^3.1.1"
@@ -1578,6 +1579,20 @@ files = [
     {file = "pluggy-1.7.0-py3-none-any.whl", hash = "sha256:7dd7b0d8832ba3cb632c306926ded123429211b83641b35dc5c41ad2d34f9bec"},
     {file = "pluggy-1.7.0.tar.gz", hash = "sha256:d1eaa46ebb595891b860ab086b4d09c8588af65ebd4361b8e8f4bb8920b90ba8"},
 ]
+
+[[package]]
+name = "process-stop"
+version = "0.1.0"
+description = "Stop a process tree whole (TERM, a grace, then KILL, orphans and other sessions included) and run a command as the reaper of its own tree."
+optional = false
+python-versions = ">=3.11,<3.14"
+groups = ["main"]
+files = []
+develop = true
+
+[package.source]
+type = "directory"
+url = "../../MCPs/packages/process-stop"
 
 [[package]]
 name = "propcache"
