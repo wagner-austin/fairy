@@ -1,5 +1,10 @@
 # Painted turn and idle study
 
+**Historical prototype.** The current direction, confirmed 2026-12-03, is a stop-motion
+fairy character with layered 2D background, midground and foreground (`PLAN.md`).
+This page preserves the painted 2D study's implementation, feedback and provenance;
+its existence does not establish a finished stop-motion character pipeline.
+
 Board task: 0a437e36. Open `storybook.html` on the existing Fairy host.
 
 This is a playable visual comparison for the requested painted 2D direction. The fairy

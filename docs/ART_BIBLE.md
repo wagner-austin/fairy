@@ -3,13 +3,13 @@
 The rules every image in the fairy follows. A generated asset that breaks one is regenerated,
 not patched. Decisions still open are marked **OPEN** and wait for the operator.
 
-**Character direction, 2026-11-23.** The existing cutout below is the current asset set,
-not the final rigging strategy. The operator requested a hand-drawn-looking 3D fairy,
-mostly walking with occasional flights, reusable animations and interchangeable outfits.
-The separate character study uses adapted Quaternius meshes to prove that pipeline;
-its face, hair, silhouette and clothing are not yet the approved Rose design. See
-`PLAN.md` for performance acceptance and `assets/character/rose3d/README.md` for sources.
-Judge the animated exported character at phone size before promoting it to the main home.
+**Current direction, confirmed 2026-12-03.** The fairy character is stop-motion;
+the environment is layered 2D scenery with background, midground and foreground.
+The existing cutout and adapted Quaternius rig are retained studies, not the selected
+character pipeline. The stop-motion method is still unfinished; this direction does
+not specify physical puppets or choose an authoring tool. See `PLAN.md` and
+`animation-research/route-c.md` for the implementation boundary. Judge the animated
+character in the assembled scene at phone and panel size before accepting delivery.
 
 ## Woodland direction from the phone references, 2026-11-24
 
@@ -37,17 +37,17 @@ The descriptions record direct inspection, not an inference about how they were 
 - Build an original fairy whose still silhouette already belongs in this world: flowing
   botanical fabric, loose curved hair shapes, delicate veined wings and a softly painted
   expressive face. Retain natural proportions; changing her size is not the aesthetic fix.
-- Replace the trial's armored/cuffed boot, trouser and stiff torso silhouette with fitted
-  fairy garments. Author and weight the garment volume for walking, running, sitting and
-  flight; a dress painted onto the current trousers would leave the wrong silhouette.
+- The trial's armored/cuffed boot, trouser and stiff torso silhouette is not the fairy
+  design. Stop-motion poses must preserve her flowing garment silhouette through motion;
+  finishing or reweighting the trial's meshes is not a requirement of this direction.
 - Use moss, fern and muted blue-green tones, with cream, dusty violet and restrained warm
   gold. Cloth, hair, skin and wings need distinct painted material treatment. Keep the
   lamplit home cozy while giving the garden richer botanical depth.
 - Preserve broad, readable light and shadow shapes, visible brush texture and translucent
   wing edges. Avoid plastic highlights or a uniformly bright character pasted over a painting.
 - Review the still character at phone size before interpreting any gesture as personality.
-  Then review turning and motion with both fitted outfits. The exported web appearance,
-  not a separate concept painting or a Blender preview, decides the art delivery.
+  Then review turning and motion in the assembled scene. A separate concept painting
+  or an authoring-tool preview does not decide the art delivery.
 
 ### Movement belongs to the design
 
@@ -59,8 +59,9 @@ under faster playback. The current library's raw jog/sprint pose samples were in
 the real renderer; their forward lean, bent pumping arms and athletic stance do not yet
 provide that character. Running is not delivered by this reference review.
 
-The shared rig and outfit contract remain requirements. This direction calls for new
-character/garment assets and suitable clips, not abandonment of the reusable 3D pipeline.
+The previous shared rig and fitted-outfit contract belongs to the historical 3D study.
+The current character direction requires convincing stop-motion performances and consistent
+artwork; it does not require completing that reusable 3D pipeline.
 
 ## 1. The frame
 
@@ -103,11 +104,11 @@ Consequences:
 - **Plates:** substantial painted forms and tactile wood, cloth and porcelain; warm amber
   lamplight against a cool twilight garden. Paint full bleed, with readable shadow detail.
   Avoid blank windows, thin outline-only objects and uniformly pale surfaces.
-- **Character and objects:** painted cutout pieces, with botanical detail and coherent
-  lighting. Copying Dusk's actual collage layers inform future separated object edges;
-  the current room furniture is baked into the plate, not implemented as collage layers.
-  A stylized 3D fairy with painted textures and a layered room is the selected direction for
-  reusable outfits and animation; see `PLAN.md`. The current atlas is not that rig.
+- **Character:** stop-motion, preserving botanical detail, coherent lighting and the
+  approved storybook identity. The old cutout atlas is a prototype, not the target.
+- **Scenery:** layered 2D paintings with background, midground and foreground separation.
+  Copying Dusk's collage layers inform separated object edges. The original room furniture
+  is still baked into its plate; that asset alone does not deliver the planned layers.
 - **No displacement or "boil", ever,** on any layer (the operator rejected it in the reels,
   storm-roof v1). Motion is a layer moving whole, or a character's own animation.
 
@@ -123,16 +124,20 @@ output. It was incorrectly elevated into a constraint on all subsequent art. Tha
 and the former object minimum of 90 are retired: they flatten the richer direction the
 operator selected. Do not impose a numerical contrast target in place of visual review.
 
-## 5. Planned layers, far to near
+## 5. Required scenery layers, far to near
+
+Background, midground and foreground are the environment structure, not alternatives
+to the stop-motion character. The following home layout assigns them concrete roles;
+the finished scene must composite the character between the appropriate layers.
 
 | depth | layer | what | drift |
 |---|---|---|---|
-| 0 | sky | what the window shows: time of day and weather | its own slow change |
-| 1 | plate | the room, painterly | none |
-| 2 | wall collage | shelves, pictures, things on the wall | none |
-| 3 | floor collage | furniture standing on the floor | none |
-| 4 | fairy | her | her own animation |
-| 5 | foreground collage | a leaf or two at the frame's edge | a slight drift (**OPEN**: whether at all) |
+| 0 | background sky | what the window shows: time of day and weather | its own slow change |
+| 1 | background plate | the room, painterly | none |
+| 2 | midground wall collage | shelves, pictures, things on the wall | none |
+| 3 | midground floor collage | furniture standing on the floor | none |
+| 4 | fairy | stop-motion character, placed with contact and occlusion | her own animation |
+| 5 | foreground collage | leaves and near objects overlapping the scene | optional slight drift |
 
 **Shadows:** future separate furniture must preserve the room’s painted light direction
 and contact shadows. Its warm lamp is on the left and cool window light is behind the
@@ -141,7 +146,8 @@ every object regardless of depth. The current room includes its shadows in the p
 
 ## 6. Scale
 
-Everything is sized against the fairy. The painted puppet is approximately 300 px tall
+Everything is sized against the fairy. In the historical home prototype the painted
+puppet is approximately 300 px tall
 (42% of the frame height), with her feet hovering around y = 560. Authored piece pivots
 and reductions live in `app/src/puppet/rig.ts`; inspect their assembly after changing either.
 
@@ -177,7 +183,10 @@ prompt, references here or in another repository, master and plate with their pi
 and the derivation. `make check` in `art/` verifies both kinds, refusing a changed byte or a
 picture of another size (board task 96ffbaba).
 
-## Painted character and furnished room, 2026-11-23
+## Historical painted puppet and furnished room, 2026-11-23
+
+These records describe the preserved prototype and its regression checks, not a mandate
+to build the stop-motion character from independently rotated body pieces.
 
 `assets/character/rose/atlas.png` is a 1536 x 1024 RGBA sheet with six 512px cells:
 body and resting arm, open face, closed face, left wings, right wings, waving arm.

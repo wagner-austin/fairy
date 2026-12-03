@@ -1,20 +1,41 @@
 # Plan
 
-The operator's brief of 2026-11-21 (pasted into the first session) is the source of this plan:
-its priorities are kept in its order, and every reuse below names the file it comes from.
-What was investigated on 2026-11-21 is recorded here so it is not lost with a conversation.
+## Current direction, confirmed 2026-12-03
+
+The fairy character is **stop-motion**. The environment uses **layered 2D scenery**:
+background, midground and foreground, with the character composited at the appropriate
+depth and scenery able to occlude her. A 2D cutout/mesh puppet and the earlier real-time
+3D rig are historical studies, not competing production requirements.
+
+The storybook identity and approved artwork carry forward. This choice does not by itself
+select physical puppets, a new generation tool, or a finished interpolation method.
+Route C (`b80db936`) remains unfinished; route A (`51e841c5`) was cancelled on November 27,
+and route B (`25893817`) was cancelled as superseded on December 3. Do not restart those
+alternative prototypes merely because their historical comparison remains below.
+
+Current authoring evidence and limits are in `animation-research/route-c.md`;
+`ART_BIBLE.md` owns the visual rules. The existing storybook's baked scenery film is not
+proof that separately addressable background, midground and foreground are delivered.
+The finished character must be reviewed in motion in the assembled scene, with preserved
+identity, readable contact and occlusion, and measured playback on the actual device.
+
+There is one development repository and checkout, on `main`, with no feature branches
+or linked worktrees. `REPOSITORY.md` records its location and the cleanup evidence.
+
+The remaining dated sections retain the 2026-11-21 brief and subsequent investigations
+as history. Their earlier rigging proposals do not override the current direction above.
 
 ## Progress
 
 | Task | Landed | Next |
 | --- | --- | --- |
 | 88c71d62 | Wrote `cognition-research/architecture.md` from the inventory and the three predecessor deep reads. It recommends a life-mode HFSM (asleep, drowsy, awake) with separate entry and exit gates, over utility arbitration with ordered tiers, a commitment margin and closed reason codes, over authored methods refined forward against what she believes, with completion decided from world evidence and one append-only event log owning her history. GOAP, behavior trees and a blackboard are rejected with reasons, and she needs no separate whole-plan validator, so she consumes no JavaScript build of the Java core `corvis-os.md` § 5.3 proposes. It specifies her state stores as TypeScript sketches with update rules and bounds, a type-enforced rule that her own decisions and performances never count as preference evidence (worked on rain at the window), her world (clock, daylight, simulated or synced weather, places, shelter, objects with capabilities and completion evidence, two-process sleep pressure, save, reload, catch-up while closed, deterministic replay), and the performance interface with the storybook as its first adapter, agreed with the animation session. | Evaluation `b0440db3` tunes and tests the page's starting constants with seeded replay; learned affect `221708d4` measures against this baseline; the asset contract owes the view sign convention; `corvis-os.md` (MCPs task `9ab5aa38`) re-maps its fairy column from this page. |
-| b80db936 | On 2026-11-27 the operator ruled that he likes the storybook look and wants no limbs moved manually (ruling `2116f4f4`). Route A, the hand-posed rig `51e841c5`, is cancelled, and route C keeps the storybook's technique: generated painted poses over the unchanged seated body. The first gesture is a seated yawn. The approved master is the rest key, and the peak key `animations/seated-yawn/keys/yawn-peak` was painted by one Gemini edit of the master. The operator approved it on his phone. The `seated-yawn` manifest is validated by `make check`. See `animation-research/route-c.md`. | Register the peak to the master and keep the master's pixels outside the head and arms. Read the licence, memory and output of the in-between candidates (first-and-last-frame interpolation, guided patch synthesis) before running one on demure, then composite over the film for side-by-side review. |
+| b80db936 | Route C's approved generated yawn peak and experiment manifest are in `main`. The November 28 thread reports later ToonCrafter takes and rejected motion, but no accepted final gesture is established or landed. See `animation-research/route-c.md` for the distinction between artifacts and reported experiments. | Complete and review the stop-motion character performance with layered 2D scenery under the December 3 direction. An approved still and a passing manifest check do not establish finished motion. |
 | 14577c5a | Traced board task `4c2b83db`'s real lifecycle at MCPs `7906c126` into `cognition-research/predecessor-board.md`, with the code line behind each trail row: filing, claim and lease, posts and events, waits, done landing in audit, review, computed verdict, reopen and release. It reads supervision, the manager, lead, worker start, handoff, digests and compaction, and records that every room and the supervision and lead families were off on 2026-11-27, with only the audit program and the session verbs running. It derives a single-process analogue: objectives with completion criteria, attempts with deadlines, a performer that never declares its own completion, a typed event log, and attempt counting that stops a fourth identical retry. | The architecture `88c71d62` reads the three predecessor pages together. |
 | 583f4619 | Read all nine OSRS brain packages (80 source files) and all 18 design documents at osrs-lab `8755109c` into `cognition-research/predecessor-osrs.md`. Several documents are now historical. The sequence replans after a timeout, a lost outcome, a closed route, a changed prerequisite or a refused input, not only after a timeout. Revisions come from the adapter, not game ticks, and deadlines are durations. The coordinator's multi-step plan validation runs one step per plan in production. The progression planner is shipped but has no caller. Reusable contracts: typed absence, epoch and revision identity, a skill's available, outcome and lost rules, a single-use claim, unrenewed deadlines, and ending a run when an answer fails the same way on the same target. | The board lifecycle deep read (`14577c5a`); architecture `88c71d62` waits on it, the inventory and the two predecessor reads. |
 | 39e57c0a | Read all 52 Tankpit decision modules, the tick loop, executor and completions at API `ddc13599` into `cognition-research/predecessor-tankpit.md`. Its top level is not utility arbitration: two durable modes chosen by ordered predicates with separate enter and exit gates, ranking only inside a rung, and a behavior score that is a logged constant. It also records the consent-from-evidence and once-per-id greeting rules, social memory that survives a respawn, and the measured dwell-bias loop the forage frontier replaced. | The OSRS brain (`583f4619`) and board lifecycle (`14577c5a`) deep reads; architecture `88c71d62` waits on all three and the inventory. |
 | 4c2b83db | Opened goal `bdc36996` for what she decides to do, under the operator's 2026-11-27 FAIRY brief, and wrote `cognition-research/inventory.md` (filed first as `1c27371d`). It covers fairy's three separate behavior machines with file and line, moonstone's measured inputs (no microphone, camera or sensor; touch unverified; no kiosk running), and the Tankpit, OSRS brain and board coordination primitives, marking which shipped and which transfer as TypeScript contracts. The goal's tasks were refiled so each criterion carries the board's decided-by-file marker. | Evaluation spec `b0440db3`, literature hub `e9a10e94` and perception feasibility `a47622ac` are open. Architecture `88c71d62` waits on the inventory, and learned affect `221708d4` waits on architecture and evaluation. See § Cognition research. |
-| fa076f1f | Researched animation routes for a graceful watercolor fairy: 27 captured primary sources in the tech-wiki hub `character-animation-pipelines`, an inventory of fairy, Reels, Rabbit and Zamanda, a canonical layered asset contract, the offline/runtime split with moonstone measurements (VP9 film decode 163 fps on four threads, 5,000-vertex skinning 0.39 ms per frame) and an animation manifest in `fairy_art`. Recommends an internal PixiJS mesh rig with painted key poses where a rig cannot reach (route C on A); pose-driven video stays offline. `make check` in `art/` now runs `validate-animation` over `animations/*/animation.json` (the first is `storybook-environment`) and tests that every fairy path and refusal code the research documents cite exists, which corrected their scene path to `app/static/storybook.html`; the Codex records it had left red are read as imported records (96ffbaba). | Prototype routes A (51e841c5), B (25893817) and C (b80db936) in their own directories against the same four tests, each output recorded by a manifest; first measure kiosk frame pacing on moonstone, which has no browser yet. See `animation-research/README.md` for blockers and tradeoffs. |
+| fa076f1f | Recorded the November 27 animation comparison and primary-source research, Pi decode/skinning measurements and animation provenance validation. Its original C-on-A mesh recommendation is historical: route A was cancelled November 27 and route B December 3. | Carry the useful identity, contact, seam, provenance and playback checks into unfinished route C. Do not rerun the cancelled alternatives. See `animation-research/README.md`. |
 | 944502d5 | Smoothed the final head handoff and reused the actual Reels v7 environment renderer. Following feedback that impacts looked like explosions, reduced spray, crown height and mist; rain now falls about 40% slower with roughly one-third wider drops. Rim drips and runoff retain their original timing. Updated the immediate scene poster. | Review the calmer weather on S23. Parameters are recorded in `app/static/storybook/weather.json`; the environment remains a fixed-composition film with an interactive fairy. Head artwork still varies between drawings, and sustained Pi frame pacing remains unmeasured. See `2D_STUDY.md`. |
 | e14ce613 | Removed the changing mouth overlay and shortened viewer attention: an 800 ms greeting now turns away instead of chaining a long facing hold. Added a rainward head look and sleepy pause, with taps continuing from the current head or eyelid phase. | Verify the revised behavior on S23. These remain seated head/eye performances; full-body activities require authored artwork or a rig. See `2D_STUDY.md`. |
 | be356dad | Published and deployed ground movement phases, eased starts/stops and double-tap running in `87abdb4`; 78 tests, full coverage, 18 mutation checks and built phone/Pi-size review pass. Plan and project wiki updated; latest study opened and confirmed on S23. | Exact foot-contact locking, authored first/last-step clips and the woodland character/wardrobe remain unfinished; physical Pi frame pacing and artistic acceptance still need review. |
@@ -35,10 +56,9 @@ touches her, and working without the cloud except for conversation.
 - **Look**: rich painterly depth like Lantern Dock, with a cozy fairy setting (operator
   direction, 2026-11-23). Warm lamplight, deep plum shadows, tactile painted materials and
   a luminous twilight garden. After reviewing the 3D study, the operator requested a
-  painted 2D animation comparison with turn frames and idle loops like Zamanda. The
-  separate `storybook.html` example explores that direction; choosing 2D rigging,
-  illustrated frame animation or rendered 3D remains an art decision. `docs/2D_STUDY.md`
-  records exactly what the example demonstrates.
+  painted animation comparison with turn frames and idle loops like Zamanda. The
+  selected direction is now a stop-motion character in layered 2D scenery. The separate
+  `storybook.html` study is an existing prototype; `docs/2D_STUDY.md` records its limits.
 
 ## Priorities, in the brief's order
 
@@ -51,7 +71,10 @@ touches her, and working without the cloud except for conversation.
 7. Cloud AI integration
 8. Raspberry Pi deployment
 
-### Current implementation, 2026-11-23
+### Historical implementation and reviews, November 23–24
+
+This section records the earlier puppet and rigged study. Its remaining rig-specific
+work is not an obligation to complete those approaches before the stop-motion character.
 
 - **Rendering prototype (3): implemented.** `app/` is a TypeScript/PixiJS canvas with
   uniform stage fitting, wing flutter, hover, blinking, and a tap-triggered wave. The original
@@ -239,9 +262,9 @@ interacts. It rules out canned gestures, context-driven obsession and randomness
 personality. It asks for research and an approved plan before any implementation, training,
 purchase or deployment. Two lines of work answer it:
 
-- **How she is drawn and animated** is board task `fa076f1f` (`animation-research/`) and its
-  route prototypes `25893817` and `b80db936` (route A, `51e841c5`, was cancelled on the
-  operator's 2026-11-27 ruling against moving limbs manually; see `animation-research/route-c.md`).
+- **How she is drawn and animated** was researched in `fa076f1f` (`animation-research/`).
+  Route C `b80db936` is the unfinished selected line; routes A `51e841c5` and B `25893817`
+  are cancelled. See `animation-research/route-c.md` and the current direction above.
 - **What she decides to do** is goal `bdc36996`, in documentation tasks:
 
 | Task | Deliverable | Waits on |
@@ -268,9 +291,10 @@ Facts from the inventory that constrain the plan:
 - The storybook can perform one seated body, 12 head and eye poses and a baked rain film. Most
   of what the brief imagines (an umbrella, walking, a shrug) waits on `fa076f1f`'s route, so
   `88c71d62` specifies the performance side as an interface. The animation session's asset
-  contract answers it: view ids, expression patches, a gaze target, body motion, and breath,
-  blink and springs as independent channels. A head turn ends on an approved view, never an
-  arbitrary angle, and cognition never requests secondary motion directly.
+  contract originally proposed view ids, expression patches, a gaze target, body motion,
+  and independent channels. Its mesh and spring implementation assumptions are historical.
+  The stop-motion performance adapter still has to demonstrate the requested actions;
+  cognition must not claim that an unavailable performance exists.
 - moonstone has no microphone, camera or sensor (measured 2026-11-27). Voice and sensing start
   with a purchase only the operator can approve.
 - Tankpit, the OSRS brain and the board are Python, Java and TypeScript in three repositories.
@@ -329,13 +353,18 @@ Saved memory, the cloud AI client and input and output (touch, microphone, audio
 it as separate injected modules. The language model may only propose capability names; nothing
 runs until the plan checks out against the current facts.
 
-**The current fairy is a cutout paper puppet**, not 3D or frame-by-frame: a body with a
+**The original home prototype is a cutout paper puppet**: a body with a
 resting arm, two head images, two wing pieces and a separate waving arm. These pieces
 support the existing flutter, hover, blink, tilt and arm lift. They do not supply a walking
 skeleton, articulated legs, separate interchangeable garments, or the proposed reach/sit
 performances. This is the implementation being replaced, not the target character pipeline.
 
-### Character direction: hand-painted 3D fairy with a layered room
+### Historical 3D study proposal, superseded as the character target
+
+The following is the November 23 proposal that produced the retained rigged study.
+Its implementation and acceptance lists describe that experiment only. The December 3
+stop-motion choice replaces its production mandate; no new rig, garment or Three.js
+migration is required merely to finish this historical proposal.
 
 The operator raised 3D on 2026-11-23 to support outfits and new animations, and supplied
 the phone reference `1_K78ikzusTfw3H6tiALjE-Q.jpg`: a layered town with strong depth,
@@ -344,10 +373,10 @@ assume a reference image establishes how its original renderer works.
 
 The operator subsequently selected walking as her normal movement and asked about a 3D
 model that looks 2D/hand-drawn, rigged for animations from Mixamo or other libraries.
-This establishes the direction. A reusable-asset character study now exercises the rig,
+That established the direction at the time. A reusable-asset character study exercises the rig,
 outfits, animation and renderer; the bespoke model and production migration are not complete.
 
-Implementation requirements:
+Requirements of that historical experiment:
 
 - Author one stylized fairy in Blender with a canonical armature, named bones, fixed rest
   pose and scale. Keep body, hair, wings and garments separate. Fit and weight each garment
@@ -527,9 +556,8 @@ identity; do not revert to procedural shapes for new poses.
 4. The conversation model: a new Anthropic key, the Gemini key, or another. The 2026-11-27
    brief names DeepSeek or an interchangeable provider as an optional interpreter, not a
    personality owner; board task `a47622ac` compares them.
-5. Production 3D asset source and rendering details. The desired hand-drawn 3D character,
-   layered room and walking-first behavior are established; the exported-asset and Pi
-   performance trial must still demonstrate them.
+5. The finished stop-motion authoring and playback method, and its performance in the
+   layered 2D scene. Neither the earlier rigged study nor an approved still proves it.
 6. Whether to add a microphone (and which) to moonstone. Every voice and sound stream waits on
    it; the research may only evaluate candidates on paper until the operator decides.
 
@@ -537,7 +565,7 @@ identity; do not revert to procedural shapes for new poses.
 
 - `faf7facb`: painted cutout refresh, software audit passed; later operator feedback
   rejects its locomotion/reaction quality and imperceptible ambience.
-- `bd973496`: current rigged character and motion study, including exported-asset checks,
+- `bd973496`: historical rigged character and motion study, including exported-asset checks,
   browser inspection, source provenance and documentation. A trial passing technical
   checks does not mark the complete companion or final visual design finished.
 - `bdc36996`: the cognition goal, with tasks `4c2b83db`, `b0440db3`, `e9a10e94`, `a47622ac`,
