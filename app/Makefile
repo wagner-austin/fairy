@@ -1,10 +1,14 @@
 # The fairy's app (board task 72b47a51): TypeScript and PixiJS, laid out at
 # the touchscreen's 1600x720.
 #
-# `make check` verifies and writes nothing in this tree: tsc, eslint, and the
-# node and browser suites at 100% of statements, branches, functions and
-# lines. `make build` writes dist/, the page moonstone serves; `make deploy`
-# copies it there.
+# `make setup` installs node_modules and Playwright's Chromium. `make check`
+# then verifies and writes nothing in this tree: tsc, eslint, and the node
+# and browser suites at 100% of statements, branches, functions and lines.
+# It reads no network, so the fleet project fairy/app runs `make setup` as
+# its install phase in the host's network and `make check` in a namespace
+# holding only loopback, where Chromium's in-flight requests survive the
+# host's addresses changing (MCPs board task 2f112284). `make build` writes
+# dist/, the page moonstone serves; `make deploy` copies it there.
 #
 # maketools and its make prologue come from the MCPs checkout beside this
 # repository (MCPS), as fairy/art's do.
@@ -35,7 +39,7 @@ test: setup
 _test-unlocked:
 	npx vitest run --coverage
 
-check: setup
+check:
 	$(PYTHON) $(MAKETOOLS_RUN) check-lock --beside-lint
 	@echo "=== ALL CHECKS PASSED ==="
 
