@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Fairy · The bear in the clearing</title>
+  <style>
+    * { box-sizing: border-box; }
+    html,body { margin:0; width:100%; height:100%; overflow:hidden; background:#1d1a12; color:#fff2d6; font-family:Georgia,serif; }
+    main { position:absolute; inset:0; margin:auto; width:min(100vw,222.2222vh); height:min(45vw,100vh); }
+    .poster { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+    canvas { position:relative; display:block; width:100%; height:100%; touch-action:none; cursor:pointer; }
+    canvas { -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
+    output { position:absolute; top:3%; left:0; right:0; text-align:center; font-size:max(11px,min(2.6vh,1.6vw)); color:#3d2f1a; text-shadow:0 0 6px #fff6dc, 0 0 14px #fff6dc; pointer-events:none; }
+    output.ready { animation:leave 1.5s ease 9s forwards; }
+    @keyframes leave { to { opacity:0; } }
+    .turn { display:none; position:absolute; top:calc(50% + 22.5vw); left:0; right:0; margin:16px 0 0; text-align:center; font-size:14px; color:#cbbf9f; }
+    @media (orientation:portrait) { .turn { display:block; } }
+  </style>
+</head>
+<body>
+  <main><img class="poster" src="/bear/clearing.webp" width="3200" height="1440" alt="" fetchpriority="high"><canvas aria-label="A stuffed bear standing in a sunlit forest clearing"></canvas><output>Waking the bear…</output></main>
+  <p class="turn">Turn the phone sideways for the whole clearing.</p>
+  <script type="module">
+    import { startBear } from './bear.js';
+    startBear(document).then(dispose => window.addEventListener('pagehide',dispose,{once:true})).catch(error => {const output=document.querySelector('output');output.hidden=false;output.className='';output.textContent=error.message;console.error(error);});
+  </script>
+</body>
+</html>
