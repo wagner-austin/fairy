@@ -61,7 +61,9 @@ async function posterBelly(page: Page): Promise<readonly number[]> {
 const files = new Map<string, Buffer>();
 for (const name of ["bear.html", "bear.js"]) files.set(`/${name}`, readFileSync(`dist/${name}`));
 for (const name of readdirSync("dist/bear")) files.set(`/bear/${name}`, readFileSync(`dist/bear/${name}`));
+/** The paths the page being checked has asked for, and those any page has. */
 const requested = new Set<string>();
+const ever = new Set<string>();
 /** Answers kept back, each waiting to be sent, and the paths being kept back. */
 const kept: (() => void)[] = [];
 let keeping: RegExp | null = null;
@@ -74,6 +76,7 @@ const release = (): void => { keeping = null; for (const answer of kept.splice(0
 const server = createServer((request, response) => {
   const path = request.url ?? "/";
   requested.add(path);
+  ever.add(path);
   const bytes = files.get(path);
   const answer = (): void => {
     if (bytes === undefined || path === lost) { response.writeHead(404).end(); return; }
@@ -123,11 +126,20 @@ async function check(): Promise<void> {
     await page.clock.install({ time: new Date(0) });
     await page.clock.pauseAt(new Date(0));
 
-    // A connection that has brought the page and nothing of his art yet: the poster alone already shows him
-    // standing in the clearing, warm brown fur where his belly is, and the page says it is waking him.
-    hold(/^\/bear\/(?!poster\.webp$)/);
+    // A connection that has brought the page and its script and not yet the poster: for as long as the poster
+    // is on its way the page asks for nothing else of his art, so the picture that shows him has the line to itself.
+    hold(/^\/bear\//);
     served = 0;
-    await page.goto(url);
+    requested.clear();
+    await page.goto(url, { waitUntil: "commit" });
+    await page.locator("canvas").waitFor({ state: "attached" });
+    await new Promise(resolve => { setTimeout(resolve, 500); });
+    assert.deepEqual([...requested].filter(path => path.startsWith("/bear")).sort(), ["/bear.html", "/bear.js", "/bear/poster.webp"]);
+
+    // The poster arrives, and nothing else of his art has: it alone already shows him standing in the
+    // clearing, warm brown fur where his belly is, and the page says it is waking him.
+    release();
+    hold(/^\/bear\/(?!poster\.webp$)/);
     const [red, green, blue] = await posterBelly(page);
     assert(red !== undefined && green !== undefined && blue !== undefined && red > green && green > blue && red - blue > 40, `the poster's belly is ${String([red, green, blue])}`);
     assert.equal(await page.locator("output").textContent(), "Waking the bear…");
@@ -203,9 +215,10 @@ async function check(): Promise<void> {
     await page.close();
   }
 
-  // The phone on its side with a picture lost: first one of his breathing, so he cannot wake, then one of his
-  // look round, so he wakes without it. Either way the page names the picture in text 16 CSS pixels tall or more.
-  for (const [name, path, wakes] of [["lost-breath", "/bear/spr_idle_03.webp", false], ["lost-look", "/bear/spr_look_07.webp", true]] as const) {
+  // The phone on its side with a picture lost: first the poster, then one of his breathing, and he cannot wake
+  // without either; then one of his look round, and he wakes without it. Each time the page names the picture
+  // in text 16 CSS pixels tall or more.
+  for (const [name, path, wakes] of [["lost-poster", "/bear/poster.webp", false], ["lost-breath", "/bear/spr_idle_03.webp", false], ["lost-look", "/bear/spr_look_07.webp", true]] as const) {
     lost = path;
     const page = await browser.newPage({ viewport: { width: 824, height: 384 }, deviceScaleFactor: 3.75, hasTouch: true });
     await page.goto(url);
@@ -214,8 +227,8 @@ async function check(): Promise<void> {
     assert.equal(await failed.textContent(), `FAIRY_BEAR_ART: ${path} could not be loaded. Reload the page to fetch it again.`);
     assert(await failed.evaluate(line => Number.parseFloat(getComputedStyle(line).fontSize)) >= 16);
     assert.equal(await page.locator("canvas").evaluate(canvas => canvas.dataset.clip !== undefined), wakes);
-    // Awake or not, he is on the page: the poster is under the canvas.
-    assert.equal((await posterBelly(page)).length, 4);
+    // With the poster, awake or not, he is on the page: it is under the canvas.
+    if (name !== "lost-poster") assert.equal((await posterBelly(page)).length, 4);
     await page.screenshot({ path: `.check-results/bear/${name}.png` });
     photographs += 1;
     await page.close();
@@ -234,8 +247,8 @@ async function check(): Promise<void> {
   photographs += 1;
   await upright.close();
 
-  for (const asset of ["/bear/poster.webp", "/bear/clearing.webp", "/bear/mushroom.webp", "/bear/rock.webp", "/bear/grasses.webp", "/bear/sprites.json", "/bear/spr_idle_00.webp", "/bear/spr_wave_23.webp", "/bear/spr_walkL_11.webp", "/bear/spr_look_15.webp"]) assert(requested.has(asset), `${asset} was never requested`);
-  for (const path of requested) assert(!path.startsWith("/storybook/"), `${path} was requested`);
+  for (const asset of ["/bear/poster.webp", "/bear/clearing.webp", "/bear/mushroom.webp", "/bear/rock.webp", "/bear/grasses.webp", "/bear/sprites.json", "/bear/spr_idle_00.webp", "/bear/spr_wave_23.webp", "/bear/spr_walkL_11.webp", "/bear/spr_look_15.webp"]) assert(ever.has(asset), `${asset} was never requested`);
+  for (const path of ever) assert(!path.startsWith("/storybook/"), `${path} was requested`);
   console.log(`BEAR: the built page showed him on its poster before any art, woke on ${String(waking)} bytes of a ${String(WAKING_BUDGET)} budget, kept a touch until his wave arrived, waved, walked to the rock and back behind the grasses under real touches at 1600x720 and 824x384, named a lost picture, and asked to be turned at 412x850; ${String(photographs)} photographs and the first picture saved, no page errors.`);
 }
 
