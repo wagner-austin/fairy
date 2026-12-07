@@ -32,6 +32,16 @@ head/eye sequences over a scenery film. Route C's landed yawn key and manifest a
 later experimental takes reported on the board are not a completed animation in `main`.
 See [Route C](docs/animation-research/route-c.md) for the measured boundary.
 
+The [bear in the clearing](https://moonstone.tailc6ff2a.ts.net/bear.html) at `bear.html` is
+the first page built to the 2026-12-06 direction: a stuffed bear rendered in Blender as
+stop-motion pictures, twelve a second, standing in layered 2D scenery laid out at the
+1600x720 stage. Tap him and he waves; tap anywhere else and he walks until he stands under
+the tap, in front of the rock and the mushroom and behind the grasses; left alone he
+breathes and now and then looks round. The scenery sways and dust drifts on every display
+frame while he changes only with his next picture. It is one bear, one clearing and three
+actions: no outfit, no sitting or sleeping, and none of the planned mind. Sources and
+hashes of the plate and his 84 pictures are in `app/static/bear/provenance.json`.
+
 ## Retained earlier prototypes
 
 The PixiJS renderer, responsive stage, wing flutter, hover, eye-only blink, tap-to-fly and
