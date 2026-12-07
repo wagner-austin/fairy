@@ -14,7 +14,7 @@ const MANIFEST: Manifest = {
   frameAspect: 1.25,
   groundInFrame: 0.9389,
   walkAdvance: [...ADVANCE, ...ADVANCE],
-  frames: { idle: 16, look: 20, wave: 24, turnR: 1, turnL: 1, walkR: 12, walkL: 12, sitDown: 10, standUp: 12, sitIdle: 24 },
+  frames: { idle: 16, look: 20, wave: 24, turnR: 1, turnL: 1, walkR: 12, walkL: 12, sitDown: 10, standUp: 12, sitIdle: 12, sitLookL: 16, sitLookR: 16, sitFeet: 16, sitPat: 20, sitWave: 20 },
 };
 // A bear 100 pixels tall, so a distance in bear heights reads as a percentage.
 const GROUND: Ground = { start: 500, left: 100, right: 900, bearHeight: 100 };
@@ -60,17 +60,46 @@ it("looks round once four seconds have passed, then again five to nine seconds l
   }
 });
 
-it("sits down automatically after standing idle for sixteen seconds and loops seated idle", () => {
+it("sits down automatically after standing idle for sixteen seconds, rests still in sitIdle, and varies independent seated fidgets", () => {
   const director = new Director(MANIFEST, GROUND, ALL, () => 0);
-  // Idle/look ticks run until tick >= 192 (16 s), then he sits down (10 frames) and loops sitIdle (24 frames).
+  // Idle/look ticks run until tick >= 192 (16 s), then he sits down (10 frames) and rests calmly in sitIdle (12 frames).
   const shown = play(director, 270);
   const sitStart = shown.indexOf("sitDown 0");
   expect(sitStart).toBeGreaterThanOrEqual(192);
-  expect(shown.slice(sitStart, sitStart + 34)).toEqual([...run(Clip.SitDown, upTo(10)), ...run(Clip.SitIdle, upTo(24))]);
+  expect(shown.slice(sitStart, sitStart + 22)).toEqual([...run(Clip.SitDown, upTo(10)), ...run(Clip.SitIdle, upTo(12))]);
+  // After the quiet sitIdle rest, he plays an independent seated fidget (sitLookL with random=0) and never repeats it back-to-back.
+  const fidgetStart = sitStart + 22;
+  expect(shown.slice(fidgetStart, fidgetStart + 16)).toEqual(run(Clip.SitLookLeft, upTo(16)));
   expect([director.posture, director.facing, director.x]).toEqual([Posture.Sitting, Facing.Front, 500]);
 });
 
-it("sits and stands on command using dedicated standUp, and stands cleanly before waving or walking", () => {
+it("picks varied seated fidgets across all five behaviors without back-to-back repeats, and handles partial arrivals", () => {
+  // With no seated fidget clips loaded yet, he stays calmly in sitIdle.
+  const baseOnly = new Set<Clip>([Clip.Idle, Clip.SitDown, Clip.StandUp, Clip.SitIdle]);
+  const calm = new Director(MANIFEST, GROUND, clip => baseOnly.has(clip), () => 0);
+  calm.sit();
+  expect(play(calm, 10 + 24)).toEqual([...run(Clip.SitDown, upTo(10)), ...run(Clip.SitIdle, upTo(12)), ...run(Clip.SitIdle, upTo(12))]);
+  // With only one fidget clip loaded, he plays that single fidget after resting.
+  const oneFidget = new Set<Clip>([...baseOnly, Clip.SitPat]);
+  const patter = new Director(MANIFEST, GROUND, clip => oneFidget.has(clip), () => 0);
+  patter.sit();
+  expect(play(patter, 10 + 12 + 20)).toEqual([...run(Clip.SitDown, upTo(10)), ...run(Clip.SitIdle, upTo(12)), ...run(Clip.SitPat, upTo(20))]);
+  // With all five fidgets loaded and a seeded generator, he plays every fidget type with zero back-to-back repeats.
+  let state = 1337;
+  const next = (): number => { state = (state * 1664525 + 1013904223) % 4294967296; return state / 4294967296; };
+  const varied = new Director(MANIFEST, GROUND, ALL, next);
+  varied.sit();
+  const seen: Clip[] = [];
+  const fidgetSet = new Set<Clip>([Clip.SitLookLeft, Clip.SitLookRight, Clip.SitFeet, Clip.SitPat, Clip.SitWave]);
+  for (let tick = 0; tick < 1200; tick += 1) {
+    varied.step();
+    if (fidgetSet.has(varied.shot.clip) && varied.shot.picture === 0) seen.push(varied.shot.clip);
+  }
+  expect(new Set(seen)).toEqual(fidgetSet);
+  for (let index = 1; index < seen.length; index += 1) expect(seen[index]).not.toBe(seen[index - 1]);
+});
+
+it("sits and stands on command using dedicated standUp, waves seated on single-tap, and stands cleanly before walking", () => {
   const director = new Director(MANIFEST, GROUND, ALL, () => 0);
   play(director, 5);
   // Standing -> sit() yields idle immediately and plays sitDown then sitIdle.
@@ -87,15 +116,20 @@ it("sits and stands on command using dedicated standUp, and stands cleanly befor
   // stand() while already standing does not stutter idle.
   director.stand();
   expect(play(director, 3)).toEqual(run(Clip.Idle, [4, 5, 6]));
-  // toggleSit() while standing sits down again; greet() while seated stands up then waves.
+  // toggleSit() while standing sits down again; greet() while seated waves right from his seat.
   director.toggleSit();
   play(director, 10 + 2);
   director.greet();
-  expect(play(director, 12 + 24)).toEqual([...run(Clip.StandUp, upTo(12)), ...run(Clip.Wave, upTo(24))]);
-  expect(director.posture).toBe(Posture.Standing);
-  // Sit again, then walkTo() stands up, turns in 1 frame, and walks right.
-  director.sit();
-  play(director, 10 + 2);
+  expect(play(director, 20)).toEqual(run(Clip.SitWave, upTo(20)));
+  expect(director.posture).toBe(Posture.Sitting);
+  // Without sitWave arrived yet, greet() while seated stands up then waves standing.
+  const noSitWave = new Director(MANIFEST, GROUND, clip => clip !== Clip.SitWave, () => 0);
+  noSitWave.sit();
+  play(noSitWave, 10 + 2);
+  noSitWave.greet();
+  expect(play(noSitWave, 12 + 24)).toEqual([...run(Clip.StandUp, upTo(12)), ...run(Clip.Wave, upTo(24))]);
+  expect(noSitWave.posture).toBe(Posture.Standing);
+  // While seated, walkTo() stands up, turns in 1 frame, and walks right.
   director.walkTo(600);
   expect(play(director, 12 + 1 + 6)).toEqual([
     ...run(Clip.StandUp, upTo(12)),
@@ -286,7 +320,7 @@ it("keeps to his pictures, his strip and his order whatever is tapped", () => {
       if (walking && previous.clip === shot.clip) expect(shot.picture).toBe((previous.picture + 1) % 12);
       if (walking && previous.clip !== shot.clip) expect([previous.clip, shot.picture]).toEqual([shot.clip === Clip.WalkRight ? Clip.TurnRight : Clip.TurnLeft, 1]);
       // He waves, looks, and sits only facing the viewer, and never swaps sides without facing the viewer between.
-      if (shot.clip === Clip.Wave || shot.clip === Clip.Look || shot.clip === Clip.SitDown || shot.clip === Clip.StandUp || shot.clip === Clip.SitIdle) expect(director.facing).toBe(Facing.Front);
+      if ([Clip.Wave, Clip.Look, Clip.SitDown, Clip.StandUp, Clip.SitIdle, Clip.SitLookLeft, Clip.SitLookRight, Clip.SitFeet, Clip.SitPat, Clip.SitWave].includes(shot.clip)) expect(director.facing).toBe(Facing.Front);
       if (director.facing !== facing) expect([director.facing, facing]).toContain(Facing.Front);
       // A wave, once begun, plays to its end.
       if (previous.clip === Clip.Wave && previous.picture < 23) expect([shot.clip, shot.picture]).toEqual([Clip.Wave, previous.picture + 1]);
@@ -367,7 +401,7 @@ it("never shows a picture that has not arrived, whatever is tapped and whenever 
     const here = new Set<Clip>([Clip.Idle]);
     const director = new Director(MANIFEST, GROUND, clip => here.has(clip), next);
     let played = 0;
-    for (let tick = 0; tick < 1200; tick += 1) {
+    for (let tick = 0; tick < 1800; tick += 1) {
       const chance = next();
       if (chance < 0.015) director.greet();
       else if (chance < 0.03) director.toggleSit();

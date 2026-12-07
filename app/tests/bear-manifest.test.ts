@@ -13,12 +13,12 @@ function written(): Record<string, unknown> {
     frame_aspect: 1.25,
     ground_in_frame: 0.94,
     walk_advance: [0.06, 0.04, 0.01, 0.01],
-    clips: { idle: 3, look: 2, wave: 5, turnR: 1, turnL: 1, walkR: 4, walkL: 4, sitDown: 2, standUp: 2, sitIdle: 3 },
+    clips: { idle: 3, look: 2, wave: 5, turnR: 1, turnL: 1, walkR: 4, walkL: 4, sitDown: 2, standUp: 2, sitIdle: 3, sitLookL: 2, sitLookR: 2, sitFeet: 2, sitPat: 3, sitWave: 3 },
   };
 }
 
 function withClips(change: Record<string, unknown>): Record<string, unknown> {
-  return { ...written(), clips: { idle: 3, look: 2, wave: 5, turnR: 1, turnL: 1, walkR: 4, walkL: 4, sitDown: 2, standUp: 2, sitIdle: 3, ...change } };
+  return { ...written(), clips: { idle: 3, look: 2, wave: 5, turnR: 1, turnL: 1, walkR: 4, walkL: 4, sitDown: 2, standUp: 2, sitIdle: 3, sitLookL: 2, sitLookR: 2, sitFeet: 2, sitPat: 3, sitWave: 3, ...change } };
 }
 
 it("decodes the shipped manifest to the studio's own numbers", () => {
@@ -26,7 +26,7 @@ it("decodes the shipped manifest to the studio's own numbers", () => {
   const manifest = decodeManifest(shipped);
   // bear_poses.py's SCENE_CLIPS, and its 12 pictures a second.
   expect(manifest.fps).toBe(12);
-  expect(manifest.frames).toEqual({ idle: 16, look: 20, wave: 24, turnR: 6, turnL: 6, walkR: 12, walkL: 12, sitDown: 10, standUp: 12, sitIdle: 24 });
+  expect(manifest.frames).toEqual({ idle: 16, look: 20, wave: 24, turnR: 8, turnL: 8, walkR: 12, walkL: 12, sitDown: 10, standUp: 12, sitIdle: 12, sitLookL: 16, sitLookR: 16, sitFeet: 16, sitPat: 20, sitWave: 20 });
   // The studio's camera: a 36 mm tall film gate behind an 85 mm lens, 1.24 m from a 0.46 m bear.
   expect(manifest.frameHeightsPerBear).toBeCloseTo(1.24 * 36 / 85 / 0.46, 12);
   expect(manifest.frameAspect).toBe(1.25);
@@ -46,7 +46,7 @@ it("carries every written value across unchanged", () => {
     frameAspect: 1.25,
     groundInFrame: 0.94,
     walkAdvance: [0.06, 0.04, 0.01, 0.01],
-    frames: { idle: 3, look: 2, wave: 5, turnR: 1, turnL: 1, walkR: 4, walkL: 4, sitDown: 2, standUp: 2, sitIdle: 3 },
+    frames: { idle: 3, look: 2, wave: 5, turnR: 1, turnL: 1, walkR: 4, walkL: 4, sitDown: 2, standUp: 2, sitIdle: 3, sitLookL: 2, sitLookR: 2, sitFeet: 2, sitPat: 3, sitWave: 3 },
   });
 });
 

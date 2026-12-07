@@ -192,7 +192,7 @@ async function check(): Promise<void> {
     release();
     hold(/^\/bear\/spr_wave_/);
     await page.waitForFunction(() => document.querySelector("canvas")?.dataset.clip !== undefined);
-    assert.deepEqual(await arrived(page), [20, 146, true]);
+    assert.deepEqual(await arrived(page), [20, 226, true]);
     assert(served <= WAKING_BUDGET, `the page fetched ${String(served)} bytes before he woke`);
     waking = served;
     // The stage fills the screen's width or height, whole, and the canvas holds the pixels that screen shows it with.
@@ -211,7 +211,7 @@ async function check(): Promise<void> {
     for (let frame = 0; frame < 20; frame += 1) await page.clock.fastForward(100);
     assert.deepEqual(await state(page), { clip: "idle", facing: "front", x: 620 });
     assert.equal(await page.locator("output").isVisible(), true);
-    assert.equal(await page.locator("output").textContent(), "His pictures for that are still arriving: 20 of 146.");
+    assert.equal(await page.locator("output").textContent(), "His pictures for that are still arriving: 20 of 226.");
     await shoot("kept-touch");
 
     // The wave arrives: he waves, whole, where he stands, with no second touch, and the words go.
@@ -228,10 +228,10 @@ async function check(): Promise<void> {
 
     // Every picture is here by now, and the bar has gone.
     await page.waitForFunction(() => document.querySelector("progress")?.hidden === true);
-    assert.deepEqual(await arrived(page), [146, 146, false]);
+    assert.deepEqual(await arrived(page), [226, 226, false]);
     // The page has told its origin each step of that, with how many of his pictures were here at each.
     await told("whole");
-    assert.deepEqual(reported(), [["opened", 0, 0, ""], ["poster", 0, 0, ""], ["awake", 20, 146, ""], ["whole", 146, 146, ""]]);
+    assert.deepEqual(reported(), [["opened", 0, 0, ""], ["poster", 0, 0, ""], ["awake", 20, 226, ""], ["whole", 226, 226, ""]]);
 
     // Press the Sit button: he sits down on the clearing floor and enters sitIdle.
     await page.locator("button[data-action=sit]").tap();

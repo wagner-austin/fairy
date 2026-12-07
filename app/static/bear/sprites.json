@@ -21,12 +21,17 @@
   "idle": 16,
   "look": 20,
   "wave": 24,
-  "turnR": 6,
-  "turnL": 6,
+  "turnR": 8,
+  "turnL": 8,
   "walkR": 12,
   "walkL": 12,
   "sitDown": 10,
   "standUp": 12,
-  "sitIdle": 24
+  "sitIdle": 12,
+  "sitLookL": 16,
+  "sitLookR": 16,
+  "sitFeet": 16,
+  "sitPat": 20,
+  "sitWave": 20
  }
 }

@@ -25,17 +25,19 @@ const DOUBLE_TAP_MS = 350;
 /** Walk clips advance at 1.4x manifest fps (16.8 fps) for natural brisk steps with zero foot slide. */
 const WALK_CADENCE = 1.4;
 
-/** Standing idle plays at 0.25x manifest fps (3 fps, ~5.3 s per breath) for calm, slow breathing. */
+/** Calm resting idle clips play at 0.25x manifest fps (3 fps) for slow, peaceful breathing. */
 const IDLE_CADENCE = 0.25;
 
 const WALK_CLIPS: ReadonlySet<Clip> = new Set([Clip.WalkRight, Clip.WalkLeft]);
+const SLOW_CLIPS: ReadonlySet<Clip> = new Set([Clip.Idle, Clip.SitIdle]);
 
 /**
  * Milliseconds one rendered picture of a clip stays on screen.
  *
  * Walk clips play at `WALK_CADENCE` times the manifest's base frame rate so
  * steps travel briskly while keeping each planted foot locked to its measured
- * advance. Standing idle plays at `IDLE_CADENCE` for slow, peaceful breathing.
+ * advance. Standing and seated resting idles play at `IDLE_CADENCE` for slow,
+ * peaceful breathing.
  *
  * @param fps - The manifest's base frame rate, in pictures per second.
  * @param clip - The clip currently on screen.
@@ -44,7 +46,7 @@ const WALK_CLIPS: ReadonlySet<Clip> = new Set([Clip.WalkRight, Clip.WalkLeft]);
 export function frameStepMs(fps: number, clip: Clip): number {
   const base = 1000 / fps;
   if (WALK_CLIPS.has(clip)) return base / WALK_CADENCE;
-  if (clip === Clip.Idle) return base / IDLE_CADENCE;
+  if (SLOW_CLIPS.has(clip)) return base / IDLE_CADENCE;
   return base;
 }
 

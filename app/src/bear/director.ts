@@ -55,9 +55,13 @@ const FIRST_SIT = 16;
 /** The shortest and the longest wait before sitting down again after standing up, in seconds. */
 const SIT_GAP = { least: 18, most: 28 } as const;
 
+/** Shortest and longest calm seated stillness pause between fidgets, in ticks (1–2 sitIdle cycles). */
+const SIT_FIDGET_GAP = { least: 12, most: 24 } as const;
+
 const TURN: Readonly<Record<Facing.Right | Facing.Left, Clip>> = { right: Clip.TurnRight, left: Clip.TurnLeft };
 const WALK: Readonly<Record<Facing.Right | Facing.Left, Clip>> = { right: Clip.WalkRight, left: Clip.WalkLeft };
 const SIT_CLIPS: readonly Clip[] = [Clip.SitDown, Clip.StandUp, Clip.SitIdle];
+const SIT_FIDGETS: readonly Clip[] = [Clip.SitLookLeft, Clip.SitLookRight, Clip.SitFeet, Clip.SitPat, Clip.SitWave];
 
 export class Director {
   private at: number;
@@ -75,6 +79,8 @@ export class Director {
   private ticks = 0;
   private lookAt: number;
   private sitAt: number;
+  private sitFidgetAt = 0;
+  private lastSitFidget: Clip | null = null;
   /** The clips a kept tap is waiting for; none when nothing he was asked is held up. */
   private wanting: readonly Clip[] = [];
   /** Closer to his target than this, another half cycle would carry him past it. */
@@ -110,11 +116,11 @@ export class Director {
   /** Whether a tap is kept for pictures that have not arrived yet. */
   get waits(): boolean { return this.wanting.length > 0; }
 
-  /** He was tapped: he stands and turns to the viewer if he must, and waves. */
+  /** He was tapped: he waves right where he sits if seated and able, or stands and turns to wave. */
   greet(): void {
     this.greeting = true;
     this.target = null;
-    this.wantsSit = false;
+    if (this.seated !== Posture.Sitting) this.wantsSit = false;
     this.giveWay();
   }
 
@@ -181,10 +187,18 @@ export class Director {
     return Array.from({ length: count }, (_, index) => ({ clip, picture: backwards ? count - 1 - index : index, travel: 0 }));
   }
 
-  private sample(least: number, most: number): number {
+  private nextRandom(): number {
     const random = this.random();
     if (!(random >= 0 && random < 1)) throw new Error("FAIRY_BEAR_RANDOM: The random source must return a number in [0, 1).");
-    return Math.round((least + (most - least) * random) * this.manifest.fps);
+    return random;
+  }
+
+  private sample(least: number, most: number): number {
+    return Math.round((least + (most - least) * this.nextRandom()) * this.manifest.fps);
+  }
+
+  private sampleTicks(least: number, most: number): number {
+    return Math.round(least + (most - least) * this.nextRandom());
   }
 
   /** Decide his next action. Called only when every planned picture has been shown. */
@@ -192,14 +206,22 @@ export class Director {
     this.yielding = false;
     this.wanting = [];
     if (this.seated === Posture.Sitting) {
-      if (this.wantsSit) {
-        this.yielding = true;
-        this.queue = this.pictures(Clip.SitIdle);
-      } else {
-        this.queue = this.pictures(Clip.StandUp);
-        this.seated = Posture.Standing;
-        this.sitAt = this.ticks + this.sample(SIT_GAP.least, SIT_GAP.most);
+      if (this.greeting && this.has(Clip.SitWave)) {
+        this.greeting = false;
+        this.queue = this.pictures(Clip.SitWave);
+        this.lastSitFidget = Clip.SitWave;
+        this.sitFidgetAt = this.ticks + this.manifest.frames.sitWave + this.sampleTicks(SIT_FIDGET_GAP.least, SIT_FIDGET_GAP.most);
+        return;
       }
+      if (this.wantsSit && !this.greeting) {
+        this.yielding = true;
+        this.sitRest();
+        return;
+      }
+      this.wantsSit = false;
+      this.queue = this.pictures(Clip.StandUp);
+      this.seated = Posture.Standing;
+      this.sitAt = this.ticks + this.sample(SIT_GAP.least, SIT_GAP.most);
       return;
     }
     if (this.target !== null && Math.abs(this.target - this.at) < this.reach) this.target = null;
@@ -234,10 +256,26 @@ export class Director {
     } else if (this.wantsSit || (this.ticks >= this.sitAt && SIT_CLIPS.every(this.has))) {
       this.wantsSit = true;
       this.seated = Posture.Sitting;
+      this.lastSitFidget = null;
+      this.sitFidgetAt = this.ticks + this.manifest.frames.sitDown + SIT_FIDGET_GAP.least;
       this.queue = this.pictures(Clip.SitDown);
     } else {
       this.breathe();
     }
+  }
+
+  /** Rest calmly in sitIdle, and after a randomized quiet pause play one independent seated fidget without back-to-back repeats. */
+  private sitRest(): void {
+    const ready = SIT_FIDGETS.filter(this.has);
+    const pool = ready.length > 1 ? ready.filter(clip => clip !== this.lastSitFidget) : ready;
+    const picked = this.ticks >= this.sitFidgetAt ? pool[Math.floor(this.nextRandom() * pool.length)] : undefined;
+    if (picked !== undefined) {
+      this.lastSitFidget = picked;
+      this.queue = this.pictures(picked);
+      this.sitFidgetAt = this.ticks + this.manifest.frames[picked] + this.sampleTicks(SIT_FIDGET_GAP.least, SIT_FIDGET_GAP.most);
+      return;
+    }
+    this.queue = this.pictures(Clip.SitIdle);
   }
 
   /** One standing idle where he stands, or a two-way look round when one is due and its pictures are here. Either gives way to a tap. */

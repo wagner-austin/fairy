@@ -32,8 +32,15 @@ export interface Arriving {
   readonly rest: Promise<void>;
 }
 
-/** The order his other actions arrive in: the wave first, then turns and walks, sitting, and his look round last. */
-const LATER: readonly (readonly Clip[])[] = [[Clip.Wave], [Clip.TurnRight, Clip.WalkRight], [Clip.TurnLeft, Clip.WalkLeft], [Clip.SitDown, Clip.StandUp, Clip.SitIdle], [Clip.Look]];
+/** The order his other actions arrive in: the wave first, then turns and walks, sitting and its fidgets, and his look round last. */
+const LATER: readonly (readonly Clip[])[] = [
+  [Clip.Wave],
+  [Clip.TurnRight, Clip.WalkRight],
+  [Clip.TurnLeft, Clip.WalkLeft],
+  [Clip.SitDown, Clip.StandUp, Clip.SitIdle],
+  [Clip.SitLookLeft, Clip.SitLookRight, Clip.SitFeet, Clip.SitPat, Clip.SitWave],
+  [Clip.Look],
+];
 
 /** The pictures that are not of him: the plate and the three cut-outs. */
 const SCENERY = 4;

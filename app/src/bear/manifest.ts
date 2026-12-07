@@ -20,6 +20,11 @@ export enum Clip {
   SitDown = "sitDown",
   StandUp = "standUp",
   SitIdle = "sitIdle",
+  SitLookLeft = "sitLookL",
+  SitLookRight = "sitLookR",
+  SitFeet = "sitFeet",
+  SitPat = "sitPat",
+  SitWave = "sitWave",
 }
 
 /** How the bear's pictures are played and placed. */
@@ -94,6 +99,11 @@ export function decodeManifest(value: unknown): Manifest {
       sitDown: requireCount(clips, Clip.SitDown),
       standUp: requireCount(clips, Clip.StandUp),
       sitIdle: requireCount(clips, Clip.SitIdle),
+      sitLookL: requireCount(clips, Clip.SitLookLeft),
+      sitLookR: requireCount(clips, Clip.SitLookRight),
+      sitFeet: requireCount(clips, Clip.SitFeet),
+      sitPat: requireCount(clips, Clip.SitPat),
+      sitWave: requireCount(clips, Clip.SitWave),
     },
   };
   const walk = manifest.frames.walkR;
