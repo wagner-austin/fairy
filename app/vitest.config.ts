@@ -1,7 +1,7 @@
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 
-import { touchTap } from "./tests/browser/commands.js";
+import { holdRequests, refuseRequests, releaseRequests, touchTap } from "./tests/browser/commands.js";
 
 /**
  * Two test projects, one coverage report, and nothing excluded from it.
@@ -53,7 +53,7 @@ export default defineConfig({
             }),
             headless: true,
             instances: [{ browser: "chromium" }],
-            commands: { touchTap },
+            commands: { touchTap, holdRequests, refuseRequests, releaseRequests },
           },
         },
       },

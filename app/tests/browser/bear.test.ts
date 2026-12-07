@@ -1,30 +1,37 @@
-/** The bear's page in real Chromium: real touches, the real pictures, the real clock. */
-import { expect, it } from "vitest";
+/** The bear's page in real Chromium: real touches, the real pictures, the real clock, and a network that keeps some of them back. */
+import { afterEach, expect, it } from "vitest";
 import { commands } from "vitest/browser";
 
 import { startBear } from "../../src/bear/entry.js";
 
 const frame = (): Promise<void> => new Promise(resolve => { requestAnimationFrame(() => { resolve(); }); });
 
-it("refuses a page without a canvas and an output", async () => {
+afterEach(async () => { await commands.releaseRequests(); });
+
+it("refuses a page without a canvas, an output and a progress bar", async () => {
   const doc = document.implementation.createHTMLDocument();
-  for (const markup of ["", "<canvas></canvas>", "<output></output>", "<div></div><output></output>"]) {
+  for (const markup of ["", "<canvas></canvas><output></output>", "<canvas></canvas><progress></progress>", "<output></output><progress></progress>", "<div></div><output></output><progress></progress>"]) {
     doc.body.innerHTML = markup;
     await expect(startBear(doc)).rejects.toThrow("FAIRY_BEAR_MARKUP");
   }
 });
 
-it("wakes him standing, waves at a touch on him, walks to a touch on the ground, and stops when disposed", async () => {
+it("wakes him on the scenery and his breathing alone, keeps a touch until its pictures arrive, walks to a touch on the ground, and stops when disposed", async () => {
+  // A slow network: his wave does not arrive until it is let through, and the actions after it wait behind it.
+  await commands.holdRequests("**/bear/spr_wave_*");
   document.body.style.margin = "0";
   // The stage at half size: a touch at 310, 265 is the stage's 620, 530.
-  document.body.innerHTML = "<canvas style=\"display:block;width:800px;height:360px\"></canvas><output>Waking the bear…</output>";
+  document.body.innerHTML = "<canvas style=\"display:block;width:800px;height:360px\"></canvas><output>Waking the bear…</output><progress></progress>";
   const canvas = document.querySelector("canvas");
   const output = document.querySelector("output");
-  if (canvas === null || output === null) throw new Error("Test page missing its canvas or output");
-  const dispose = await startBear(document);
+  const meter = document.querySelector("progress");
+  if (canvas === null || output === null || meter === null) throw new Error("Test page missing its canvas, output or progress bar");
+  const bear = await startBear(document);
   expect([canvas.width, canvas.height]).toEqual([1600, 720]);
   expect({ ...canvas.dataset }).toEqual({ clip: "idle", picture: "0", facing: "front", x: "620" });
   expect([output.textContent, output.className, output.hidden]).toEqual(["Tap the bear to say hello. Tap the ground and he walks there.", "ready", false]);
+  // The plate, three cut-outs and his sixteen breathing pictures are here, of 88 in all, and the bar says so.
+  expect([meter.value, meter.max, meter.hidden]).toEqual([20, 88, false]);
   const context = canvas.getContext("2d");
   if (context === null) throw new Error("Expected the page's own canvas context");
   expect(context.getImageData(620, 530, 1, 1).data[3]).toBe(255);
@@ -33,10 +40,17 @@ it("wakes him standing, waves at a touch on him, walks to a touch on the ground,
   await expect.poll(() => Number(canvas.dataset.picture), { timeout: 3000 }).toBeGreaterThan(2);
   expect(canvas.dataset.clip).toBe("idle");
 
-  // A real touch on his belly: he waves where he stands, and the hint goes.
+  // A real touch on his belly, with his wave still on its way: the hint goes, the page says in words why he
+  // does not wave, and he goes on breathing for as long as it takes.
   await commands.touchTap(310, 265);
-  await expect.poll(() => canvas.dataset.clip, { timeout: 3000 }).toBe("wave");
-  expect([canvas.dataset.facing, canvas.dataset.x, output.hidden]).toEqual(["front", "620", true]);
+  await expect.poll(() => [output.textContent, output.hidden, output.className], { timeout: 3000 }).toEqual(["His pictures for that are still arriving: 20 of 88.", false, ""]);
+  await new Promise(resolve => { setTimeout(resolve, 1500); });
+  expect([canvas.dataset.clip, canvas.dataset.x, meter.value]).toEqual(["idle", "620", 20]);
+
+  // The wave arrives: he waves where he stands, with nothing more asked of the finger, and the words go.
+  await commands.releaseRequests();
+  await expect.poll(() => [canvas.dataset.clip, output.hidden], { timeout: 5000 }).toEqual(["wave", true]);
+  expect([canvas.dataset.facing, canvas.dataset.x]).toEqual(["front", "620"]);
 
   // A real touch on the ground to his right, the stage's 1100: he finishes the wave, turns and walks toward it.
   await commands.touchTap(550, 345);
@@ -44,6 +58,10 @@ it("wakes him standing, waves at a touch on him, walks to a touch on the ground,
   await expect.poll(() => canvas.dataset.facing, { timeout: 6000 }).toBe("right");
   await expect.poll(() => canvas.dataset.clip, { timeout: 3000 }).toBe("walkR");
   await expect.poll(() => Number(canvas.dataset.x), { timeout: 3000 }).toBeGreaterThan(700);
+
+  // Every picture arrives in the end, and the bar goes.
+  await bear.loaded;
+  expect([meter.value, meter.max, meter.hidden, output.hidden]).toEqual([88, 88, true, true]);
 
   // The page grows: the canvas takes the pixels its new size needs, here one and a half for each stage pixel.
   canvas.style.width = "2400px"; canvas.style.height = "1080px";
@@ -53,7 +71,7 @@ it("wakes him standing, waves at a touch on him, walks to a touch on the ground,
   expect(context.getImageData(2399, 1079, 1, 1).data[3]).toBe(255);
 
   // Disposed mid-walk: he stops where he is, and neither a touch nor a resize reaches the page.
-  dispose();
+  bear.dispose();
   const stopped = { ...canvas.dataset };
   await new Promise(resolve => { setTimeout(resolve, 400); });
   canvas.style.width = "800px"; canvas.style.height = "360px";
@@ -65,4 +83,4 @@ it("wakes him standing, waves at a touch on him, walks to a touch on the ground,
   expect({ ...canvas.dataset }).toEqual(stopped);
   expect([canvas.width, canvas.height]).toEqual([2400, 1080]);
   expect(output.hidden).toBe(false);
-}, 40000);
+}, 60000);

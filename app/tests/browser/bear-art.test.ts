@@ -6,6 +6,26 @@ import { BEHIND, FRONT, GROUND, Prop } from "../../src/bear/layout.js";
 import { Clip } from "../../src/bear/manifest.js";
 import { Scene, loadArt, picture } from "../../src/bear/scene.js";
 import { drawCutout } from "../../src/bear/scenery.js";
+import type { Art } from "../../src/bear/scene.js";
+
+/** The clearing's art with every picture of him arrived. */
+async function whole(): Promise<Art> {
+  const { art, rest } = await loadArt(() => undefined);
+  await rest;
+  return art;
+}
+
+/** His pictures of one clip. */
+function pictures(art: Art, clip: Clip): readonly HTMLImageElement[] {
+  const found = art.frames.get(clip);
+  if (found === undefined) throw new Error(`The art holds no ${clip}`);
+  return found;
+}
+
+/** A director for art that has all arrived. */
+function directs(art: Art, start: number = GROUND.start): Director {
+  return new Director(art.manifest, { ...GROUND, start }, clip => art.frames.has(clip));
+}
 
 interface Surface { readonly canvas: HTMLCanvasElement; readonly context: CanvasRenderingContext2D }
 
@@ -21,8 +41,8 @@ function surface(width = 1600, height = 720): Surface {
 /** The clearing with him standing at x, drawn at the given scene time. */
 async function clearing(x: number, seconds: number): Promise<Uint8ClampedArray> {
   const { canvas, context } = surface();
-  const art = await loadArt();
-  new Scene(canvas, art, new Director(art.manifest, { ...GROUND, start: x })).draw(seconds);
+  const art = await whole();
+  new Scene(canvas, art, directs(art, x)).draw(seconds);
   return context.getImageData(0, 0, 1600, 720).data;
 }
 
@@ -36,24 +56,42 @@ function differing(a: Uint8ClampedArray, b: Uint8ClampedArray, inside: (x: numbe
 }
 
 it("loads every picture the manifest names, each the studio's shape", async () => {
-  const art = await loadArt();
+  const art = await whole();
   for (const clip of Object.values(Clip)) {
-    expect(art.frames[clip].length, clip).toBe(art.manifest.frames[clip]);
+    expect(pictures(art, clip).length, clip).toBe(art.manifest.frames[clip]);
     // Rendered 640 tall and a quarter wider than tall.
-    for (const frame of art.frames[clip]) expect([frame.naturalWidth, frame.naturalHeight], clip).toEqual([800, 640]);
+    for (const frame of pictures(art, clip)) expect([frame.naturalWidth, frame.naturalHeight], clip).toEqual([800, 640]);
   }
-  // The plate is the stage's 20:9 at twice its size; the cut-outs are the storybook's own.
+  // The plate is the stage's 20:9 at twice its size. The cut-outs are the storybook's, each no larger than
+  // twice the height it is drawn at (540, 180 and 420): the mushroom whole, the rock and the grasses reduced.
   expect([art.plate.naturalWidth, art.plate.naturalHeight]).toEqual([3200, 1440]);
   expect([art.props.mushroom.naturalWidth, art.props.mushroom.naturalHeight]).toEqual([777, 982]);
-  expect([art.props.rock.naturalWidth, art.props.rock.naturalHeight]).toEqual([1124, 660]);
-  expect([art.props.grasses.naturalWidth, art.props.grasses.naturalHeight]).toEqual([919, 1152]);
+  expect([art.props.rock.naturalWidth, art.props.rock.naturalHeight]).toEqual([614, 360]);
+  expect([art.props.grasses.naturalWidth, art.props.grasses.naturalHeight]).toEqual([670, 840]);
+});
+
+it("hands him over with the scenery and his breathing alone, then brings his actions in the order the page needs them", async () => {
+  const counts: (readonly [number, number])[] = [];
+  const { art, rest } = await loadArt((got, all) => { counts.push([got, all]); });
+  // Enough to draw him standing and breathing: the plate, three cut-outs and sixteen pictures, of 88 in all.
+  expect([...art.frames.keys()]).toEqual([Clip.Idle]);
+  expect(counts).toEqual(Array.from({ length: 20 }, (_, index) => [index + 1, 88]));
+  new Scene(surface().canvas, art, directs(art)).draw(0);
+  await rest;
+  // The wave the hint asks for, then each way's turn and walk together, and his look round last.
+  const order = [...art.frames.keys()];
+  expect(order.slice(0, 2)).toEqual([Clip.Idle, Clip.Wave]);
+  expect([...order.slice(2, 4)].sort()).toEqual([Clip.TurnRight, Clip.WalkRight]);
+  expect([...order.slice(4, 6)].sort()).toEqual([Clip.TurnLeft, Clip.WalkLeft]);
+  expect(order.slice(6)).toEqual([Clip.Look]);
+  expect(counts).toEqual(Array.from({ length: 88 }, (_, index) => [index + 1, 88]));
 });
 
 it("ends every picture of him in clear edges, with his feet on the manifest's ground line", async () => {
-  const art = await loadArt();
+  const art = await whole();
   const { context } = surface(800, 640);
   let examined = 0;
-  for (const clip of Object.values(Clip)) for (const [index, frame] of art.frames[clip].entries()) {
+  for (const clip of Object.values(Clip)) for (const [index, frame] of pictures(art, clip).entries()) {
     context.clearRect(0, 0, 800, 640);
     context.drawImage(frame, 0, 0);
     const alpha = (x: number, y: number): number => context.getImageData(x, y, 1, 1).data[3] ?? -1;
@@ -75,9 +113,9 @@ it("ends every picture of him in clear edges, with his feet on the manifest's gr
 }, 60000);
 
 it("draws him over the painted clearing, and changes nothing but him when his picture changes", async () => {
-  const art = await loadArt();
+  const art = await whole();
   const { canvas, context } = surface();
-  const director = new Director(art.manifest, GROUND);
+  const director = directs(art);
   const scene = new Scene(canvas, art, director);
   expect([canvas.width, canvas.height]).toEqual([1600, 720]);
   scene.draw(0);
@@ -111,7 +149,7 @@ it("moves the scenery with time while he holds his pose", async () => {
 });
 
 it("stands him in front of the rock and behind the grasses", async () => {
-  const art = await loadArt();
+  const art = await whole();
   const away = await clearing(620, 0);
   // At the rock: the rock and mushroom, drawn alone, are solid where his belly will be, and with him there it is his fur.
   const stone = surface();
@@ -142,7 +180,7 @@ it("stands him in front of the rock and behind the grasses", async () => {
 });
 
 it("draws a mirrored cut-out as the same painting flipped about the point it is held by", async () => {
-  const art = await loadArt();
+  const art = await whole();
   /** How far the painting's weight lies right of the stage's 800, and how much of it there is. */
   const weight = (mirrored: boolean): { readonly lean: number; readonly mass: number } => {
     const { context } = surface();
@@ -164,9 +202,9 @@ it("draws a mirrored cut-out as the same painting flipped about the point it is 
 });
 
 it("fills a canvas of any scale with the same clearing", async () => {
-  const art = await loadArt();
+  const art = await whole();
   const { canvas, context } = surface();
-  const scene = new Scene(canvas, art, new Director(art.manifest, GROUND));
+  const scene = new Scene(canvas, art, directs(art));
   for (const [scale, width, height] of [[2, 3200, 1440], [1.5, 2400, 1080], [1.93125, 3090, 1391], [1, 1600, 720]]) {
     if (scale === undefined || width === undefined || height === undefined) throw new Error("Malformed scale case");
     scene.resize(scale);
@@ -180,15 +218,43 @@ it("fills a canvas of any scale with the same clearing", async () => {
 });
 
 it("refuses a canvas it cannot draw on, a picture of him it does not hold and art that is not served", async () => {
-  const art = await loadArt();
-  const director = new Director(art.manifest, GROUND);
+  const art = await whole();
+  const director = directs(art);
   const taken = document.createElement("canvas");
   taken.getContext("webgl");
   expect(() => new Scene(taken, art, director)).toThrow("FAIRY_BEAR_CANVAS");
-  const short = new Scene(document.createElement("canvas"), { ...art, frames: { ...art.frames, idle: [] } }, director);
-  expect(() => { short.draw(0); }).toThrow("FAIRY_BEAR_PICTURE: The art holds no picture 0 of idle.");
-  await expect(picture("/bear/absent.webp")).rejects.toThrow("FAIRY_BEAR_ART: /bear/absent.webp could not be loaded.");
-  await expect(loadArt("/absent")).rejects.toThrow("FAIRY_BEAR_MANIFEST_MISSING: /absent/sprites.json answered 404.");
-  // A manifest that is served but names pictures that are not: the storybook's folder has no bear in it.
-  await expect(loadArt("/bear", "/absent")).rejects.toThrow(/^FAIRY_BEAR_ART: \/absent\/(mushroom|rock|grasses)\.png could not be loaded\.$/);
+  // A clip that has arrived short of the picture he shows, and one that has not arrived at all.
+  for (const frames of [new Map<Clip, readonly HTMLImageElement[]>([[Clip.Idle, []]]), new Map<Clip, readonly HTMLImageElement[]>()]) {
+    const short = new Scene(document.createElement("canvas"), { ...art, frames }, director);
+    expect(() => { short.draw(0); }).toThrow("FAIRY_BEAR_PICTURE: The art holds no picture 0 of idle.");
+  }
+  await expect(picture("/bear/absent.webp")).rejects.toThrow("FAIRY_BEAR_ART: /bear/absent.webp could not be loaded. Reload the page to fetch it again.");
+  await expect(loadArt(() => undefined, "/absent")).rejects.toThrow("FAIRY_BEAR_MANIFEST_MISSING: /absent/sprites.json answered 404.");
+});
+
+it("shows on the page's poster the very picture he wakes in", async () => {
+  const poster = await picture("/bear/poster.webp");
+  // The poster is the stage's shape, with more than its 1600 x 720 pixels for a dense screen.
+  expect(poster.naturalWidth / poster.naturalHeight).toBeCloseTo(1600 / 720, 2);
+  expect(poster.naturalWidth).toBeGreaterThanOrEqual(1600);
+  const shown = surface();
+  shown.context.imageSmoothingQuality = "high";
+  shown.context.drawImage(poster, 0, 0, 1600, 720);
+  const printed = shown.context.getImageData(0, 0, 1600, 720).data;
+  /** The mean difference per colour value between the poster and the clearing with him at x, over his own part of the stage. */
+  const apart = async (x: number): Promise<number> => {
+    const drawn = await clearing(x, 0);
+    let sum = 0; let count = 0;
+    for (let y = 328; y <= 696; y += 1) for (let column = 390; column <= 850; column += 1) for (let channel = 0; channel < 3; channel += 1) {
+      const p = (y * 1600 + column) * 4 + channel;
+      sum += Math.abs((printed[p] ?? 0) - (drawn[p] ?? 0)); count += 1;
+    }
+    return sum / count;
+  };
+  // Where he wakes it differs only by its compression and its reduction to the stage's pixels, measured at 3.8 of 255
+  // when it was printed. With him a twentieth of his height aside it is plainly another picture, measured at 13.2.
+  const same = await apart(GROUND.start);
+  const aside = await apart(GROUND.start + 16);
+  expect(same).toBeLessThan(6);
+  expect(aside).toBeGreaterThan(2 * same);
 });
