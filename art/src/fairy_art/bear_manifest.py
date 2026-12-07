@@ -173,7 +173,7 @@ def encode_bear_manifest(manifest: BearSpriteManifest) -> str:
         "walk_advance": list(manifest["walk_advance"]),
         "clips": {clip.value: manifest["clips"][clip] for clip in BearClipName},
     }
-    return json.dumps(document, indent=2, ensure_ascii=False) + "\n"
+    return json.dumps(document, indent=2) + "\n"
 
 
 def decode_bear_manifest(text: str, source: str) -> BearSpriteManifest:
@@ -192,7 +192,7 @@ def decode_bear_manifest(text: str, source: str) -> BearSpriteManifest:
     """
     parsed: object = json.loads(text)
     document = require_mapping(parsed, source)
-    if tuple(document) != MANIFEST_FIELDS:
+    if tuple(document) not in (MANIFEST_FIELDS,):
         raise RecordMalformedError(source, f"holds {list(document)}, not {list(MANIFEST_FIELDS)}")
     clips_raw = require_keys(document["clips"], CLIP_NAMES, "clips", source)
     clips: dict[BearClipName, int] = {

@@ -214,10 +214,13 @@ def test_decode_manifest_refuses_wrong_field_order() -> None:
         (_set_top("fps", 0), "fps must be positive, got 0"),
         (_set_top("fps", -3), "fps must be positive, got -3"),
         (_set_top("frame_heights_per_bear", 0.0), "frame_heights_per_bear must be positive, got 0"),
+        (_set_top("frame_heights_per_bear", -0.5), "frame_heights_per_bear must be positive"),
         (_set_top("frame_heights_per_bear", float("nan")), "frame_heights_per_bear must be finite"),
         (_set_top("frame_aspect", 0.0), "frame_aspect must be positive, got 0"),
+        (_set_top("frame_aspect", -1.0), "frame_aspect must be positive"),
         (_set_top("frame_aspect", float("inf")), "frame_aspect must be finite"),
         (_set_top("ground_in_frame", 0.0), r"ground_in_frame must lie in \(0, 1\), got 0\.0"),
+        (_set_top("ground_in_frame", -0.1), r"ground_in_frame must lie in \(0, 1\), got -0\.1"),
         (_set_top("ground_in_frame", 1.0), r"ground_in_frame must lie in \(0, 1\), got 1\.0"),
         (_set_top("ground_in_frame", 1.2), r"ground_in_frame must lie in \(0, 1\), got 1\.2"),
         (_set_top("walk_advance", [0.0, -0.01]), r"walk_advance\[1\] must be non-negative"),
@@ -272,7 +275,7 @@ def test_decode_provenance_sprites_checks_required_fields() -> None:
             decode_provenance_sprites(json.dumps(broken), "provenance.json")
     wrong_file = {"sprites": {**sprites_entry, "file": "other.json"}}
     with pytest.raises(
-        RecordMalformedError, match="sprites.file is 'other.json', not 'sprites.json'"
+        RecordMalformedError, match=r"sprites\.file is 'other\.json', not 'sprites\.json'"
     ):
         decode_provenance_sprites(json.dumps(wrong_file), "provenance.json")
     bad_hash = {"sprites": {**sprites_entry, "framesSha256": "not-a-sha"}}
@@ -311,25 +314,25 @@ def test_verify_bear_directory_accepts_valid_and_refuses_every_drift(tmp_path: P
 
     no_manifest, _, _, _ = _make_bear_dir(tmp_path, "no-manifest")
     (no_manifest / SPRITES_MANIFEST_NAME).unlink()
-    with pytest.raises(AnimationFileMissingError, match="sprites.json is not present"):
+    with pytest.raises(AnimationFileMissingError, match=r"sprites\.json is not present"):
         verify_bear_directory(no_manifest)
 
     no_prov, _, _, _ = _make_bear_dir(tmp_path, "no-prov")
     (no_prov / PROVENANCE_NAME).unlink()
-    with pytest.raises(AnimationFileMissingError, match="provenance.json is not present"):
+    with pytest.raises(AnimationFileMissingError, match=r"provenance\.json is not present"):
         verify_bear_directory(no_prov)
 
     bad_count, _, manifest_sha, frames_sha = _make_bear_dir(tmp_path, "bad-count")
     prov = _provenance_doc(99, manifest_sha, frames_sha)
     (bad_count / PROVENANCE_NAME).write_text(json.dumps(prov), encoding="utf-8")
-    with pytest.raises(RecordMalformedError, match="sprites.frames is 99, not manifest total 11"):
+    with pytest.raises(RecordMalformedError, match=r"sprites\.frames is 99, not manifest total 11"):
         verify_bear_directory(bad_count)
 
     changed_manifest, _, _, _ = _make_bear_dir(tmp_path, "changed-manifest")
     (changed_manifest / SPRITES_MANIFEST_NAME).write_text(
         encode_bear_manifest(manifest) + "\n", encoding="utf-8"
     )
-    with pytest.raises(AssetFileChangedError, match="sprites.json is "):
+    with pytest.raises(AssetFileChangedError, match=r"sprites\.json is "):
         verify_bear_directory(changed_manifest)
 
     extra_frame, _, _, _ = _make_bear_dir(tmp_path, "extra-frame")
@@ -339,7 +342,7 @@ def test_verify_bear_directory_accepts_valid_and_refuses_every_drift(tmp_path: P
 
     missing_frame, _, _, _ = _make_bear_dir(tmp_path, "missing-frame")
     (missing_frame / "spr_idle_00.webp").unlink()
-    with pytest.raises(AnimationFileMissingError, match="spr_idle_00.webp is not present"):
+    with pytest.raises(AnimationFileMissingError, match=r"spr_idle_00\.webp is not present"):
         verify_bear_directory(missing_frame)
 
     changed_frame, _, _, _ = _make_bear_dir(tmp_path, "changed-frame")
@@ -355,7 +358,7 @@ def test_verify_blender_studio_checks_modules_syntax_and_entrypoints(tmp_path: P
 
     missing = _make_studio_dir(tmp_path / "missing")
     (missing / "bear_groom.py").unlink()
-    with pytest.raises(AnimationFileMissingError, match="bear_groom.py is not present"):
+    with pytest.raises(AnimationFileMissingError, match=r"bear_groom\.py is not present"):
         verify_blender_studio(missing)
 
     bad_syntax = _make_studio_dir(tmp_path / "syntax")
