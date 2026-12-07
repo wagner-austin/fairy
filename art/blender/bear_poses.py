@@ -206,17 +206,74 @@ def plant_on_floor(obj: bpy.types.Object, rig: bpy.types.Object) -> None:
         bpy.context.view_layer.update()
 
 
+def _bump(t: float, center: float, half_width: float) -> float:
+    d = abs(t - center) / half_width
+    return 0.5 + 0.5 * math.cos(math.pi * d) if d < 1.0 else 0.0
+
+
 def sit_idle_pose(rig: bpy.types.Object, t: float) -> None:
-    """Seated idle: body stays still on the ground; occasional head tilt and foot wiggle."""
+    """Calm seated rest: still body on the ground with gentle torso-only breathing."""
     _apply_seated_rest(rig)
-    inq = _ease((t - 0.14) / 0.14) * (1.0 - _ease((t - 0.48) / 0.14))
-    turn(rig, "head", (4.0 + 3.0 * inq, 15.0 * inq, 9.5 * inq))
-    turn(rig, "ear_L", (0.0, 0.0, 4.5 * inq))
-    turn(rig, "ear_R", (0.0, 0.0, -4.5 * inq))
-    w_l = math.sin(2 * math.pi * (t - 0.56) / 0.18) if 0.56 <= t <= 0.74 else 0.0
-    w_r = math.sin(2 * math.pi * (t - 0.70) / 0.18) if 0.70 <= t <= 0.88 else 0.0
-    turn(rig, "foot_L", (11.0 * w_l, 0.0, 5.0 * w_l))
-    turn(rig, "foot_R", (11.0 * w_r, 0.0, -5.0 * w_r))
+    for child in ("head", "arm_L", "arm_R"):
+        rig.data.bones[child].inherit_scale = "NONE"
+    b = 0.5 - 0.5 * math.cos(2 * math.pi * t)
+    s = 1.0 + 0.014 * b
+    rig.pose.bones["chest"].scale = (s, 1.0, s)
+
+
+def _sit_look_pose(rig: bpy.types.Object, t: float, sign: float) -> None:
+    """Inquisitive seated head turn and tilt to one side only; feet and arms stay still."""
+    _apply_seated_rest(rig)
+    w = _ease(t / 0.22) * (1.0 - _ease((t - 0.72) / 0.28))
+    turn(rig, "head", (4.0 + 2.5 * w, 20.0 * sign * w, 9.0 * sign * w))
+    turn(rig, "ear_L", (0.0, 0.0, 5.0 * w))
+    turn(rig, "ear_R", (0.0, 0.0, -5.0 * w))
+
+
+def sit_look_left_pose(rig: bpy.types.Object, t: float) -> None:
+    """Seated curious glance to screen left (bear's right) with head tilt."""
+    _sit_look_pose(rig, t, -1.0)
+
+
+def sit_look_right_pose(rig: bpy.types.Object, t: float) -> None:
+    """Seated curious glance to screen right (bear's left) with head tilt."""
+    _sit_look_pose(rig, t, 1.0)
+
+
+def sit_feet_pose(rig: bpy.types.Object, t: float) -> None:
+    """Seated lazy alternating foot wiggle only; head, body, and arms stay still."""
+    _apply_seated_rest(rig)
+    w_l = math.sin(2 * math.pi * (t - 0.08) / 0.40) if 0.08 <= t <= 0.48 else 0.0
+    w_r = math.sin(2 * math.pi * (t - 0.44) / 0.40) if 0.44 <= t <= 0.84 else 0.0
+    turn(rig, "foot_L", (13.0 * w_l, 0.0, 6.0 * w_l))
+    turn(rig, "foot_R", (13.0 * w_r, 0.0, -6.0 * w_r))
+
+
+def sit_pat_pose(rig: bpy.types.Object, t: float) -> None:
+    """Bored-kid seated knee patting: right paw to right knee, left paw to left knee."""
+    _apply_seated_rest(rig)
+    engage = _ease(t / 0.12) * (1.0 - _ease((t - 0.86) / 0.14))
+    tap_r = max(_bump(t, 0.22, 0.11), _bump(t, 0.58, 0.11))
+    tap_l = max(_bump(t, 0.40, 0.11), _bump(t, 0.76, 0.11))
+    pat_r = _lerp3((-0.14, -0.92, -0.36), (-0.10, -0.58, -0.81), tap_r)
+    pat_l = _lerp3((0.14, -0.92, -0.36), (0.10, -0.58, -0.81), tap_l)
+    aim(rig, "arm_R", _lerp3(SIT_ARM_R, pat_r, engage))
+    aim(rig, "arm_L", _lerp3(SIT_ARM_L, pat_l, engage))
+    sway = tap_l - tap_r
+    turn(rig, "head", (4.0 + 2.0 * engage, 4.0 * sway, 3.5 * sway))
+
+
+def sit_wave_pose(rig: bpy.types.Object, t: float) -> None:
+    """Friendly right-paw wave while staying seated on the ground."""
+    _apply_seated_rest(rig)
+    lifted = _ease((t - 0.05) / 0.25) * (1.0 - _ease((t - 0.70) / 0.25))
+    swing = math.sin(2 * math.pi * (t - 0.30) / 0.40) if 0.30 <= t <= 0.70 else 0.0
+    angle = math.radians(34.0 + 12.0 * swing)
+    wave_dir = (-math.cos(angle), -0.34, math.sin(angle))
+    aim(rig, "arm_R", _lerp3(SIT_ARM_R, wave_dir, lifted))
+    turn(rig, "head", (4.0, 5.0 * lifted, -4.0 * lifted))
+    turn(rig, "ear_L", (0.0, 0.0, 3.5 * lifted))
+    turn(rig, "ear_R", (0.0, 0.0, -3.5 * lifted))
 
 
 def walk_pose(rig: bpy.types.Object, t: float) -> None:
@@ -249,33 +306,33 @@ def walk_advance(frames: int) -> list[float]:
 
 
 def _turn_pose(rig: bpy.types.Object, t: float, direction: float) -> None:
-    """Two-step 90-degree foot turn: lean back to step leading leg, then lean forward to follow."""
-    step1_arc = math.sin(math.pi * _clamp01((t - 0.02) / 0.40))
-    step2_arc = math.sin(math.pi * _clamp01((t - 0.50) / 0.42))
+    """Grounded two-step 90-degree turn: gentle forward lean with feet staying under body."""
+    step1_arc = math.sin(math.pi * _clamp01((t - 0.02) / 0.42))
+    step2_arc = math.sin(math.pi * _clamp01((t - 0.50) / 0.44))
     open_stance = _ease(t / 0.30) * (1.0 - _ease((t - 0.54) / 0.36))
 
-    yaw = direction * (48.0 * _ease(t / 0.42) + 42.0 * _ease((t - 0.50) / 0.44))
-    pitch = -6.5 * step1_arc + 6.5 * step2_arc
-    roll = direction * (4.5 * step1_arc - 4.5 * step2_arc)
+    yaw = direction * (46.0 * _ease(t / 0.44) + 44.0 * _ease((t - 0.50) / 0.44))
+    pitch = 2.5 * step1_arc + 3.5 * step2_arc
+    roll = direction * (3.5 * step1_arc - 3.5 * step2_arc)
 
     pelvis = rig.pose.bones["pelvis"]
     pelvis.rotation_mode = "XZY"
     pelvis.rotation_euler = (math.radians(pitch), math.radians(yaw), math.radians(roll))
-    pelvis.location = (0.0, 0.0, 0.055 * H * step2_arc)
+    pelvis.location = (0.0, 0.0, 0.045 * H * step2_arc)
 
     turn(
         rig,
         "chest",
         (
-            -2.5 * step1_arc + 3.0 * step2_arc,
-            6.0 * direction * (step1_arc + 0.5 * step2_arc),
+            1.0 * (step1_arc + step2_arc),
+            4.5 * direction * (step1_arc + 0.5 * step2_arc),
             direction * (-2.0 * step1_arc + 2.0 * step2_arc),
         ),
     )
     turn(
         rig,
         "head",
-        (3.0 * step1_arc - 3.0 * step2_arc, 12.0 * direction * math.sin(math.pi * t), 0.0),
+        (-1.5 * (step1_arc + step2_arc), 10.0 * direction * math.sin(math.pi * t), 0.0),
     )
 
     lead = "leg_L" if direction > 0.0 else "leg_R"
@@ -284,25 +341,25 @@ def _turn_pose(rig: bpy.types.Object, t: float, direction: float) -> None:
         rig,
         lead,
         (
-            -11.0 * step1_arc - 6.0 * open_stance,
-            -18.0 * direction * (step1_arc + 0.5 * open_stance),
-            -10.0 * direction * step1_arc,
+            -5.5 * step1_arc - 3.5 * open_stance,
+            -12.0 * direction * (step1_arc + 0.5 * open_stance),
+            -4.0 * direction * step1_arc,
         ),
     )
-    rig.pose.bones[lead].location = (0.0, -0.045 * H * step1_arc, 0.0)
+    rig.pose.bones[lead].location = (0.0, -0.022 * H * step1_arc, 0.0)
     turn(
         rig,
         trail,
         (
-            6.0 * open_stance - 9.0 * step2_arc,
-            12.0 * direction * open_stance,
-            7.0 * direction * step2_arc,
+            3.5 * open_stance - 5.5 * step2_arc,
+            8.0 * direction * open_stance,
+            3.5 * direction * step2_arc,
         ),
     )
-    rig.pose.bones[trail].location = (0.0, -0.036 * H * step2_arc, 0.0)
+    rig.pose.bones[trail].location = (0.0, -0.022 * H * step2_arc, 0.0)
 
-    arm_sway = -7.0 * step1_arc + 8.0 * step2_arc
-    arm_out = 5.0 * (step1_arc + step2_arc)
+    arm_sway = 5.0 * step1_arc - 5.0 * step2_arc
+    arm_out = 2.5 * (step1_arc + step2_arc)
     turn(rig, "arm_L", (arm_sway * direction, 0.0, arm_out))
     turn(rig, "arm_R", (-arm_sway * direction, 0.0, -arm_out))
 
@@ -321,13 +378,18 @@ SCENE_CLIPS: dict[str, tuple[int, float, Callable[[bpy.types.Object, float], Non
     "idle": (16, 0.0, idle_pose),
     "look": (20, 0.0, look_pose),
     "wave": (24, 0.0, wave_pose),
-    "turnR": (6, 0.0, turn_right_pose),
-    "turnL": (6, 0.0, turn_left_pose),
+    "turnR": (8, 0.0, turn_right_pose),
+    "turnL": (8, 0.0, turn_left_pose),
     "walkR": (12, -90.0, walk_pose),
     "walkL": (12, 90.0, walk_pose),
     "sitDown": (10, 0.0, sit_down_pose),
     "standUp": (12, 0.0, stand_up_pose),
-    "sitIdle": (24, 0.0, sit_idle_pose),
+    "sitIdle": (12, 0.0, sit_idle_pose),
+    "sitLookL": (16, 0.0, sit_look_left_pose),
+    "sitLookR": (16, 0.0, sit_look_right_pose),
+    "sitFeet": (16, 0.0, sit_feet_pose),
+    "sitPat": (20, 0.0, sit_pat_pose),
+    "sitWave": (20, 0.0, sit_wave_pose),
 }
 
 

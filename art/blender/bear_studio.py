@@ -226,17 +226,32 @@ def _pose_sprite_frame(
         plant_on_floor,
         reset_pose,
         sit_down_pose,
+        sit_feet_pose,
+        sit_look_left_pose,
+        sit_look_right_pose,
+        sit_pat_pose,
+        sit_wave_pose,
         stand_up_pose,
         turn_left_pose,
         turn_right_pose,
         wave_pose,
     )
 
+    midpoint_poses = (
+        wave_pose,
+        turn_right_pose,
+        turn_left_pose,
+        sit_look_left_pose,
+        sit_look_right_pose,
+        sit_feet_pose,
+        sit_pat_pose,
+        sit_wave_pose,
+    )
     reset_pose(rig)
     if pose is None:
         bpy.context.view_layer.update()
         return
-    if pose in (wave_pose, turn_right_pose, turn_left_pose):
+    if pose in midpoint_poses:
         pose(rig, (index + 0.5) / frames)
     elif pose in (sit_down_pose, stand_up_pose):
         pose(rig, (index + 1) / frames)

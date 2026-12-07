@@ -66,6 +66,11 @@ def _sample_manifest() -> BearSpriteManifest:
             BearClipName.SIT_DOWN: 2,
             BearClipName.STAND_UP: 2,
             BearClipName.SIT_IDLE: 2,
+            BearClipName.SIT_LOOK_L: 1,
+            BearClipName.SIT_LOOK_R: 1,
+            BearClipName.SIT_FEET: 1,
+            BearClipName.SIT_PAT: 1,
+            BearClipName.SIT_WAVE: 1,
         },
     )
 
@@ -88,6 +93,11 @@ def _sample_doc() -> dict[str, object]:
             "sitDown": 2,
             "standUp": 2,
             "sitIdle": 2,
+            "sitLookL": 1,
+            "sitLookR": 1,
+            "sitFeet": 1,
+            "sitPat": 1,
+            "sitWave": 1,
         },
     }
 
@@ -183,6 +193,11 @@ def test_documented_constants() -> None:
         "sitDown",
         "standUp",
         "sitIdle",
+        "sitLookL",
+        "sitLookR",
+        "sitFeet",
+        "sitPat",
+        "sitWave",
     )
 
 
@@ -211,6 +226,11 @@ def test_encode_decode_manifest_round_trip_property() -> None:
                 BearClipName.SIT_DOWN: rng.randint(1, 12),
                 BearClipName.STAND_UP: rng.randint(1, 14),
                 BearClipName.SIT_IDLE: rng.randint(1, 24),
+                BearClipName.SIT_LOOK_L: rng.randint(1, 20),
+                BearClipName.SIT_LOOK_R: rng.randint(1, 20),
+                BearClipName.SIT_FEET: rng.randint(1, 20),
+                BearClipName.SIT_PAT: rng.randint(1, 24),
+                BearClipName.SIT_WAVE: rng.randint(1, 24),
             },
         )
         encoded = encode_bear_manifest(manifest)
@@ -317,8 +337,13 @@ def test_expected_sprite_files_and_digest_format(tmp_path: Path) -> None:
         "spr_look_00.webp",
         "spr_sitDown_00.webp",
         "spr_sitDown_01.webp",
+        "spr_sitFeet_00.webp",
         "spr_sitIdle_00.webp",
         "spr_sitIdle_01.webp",
+        "spr_sitLookL_00.webp",
+        "spr_sitLookR_00.webp",
+        "spr_sitPat_00.webp",
+        "spr_sitWave_00.webp",
         "spr_standUp_00.webp",
         "spr_standUp_01.webp",
         "spr_turnL_00.webp",
@@ -355,7 +380,7 @@ def test_verify_bear_directory_accepts_valid_and_refuses_every_drift(tmp_path: P
     bad_count, _, manifest_sha, frames_sha = _make_bear_dir(tmp_path, "bad-count")
     prov = _provenance_doc(99, manifest_sha, frames_sha)
     (bad_count / PROVENANCE_NAME).write_text(json.dumps(prov), encoding="utf-8")
-    with pytest.raises(RecordMalformedError, match=r"sprites\.frames is 99, not manifest total 17"):
+    with pytest.raises(RecordMalformedError, match=r"sprites\.frames is 99, not manifest total 22"):
         verify_bear_directory(bad_count)
 
     changed_manifest, _, _, _ = _make_bear_dir(tmp_path, "changed-manifest")
@@ -405,19 +430,24 @@ def test_verify_blender_studio_checks_modules_syntax_and_entrypoints(tmp_path: P
 
 
 def test_real_repository_bear_sprites_and_blender_studio_verify() -> None:
-    """The committed 142 bear sprites, provenance, and 4 Blender studio modules verify cleanly."""
+    """The committed 222 bear sprites, provenance, and 4 Blender studio modules verify cleanly."""
     modules = verify_blender_studio(REAL_STUDIO)
     assert [path.name for path in modules] == list(STUDIO_MODULES)
     manifest = verify_bear_directory(REAL_BEAR)
     assert manifest["fps"] == 12
     assert manifest["frame_aspect"] == 1.25
     assert len(manifest["walk_advance"]) == 12
-    assert manifest["clips"][BearClipName.TURN_R] == 6
-    assert manifest["clips"][BearClipName.TURN_L] == 6
+    assert manifest["clips"][BearClipName.TURN_R] == 8
+    assert manifest["clips"][BearClipName.TURN_L] == 8
     assert manifest["clips"][BearClipName.SIT_DOWN] == 10
     assert manifest["clips"][BearClipName.STAND_UP] == 12
-    assert manifest["clips"][BearClipName.SIT_IDLE] == 24
-    assert len(expected_sprite_files(manifest)) == 142
+    assert manifest["clips"][BearClipName.SIT_IDLE] == 12
+    assert manifest["clips"][BearClipName.SIT_LOOK_L] == 16
+    assert manifest["clips"][BearClipName.SIT_LOOK_R] == 16
+    assert manifest["clips"][BearClipName.SIT_FEET] == 16
+    assert manifest["clips"][BearClipName.SIT_PAT] == 20
+    assert manifest["clips"][BearClipName.SIT_WAVE] == 20
+    assert len(expected_sprite_files(manifest)) == 222
 
 
 @pytest.mark.parametrize("count", [1, 2])
@@ -429,7 +459,7 @@ def test_cli_verify_bear_reports_each_directory(tmp_path: Path, count: int) -> N
         ["verify-bear", "--studio", str(studio), *map(str, bears)],
         http_post_factory=_transport,
     )
-    assert lines == [f"verified bear {bear}: 17 frames and 4 studio modules" for bear in bears]
+    assert lines == [f"verified bear {bear}: 22 frames and 4 studio modules" for bear in bears]
 
 
 def test_cli_verify_bear_runs_as_python_minus_m_on_committed_bear() -> None:
@@ -442,4 +472,4 @@ def test_cli_verify_bear_runs_as_python_minus_m_on_committed_bear() -> None:
         check=True,
         timeout=120,
     )
-    assert done.stdout.strip() == f"verified bear {REAL_BEAR}: 142 frames and 4 studio modules"
+    assert done.stdout.strip() == f"verified bear {REAL_BEAR}: 222 frames and 4 studio modules"
