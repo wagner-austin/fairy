@@ -73,20 +73,20 @@ it("loads every picture the manifest names, each the studio's shape", async () =
 it("hands him over with the scenery and his breathing alone, then brings his actions in the order the page needs them", async () => {
   const counts: (readonly [number, number])[] = [];
   const { art, rest } = await loadArt((got, all) => { counts.push([got, all]); });
-  // Enough to draw him standing and breathing: the plate, three cut-outs and sixteen pictures, of 242 in all.
+  // Enough to draw him standing and breathing: the plate, three cut-outs and sixteen pictures, of 258 in all.
   expect([...art.frames.keys()]).toEqual([Clip.Idle]);
-  expect(counts).toEqual(Array.from({ length: 20 }, (_, index) => [index + 1, 242]));
+  expect(counts).toEqual(Array.from({ length: 20 }, (_, index) => [index + 1, 258]));
   new Scene(surface().canvas, art, directs(art)).draw(0);
   await rest;
-  // The wave first, then each way's turn and walk together, sitting, seated fidgets, and his look round last.
+  // The wave first, then each way's turn, walk and stop together, sitting, seated fidgets, and his look round last.
   const order = [...art.frames.keys()];
   expect(order.slice(0, 2)).toEqual([Clip.Idle, Clip.Wave]);
-  expect([...order.slice(2, 4)].sort()).toEqual([Clip.TurnRight, Clip.WalkRight]);
-  expect([...order.slice(4, 6)].sort()).toEqual([Clip.TurnLeft, Clip.WalkLeft]);
-  expect([...order.slice(6, 9)].sort()).toEqual([Clip.SitDown, Clip.SitIdle, Clip.StandUp]);
-  expect([...order.slice(9, 14)].sort()).toEqual([Clip.SitFeet, Clip.SitLookLeft, Clip.SitLookRight, Clip.SitPat, Clip.SitWave]);
-  expect(order.slice(14)).toEqual([Clip.Look]);
-  expect(counts).toEqual(Array.from({ length: 242 }, (_, index) => [index + 1, 242]));
+  expect([...order.slice(2, 5)].sort()).toEqual([Clip.StopRight, Clip.TurnRight, Clip.WalkRight]);
+  expect([...order.slice(5, 8)].sort()).toEqual([Clip.StopLeft, Clip.TurnLeft, Clip.WalkLeft]);
+  expect([...order.slice(8, 11)].sort()).toEqual([Clip.SitDown, Clip.SitIdle, Clip.StandUp]);
+  expect([...order.slice(11, 16)].sort()).toEqual([Clip.SitFeet, Clip.SitLookLeft, Clip.SitLookRight, Clip.SitPat, Clip.SitWave]);
+  expect(order.slice(16)).toEqual([Clip.Look]);
+  expect(counts).toEqual(Array.from({ length: 258 }, (_, index) => [index + 1, 258]));
 });
 
 it("ends every picture of him in clear edges, with his feet on the manifest's ground line", async () => {
@@ -110,8 +110,8 @@ it("ends every picture of him in clear edges, with his feet on the manifest's gr
     expect(lowest / 640, `${clip} ${String(index)} feet`).toBeLessThan(art.manifest.groundInFrame + 0.045);
     examined += 1;
   }
-  // 16 idle, 20 looking, 24 waving, 16+16 turning, 12+12 walking, 10 sitDown, 12 standUp, 12 sitIdle, 16+16 sitLook, 16 sitFeet, 20 sitPat, 20 sitWave.
-  expect(examined).toBe(238);
+  // 16 idle, 20 looking, 24 waving, 12+12 turning, 12+12 stopping, 12+12 walking, 10 sitDown, 12 standUp, 12 sitIdle, 16+16 sitLook, 16 sitFeet, 20 sitPat, 20 sitWave.
+  expect(examined).toBe(254);
 }, 60000);
 
 it("draws him over the painted clearing, and changes nothing but him when his picture changes", async () => {

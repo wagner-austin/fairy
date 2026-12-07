@@ -59,6 +59,7 @@ const SIT_GAP = { least: 18, most: 28 } as const;
 const SIT_FIDGET_GAP = { least: 12, most: 24 } as const;
 
 const TURN: Readonly<Record<Facing.Right | Facing.Left, Clip>> = { right: Clip.TurnRight, left: Clip.TurnLeft };
+const STOP: Readonly<Record<Facing.Right | Facing.Left, Clip>> = { right: Clip.StopRight, left: Clip.StopLeft };
 const WALK: Readonly<Record<Facing.Right | Facing.Left, Clip>> = { right: Clip.WalkRight, left: Clip.WalkLeft };
 const SIT_CLIPS: readonly Clip[] = [Clip.SitDown, Clip.StandUp, Clip.SitIdle];
 const SIT_FIDGETS: readonly Clip[] = [Clip.SitLookLeft, Clip.SitLookRight, Clip.SitFeet, Clip.SitPat, Clip.SitWave];
@@ -85,6 +86,10 @@ export class Director {
   private wanting: readonly Clip[] = [];
   /** Closer to his target than this, another half cycle would carry him past it. */
   private readonly reach: number;
+  /** Horizontal distance covered during a curved start-turn clip, in stage pixels. */
+  private readonly turnDist: number;
+  /** Horizontal distance covered during a curved stop-turn clip, in stage pixels. */
+  private readonly stopDist: number;
 
   /**
    * @param manifest - How his pictures are played.
@@ -99,6 +104,8 @@ export class Director {
     let half = 0;
     for (let picture = 0; picture < manifest.frames.walkR / 2; picture += 1) half += walkAdvance(manifest, picture) * ground.bearHeight;
     this.reach = half / 2;
+    this.turnDist = manifest.turnAdvance.reduce((sum, step) => sum + step, 0) * ground.bearHeight;
+    this.stopDist = manifest.stopAdvance.reduce((sum, step) => sum + step, 0) * ground.bearHeight;
   }
 
   /** Where he stands or sits along the ground, in stage pixels. */
@@ -182,9 +189,13 @@ export class Director {
     if (this.yielding) this.queue = [];
   }
 
-  private pictures(clip: Clip, backwards = false): Shot[] {
+  private pictures(clip: Clip): Shot[] {
     const count = this.manifest.frames[clip];
-    return Array.from({ length: count }, (_, index) => ({ clip, picture: backwards ? count - 1 - index : index, travel: 0 }));
+    return Array.from({ length: count }, (_, picture) => ({ clip, picture, travel: 0 }));
+  }
+
+  private turnShots(clip: Clip, advances: readonly number[], sign: number): Shot[] {
+    return advances.map((step, picture) => ({ clip, picture, travel: sign * step * this.ground.bearHeight }));
   }
 
   private nextRandom(): number {
@@ -224,16 +235,19 @@ export class Director {
       this.sitAt = this.ticks + this.sample(SIT_GAP.least, SIT_GAP.most);
       return;
     }
-    if (this.target !== null && Math.abs(this.target - this.at) < this.reach) this.target = null;
-    const wanted = this.target === null ? Facing.Front : this.target > this.at ? Facing.Right : Facing.Left;
+    const sameWay = this.target !== null && ((this.stands === Facing.Right && this.target > this.at) || (this.stands === Facing.Left && this.target < this.at));
+    const margin = sameWay ? this.stopDist + this.reach : this.reach;
+    const goal = this.target !== null && Math.abs(this.target - this.at) >= margin ? this.target : null;
+    this.target = goal;
+    const wanted = goal === null ? Facing.Front : goal > this.at ? Facing.Right : Facing.Left;
     if (this.stands !== Facing.Front && (this.greeting || this.wantsSit || wanted !== this.stands)) {
-      // Back round to the viewer in one turn beat, with no extra standing pause before the next action.
-      this.queue = this.pictures(TURN[this.stands], true);
+      const sign = this.stands === Facing.Right ? 1 : -1;
+      this.queue = this.turnShots(STOP[this.stands], this.manifest.stopAdvance, sign);
       this.stands = Facing.Front;
       this.stride = 0;
       return;
     }
-    const needs = this.greeting ? [Clip.Wave] : wanted !== Facing.Front ? [TURN[wanted], WALK[wanted]] : this.wantsSit ? SIT_CLIPS : [];
+    const needs = this.greeting ? [Clip.Wave] : wanted !== Facing.Front ? [TURN[wanted], WALK[wanted], STOP[wanted]] : this.wantsSit ? SIT_CLIPS : [];
     if (!needs.every(this.has)) {
       this.wanting = needs;
       this.breathe();
@@ -242,15 +256,20 @@ export class Director {
       this.queue = this.pictures(Clip.Wave);
       this.lookAt = Math.max(this.lookAt, this.ticks + FIRST_LOOK * this.manifest.fps);
       this.sitAt = Math.max(this.sitAt, this.ticks + FIRST_SIT * this.manifest.fps);
-    } else if (wanted !== Facing.Front) {
+    } else if (goal !== null) {
+      const direction = goal > this.at ? Facing.Right : Facing.Left;
       const steps = this.manifest.frames.walkR;
-      const sign = wanted === Facing.Right ? 1 : -1;
-      this.queue = this.stands === Facing.Front ? this.pictures(TURN[wanted]) : [];
-      this.stands = wanted;
-      for (let step = 1; step <= steps / 2; step += 1) {
-        this.queue.push({ clip: WALK[wanted], picture: (this.stride + step) % steps, travel: sign * walkAdvance(this.manifest, (this.stride + step - 1) % steps) * this.ground.bearHeight });
+      const sign = direction === Facing.Right ? 1 : -1;
+      const turning = this.stands === Facing.Front;
+      this.queue = turning ? this.turnShots(TURN[direction], this.manifest.turnAdvance, sign) : [];
+      this.stands = direction;
+      const afterTurn = this.at + (turning ? sign * this.turnDist : 0);
+      if (!turning || Math.abs(goal - afterTurn) >= this.stopDist + this.reach) {
+        for (let step = 1; step <= steps / 2; step += 1) {
+          this.queue.push({ clip: WALK[direction], picture: (this.stride + step) % steps, travel: sign * walkAdvance(this.manifest, (this.stride + step - 1) % steps) * this.ground.bearHeight });
+        }
+        this.stride = (this.stride + steps / 2) % steps;
       }
-      this.stride = (this.stride + steps / 2) % steps;
       this.lookAt = Math.max(this.lookAt, this.ticks + FIRST_LOOK * this.manifest.fps);
       this.sitAt = Math.max(this.sitAt, this.ticks + FIRST_SIT * this.manifest.fps);
     } else if (this.wantsSit || (this.ticks >= this.sitAt && SIT_CLIPS.every(this.has))) {

@@ -13,12 +13,14 @@ function written(): Record<string, unknown> {
     frame_aspect: 1.25,
     ground_in_frame: 0.94,
     walk_advance: [0.06, 0.04, 0.01, 0.01],
-    clips: { idle: 3, look: 2, wave: 5, turnR: 1, turnL: 1, walkR: 4, walkL: 4, sitDown: 2, standUp: 2, sitIdle: 3, sitLookL: 2, sitLookR: 2, sitFeet: 2, sitPat: 3, sitWave: 3 },
+    turn_advance: [0.02],
+    stop_advance: [0.01],
+    clips: { idle: 3, look: 2, wave: 5, turnR: 1, turnL: 1, stopR: 1, stopL: 1, walkR: 4, walkL: 4, sitDown: 2, standUp: 2, sitIdle: 3, sitLookL: 2, sitLookR: 2, sitFeet: 2, sitPat: 3, sitWave: 3 },
   };
 }
 
 function withClips(change: Record<string, unknown>): Record<string, unknown> {
-  return { ...written(), clips: { idle: 3, look: 2, wave: 5, turnR: 1, turnL: 1, walkR: 4, walkL: 4, sitDown: 2, standUp: 2, sitIdle: 3, sitLookL: 2, sitLookR: 2, sitFeet: 2, sitPat: 3, sitWave: 3, ...change } };
+  return { ...written(), clips: { idle: 3, look: 2, wave: 5, turnR: 1, turnL: 1, stopR: 1, stopL: 1, walkR: 4, walkL: 4, sitDown: 2, standUp: 2, sitIdle: 3, sitLookL: 2, sitLookR: 2, sitFeet: 2, sitPat: 3, sitWave: 3, ...change } };
 }
 
 it("decodes the shipped manifest to the studio's own numbers", () => {
@@ -26,7 +28,7 @@ it("decodes the shipped manifest to the studio's own numbers", () => {
   const manifest = decodeManifest(shipped);
   // bear_poses.py's SCENE_CLIPS, and its 12 pictures a second.
   expect(manifest.fps).toBe(12);
-  expect(manifest.frames).toEqual({ idle: 16, look: 20, wave: 24, turnR: 16, turnL: 16, walkR: 12, walkL: 12, sitDown: 10, standUp: 12, sitIdle: 12, sitLookL: 16, sitLookR: 16, sitFeet: 16, sitPat: 20, sitWave: 20 });
+  expect(manifest.frames).toEqual({ idle: 16, look: 20, wave: 24, turnR: 12, turnL: 12, stopR: 12, stopL: 12, walkR: 12, walkL: 12, sitDown: 10, standUp: 12, sitIdle: 12, sitLookL: 16, sitLookR: 16, sitFeet: 16, sitPat: 20, sitWave: 20 });
   // The studio's camera: a 36 mm tall film gate behind an 85 mm lens, 1.24 m from a 0.46 m bear.
   expect(manifest.frameHeightsPerBear).toBeCloseTo(1.24 * 36 / 85 / 0.46, 12);
   expect(manifest.frameAspect).toBe(1.25);
@@ -37,6 +39,10 @@ it("decodes the shipped manifest to the studio's own numbers", () => {
   const half = manifest.walkAdvance.slice(0, 6).reduce((sum, step) => sum + step, 0);
   expect(half).toBeCloseTo(2 * 0.33 * Math.sin(12 * Math.PI / 180), 3);
   expect(manifest.walkAdvance.slice(6)).toEqual(manifest.walkAdvance.slice(0, 6));
+  expect(manifest.turnAdvance).toHaveLength(12);
+  expect(manifest.stopAdvance).toHaveLength(12);
+  expect(manifest.turnAdvance.reduce((sum, step) => sum + step, 0)).toBeGreaterThan(0.1);
+  expect(manifest.stopAdvance.reduce((sum, step) => sum + step, 0)).toBeGreaterThan(0.05);
 });
 
 it("carries every written value across unchanged", () => {
@@ -46,7 +52,9 @@ it("carries every written value across unchanged", () => {
     frameAspect: 1.25,
     groundInFrame: 0.94,
     walkAdvance: [0.06, 0.04, 0.01, 0.01],
-    frames: { idle: 3, look: 2, wave: 5, turnR: 1, turnL: 1, walkR: 4, walkL: 4, sitDown: 2, standUp: 2, sitIdle: 3, sitLookL: 2, sitLookR: 2, sitFeet: 2, sitPat: 3, sitWave: 3 },
+    turnAdvance: [0.02],
+    stopAdvance: [0.01],
+    frames: { idle: 3, look: 2, wave: 5, turnR: 1, turnL: 1, stopR: 1, stopL: 1, walkR: 4, walkL: 4, sitDown: 2, standUp: 2, sitIdle: 3, sitLookL: 2, sitLookR: 2, sitFeet: 2, sitPat: 3, sitWave: 3 },
   });
 });
 
@@ -90,11 +98,19 @@ it("refuses steps that are not distances and clips that disagree", () => {
   for (const step of ["0.01", null, Number.NaN, 0, -0.01, 1.01]) {
     expect(() => decodeManifest({ ...written(), walk_advance: [0.06, 0.04, step, 0.01] }), String(step)).toThrow("FAIRY_BEAR_MANIFEST: walk_advance 2 must be a number above 0 and at most 1.");
   }
+  expect(() => decodeManifest({ ...written(), turn_advance: [-0.01] })).toThrow("FAIRY_BEAR_MANIFEST: turn_advance 0 must be a number from 0 and at most 1.");
+  expect(() => decodeManifest({ ...written(), stop_advance: [1.01] })).toThrow("FAIRY_BEAR_MANIFEST: stop_advance 0 must be a number from 0 and at most 1.");
+  expect(() => decodeManifest({ ...written(), turn_advance: [0] })).not.toThrow();
   const steps = "FAIRY_BEAR_MANIFEST: walkR, walkL and walk_advance must hold the same even number of steps.";
   expect(() => decodeManifest(withClips({ walkL: 6 }))).toThrow(steps);
   expect(() => decodeManifest({ ...withClips({ walkR: 3, walkL: 3 }), walk_advance: [0.06, 0.04, 0.01] })).toThrow(steps);
   expect(() => decodeManifest({ ...written(), walk_advance: [0.06, 0.04, 0.01] })).toThrow(steps);
-  expect(() => decodeManifest(withClips({ turnL: 3 }))).toThrow("FAIRY_BEAR_MANIFEST: turnR and turnL must hold the same number of pictures.");
+  const turnSteps = "FAIRY_BEAR_MANIFEST: turnR, turnL and turn_advance must hold the same number of pictures.";
+  expect(() => decodeManifest(withClips({ turnL: 3 }))).toThrow(turnSteps);
+  expect(() => decodeManifest({ ...written(), turn_advance: [0.01, 0.02] })).toThrow(turnSteps);
+  const stopSteps = "FAIRY_BEAR_MANIFEST: stopR, stopL and stop_advance must hold the same number of pictures.";
+  expect(() => decodeManifest(withClips({ stopL: 3 }))).toThrow(stopSteps);
+  expect(() => decodeManifest({ ...written(), stop_advance: [0.01, 0.02] })).toThrow(stopSteps);
 });
 
 it("gives each walk picture its own distance and refuses a picture the walk does not hold", () => {

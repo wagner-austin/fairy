@@ -22,27 +22,22 @@ const LONGEST_FRAME = 250;
 /** Two taps on the bear within this many milliseconds toggle sitting and standing. */
 const DOUBLE_TAP_MS = 350;
 
-/** Walk clips advance at 1.4x manifest fps (16.8 fps) for natural brisk steps with zero foot slide. */
+/** Walk and curved walking-turn clips advance at 1.4x manifest fps (16.8 fps) with zero foot slide. */
 const WALK_CADENCE = 1.4;
-
-/** Turn clips advance at 0.8x manifest fps (9.6 fps) for calm, deliberate stepping turns. */
-const TURN_CADENCE = 0.8;
 
 /** Calm resting idle clips play at 0.25x manifest fps (3 fps) for slow, peaceful breathing. */
 const IDLE_CADENCE = 0.25;
 
-const WALK_CLIPS: ReadonlySet<Clip> = new Set([Clip.WalkRight, Clip.WalkLeft]);
-const TURN_CLIPS: ReadonlySet<Clip> = new Set([Clip.TurnRight, Clip.TurnLeft]);
+const WALK_CLIPS: ReadonlySet<Clip> = new Set([Clip.WalkRight, Clip.WalkLeft, Clip.TurnRight, Clip.TurnLeft, Clip.StopRight, Clip.StopLeft]);
 const SLOW_CLIPS: ReadonlySet<Clip> = new Set([Clip.Idle, Clip.SitIdle]);
 
 /**
  * Milliseconds one rendered picture of a clip stays on screen.
  *
- * Walk clips play at `WALK_CADENCE` times the manifest's base frame rate so
- * steps travel briskly while keeping each planted foot locked to its measured
- * advance. Turn clips play at `TURN_CADENCE` for calm, deliberate steps.
- * Standing and seated resting idles play at `IDLE_CADENCE` for slow, peaceful
- * breathing.
+ * Walk and curved walking-turn clips play at `WALK_CADENCE` times the
+ * manifest's base frame rate so steps flow briskly while keeping each planted
+ * foot locked to its measured advance. Standing and seated resting idles play
+ * at `IDLE_CADENCE` for slow, peaceful breathing.
  *
  * @param fps - The manifest's base frame rate, in pictures per second.
  * @param clip - The clip currently on screen.
@@ -51,7 +46,6 @@ const SLOW_CLIPS: ReadonlySet<Clip> = new Set([Clip.Idle, Clip.SitIdle]);
 export function frameStepMs(fps: number, clip: Clip): number {
   const base = 1000 / fps;
   if (WALK_CLIPS.has(clip)) return base / WALK_CADENCE;
-  if (TURN_CLIPS.has(clip)) return base / TURN_CADENCE;
   if (SLOW_CLIPS.has(clip)) return base / IDLE_CADENCE;
   return base;
 }

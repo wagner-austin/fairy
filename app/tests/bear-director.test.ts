@@ -14,7 +14,9 @@ const MANIFEST: Manifest = {
   frameAspect: 1.25,
   groundInFrame: 0.9389,
   walkAdvance: [...ADVANCE, ...ADVANCE],
-  frames: { idle: 16, look: 20, wave: 24, turnR: 1, turnL: 1, walkR: 12, walkL: 12, sitDown: 10, standUp: 12, sitIdle: 12, sitLookL: 16, sitLookR: 16, sitFeet: 16, sitPat: 20, sitWave: 20 },
+  turnAdvance: [0],
+  stopAdvance: [0],
+  frames: { idle: 16, look: 20, wave: 24, turnR: 1, turnL: 1, stopR: 1, stopL: 1, walkR: 12, walkL: 12, sitDown: 10, standUp: 12, sitIdle: 12, sitLookL: 16, sitLookR: 16, sitFeet: 16, sitPat: 20, sitWave: 20 },
 };
 // A bear 100 pixels tall, so a distance in bear heights reads as a percentage.
 const GROUND: Ground = { start: 500, left: 100, right: 900, bearHeight: 100 };
@@ -194,7 +196,7 @@ it("turns in one frame, walks in half cycles that end legs together, stops under
     ...run(Clip.TurnRight, [0]),
     ...run(Clip.WalkRight, [1, 2, 3, 4, 5, 6]), ...run(Clip.WalkRight, [7, 8, 9, 10, 11, 0]),
     ...run(Clip.WalkRight, [1, 2, 3, 4, 5, 6]), ...run(Clip.WalkRight, [7, 8, 9, 10, 11, 0]),
-    ...run(Clip.TurnRight, [0]),
+    ...run(Clip.StopRight, [0]),
   ]);
   expect(director.x).toBeCloseTo(500 + 4 * HALF, 9);
   expect(director.facing).toBe(Facing.Front);
@@ -223,7 +225,7 @@ it("walks left the same way, mirrored", () => {
   expect(play(director, 1 + 12 + 1)).toEqual([
     ...run(Clip.TurnLeft, [0]),
     ...run(Clip.WalkLeft, [1, 2, 3, 4, 5, 6]), ...run(Clip.WalkLeft, [7, 8, 9, 10, 11, 0]),
-    ...run(Clip.TurnLeft, [0]),
+    ...run(Clip.StopLeft, [0]),
   ]);
   expect(director.x).toBeCloseTo(500 - 2 * HALF, 9);
 });
@@ -255,11 +257,37 @@ it("finishes his step before reversing, sweeping cleanly through front with no e
   director.walkTo(100);
   expect(play(director, 3 + 1 + 1 + 3)).toEqual([
     ...run(Clip.WalkRight, [4, 5, 6]),
-    ...run(Clip.TurnRight, [0]),
+    ...run(Clip.StopRight, [0]),
     ...run(Clip.TurnLeft, [0]),
     ...run(Clip.WalkLeft, [1, 2, 3]),
   ]);
   expect(director.facing).toBe(Facing.Left);
+});
+
+it("advances smoothly during curved walking turns and skips an extra walk step on short taps", () => {
+  const curved: Manifest = {
+    ...MANIFEST,
+    turnAdvance: [0.05, 0.1],
+    stopAdvance: [0.06, 0.04],
+    frames: { ...MANIFEST.frames, turnR: 2, turnL: 2, stopR: 2, stopL: 2 },
+  };
+  // Target 25 px right: turnR covers 15 px, leaving 10 px (< stopDist 10 + reach 11.286), so stopR curves directly onto 525.
+  const short = new Director(curved, GROUND, ALL);
+  short.walkTo(525);
+  expect(play(short, 4)).toEqual([...run(Clip.TurnRight, [0, 1]), ...run(Clip.StopRight, [0, 1])]);
+  expect(short.x).toBeCloseTo(525, 9);
+  expect(short.facing).toBe(Facing.Front);
+  // Walking left and reversing on a tap behind him finishes his step, stops left, and turns right.
+  const reverse = new Director(curved, GROUND, ALL);
+  reverse.walkTo(400);
+  play(reverse, 2 + 3);
+  reverse.walkTo(520);
+  expect(play(reverse, 3 + 2 + 2)).toEqual([
+    ...run(Clip.WalkLeft, [4, 5, 6]),
+    ...run(Clip.StopLeft, [0, 1]),
+    ...run(Clip.TurnRight, [0, 1]),
+  ]);
+  expect(reverse.facing).toBe(Facing.Right);
 });
 
 it("finishes his step before sitting when asked to sit mid-walk", () => {
@@ -269,7 +297,7 @@ it("finishes his step before sitting when asked to sit mid-walk", () => {
   director.sit();
   expect(play(director, 4 + 1 + 10)).toEqual([
     ...run(Clip.WalkRight, [3, 4, 5, 6]),
-    ...run(Clip.TurnRight, [0]),
+    ...run(Clip.StopRight, [0]),
     ...run(Clip.SitDown, upTo(10)),
   ]);
   expect([director.facing, director.posture]).toEqual([Facing.Front, Posture.Sitting]);
@@ -282,7 +310,7 @@ it("stops walking to wave when greeted on the way, and does not set off again", 
   director.greet();
   expect(play(director, 4 + 1 + 24)).toEqual([
     ...run(Clip.WalkRight, [9, 10, 11, 0]),
-    ...run(Clip.TurnRight, [0]),
+    ...run(Clip.StopRight, [0]),
     ...run(Clip.Wave, upTo(24)),
   ]);
   const stopped = director.x;
@@ -346,8 +374,8 @@ it("keeps a tap on him until his wave has arrived, breathing meanwhile, and then
   expect(play(director, 20)).toEqual([...run(Clip.Idle, upTo(16)), ...run(Clip.Idle, upTo(4))]);
 });
 
-it("keeps a tap on the ground until both the turn and the walk that way have arrived", () => {
-  for (const missing of [Clip.TurnRight, Clip.WalkRight]) {
+it("keeps a tap on the ground until the turn, walk and stop that way have arrived", () => {
+  for (const missing of [Clip.TurnRight, Clip.WalkRight, Clip.StopRight]) {
     const here = new Set<Clip>(Object.values(Clip).filter(clip => clip !== missing));
     const director = new Director(MANIFEST, GROUND, clip => here.has(clip));
     director.walkTo(600);
@@ -361,7 +389,7 @@ it("keeps a tap on the ground until both the turn and the walk that way have arr
 });
 
 it("answers a newer tap he has the pictures for in place of a kept one", () => {
-  const here = new Set<Clip>([Clip.Idle, Clip.Wave, Clip.TurnLeft, Clip.WalkLeft]);
+  const here = new Set<Clip>([Clip.Idle, Clip.Wave, Clip.TurnLeft, Clip.WalkLeft, Clip.StopLeft]);
   const walker = new Director(MANIFEST, GROUND, clip => here.has(clip));
   walker.walkTo(600);
   play(walker, 3);

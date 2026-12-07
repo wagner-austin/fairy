@@ -15,6 +15,8 @@ export enum Clip {
   Wave = "wave",
   TurnRight = "turnR",
   TurnLeft = "turnL",
+  StopRight = "stopR",
+  StopLeft = "stopL",
   WalkRight = "walkR",
   WalkLeft = "walkL",
   SitDown = "sitDown",
@@ -39,11 +41,15 @@ export interface Manifest {
   readonly groundInFrame: number;
   /** How far he travels as each walk picture is shown, in bear heights. */
   readonly walkAdvance: readonly number[];
+  /** How far he travels as each start-turn picture is shown, in bear heights. */
+  readonly turnAdvance: readonly number[];
+  /** How far he travels as each stop-turn picture is shown, in bear heights. */
+  readonly stopAdvance: readonly number[];
   /** How many pictures each clip holds. */
   readonly frames: Readonly<Record<Clip, number>>;
 }
 
-const KEYS = ["fps", "frame_heights_per_bear", "frame_aspect", "ground_in_frame", "walk_advance", "clips"];
+const KEYS = ["fps", "frame_heights_per_bear", "frame_aspect", "ground_in_frame", "walk_advance", "turn_advance", "stop_advance", "clips"];
 
 function record(value: unknown, name: string, keys: readonly string[]): ReadonlyMap<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error(`FAIRY_BEAR_MANIFEST: ${name} must be an object.`);
@@ -64,10 +70,11 @@ function requireCount(entries: ReadonlyMap<string, unknown>, key: string): numbe
   return value;
 }
 
-function requireAdvance(value: unknown): readonly number[] {
-  if (!Array.isArray(value)) throw new Error("FAIRY_BEAR_MANIFEST: walk_advance must be a list.");
+function requireAdvance(value: unknown, key: string, allowZero = false): readonly number[] {
+  if (!Array.isArray(value)) throw new Error(`FAIRY_BEAR_MANIFEST: ${key} must be a list.`);
   return value.map((step: unknown, index) => {
-    if (typeof step !== "number" || !(step > 0 && step <= 1)) throw new Error(`FAIRY_BEAR_MANIFEST: walk_advance ${String(index)} must be a number above 0 and at most 1.`);
+    const ok = typeof step === "number" && (allowZero ? step >= 0 && step <= 1 : step > 0 && step <= 1);
+    if (!ok) throw new Error(`FAIRY_BEAR_MANIFEST: ${key} ${String(index)} must be a number ${allowZero ? "from 0" : "above 0"} and at most 1.`);
     return step;
   });
 }
@@ -87,13 +94,17 @@ export function decodeManifest(value: unknown): Manifest {
     frameHeightsPerBear: requireNumber(top, "frame_heights_per_bear", 1, 4),
     frameAspect: requireNumber(top, "frame_aspect", 0.25, 4),
     groundInFrame: requireNumber(top, "ground_in_frame", 0.5, 1),
-    walkAdvance: requireAdvance(top.get("walk_advance")),
+    walkAdvance: requireAdvance(top.get("walk_advance"), "walk_advance"),
+    turnAdvance: requireAdvance(top.get("turn_advance"), "turn_advance", true),
+    stopAdvance: requireAdvance(top.get("stop_advance"), "stop_advance", true),
     frames: {
       idle: requireCount(clips, Clip.Idle),
       look: requireCount(clips, Clip.Look),
       wave: requireCount(clips, Clip.Wave),
       turnR: requireCount(clips, Clip.TurnRight),
       turnL: requireCount(clips, Clip.TurnLeft),
+      stopR: requireCount(clips, Clip.StopRight),
+      stopL: requireCount(clips, Clip.StopLeft),
       walkR: requireCount(clips, Clip.WalkRight),
       walkL: requireCount(clips, Clip.WalkLeft),
       sitDown: requireCount(clips, Clip.SitDown),
@@ -108,7 +119,8 @@ export function decodeManifest(value: unknown): Manifest {
   };
   const walk = manifest.frames.walkR;
   if (manifest.frames.walkL !== walk || walk % 2 !== 0 || manifest.walkAdvance.length !== walk) throw new Error("FAIRY_BEAR_MANIFEST: walkR, walkL and walk_advance must hold the same even number of steps.");
-  if (manifest.frames.turnL !== manifest.frames.turnR) throw new Error("FAIRY_BEAR_MANIFEST: turnR and turnL must hold the same number of pictures.");
+  if (manifest.frames.turnL !== manifest.frames.turnR || manifest.turnAdvance.length !== manifest.frames.turnR) throw new Error("FAIRY_BEAR_MANIFEST: turnR, turnL and turn_advance must hold the same number of pictures.");
+  if (manifest.frames.stopL !== manifest.frames.stopR || manifest.stopAdvance.length !== manifest.frames.stopR) throw new Error("FAIRY_BEAR_MANIFEST: stopR, stopL and stop_advance must hold the same number of pictures.");
   return manifest;
 }
 

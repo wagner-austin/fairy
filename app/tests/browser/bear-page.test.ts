@@ -112,7 +112,7 @@ it("reports a picture of his breathing it could not load, and shows the same wor
   // He never woke, and the record says how far the waking got: short of the twenty pictures he needs, of the 88 or of a count not yet known.
   expect(sent.map(report => report.happening)).toEqual([Happening.Opened, Happening.Poster, Happening.Failed]);
   expect(failed?.arrived).toBeLessThan(20);
-  expect([0, 242]).toContain(failed?.pictures);
+  expect([0, 258]).toContain(failed?.pictures);
   expect(canvas.dataset.clip).toBeUndefined();
   expect([alert.textContent, alert.hasAttribute("hidden")]).toEqual([failed?.message, false]);
 });
@@ -127,11 +127,11 @@ it("reports that he woke and then the picture of his look it could not load", as
   const sent = await new Sent().until(Happening.Failed);
   expect(sent.map(report => report.happening)).toEqual([Happening.Opened, Happening.Poster, Happening.Awake, Happening.Failed]);
   const [, , awake, failed] = sent;
-  expect([awake?.arrived, awake?.pictures, awake?.message]).toEqual([20, 242, ""]);
+  expect([awake?.arrived, awake?.pictures, awake?.message]).toEqual([20, 258, ""]);
   expect(failed?.message).toBe("FAIRY_BEAR_ART: /bear/spr_look_07.webp could not be loaded. Reload the page to fetch it again.");
-  // Everything before his look had arrived: 242 - 20 = 222.
-  expect(failed?.arrived).toBeGreaterThanOrEqual(222);
-  expect(failed?.arrived).toBeLessThan(242);
+  // Everything before his look had arrived: 258 - 20 = 238.
+  expect(failed?.arrived).toBeGreaterThanOrEqual(238);
+  expect(failed?.arrived).toBeLessThan(258);
   expect([alert.textContent, alert.hasAttribute("hidden")]).toEqual([failed?.message, false]);
   // He is awake all the same.
   expect(canvas.dataset.clip).toBeDefined();
@@ -146,8 +146,8 @@ it("reports the page opening, its poster, his waking, all his art, every later e
   expect(sent.map(report => report.happening)).toEqual([Happening.Opened, Happening.Poster, Happening.Awake, Happening.Whole]);
   // One opening of the page: the browser's own random name for it, on every record.
   expect(sent[0]?.visit).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-  // How many of his 242 pictures were here each time; before the manifest there is no count to give.
-  expect(sent.map(report => [report.arrived, report.pictures])).toEqual([[0, 0], [0, 0], [20, 242], [242, 242]]);
+  // How many of his 258 pictures were here each time; before the manifest there is no count to give.
+  expect(sent.map(report => [report.arrived, report.pictures])).toEqual([[0, 0], [0, 0], [20, 258], [258, 258]]);
   // The clock runs on from the opening, in whole milliseconds.
   const times = sent.map(report => report.sinceOpen);
   expect(times).toEqual([...times].sort((a, b) => a - b));
@@ -165,14 +165,14 @@ it("reports the page opening, its poster, his waking, all his art, every later e
   win.dispatchEvent(new PromiseRejectionEvent("unhandledrejection", { promise: Promise.resolve(), reason: 404 }));
   const later = (await records.until(Happening.Failed, 7)).slice(4);
   expect(later.map(report => [report.happening, report.message]).sort()).toEqual([[Happening.Failed, "404"], [Happening.Failed, "FAIRY_TEST: thrown while he was drawn"], [Happening.Failed, "Script error."]]);
-  expect(later.every(report => report.arrived === 242 && report.pictures === 242)).toBe(true);
+  expect(later.every(report => report.arrived === 258 && report.pictures === 258)).toBe(true);
   // The page shows the last of them.
   expect([alert.textContent, alert.hasAttribute("hidden")]).toEqual(["404", false]);
 
   // The page is left: it says so, and he stops where he is.
   win.dispatchEvent(new PageTransitionEvent("pagehide"));
   const left = (await records.until(Happening.Left, 8)).slice(7);
-  expect(left.map(report => [report.happening, report.arrived, report.pictures])).toEqual([[Happening.Left, 242, 242]]);
+  expect(left.map(report => [report.happening, report.arrived, report.pictures])).toEqual([[Happening.Left, 258, 258]]);
   const stopped = { ...canvas.dataset };
   await new Promise(resolve => { setTimeout(resolve, 400); });
   expect({ ...canvas.dataset }).toEqual(stopped);

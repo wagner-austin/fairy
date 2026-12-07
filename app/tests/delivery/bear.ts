@@ -192,7 +192,7 @@ async function check(): Promise<void> {
     release();
     hold(/^\/bear\/spr_wave_/);
     await page.waitForFunction(() => document.querySelector("canvas")?.dataset.clip !== undefined);
-    assert.deepEqual(await arrived(page), [20, 242, true]);
+    assert.deepEqual(await arrived(page), [20, 258, true]);
     assert(served <= WAKING_BUDGET, `the page fetched ${String(served)} bytes before he woke`);
     waking = served;
     // The stage fills the screen's width or height, whole, and the canvas holds the pixels that screen shows it with.
@@ -211,7 +211,7 @@ async function check(): Promise<void> {
     for (let frame = 0; frame < 20; frame += 1) await page.clock.fastForward(100);
     assert.deepEqual(await state(page), { clip: "idle", facing: "front", x: 620 });
     assert.equal(await page.locator("output").isVisible(), true);
-    assert.equal(await page.locator("output").textContent(), "His pictures for that are still arriving: 20 of 242.");
+    assert.equal(await page.locator("output").textContent(), "His pictures for that are still arriving: 20 of 258.");
     await shoot("kept-touch");
 
     // The wave arrives: he waves, whole, where he stands, with no second touch, and the words go.
@@ -228,19 +228,19 @@ async function check(): Promise<void> {
 
     // Every picture is here by now, and the bar has gone.
     await page.waitForFunction(() => document.querySelector("progress")?.hidden === true);
-    assert.deepEqual(await arrived(page), [242, 242, false]);
+    assert.deepEqual(await arrived(page), [258, 258, false]);
     // The page has told its origin each step of that, with how many of his pictures were here at each.
     await told("whole");
-    assert.deepEqual(reported(), [["opened", 0, 0, ""], ["poster", 0, 0, ""], ["awake", 20, 242, ""], ["whole", 242, 242, ""]]);
+    assert.deepEqual(reported(), [["opened", 0, 0, ""], ["poster", 0, 0, ""], ["awake", 20, 258, ""], ["whole", 258, 258, ""]]);
 
     // Press the Sit button: he sits down on the clearing floor and enters sitIdle.
     await page.locator("button[data-action=sit]").tap();
     await until(page, now => now.clip === "sitIdle", 20);
     await shoot("sitting");
 
-    // A touch on the ground by the rock: he stands back up (12 frames), turns (16 frames at 0.8x), walks, and stops under it.
+    // A touch on the ground by the rock: he stands back up (12 frames), curves into his walk (12 frames at 1.4x), walks, and curves back to front under it.
     await touch(page, 1150, 695);
-    await until(page, now => now.clip === "walkR", 40);
+    await until(page, now => now.clip === "walkR", 30);
     for (let frame = 0; frame < 8; frame += 1) await page.clock.fastForward(100);
     const walking = await state(page);
     assert.deepEqual([walking.clip, walking.facing, walking.x > 660], ["walkR", "right", true]);
@@ -302,7 +302,7 @@ async function check(): Promise<void> {
   photographs += 1;
   await upright.close();
 
-  for (const asset of ["/bear/poster.webp", "/bear/clearing.webp", "/bear/mushroom.webp", "/bear/rock.webp", "/bear/grasses.webp", "/bear/sprites.json", "/bear/spr_idle_00.webp", "/bear/spr_wave_23.webp", "/bear/spr_turnR_15.webp", "/bear/spr_walkL_11.webp", "/bear/spr_sitDown_09.webp", "/bear/spr_standUp_11.webp", "/bear/spr_sitIdle_11.webp", "/bear/spr_sitLookL_15.webp", "/bear/spr_sitLookR_15.webp", "/bear/spr_sitFeet_15.webp", "/bear/spr_sitPat_19.webp", "/bear/spr_sitWave_19.webp", "/bear/spr_look_19.webp"]) assert(ever.has(asset), `${asset} was never requested`);
+  for (const asset of ["/bear/poster.webp", "/bear/clearing.webp", "/bear/mushroom.webp", "/bear/rock.webp", "/bear/grasses.webp", "/bear/sprites.json", "/bear/spr_idle_00.webp", "/bear/spr_wave_23.webp", "/bear/spr_turnR_11.webp", "/bear/spr_stopR_11.webp", "/bear/spr_walkL_11.webp", "/bear/spr_sitDown_09.webp", "/bear/spr_standUp_11.webp", "/bear/spr_sitIdle_11.webp", "/bear/spr_sitLookL_15.webp", "/bear/spr_sitLookR_15.webp", "/bear/spr_sitFeet_15.webp", "/bear/spr_sitPat_19.webp", "/bear/spr_sitWave_19.webp", "/bear/spr_look_19.webp"]) assert(ever.has(asset), `${asset} was never requested`);
   for (const path of ever) assert(!path.startsWith("/storybook/"), `${path} was requested`);
   console.log(`BEAR: the built page showed him on its poster before any art, woke on ${String(waking)} bytes of a ${String(WAKING_BUDGET)} budget, kept a touch until his wave arrived, waved, walked to the rock and back behind the grasses under real touches at 1600x720 and 824x384, told its origin of opening, his poster, his waking and all his art, named a lost picture on the page and to its origin, and asked to be turned at 412x850; ${String(photographs)} photographs and the first picture saved, no page errors.`);
 }
