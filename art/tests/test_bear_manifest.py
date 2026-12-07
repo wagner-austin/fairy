@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 from mcp_shared_py.event_poster import HttpPostFn, make_stdlib_http_post
 from mcp_shared_py.validation import JSONTypeError
+from mcp_shared_py.validation_containers import require_mapping
 
 from fairy_art.bear_manifest import (
     CLIP_NAMES,
@@ -22,6 +23,7 @@ from fairy_art.bear_manifest import (
     STUDIO_ENTRYPOINTS,
     STUDIO_MODULES,
     BearClipName,
+    BearProvenanceSprites,
     BearSpriteManifest,
     compute_frames_digest,
     decode_bear_manifest,
@@ -194,8 +196,8 @@ def test_encode_decode_manifest_round_trip_property() -> None:
         encoded = encode_bear_manifest(manifest)
         assert encoded.endswith("\n")
         assert '\n  "fps": ' in encoded
-        parsed: object = json.loads(encoded)
-        assert isinstance(parsed, dict)
+        raw_parsed: object = json.loads(encoded)
+        parsed = require_mapping(raw_parsed, "generated.json")
         assert tuple(parsed) == MANIFEST_FIELDS
         assert decode_bear_manifest(encoded, "generated.json") == manifest
 
@@ -261,12 +263,14 @@ def test_decode_provenance_sprites_checks_required_fields() -> None:
         "framesSha256": digest_b,
         "method": "Cycles",
     }
-    assert decode_provenance_sprites(json.dumps({"sprites": sprites_entry}), "provenance.json") == {
+    payload: dict[str, object] = {"sprites": sprites_entry}
+    expected_prov: BearProvenanceSprites = {
         "file": "sprites.json",
         "frames": 84,
         "manifest_sha256": digest_a,
         "frames_sha256": digest_b,
     }
+    assert decode_provenance_sprites(json.dumps(payload), "provenance.json") == expected_prov
     with pytest.raises(RecordMalformedError, match="is missing 'sprites'"):
         decode_provenance_sprites("{}", "provenance.json")
     for missing_key in PROVENANCE_SPRITE_FIELDS:
