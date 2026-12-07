@@ -306,44 +306,29 @@ def walk_advance(frames: int) -> list[float]:
 
 
 def _turn_pose(rig: bpy.types.Object, t: float, direction: float) -> None:
-    """Rocking pivot turn: inner leg pivots slightly while outer leg steps along the outer arc."""
-    # Two outer-leg steps along the circumference with a tiny inner-leg adjustment between them;
-    # zero forward leg pitch (rx=0) so the feet stay flat under him and never look like slipping.
-    outer1 = math.sin(math.pi * _clamp01((t - 0.04) / 0.38))
-    inner = math.sin(math.pi * _clamp01((t - 0.38) / 0.24))
-    outer2 = math.sin(math.pi * _clamp01((t - 0.58) / 0.38))
-    outer = outer1 + outer2
-
-    yaw = direction * (44.0 * _ease((t - 0.04) / 0.38) + 46.0 * _ease((t - 0.54) / 0.42))
-    # Gentle side-to-side rock: tilt onto inner leg when outer leg lifts, and vice versa.
-    roll = direction * (-4.5 * outer + 3.2 * inner)
-    pitch = -2.0 * outer1 + 1.5 * outer2
+    """Single-step pivot turn: inner leg stays planted while outer leg takes one clean arc step."""
+    outer = math.sin(math.pi * _clamp01((t - 0.08) / 0.80))
+    yaw = 90.0 * direction * _ease(t)
+    roll = -4.2 * direction * outer
+    pitch = 1.5 * outer
 
     pelvis = rig.pose.bones["pelvis"]
     pelvis.rotation_mode = "XZY"
     pelvis.rotation_euler = (math.radians(pitch), math.radians(yaw), math.radians(roll))
-    pelvis.location = (
-        0.014 * H * direction * (outer - 0.6 * inner),
-        0.0,
-        0.042 * H * math.sin(math.pi * t),
-    )
+    pelvis.location = (0.015 * H * direction * outer, 0.0, 0.045 * H * outer)
 
-    turn(
-        rig,
-        "chest",
-        (0.0, 5.0 * direction * math.sin(math.pi * t), direction * (2.5 * outer - 1.8 * inner)),
-    )
-    turn(rig, "head", (0.0, 10.0 * direction * math.sin(math.pi * t), 0.0))
+    turn(rig, "chest", (0.0, 5.0 * direction * outer, 2.5 * direction * outer))
+    turn(rig, "head", (0.0, 10.0 * direction * outer, 0.0))
 
     pivot = "leg_L" if direction > 0.0 else "leg_R"
     outer_leg = "leg_R" if direction > 0.0 else "leg_L"
-    # Keep legs straight down (rx=0) — only vertical lift and gentle yaw/abduction along the arc.
-    turn(rig, pivot, (0.0, 8.0 * direction * inner, 0.0))
-    rig.pose.bones[pivot].location = (0.0, -0.012 * H * inner, 0.0)
-    turn(rig, outer_leg, (0.0, 12.0 * direction * outer, 3.5 * direction * outer))
-    rig.pose.bones[outer_leg].location = (0.0, -0.024 * H * outer, 0.0)
+    # Inner leg stays planted on the floor (zero lift, zero forward pitch);
+    # outer leg lifts straight up once (rx=0) and sweeps cleanly around the outer arc.
+    turn(rig, pivot, (0.0, 6.0 * direction * outer, 0.0))
+    turn(rig, outer_leg, (0.0, 14.0 * direction * outer, 4.0 * direction * outer))
+    rig.pose.bones[outer_leg].location = (0.0, -0.026 * H * outer, 0.0)
 
-    arm_out = 3.0 * (outer + inner)
+    arm_out = 3.0 * outer
     turn(rig, "arm_L", (0.0, 0.0, arm_out))
     turn(rig, "arm_R", (0.0, 0.0, -arm_out))
 
