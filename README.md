@@ -46,6 +46,14 @@ once the scenery and his breathing have arrived, under 4 MB, and his other actio
 in the order wave, walk right, walk left, look; a tap for one still on its way is kept and
 played when it arrives. A bar shows how much of his art is here, and a picture that cannot
 be loaded is named on the page.
+The page also tells the place it was served from what happened: one JSON record by
+`sendBeacon` to `/api/client-log` when it opens, when its poster is up, when he wakes, when
+all his art is here, when it is left, and for every error it shows or throws, each with
+the milliseconds since it opened, how many of his 88 pictures had arrived, the window's
+size and pixel ratio and the connection the browser reports (`app/src/bear/report.ts`,
+`app/src/bear/page.ts`). Nothing on moonstone keeps those records yet: its `tailscale
+serve` answers that path with no handler, and the sink is the open half of board task
+`29532821`.
 
 ## Retained earlier prototypes
 
