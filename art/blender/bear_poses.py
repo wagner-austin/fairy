@@ -306,62 +306,46 @@ def walk_advance(frames: int) -> list[float]:
 
 
 def _turn_pose(rig: bpy.types.Object, t: float, direction: float) -> None:
-    """Grounded two-step 90-degree turn: gentle forward lean with feet staying under body."""
-    step1_arc = math.sin(math.pi * _clamp01((t - 0.02) / 0.42))
-    step2_arc = math.sin(math.pi * _clamp01((t - 0.50) / 0.44))
-    open_stance = _ease(t / 0.30) * (1.0 - _ease((t - 0.54) / 0.36))
+    """Rocking pivot turn: inner leg pivots slightly while outer leg steps along the outer arc."""
+    # Two outer-leg steps along the circumference with a tiny inner-leg adjustment between them;
+    # zero forward leg pitch (rx=0) so the feet stay flat under him and never look like slipping.
+    outer1 = math.sin(math.pi * _clamp01((t - 0.04) / 0.38))
+    inner = math.sin(math.pi * _clamp01((t - 0.38) / 0.24))
+    outer2 = math.sin(math.pi * _clamp01((t - 0.58) / 0.38))
+    outer = outer1 + outer2
 
-    yaw = direction * (46.0 * _ease(t / 0.44) + 44.0 * _ease((t - 0.50) / 0.44))
-    pitch = 2.5 * step1_arc + 3.5 * step2_arc
-    roll = direction * (3.5 * step1_arc - 3.5 * step2_arc)
+    yaw = direction * (44.0 * _ease((t - 0.04) / 0.38) + 46.0 * _ease((t - 0.54) / 0.42))
+    # Gentle side-to-side rock: tilt onto inner leg when outer leg lifts, and vice versa.
+    roll = direction * (-4.5 * outer + 3.2 * inner)
+    pitch = -2.0 * outer1 + 1.5 * outer2
 
     pelvis = rig.pose.bones["pelvis"]
     pelvis.rotation_mode = "XZY"
     pelvis.rotation_euler = (math.radians(pitch), math.radians(yaw), math.radians(roll))
-    pelvis.location = (0.0, 0.0, 0.045 * H * step2_arc)
+    pelvis.location = (
+        0.014 * H * direction * (outer - 0.6 * inner),
+        0.0,
+        0.042 * H * math.sin(math.pi * t),
+    )
 
     turn(
         rig,
         "chest",
-        (
-            1.0 * (step1_arc + step2_arc),
-            4.5 * direction * (step1_arc + 0.5 * step2_arc),
-            direction * (-2.0 * step1_arc + 2.0 * step2_arc),
-        ),
+        (0.0, 5.0 * direction * math.sin(math.pi * t), direction * (2.5 * outer - 1.8 * inner)),
     )
-    turn(
-        rig,
-        "head",
-        (-1.5 * (step1_arc + step2_arc), 10.0 * direction * math.sin(math.pi * t), 0.0),
-    )
+    turn(rig, "head", (0.0, 10.0 * direction * math.sin(math.pi * t), 0.0))
 
-    lead = "leg_L" if direction > 0.0 else "leg_R"
-    trail = "leg_R" if direction > 0.0 else "leg_L"
-    turn(
-        rig,
-        lead,
-        (
-            -5.5 * step1_arc - 3.5 * open_stance,
-            -12.0 * direction * (step1_arc + 0.5 * open_stance),
-            -4.0 * direction * step1_arc,
-        ),
-    )
-    rig.pose.bones[lead].location = (0.0, -0.022 * H * step1_arc, 0.0)
-    turn(
-        rig,
-        trail,
-        (
-            3.5 * open_stance - 5.5 * step2_arc,
-            8.0 * direction * open_stance,
-            3.5 * direction * step2_arc,
-        ),
-    )
-    rig.pose.bones[trail].location = (0.0, -0.022 * H * step2_arc, 0.0)
+    pivot = "leg_L" if direction > 0.0 else "leg_R"
+    outer_leg = "leg_R" if direction > 0.0 else "leg_L"
+    # Keep legs straight down (rx=0) — only vertical lift and gentle yaw/abduction along the arc.
+    turn(rig, pivot, (0.0, 8.0 * direction * inner, 0.0))
+    rig.pose.bones[pivot].location = (0.0, -0.012 * H * inner, 0.0)
+    turn(rig, outer_leg, (0.0, 12.0 * direction * outer, 3.5 * direction * outer))
+    rig.pose.bones[outer_leg].location = (0.0, -0.024 * H * outer, 0.0)
 
-    arm_sway = 5.0 * step1_arc - 5.0 * step2_arc
-    arm_out = 2.5 * (step1_arc + step2_arc)
-    turn(rig, "arm_L", (arm_sway * direction, 0.0, arm_out))
-    turn(rig, "arm_R", (-arm_sway * direction, 0.0, -arm_out))
+    arm_out = 3.0 * (outer + inner)
+    turn(rig, "arm_L", (0.0, 0.0, arm_out))
+    turn(rig, "arm_R", (0.0, 0.0, -arm_out))
 
 
 def turn_right_pose(rig: bpy.types.Object, t: float) -> None:
