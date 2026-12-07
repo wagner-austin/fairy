@@ -223,6 +223,7 @@ def _pose_sprite_frame(
 ) -> None:
     from bear_poses import (
         clamp_above_floor,
+        plant_on_floor,
         reset_pose,
         sit_down_pose,
         stand_up_pose,
@@ -241,7 +242,9 @@ def _pose_sprite_frame(
         pose(rig, (index + 1) / frames)
     else:
         pose(rig, index / frames)
-    if pose in (stand_up_pose, turn_right_pose, turn_left_pose):
+    if pose in (turn_right_pose, turn_left_pose):
+        plant_on_floor(obj, rig)
+    elif pose is stand_up_pose:
         clamp_above_floor(obj, rig)
     else:
         bpy.context.view_layer.update()

@@ -178,15 +178,29 @@ def stand_up_pose(rig: bpy.types.Object, t: float) -> None:
     aim(rig, "arm_R", _lerp3(arm_base_r, (-0.38, -0.88, -0.34), arm_fwd))
 
 
-def clamp_above_floor(obj: bpy.types.Object, rig: bpy.types.Object) -> None:
-    """Lift pelvis along world +Z if any posed mesh vertex dips below the floor plane z=0."""
+def _evaluated_min_z(obj: bpy.types.Object) -> float:
     bpy.context.view_layer.update()
     depsgraph = bpy.context.evaluated_depsgraph_get()
     eval_obj = obj.evaluated_get(depsgraph)
     eval_mesh = eval_obj.to_mesh()
     min_z = min((eval_obj.matrix_world @ v.co).z for v in eval_mesh.vertices)
     eval_obj.to_mesh_clear()
+    return min_z
+
+
+def clamp_above_floor(obj: bpy.types.Object, rig: bpy.types.Object) -> None:
+    """Lift pelvis along world +Z if any posed mesh vertex dips below the floor plane z=0."""
+    min_z = _evaluated_min_z(obj)
     if min_z < 0.0:
+        pelvis = rig.pose.bones["pelvis"]
+        pelvis.location = (pelvis.location.x, pelvis.location.y - min_z, pelvis.location.z)
+        bpy.context.view_layer.update()
+
+
+def plant_on_floor(obj: bpy.types.Object, rig: bpy.types.Object) -> None:
+    """Shift pelvis along world Z so the lowest posed mesh vertex rests exactly on z=0."""
+    min_z = _evaluated_min_z(obj)
+    if abs(min_z) > 1e-5:
         pelvis = rig.pose.bones["pelvis"]
         pelvis.location = (pelvis.location.x, pelvis.location.y - min_z, pelvis.location.z)
         bpy.context.view_layer.update()
