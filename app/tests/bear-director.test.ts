@@ -367,13 +367,13 @@ it("never shows a picture that has not arrived, whatever is tapped and whenever 
     const here = new Set<Clip>([Clip.Idle]);
     const director = new Director(MANIFEST, GROUND, clip => here.has(clip), next);
     let played = 0;
-    for (let tick = 0; tick < 900; tick += 1) {
+    for (let tick = 0; tick < 1200; tick += 1) {
       const chance = next();
       if (chance < 0.015) director.greet();
       else if (chance < 0.03) director.toggleSit();
       else if (chance < 0.06) director.walkTo(-200 + 1400 * next());
-      // A clip arrives about once in fifty ticks, in an order the seed chooses.
-      if (next() < 0.02) for (const clip of coming.splice(Math.floor(next() * coming.length), 1)) here.add(clip);
+      // A clip arrives about once in thirty-three ticks, in an order the seed chooses.
+      if (next() < 0.03) for (const clip of coming.splice(Math.floor(next() * coming.length), 1)) here.add(clip);
       const before = director.x;
       director.step();
       expect(here.has(director.shot.clip), `seed ${String(seed)} tick ${String(tick)} ${director.shot.clip}`).toBe(true);
