@@ -33,9 +33,9 @@ it("decodes the shipped manifest to the studio's own numbers", () => {
   // Worked by hand from that camera, 0.276 m up and aimed at a point 0.2323 m up:
   // the ground under him lies 0.4389 of a picture below its middle.
   expect(manifest.groundInFrame).toBeCloseTo(0.9389, 4);
-  // A 20 degree swing of a leg hinged 0.33 of his height up carries him 2 * 0.33 * sin(20 deg) each half cycle.
+  // A 13.5 degree swing of a leg hinged 0.33 of his height up carries him 2 * 0.33 * sin(13.5 deg) each half cycle.
   const half = manifest.walkAdvance.slice(0, 6).reduce((sum, step) => sum + step, 0);
-  expect(half).toBeCloseTo(2 * 0.33 * Math.sin(20 * Math.PI / 180), 3);
+  expect(half).toBeCloseTo(2 * 0.33 * Math.sin(13.5 * Math.PI / 180), 3);
   expect(manifest.walkAdvance.slice(6)).toEqual(manifest.walkAdvance.slice(0, 6));
 });
 
