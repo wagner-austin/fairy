@@ -11,6 +11,7 @@ import argparse
 import json
 import math
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import bpy
@@ -216,24 +217,34 @@ def aim_camera(cam: bpy.types.Object, view: str) -> None:
 def _pose_sprite_frame(
     obj: bpy.types.Object,
     rig: bpy.types.Object,
-    pose: object,
+    pose: Callable[[bpy.types.Object, float], None] | None,
     index: int,
     frames: int,
 ) -> None:
-    from bear_poses import clamp_above_floor, reset_pose, sit_down_pose, stand_up_pose, wave_pose
+    from bear_poses import (
+        clamp_above_floor,
+        reset_pose,
+        sit_down_pose,
+        stand_up_pose,
+        turn_left_pose,
+        turn_right_pose,
+        wave_pose,
+    )
 
     reset_pose(rig)
-    if pose is wave_pose:
-        wave_pose(rig, (index + 0.5) / frames)
-    elif pose is sit_down_pose:
-        sit_down_pose(rig, (index + 1) / frames)
-    elif pose is stand_up_pose:
-        stand_up_pose(rig, (index + 1) / frames)
-        clamp_above_floor(obj, rig)
+    if pose is None:
+        bpy.context.view_layer.update()
         return
-    elif callable(pose):
+    if pose in (wave_pose, turn_right_pose, turn_left_pose):
+        pose(rig, (index + 0.5) / frames)
+    elif pose in (sit_down_pose, stand_up_pose):
+        pose(rig, (index + 1) / frames)
+    else:
         pose(rig, index / frames)
-    bpy.context.view_layer.update()
+    if pose in (stand_up_pose, turn_right_pose, turn_left_pose):
+        clamp_above_floor(obj, rig)
+    else:
+        bpy.context.view_layer.update()
 
 
 def render_sprites(

@@ -10,7 +10,7 @@ from bear_mesh import H
 from mathutils import Quaternion, Vector
 
 SCENE_ASPECT = 1.25  # scene frames are wider than tall
-WALK_SWING = 9.5  # degrees each leg swings either side of straight down
+WALK_SWING = 12.0  # degrees each leg swings either side of straight down
 HIP = 0.33  # hip height in H
 SIT_DROP = 0.235  # pelvis drop in H units so the seated bear rests on z=0
 
@@ -40,8 +40,12 @@ def turn(rig: bpy.types.Object, bone: str, degrees: tuple[float, float, float]) 
     pb.rotation_euler = [math.radians(a) for a in degrees]
 
 
+def _clamp01(x: float) -> float:
+    return min(max(x, 0.0), 1.0)
+
+
 def _ease(x: float) -> float:
-    x = min(max(x, 0.0), 1.0)
+    x = _clamp01(x)
     return x * x * (3.0 - 2.0 * x)
 
 
@@ -79,12 +83,12 @@ def wave_pose(rig: bpy.types.Object, t: float) -> None:
 
 
 def idle_pose(rig: bpy.types.Object, t: float) -> None:
-    """Calm standing idle: planted body with zero waddle, soft chest breath and tiny ear twitch."""
+    """Calm standing idle: gentle torso-only breathing; head and arms stay still and unscaled."""
+    for child in ("head", "arm_L", "arm_R"):
+        rig.data.bones[child].inherit_scale = "NONE"
     b = 0.5 - 0.5 * math.cos(2 * math.pi * t)
-    rig.pose.bones["chest"].scale = (1.0 + 0.018 * b, 1.0 + 0.006 * b, 1.0 + 0.018 * b)
-    turn(rig, "head", (-1.5 * b, 0.0, 0.0))
-    turn(rig, "ear_L", (0.0, 0.0, 2.5 * b))
-    turn(rig, "ear_R", (0.0, 0.0, -2.5 * b))
+    s = 1.0 + 0.015 * b
+    rig.pose.bones["chest"].scale = (s, 1.0, s)
 
 
 def look_pose(rig: bpy.types.Object, t: float) -> None:
@@ -202,20 +206,20 @@ def sit_idle_pose(rig: bpy.types.Object, t: float) -> None:
 
 
 def walk_pose(rig: bpy.types.Object, t: float) -> None:
-    """Forward stiff-leg teddy walk: short toddle steps with subtle hip shift and swing lift."""
+    """Forward stiff-leg teddy walk: subtle forward-and-stance lean frees each swinging leg."""
     s = math.sin(2 * math.pi * t)
     c = math.cos(2 * math.pi * t)
-    turn(rig, "pelvis", (1.5 + 0.8 * abs(s), -3.5 * s, 3.0 * c))
+    turn(rig, "pelvis", (2.2 + 1.0 * abs(c), -3.5 * s, 3.2 * c))
     turn(rig, "chest", (-0.6, 2.2 * s, -2.0 * c))
-    turn(rig, "head", (-0.8, 1.2 * s, -0.7 * c))
+    turn(rig, "head", (-0.8, 1.2 * s, -0.8 * c))
     turn(rig, "leg_L", (-WALK_SWING * s, 0.0, 0.0))
     turn(rig, "leg_R", (WALK_SWING * s, 0.0, 0.0))
-    rig.pose.bones["leg_L"].location = (0.0, -0.013 * H * max(0.0, c), 0.0)
-    rig.pose.bones["leg_R"].location = (0.0, -0.013 * H * max(0.0, -c), 0.0)
-    turn(rig, "arm_L", (7.0 * s, 0.0, 2.0))
-    turn(rig, "arm_R", (-7.0 * s, 0.0, -2.0))
+    rig.pose.bones["leg_L"].location = (0.0, -0.015 * H * max(0.0, c), 0.0)
+    rig.pose.bones["leg_R"].location = (0.0, -0.015 * H * max(0.0, -c), 0.0)
+    turn(rig, "arm_L", (8.5 * s, 0.0, 2.0))
+    turn(rig, "arm_R", (-8.5 * s, 0.0, -2.0))
     rig.pose.bones["pelvis"].location = (
-        -0.009 * H * c,
+        -0.011 * H * c,
         -HIP * H * (1.0 - math.cos(math.radians(WALK_SWING * s))),
         0.0,
     )
@@ -230,12 +234,80 @@ def walk_advance(frames: int) -> list[float]:
     return [round(abs(foot[i + 1] - foot[i]), 5) for i in range(frames)]
 
 
+def _turn_pose(rig: bpy.types.Object, t: float, direction: float) -> None:
+    """Two-step 90-degree foot turn: lean back to step leading leg, then lean forward to follow."""
+    step1_arc = math.sin(math.pi * _clamp01((t - 0.02) / 0.40))
+    step2_arc = math.sin(math.pi * _clamp01((t - 0.50) / 0.42))
+    open_stance = _ease(t / 0.30) * (1.0 - _ease((t - 0.54) / 0.36))
+
+    yaw = direction * (48.0 * _ease(t / 0.42) + 42.0 * _ease((t - 0.50) / 0.44))
+    pitch = -6.5 * step1_arc + 6.5 * step2_arc
+    roll = direction * (4.5 * step1_arc - 4.5 * step2_arc)
+
+    pelvis = rig.pose.bones["pelvis"]
+    pelvis.rotation_mode = "XZY"
+    pelvis.rotation_euler = (math.radians(pitch), math.radians(yaw), math.radians(roll))
+
+    turn(
+        rig,
+        "chest",
+        (
+            -2.5 * step1_arc + 3.0 * step2_arc,
+            6.0 * direction * (step1_arc + 0.5 * step2_arc),
+            direction * (-2.0 * step1_arc + 2.0 * step2_arc),
+        ),
+    )
+    turn(
+        rig,
+        "head",
+        (3.0 * step1_arc - 3.0 * step2_arc, 12.0 * direction * math.sin(math.pi * t), 0.0),
+    )
+
+    lead = "leg_L" if direction > 0.0 else "leg_R"
+    trail = "leg_R" if direction > 0.0 else "leg_L"
+    turn(
+        rig,
+        lead,
+        (
+            -11.0 * step1_arc - 6.0 * open_stance,
+            -18.0 * direction * (step1_arc + 0.5 * open_stance),
+            -10.0 * direction * step1_arc,
+        ),
+    )
+    rig.pose.bones[lead].location = (0.0, -0.045 * H * step1_arc, 0.0)
+    turn(
+        rig,
+        trail,
+        (
+            6.0 * open_stance - 9.0 * step2_arc,
+            12.0 * direction * open_stance,
+            7.0 * direction * step2_arc,
+        ),
+    )
+    rig.pose.bones[trail].location = (0.0, -0.045 * H * step2_arc, 0.0)
+
+    arm_sway = -7.0 * step1_arc + 8.0 * step2_arc
+    arm_out = 5.0 * (step1_arc + step2_arc)
+    turn(rig, "arm_L", (arm_sway * direction, 0.0, arm_out))
+    turn(rig, "arm_R", (-arm_sway * direction, 0.0, -arm_out))
+
+
+def turn_right_pose(rig: bpy.types.Object, t: float) -> None:
+    """Two-step foot-stepping turn from front (0 deg) to screen right (+90 deg)."""
+    _turn_pose(rig, t, 1.0)
+
+
+def turn_left_pose(rig: bpy.types.Object, t: float) -> None:
+    """Two-step foot-stepping turn from front (0 deg) to screen left (-90 deg)."""
+    _turn_pose(rig, t, -1.0)
+
+
 SCENE_CLIPS: dict[str, tuple[int, float, Callable[[bpy.types.Object, float], None] | None]] = {
     "idle": (16, 0.0, idle_pose),
     "look": (20, 0.0, look_pose),
     "wave": (24, 0.0, wave_pose),
-    "turnR": (1, -45.0, None),
-    "turnL": (1, 45.0, None),
+    "turnR": (6, 0.0, turn_right_pose),
+    "turnL": (6, 0.0, turn_left_pose),
     "walkR": (12, -90.0, walk_pose),
     "walkL": (12, 90.0, walk_pose),
     "sitDown": (10, 0.0, sit_down_pose),

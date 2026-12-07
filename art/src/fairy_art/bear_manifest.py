@@ -1,6 +1,6 @@
 """Stop-motion bear sprite manifest, provenance, and Blender studio verification.
 
-The Blender Cycles studio (:file:`art/blender/bear_studio.py`) renders 132
+The Blender Cycles studio (:file:`art/blender/bear_studio.py`) renders 142
 stop-motion frames across ten clips (``idle``, ``look``, ``wave``, ``turnR``,
 ``turnL``, ``walkR``, ``walkL``, ``sitDown``, ``standUp``, ``sitIdle``) and
 writes ``sprites.json``. This module
