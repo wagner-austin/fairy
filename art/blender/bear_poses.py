@@ -10,7 +10,7 @@ from bear_mesh import H
 from mathutils import Quaternion, Vector
 
 SCENE_ASPECT = 1.25  # scene frames are wider than tall
-WALK_SWING = 13.5  # degrees each leg swings either side of straight down
+WALK_SWING = 9.5  # degrees each leg swings either side of straight down
 HIP = 0.33  # hip height in H
 SIT_DROP = 0.235  # pelvis drop in H units so the seated bear rests on z=0
 
@@ -202,20 +202,20 @@ def sit_idle_pose(rig: bpy.types.Object, t: float) -> None:
 
 
 def walk_pose(rig: bpy.types.Object, t: float) -> None:
-    """Forward stiff-leg teddy walk: compact steps with gentle hip shift and swing-foot lift."""
+    """Forward stiff-leg teddy walk: short toddle steps with subtle hip shift and swing lift."""
     s = math.sin(2 * math.pi * t)
     c = math.cos(2 * math.pi * t)
-    turn(rig, "pelvis", (2.0 + 1.0 * abs(s), -5.0 * s, 4.0 * c))
-    turn(rig, "chest", (-0.8, 3.2 * s, -2.8 * c))
-    turn(rig, "head", (-1.0, 1.8 * s, -1.0 * c))
+    turn(rig, "pelvis", (1.5 + 0.8 * abs(s), -3.5 * s, 3.0 * c))
+    turn(rig, "chest", (-0.6, 2.2 * s, -2.0 * c))
+    turn(rig, "head", (-0.8, 1.2 * s, -0.7 * c))
     turn(rig, "leg_L", (-WALK_SWING * s, 0.0, 0.0))
     turn(rig, "leg_R", (WALK_SWING * s, 0.0, 0.0))
-    rig.pose.bones["leg_L"].location = (0.0, -0.018 * H * max(0.0, c), 0.0)
-    rig.pose.bones["leg_R"].location = (0.0, -0.018 * H * max(0.0, -c), 0.0)
-    turn(rig, "arm_L", (10.5 * s, 0.0, 2.5))
-    turn(rig, "arm_R", (-10.5 * s, 0.0, -2.5))
+    rig.pose.bones["leg_L"].location = (0.0, -0.013 * H * max(0.0, c), 0.0)
+    rig.pose.bones["leg_R"].location = (0.0, -0.013 * H * max(0.0, -c), 0.0)
+    turn(rig, "arm_L", (7.0 * s, 0.0, 2.0))
+    turn(rig, "arm_R", (-7.0 * s, 0.0, -2.0))
     rig.pose.bones["pelvis"].location = (
-        -0.013 * H * c,
+        -0.009 * H * c,
         -HIP * H * (1.0 - math.cos(math.radians(WALK_SWING * s))),
         0.0,
     )
