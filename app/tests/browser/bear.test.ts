@@ -22,11 +22,12 @@ it("wakes him on the scenery and his breathing alone, keeps a touch until its pi
   await commands.holdRequests("**/bear/spr_wave_*");
   document.body.style.margin = "0";
   // The stage at half size, over its poster as on the page: a touch at 310, 265 is the stage's 620, 530.
-  document.body.innerHTML = "<img src=\"/bear/poster.webp\" style=\"position:absolute;width:800px;height:360px\"><canvas style=\"position:relative;display:block;width:800px;height:360px\"></canvas><output>Waking the bear…</output><progress></progress>";
+  document.body.innerHTML = "<img src=\"/bear/poster.webp\" style=\"position:absolute;width:800px;height:360px\"><canvas style=\"position:relative;display:block;width:800px;height:360px\"></canvas><output>Waking the bear…</output><progress></progress><button type=\"button\" data-action=\"sit\" aria-pressed=\"false\" hidden>Sit</button>";
   const canvas = document.querySelector("canvas");
   const output = document.querySelector("output");
   const meter = document.querySelector("progress");
-  if (canvas === null || output === null || meter === null) throw new Error("Test page missing its canvas, output or progress bar");
+  const sitButton = document.querySelector("button[data-action=sit]");
+  if (canvas === null || output === null || meter === null || !(sitButton instanceof HTMLButtonElement)) throw new Error("Test page missing its canvas, output, progress bar or sit button");
   const starting = startBear(document);
   // While the poster that shows him is still on its way, the page asks for nothing else: not the manifest, not one
   // picture, though the server would answer either at once. The whole line is the poster's.
@@ -36,10 +37,11 @@ it("wakes him on the scenery and his breathing alone, keeps a touch until its pi
   await commands.passRequests("**/bear/poster.webp");
   const bear = await starting;
   expect([canvas.width, canvas.height]).toEqual([1600, 720]);
-  expect({ ...canvas.dataset }).toEqual({ clip: "idle", picture: "0", facing: "front", x: "620" });
+  expect({ ...canvas.dataset }).toEqual({ clip: "idle", picture: "0", facing: "front", posture: "standing", x: "620" });
+  expect([sitButton.hidden, sitButton.textContent, sitButton.getAttribute("aria-pressed")]).toEqual([false, "Sit", "false"]);
   expect([output.textContent, output.className, output.hidden]).toEqual(["Tap the bear to say hello. Tap the ground and he walks there.", "ready", false]);
-  // The plate, three cut-outs and his sixteen breathing pictures are here, of 88 in all, and the bar says so.
-  expect([meter.value, meter.max, meter.hidden]).toEqual([20, 88, false]);
+  // The plate, three cut-outs and his sixteen idle pictures are here, of 114 in all, and the bar says so.
+  expect([meter.value, meter.max, meter.hidden]).toEqual([20, 114, false]);
   const context = canvas.getContext("2d");
   if (context === null) throw new Error("Expected the page's own canvas context");
   expect(context.getImageData(620, 530, 1, 1).data[3]).toBe(255);
@@ -51,7 +53,7 @@ it("wakes him on the scenery and his breathing alone, keeps a touch until its pi
   // A real touch on his belly, with his wave still on its way: the hint goes, the page says in words why he
   // does not wave, and he goes on breathing for as long as it takes.
   await commands.touchTap(310, 265);
-  await expect.poll(() => [output.textContent, output.hidden, output.className], { timeout: 3000 }).toEqual(["His pictures for that are still arriving: 20 of 88.", false, ""]);
+  await expect.poll(() => [output.textContent, output.hidden, output.className], { timeout: 3000 }).toEqual(["His pictures for that are still arriving: 20 of 114.", false, ""]);
   await new Promise(resolve => { setTimeout(resolve, 1500); });
   expect([canvas.dataset.clip, canvas.dataset.x, meter.value]).toEqual(["idle", "620", 20]);
 
@@ -69,7 +71,18 @@ it("wakes him on the scenery and his breathing alone, keeps a touch until its pi
 
   // Every picture arrives in the end, and the bar goes.
   await bear.loaded;
-  expect([meter.value, meter.max, meter.hidden, output.hidden]).toEqual([88, 88, true, true]);
+  expect([meter.value, meter.max, meter.hidden, output.hidden]).toEqual([114, 114, true, true]);
+
+  // Pressing the Sit button makes him sit down on the ground and flips the button to Stand.
+  sitButton.click();
+  await expect.poll(() => [canvas.dataset.posture, sitButton.textContent, sitButton.getAttribute("aria-pressed")], { timeout: 5000 }).toEqual(["sitting", "Stand", "true"]);
+  await expect.poll(() => canvas.dataset.clip, { timeout: 3000 }).toBe("sitIdle");
+
+  // Double-tapping the bear while sitting stands him back up on the ground.
+  const bearTapX = Math.round(Number(canvas.dataset.x) / 2);
+  await commands.touchTap(bearTapX, 265);
+  await commands.touchTap(bearTapX, 265);
+  await expect.poll(() => [canvas.dataset.posture, sitButton.textContent], { timeout: 5000 }).toEqual(["standing", "Sit"]);
 
   // The page grows: the canvas takes the pixels its new size needs, here one and a half for each stage pixel.
   canvas.style.width = "2400px"; canvas.style.height = "1080px";
@@ -84,9 +97,10 @@ it("wakes him on the scenery and his breathing alone, keeps a touch until its pi
   await new Promise(resolve => { setTimeout(resolve, 400); });
   canvas.style.width = "800px"; canvas.style.height = "360px";
   window.dispatchEvent(new Event("resize"));
-  // A touch would hide the hint again, were the page still listening.
+  // A touch or Sit button click would hide the hint again, were the page still listening.
   output.hidden = false;
   await commands.touchTap(100, 345);
+  sitButton.click();
   await frame(); await frame();
   expect({ ...canvas.dataset }).toEqual(stopped);
   expect([canvas.width, canvas.height]).toEqual([2400, 1080]);

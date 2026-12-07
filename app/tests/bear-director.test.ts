@@ -1,7 +1,7 @@
 /** What the bear does: every action played whole, in order, with the studio's own distances. */
 import { expect, it } from "vitest";
 
-import { Director, Facing } from "../src/bear/director.js";
+import { Director, Facing, Posture } from "../src/bear/director.js";
 import { Clip } from "../src/bear/manifest.js";
 import type { Ground, Shot } from "../src/bear/director.js";
 import type { Manifest } from "../src/bear/manifest.js";
@@ -14,7 +14,7 @@ const MANIFEST: Manifest = {
   frameAspect: 1.25,
   groundInFrame: 0.9389,
   walkAdvance: [...ADVANCE, ...ADVANCE],
-  frames: { idle: 16, look: 16, wave: 24, turnR: 2, turnL: 2, walkR: 12, walkL: 12 },
+  frames: { idle: 16, look: 20, wave: 24, turnR: 1, turnL: 1, walkR: 12, walkL: 12, sitDown: 8, sitIdle: 16 },
 };
 // A bear 100 pixels tall, so a distance in bear heights reads as a percentage.
 const GROUND: Ground = { start: 500, left: 100, right: 900, bearHeight: 100 };
@@ -38,36 +38,100 @@ const upTo = (count: number): number[] => Array.from({ length: count }, (_, inde
 
 it("stands at his start facing the viewer, and breathes", () => {
   const director = new Director(MANIFEST, GROUND, ALL);
-  expect([director.x, director.facing, director.shot]).toEqual([500, Facing.Front, { clip: Clip.Idle, picture: 0, travel: 0 }]);
+  expect([director.x, director.facing, director.posture, director.shot]).toEqual([500, Facing.Front, Posture.Standing, { clip: Clip.Idle, picture: 0, travel: 0 }]);
   expect(play(director, 40)).toEqual([...run(Clip.Idle, upTo(16)), ...run(Clip.Idle, upTo(16)), ...run(Clip.Idle, upTo(8))]);
-  expect([director.x, director.facing]).toEqual([500, Facing.Front]);
+  expect([director.x, director.facing, director.posture]).toEqual([500, Facing.Front, Posture.Standing]);
 });
 
-it("looks round once seven seconds have passed, then again nine to fifteen seconds later", () => {
-  // He decides at the end of each 16 picture breath. Seven seconds is 84 ticks, so the
-  // first look is the breath starting at tick 96, the seventh.
-  for (const [random, second] of [[0, 13], [0.5, 15], [0.999, 18]]) {
-    if (random === undefined || second === undefined) throw new Error("Malformed look case");
-    // The wait counts from tick 96: 108, 144 and 180 ticks, so he may look from tick 204,
-    // 240 and 276, and does at the next breath's end: ticks 208, 240 and 288.
-    const director = new Director(MANIFEST, GROUND, ALL, () => random);
-    const clips: string[] = [];
-    for (let breath = 0; breath < 20; breath += 1) {
-      const shown = play(director, 16);
-      const clip = director.shot.clip;
-      expect(shown).toEqual(run(clip, upTo(16)));
-      clips.push(clip);
+it("looks round once four seconds have passed, then again five to nine seconds later", () => {
+  // Without sitting clips he stays standing so the look cadence can be observed directly.
+  const standingOnly = (clip: Clip): boolean => clip !== Clip.SitDown && clip !== Clip.SitIdle;
+  // First look is due at tick 48 (4 s), which is exact end of the third 16-frame idle.
+  // Look lasts 20 ticks (48..68), then next wait from tick 48 is 60, 84 or 108 ticks -> due at 108, 132 or 156.
+  for (const [random, secondStart] of [[0, 116], [0.5, 132], [0.999, 164]]) {
+    if (random === undefined || secondStart === undefined) throw new Error("Malformed look case");
+    const director = new Director(MANIFEST, GROUND, standingOnly, () => random);
+    const lookStarts: number[] = [];
+    for (let tick = 0; tick < 220; tick += 1) {
+      director.step();
+      if (director.shot.clip === Clip.Look && director.shot.picture === 0) lookStarts.push(tick);
     }
-    const looks = clips.flatMap((clip, breath) => clip === Clip.Look ? [breath] : []);
-    expect(looks.slice(0, 2), `random ${String(random)}`).toEqual([6, second]);
+    expect(lookStarts.slice(0, 2), `random ${String(random)}`).toEqual([48, secondStart]);
   }
+});
+
+it("sits down automatically after standing idle for sixteen seconds and loops seated idle", () => {
+  const director = new Director(MANIFEST, GROUND, ALL, () => 0);
+  // Idle/look ticks run until tick >= 192 (16 s), then he sits down (8 frames) and loops sitIdle (16 frames).
+  const shown = play(director, 260);
+  const sitStart = shown.indexOf("sitDown 0");
+  expect(sitStart).toBeGreaterThanOrEqual(192);
+  expect(shown.slice(sitStart, sitStart + 24)).toEqual([...run(Clip.SitDown, upTo(8)), ...run(Clip.SitIdle, upTo(16))]);
+  expect([director.posture, director.facing, director.x]).toEqual([Posture.Sitting, Facing.Front, 500]);
+});
+
+it("sits and stands on command, and stands up cleanly before waving or walking", () => {
+  const director = new Director(MANIFEST, GROUND, ALL, () => 0);
+  play(director, 5);
+  // Standing -> sit() yields idle immediately and plays sitDown then sitIdle.
+  director.sit();
+  expect(play(director, 8 + 5)).toEqual([...run(Clip.SitDown, upTo(8)), ...run(Clip.SitIdle, upTo(5))]);
+  expect(director.posture).toBe(Posture.Sitting);
+  // Calling sit() again while already seated does not restart sitIdle.
+  director.sit();
+  expect(play(director, 3)).toEqual(run(Clip.SitIdle, [5, 6, 7]));
+  // toggleSit() stands back up cleanly with sitDown reversed, then returns to standing idle.
+  director.toggleSit();
+  expect(play(director, 8 + 4)).toEqual([...run(Clip.SitDown, [7, 6, 5, 4, 3, 2, 1, 0]), ...run(Clip.Idle, upTo(4))]);
+  expect(director.posture).toBe(Posture.Standing);
+  // stand() while already standing does not stutter idle.
+  director.stand();
+  expect(play(director, 3)).toEqual(run(Clip.Idle, [4, 5, 6]));
+  // toggleSit() while standing sits down again; greet() while seated stands up then waves.
+  director.toggleSit();
+  play(director, 8 + 2);
+  director.greet();
+  expect(play(director, 8 + 24)).toEqual([...run(Clip.SitDown, [7, 6, 5, 4, 3, 2, 1, 0]), ...run(Clip.Wave, upTo(24))]);
+  expect(director.posture).toBe(Posture.Standing);
+  // Sit again, then walkTo() stands up, turns in 1 frame, and walks right.
+  director.sit();
+  play(director, 8 + 2);
+  director.walkTo(600);
+  expect(play(director, 8 + 1 + 6)).toEqual([
+    ...run(Clip.SitDown, [7, 6, 5, 4, 3, 2, 1, 0]),
+    ...run(Clip.TurnRight, [0]),
+    ...run(Clip.WalkRight, [1, 2, 3, 4, 5, 6]),
+  ]);
+  expect([director.posture, director.facing]).toEqual([Posture.Standing, Facing.Right]);
+});
+
+it("keeps a sit request until sitDown and sitIdle arrive, and can cancel it with toggleSit", () => {
+  const here = new Set<Clip>([Clip.Idle]);
+  const director = new Director(MANIFEST, GROUND, clip => here.has(clip), () => 0);
+  director.sit();
+  expect(play(director, 4)).toEqual(run(Clip.Idle, upTo(4)));
+  expect(director.waits).toBe(true);
+  // Toggling while waiting cancels the pending sit request.
+  director.toggleSit();
+  expect(play(director, 12)).toEqual(run(Clip.Idle, upTo(16).slice(4)));
+  expect(director.waits).toBe(false);
+  // Requesting sit again waits until both sitDown and sitIdle arrive, then sits at once.
+  director.sit();
+  play(director, 3);
+  expect(director.waits).toBe(true);
+  here.add(Clip.SitDown);
+  play(director, 3);
+  expect(director.waits).toBe(true);
+  here.add(Clip.SitIdle);
+  expect(play(director, 8)).toEqual(run(Clip.SitDown, upTo(8)));
+  expect([director.waits, director.posture]).toEqual([false, Posture.Sitting]);
 });
 
 it("waves once when greeted, whole, and goes back to breathing where he stood", () => {
   const director = new Director(MANIFEST, GROUND, ALL);
   play(director, 5);
   director.greet();
-  // The breath gives way at once: the very next picture is the wave's first.
+  // The idle gives way at once: the very next picture is the wave's first.
   expect(play(director, 24)).toEqual(run(Clip.Wave, upTo(24)));
   expect(play(director, 20)).toEqual([...run(Clip.Idle, upTo(16)), ...run(Clip.Idle, upTo(4))]);
   expect([director.x, director.facing]).toEqual([500, Facing.Front]);
@@ -83,17 +147,17 @@ it("finishes a wave before answering another tap, and waves again only if greete
   expect(play(director, 3)).toEqual(run(Clip.Idle, upTo(3)));
 });
 
-it("turns, walks in half cycles that end legs together, stops under the tap and turns back", () => {
+it("turns in one frame, walks in half cycles that end legs together, stops under the tap and turns back", () => {
   const director = new Director(MANIFEST, GROUND, ALL);
   director.walkTo(600);
   // 100 pixels away. Four half cycles carry him 90.288; the 9.712 left is under half of
   // a half cycle, so a fifth would overshoot and he stops.
-  const shown = play(director, 2 + 24 + 3);
+  const shown = play(director, 1 + 24 + 1);
   expect(shown).toEqual([
-    ...run(Clip.TurnRight, [0, 1]),
+    ...run(Clip.TurnRight, [0]),
     ...run(Clip.WalkRight, [1, 2, 3, 4, 5, 6]), ...run(Clip.WalkRight, [7, 8, 9, 10, 11, 0]),
     ...run(Clip.WalkRight, [1, 2, 3, 4, 5, 6]), ...run(Clip.WalkRight, [7, 8, 9, 10, 11, 0]),
-    ...run(Clip.TurnRight, [1, 0]), "idle 0",
+    ...run(Clip.TurnRight, [0]),
   ]);
   expect(director.x).toBeCloseTo(500 + 4 * HALF, 9);
   expect(director.facing).toBe(Facing.Front);
@@ -103,7 +167,7 @@ it("turns, walks in half cycles that end legs together, stops under the tap and 
 it("moves him by each picture's own distance, so his planted foot stays put", () => {
   const director = new Director(MANIFEST, GROUND, ALL);
   director.walkTo(900);
-  play(director, 2);
+  play(director, 1);
   expect(director.facing).toBe(Facing.Right);
   const moved: number[] = [];
   for (let tick = 0; tick < 12; tick += 1) {
@@ -119,10 +183,10 @@ it("walks left the same way, mirrored", () => {
   const director = new Director(MANIFEST, GROUND, ALL);
   director.walkTo(450);
   // 50 pixels: two half cycles carry him 45.144, and 4.856 is left.
-  expect(play(director, 2 + 12 + 3)).toEqual([
-    ...run(Clip.TurnLeft, [0, 1]),
+  expect(play(director, 1 + 12 + 1)).toEqual([
+    ...run(Clip.TurnLeft, [0]),
     ...run(Clip.WalkLeft, [1, 2, 3, 4, 5, 6]), ...run(Clip.WalkLeft, [7, 8, 9, 10, 11, 0]),
-    ...run(Clip.TurnLeft, [1, 0]), "idle 0",
+    ...run(Clip.TurnLeft, [0]),
   ]);
   expect(director.x).toBeCloseTo(500 - 2 * HALF, 9);
 });
@@ -131,12 +195,12 @@ it("stays where he is for a tap under his own feet, and inside his strip for a t
   const near = new Director(MANIFEST, GROUND, ALL);
   play(near, 5);
   near.walkTo(500 + HALF / 2 - 0.01);
-  // The breath gives way and starts again; he does not turn.
+  // The idle gives way and starts again; he does not turn.
   expect(play(near, 16)).toEqual(run(Clip.Idle, upTo(16)));
   expect(near.x).toBe(500);
   const step = new Director(MANIFEST, GROUND, ALL);
   step.walkTo(500 + HALF / 2 + 0.01);
-  expect(play(step, 3)).toEqual([...run(Clip.TurnRight, [0, 1]), "walkR 1"]);
+  expect(play(step, 2)).toEqual([...run(Clip.TurnRight, [0]), "walkR 1"]);
   for (const [tap, edge] of [[1e9, 900], [-1e9, 100]]) {
     if (tap === undefined || edge === undefined) throw new Error("Malformed edge case");
     const director = new Director(MANIFEST, GROUND, ALL);
@@ -147,28 +211,41 @@ it("stays where he is for a tap under his own feet, and inside his strip for a t
   }
 });
 
-it("finishes his step before changing his mind, and goes by way of facing the viewer", () => {
+it("finishes his step before reversing, sweeping cleanly through front with no extra idle pause", () => {
   const director = new Director(MANIFEST, GROUND, ALL);
   director.walkTo(900);
-  play(director, 2 + 3);
+  play(director, 1 + 3);
   director.walkTo(100);
-  expect(play(director, 3 + 3 + 2 + 3)).toEqual([
+  expect(play(director, 3 + 1 + 1 + 3)).toEqual([
     ...run(Clip.WalkRight, [4, 5, 6]),
-    ...run(Clip.TurnRight, [1, 0]), "idle 0",
-    ...run(Clip.TurnLeft, [0, 1]),
+    ...run(Clip.TurnRight, [0]),
+    ...run(Clip.TurnLeft, [0]),
     ...run(Clip.WalkLeft, [1, 2, 3]),
   ]);
   expect(director.facing).toBe(Facing.Left);
 });
 
+it("finishes his step before sitting when asked to sit mid-walk", () => {
+  const director = new Director(MANIFEST, GROUND, ALL);
+  director.walkTo(900);
+  play(director, 1 + 2);
+  director.sit();
+  expect(play(director, 4 + 1 + 8)).toEqual([
+    ...run(Clip.WalkRight, [3, 4, 5, 6]),
+    ...run(Clip.TurnRight, [0]),
+    ...run(Clip.SitDown, upTo(8)),
+  ]);
+  expect([director.facing, director.posture]).toEqual([Facing.Front, Posture.Sitting]);
+});
+
 it("stops walking to wave when greeted on the way, and does not set off again", () => {
   const director = new Director(MANIFEST, GROUND, ALL);
   director.walkTo(900);
-  play(director, 2 + 8);
+  play(director, 1 + 8);
   director.greet();
-  expect(play(director, 4 + 3 + 24)).toEqual([
+  expect(play(director, 4 + 1 + 24)).toEqual([
     ...run(Clip.WalkRight, [9, 10, 11, 0]),
-    ...run(Clip.TurnRight, [1, 0]), "idle 0",
+    ...run(Clip.TurnRight, [0]),
     ...run(Clip.Wave, upTo(24)),
   ]);
   const stopped = director.x;
@@ -187,7 +264,8 @@ it("keeps to his pictures, his strip and his order whatever is tapped", () => {
     let facing = director.facing;
     for (let tick = 0; tick < 600; tick += 1) {
       const chance = next();
-      if (chance < 0.02) director.greet();
+      if (chance < 0.015) director.greet();
+      else if (chance < 0.03) director.toggleSit();
       else if (chance < 0.06) director.walkTo(-200 + 1400 * next());
       const before = director.x;
       director.step();
@@ -204,8 +282,8 @@ it("keeps to his pictures, his strip and his order whatever is tapped", () => {
       // A walk picture follows the one before it in its cycle, or starts the cycle after a turn.
       if (walking && previous.clip === shot.clip) expect(shot.picture).toBe((previous.picture + 1) % 12);
       if (walking && previous.clip !== shot.clip) expect([previous.clip, shot.picture]).toEqual([shot.clip === Clip.WalkRight ? Clip.TurnRight : Clip.TurnLeft, 1]);
-      // He waves and breathes only facing the viewer, and never swaps sides without facing the viewer between.
-      if (shot.clip === Clip.Wave || shot.clip === Clip.Look) expect(director.facing).toBe(Facing.Front);
+      // He waves, looks, and sits only facing the viewer, and never swaps sides without facing the viewer between.
+      if (shot.clip === Clip.Wave || shot.clip === Clip.Look || shot.clip === Clip.SitDown || shot.clip === Clip.SitIdle) expect(director.facing).toBe(Facing.Front);
       if (director.facing !== facing) expect([director.facing, facing]).toContain(Facing.Front);
       // A wave, once begun, plays to its end.
       if (previous.clip === Clip.Wave && previous.picture < 23) expect([shot.clip, shot.picture]).toEqual([Clip.Wave, previous.picture + 1]);
@@ -221,11 +299,11 @@ it("keeps a tap on him until his wave has arrived, breathing meanwhile, and then
   play(director, 5);
   director.greet();
   expect(director.waits).toBe(false);
-  // The breath gives way, and for want of the wave another starts, and another: the tap is kept.
+  // The idle gives way, and for want of the wave another starts, and another: the tap is kept.
   expect(play(director, 20)).toEqual([...run(Clip.Idle, upTo(16)), ...run(Clip.Idle, upTo(4))]);
   expect(director.waits).toBe(true);
   here.add(Clip.Wave);
-  // The wave is here: the very next picture is its first, and the breath is not played out.
+  // The wave is here: the very next picture is its first, and the idle is not played out.
   expect(play(director, 24)).toEqual(run(Clip.Wave, upTo(24)));
   expect(director.waits).toBe(false);
   expect(play(director, 20)).toEqual([...run(Clip.Idle, upTo(16)), ...run(Clip.Idle, upTo(4))]);
@@ -239,7 +317,7 @@ it("keeps a tap on the ground until both the turn and the walk that way have arr
     expect(play(director, 18), missing).toEqual([...run(Clip.Idle, upTo(16)), ...run(Clip.Idle, upTo(2))]);
     expect([director.waits, director.x, director.facing], missing).toEqual([true, 500, Facing.Front]);
     here.add(missing);
-    expect(play(director, 2 + 6), missing).toEqual([...run(Clip.TurnRight, [0, 1]), ...run(Clip.WalkRight, [1, 2, 3, 4, 5, 6])]);
+    expect(play(director, 1 + 6), missing).toEqual([...run(Clip.TurnRight, [0]), ...run(Clip.WalkRight, [1, 2, 3, 4, 5, 6])]);
     expect([director.waits, director.facing], missing).toEqual([false, Facing.Right]);
     expect(director.x).toBeCloseTo(500 + HALF, 9);
   }
@@ -253,7 +331,7 @@ it("answers a newer tap he has the pictures for in place of a kept one", () => {
   expect(walker.waits).toBe(true);
   // The left walk is here: a tap that way replaces the kept one, and he goes.
   walker.walkTo(450);
-  expect(play(walker, 3)).toEqual([...run(Clip.TurnLeft, [0, 1]), "walkL 1"]);
+  expect(play(walker, 2)).toEqual([...run(Clip.TurnLeft, [0]), "walkL 1"]);
   expect(walker.waits).toBe(false);
   const greeter = new Director(MANIFEST, GROUND, clip => here.has(clip));
   greeter.walkTo(600);
@@ -265,17 +343,17 @@ it("answers a newer tap he has the pictures for in place of a kept one", () => {
   expect([greeter.waits, greeter.x]).toEqual([false, 500]);
 });
 
-it("does not look round until his look has arrived, and then does at his next breath's end", () => {
-  const here = new Set<Clip>(Object.values(Clip).filter(clip => clip !== Clip.Look));
+it("does not look round until his look has arrived, and then does at his next idle's end", () => {
+  const here = new Set<Clip>(Object.values(Clip).filter(clip => clip !== Clip.Look && clip !== Clip.SitDown && clip !== Clip.SitIdle));
   const director = new Director(MANIFEST, GROUND, clip => here.has(clip), () => 0);
-  // The look falls due at the breath starting at tick 96. Without its pictures he goes on breathing, and keeps no tap.
-  expect(play(director, 120)).toEqual(Array.from({ length: 120 }, (_, tick) => `idle ${String(tick % 16)}`));
+  // The look falls due at tick 48. Without its pictures he goes on idling, and keeps no tap.
+  expect(play(director, 72)).toEqual(Array.from({ length: 72 }, (_, tick) => `idle ${String(tick % 16)}`));
   expect(director.waits).toBe(false);
   here.add(Clip.Look);
-  // He is eight pictures into a breath, which he finishes; then he looks, and next after the shortest wait of nine seconds.
-  expect(play(director, 8 + 16)).toEqual([...run(Clip.Idle, upTo(16).slice(8)), ...run(Clip.Look, upTo(16))]);
-  // That look began at tick 128, so the next falls due at tick 236 and is the breath starting at 240: six breaths on.
-  expect(play(director, 6 * 16 + 16).slice(-17)).toEqual(["idle 15", ...run(Clip.Look, upTo(16))]);
+  // He is eight pictures into an idle, which he finishes; then he looks (20 pictures).
+  expect(play(director, 8 + 20)).toEqual([...run(Clip.Idle, upTo(16).slice(8)), ...run(Clip.Look, upTo(20))]);
+  // That look began at tick 80, so the next falls due at tick 140 (5 s) and starts at tick 148 after 3 idles.
+  expect(play(director, 3 * 16 + 20).slice(-21)).toEqual(["idle 15", ...run(Clip.Look, upTo(20))]);
 });
 
 it("never shows a picture that has not arrived, whatever is tapped and whenever his clips arrive", () => {
@@ -288,7 +366,8 @@ it("never shows a picture that has not arrived, whatever is tapped and whenever 
     let played = 0;
     for (let tick = 0; tick < 900; tick += 1) {
       const chance = next();
-      if (chance < 0.02) director.greet();
+      if (chance < 0.015) director.greet();
+      else if (chance < 0.03) director.toggleSit();
       else if (chance < 0.06) director.walkTo(-200 + 1400 * next());
       // A clip arrives about once in fifty ticks, in an order the seed chooses.
       if (next() < 0.02) for (const clip of coming.splice(Math.floor(next() * coming.length), 1)) here.add(clip);
@@ -314,7 +393,7 @@ it("refuses a place that is not a number, a random source out of range and a man
   for (const x of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) expect(() => { director.walkTo(x); }).toThrow("FAIRY_BEAR_TARGET");
   for (const random of [-0.1, 1, Number.NaN, Number.POSITIVE_INFINITY]) {
     const looking = new Director(MANIFEST, GROUND, ALL, () => random);
-    play(looking, 96);
+    play(looking, 48);
     expect(() => { looking.step(); }, String(random)).toThrow("FAIRY_BEAR_RANDOM");
   }
   const still = new Director({ ...MANIFEST, frames: { ...MANIFEST.frames, idle: 0 } }, GROUND, ALL);

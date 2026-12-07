@@ -19,11 +19,13 @@
  ],
  "clips": {
   "idle": 16,
-  "look": 16,
+  "look": 20,
   "wave": 24,
-  "turnR": 2,
-  "turnL": 2,
+  "turnR": 1,
+  "turnL": 1,
   "walkR": 12,
-  "walkL": 12
+  "walkL": 12,
+  "sitDown": 8,
+  "sitIdle": 16
  }
 }

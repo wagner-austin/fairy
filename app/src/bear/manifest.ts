@@ -17,6 +17,8 @@ export enum Clip {
   TurnLeft = "turnL",
   WalkRight = "walkR",
   WalkLeft = "walkL",
+  SitDown = "sitDown",
+  SitIdle = "sitIdle",
 }
 
 /** How the bear's pictures are played and placed. */
@@ -88,6 +90,8 @@ export function decodeManifest(value: unknown): Manifest {
       turnL: requireCount(clips, Clip.TurnLeft),
       walkR: requireCount(clips, Clip.WalkRight),
       walkL: requireCount(clips, Clip.WalkLeft),
+      sitDown: requireCount(clips, Clip.SitDown),
+      sitIdle: requireCount(clips, Clip.SitIdle),
     },
   };
   const walk = manifest.frames.walkR;
