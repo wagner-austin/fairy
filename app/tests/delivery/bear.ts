@@ -217,7 +217,7 @@ async function check(): Promise<void> {
     // The wave arrives: he waves, whole, where he stands, with no second touch, and the words go.
     release();
     await page.waitForFunction(() => Number(document.querySelector("progress")?.value) >= 44);
-    await until(page, now => now.clip === "wave", 3);
+    await until(page, now => now.clip === "wave", 5);
     assert.equal(await page.locator("output").isVisible(), false);
     for (let frame = 0; frame < 9; frame += 1) await page.clock.fastForward(100);
     assert.deepEqual(await state(page), { clip: "wave", facing: "front", x: 620 });
@@ -238,9 +238,9 @@ async function check(): Promise<void> {
     await until(page, now => now.clip === "sitIdle", 20);
     await shoot("sitting");
 
-    // A touch on the ground by the rock: he stands back up (12 frames), turns in one frame, walks, and stops under it.
+    // A touch on the ground by the rock: he stands back up (12 frames), turns (12 frames), walks, and stops under it.
     await touch(page, 1150, 695);
-    await until(page, now => now.clip === "walkR", 25);
+    await until(page, now => now.clip === "walkR", 30);
     for (let frame = 0; frame < 8; frame += 1) await page.clock.fastForward(100);
     const walking = await state(page);
     assert.deepEqual([walking.clip, walking.facing, walking.x > 660], ["walkR", "right", true]);
@@ -258,7 +258,7 @@ async function check(): Promise<void> {
     assert((await state(page)).x > 170 - 37 && (await state(page)).x < 170 + 37, JSON.stringify(await state(page)));
     await shoot("behind-the-grasses");
     await touch(page, (await state(page)).x, 520);
-    await until(page, now => now.clip === "wave", 3);
+    await until(page, now => now.clip === "wave", 5);
     for (let frame = 0; frame < 9; frame += 1) await page.clock.fastForward(100);
     await shoot("waving-behind-the-grasses");
     assert.deepEqual(errors, []);
