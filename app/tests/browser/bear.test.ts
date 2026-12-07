@@ -8,25 +8,33 @@ const frame = (): Promise<void> => new Promise(resolve => { requestAnimationFram
 
 afterEach(async () => { await commands.releaseRequests(); });
 
-it("refuses a page without a canvas, an output and a progress bar", async () => {
+it("refuses a page without a poster image, a canvas, an output and a progress bar", async () => {
   const doc = document.implementation.createHTMLDocument();
-  for (const markup of ["", "<canvas></canvas><output></output>", "<canvas></canvas><progress></progress>", "<output></output><progress></progress>", "<div></div><output></output><progress></progress>"]) {
+  for (const markup of ["", "<canvas></canvas><output></output><progress></progress>", "<img><canvas></canvas><output></output>", "<img><canvas></canvas><progress></progress>", "<img><output></output><progress></progress>", "<img><div></div><output></output><progress></progress>"]) {
     doc.body.innerHTML = markup;
     await expect(startBear(doc)).rejects.toThrow("FAIRY_BEAR_MARKUP");
   }
 });
 
 it("wakes him on the scenery and his breathing alone, keeps a touch until its pictures arrive, walks to a touch on the ground, and stops when disposed", async () => {
-  // A slow network: his wave does not arrive until it is let through, and the actions after it wait behind it.
+  // A slow network: neither the poster nor his wave arrives until it is let through, and the actions after the wave wait behind it.
+  await commands.holdRequests("**/bear/poster.webp");
   await commands.holdRequests("**/bear/spr_wave_*");
   document.body.style.margin = "0";
-  // The stage at half size: a touch at 310, 265 is the stage's 620, 530.
-  document.body.innerHTML = "<canvas style=\"display:block;width:800px;height:360px\"></canvas><output>Waking the bear…</output><progress></progress>";
+  // The stage at half size, over its poster as on the page: a touch at 310, 265 is the stage's 620, 530.
+  document.body.innerHTML = "<img src=\"/bear/poster.webp\" style=\"position:absolute;width:800px;height:360px\"><canvas style=\"position:relative;display:block;width:800px;height:360px\"></canvas><output>Waking the bear…</output><progress></progress>";
   const canvas = document.querySelector("canvas");
   const output = document.querySelector("output");
   const meter = document.querySelector("progress");
   if (canvas === null || output === null || meter === null) throw new Error("Test page missing its canvas, output or progress bar");
-  const bear = await startBear(document);
+  const starting = startBear(document);
+  // While the poster that shows him is still on its way, the page asks for nothing else: not the manifest, not one
+  // picture, though the server would answer either at once. The whole line is the poster's.
+  await new Promise(resolve => { setTimeout(resolve, 500); });
+  expect(performance.getEntriesByType("resource").map(entry => new URL(entry.name).pathname).filter(path => path.startsWith("/bear/"))).toEqual([]);
+  expect([meter.value, meter.max, output.textContent]).toEqual([0, 1, "Waking the bear…"]);
+  await commands.passRequests("**/bear/poster.webp");
+  const bear = await starting;
   expect([canvas.width, canvas.height]).toEqual([1600, 720]);
   expect({ ...canvas.dataset }).toEqual({ clip: "idle", picture: "0", facing: "front", x: "620" });
   expect([output.textContent, output.className, output.hidden]).toEqual(["Tap the bear to say hello. Tap the ground and he walks there.", "ready", false]);
@@ -48,7 +56,7 @@ it("wakes him on the scenery and his breathing alone, keeps a touch until its pi
   expect([canvas.dataset.clip, canvas.dataset.x, meter.value]).toEqual(["idle", "620", 20]);
 
   // The wave arrives: he waves where he stands, with nothing more asked of the finger, and the words go.
-  await commands.releaseRequests();
+  await commands.passRequests("**/bear/spr_wave_*");
   await expect.poll(() => [canvas.dataset.clip, output.hidden], { timeout: 5000 }).toEqual(["wave", true]);
   expect([canvas.dataset.facing, canvas.dataset.x]).toEqual(["front", "620"]);
 

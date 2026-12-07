@@ -42,47 +42,66 @@ export const touchTap: BrowserCommand<[x: number, y: number]> = async (context, 
   await context.page.touchscreen.tap(at.x, at.y);
 };
 
-/** The requests `holdRequests` is keeping from the network, each waiting to be let through. */
-const held: (() => Promise<void>)[] = [];
+/** The requests one glob is keeping from the network: whether they now pass, and those still waiting to. */
+interface Hold { passing: boolean; readonly waiting: (() => Promise<void>)[] }
 
-/** Whether a request `holdRequests` matches is kept, or let straight through. */
-let holding = false;
+/** The globs whose requests are held, and those whose requests are refused. */
+const holds = new Map<string, Hold>();
+const refusals: string[] = [];
 
-/** The patterns the page's requests are being held or refused by. */
-const routed: string[] = [];
+/** Let one glob's waiting requests go on, and its later ones straight through. */
+async function pass(hold: Hold): Promise<void> {
+  hold.passing = true;
+  await Promise.all(hold.waiting.splice(0).map(go => go()));
+}
 
-/** Keep every request matching a glob from the network, as a slow connection does, until `releaseRequests`. */
+/** Keep every request matching a glob from the network, as a slow connection does, until `passRequests` or `releaseRequests`. */
 export const holdRequests: BrowserCommand<[pattern: string]> = async (context, pattern) => {
-  routed.push(pattern);
-  holding = true;
+  const hold: Hold = { passing: false, waiting: [] };
+  holds.set(pattern, hold);
   await context.page.route(pattern, async route => {
-    if (holding) held.push(() => route.continue());
-    else await route.continue();
+    if (hold.passing) await route.continue();
+    else hold.waiting.push(() => route.continue());
   });
+};
+
+/**
+ * Let the requests one glob holds through, leaving every other glob's held.
+ *
+ * @throws Error `BROWSER_HOLD_UNKNOWN` when `holdRequests` was not given that glob.
+ */
+export const passRequests: BrowserCommand<[pattern: string]> = async (_context, pattern) => {
+  const hold = holds.get(pattern);
+  if (hold === undefined) throw new Error(`BROWSER_HOLD_UNKNOWN: no requests are held by ${pattern}`);
+  await pass(hold);
 };
 
 /** Answer every request matching a glob with 404, as a server that has lost the file does, until `releaseRequests`. */
 export const refuseRequests: BrowserCommand<[pattern: string]> = async (context, pattern) => {
-  routed.push(pattern);
+  refusals.push(pattern);
   await context.page.route(pattern, route => route.fulfill({ status: 404 }));
 };
 
 /**
- * Let the held requests through, and hold or refuse none from now on.
+ * Let every held request through, and hold or refuse none from now on.
  *
- * The held ones go on before the routes are taken away, since Playwright
+ * The held ones go on before their routes are taken away, since Playwright
  * answers for a route still waiting when its pattern is removed.
  */
 export const releaseRequests: BrowserCommand<[]> = async context => {
-  holding = false;
-  await Promise.all(held.splice(0).map(go => go()));
-  for (const pattern of routed.splice(0)) await context.page.unroute(pattern);
+  for (const [pattern, hold] of holds) {
+    await pass(hold);
+    await context.page.unroute(pattern);
+  }
+  holds.clear();
+  for (const pattern of refusals.splice(0)) await context.page.unroute(pattern);
 };
 
 declare module "vitest/browser" {
   interface BrowserCommands {
     touchTap: (x: number, y: number) => Promise<void>;
     holdRequests: (pattern: string) => Promise<void>;
+    passRequests: (pattern: string) => Promise<void>;
     refuseRequests: (pattern: string) => Promise<void>;
     releaseRequests: () => Promise<void>;
   }
