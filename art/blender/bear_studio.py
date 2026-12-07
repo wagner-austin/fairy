@@ -36,10 +36,11 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True)
     parser.add_argument("--views", default="front,side,back")
-    parser.add_argument("--pose", default="rest", choices=("rest", "wave", "step"))
+    parser.add_argument("--pose", default="rest", choices=("rest", "wave", "step", "sit"))
     parser.add_argument("--studio", default="white", choices=("white", "black", "scene"))
     parser.add_argument("--device", default="optix", choices=("optix", "cuda", "cpu"))
     parser.add_argument("--sprites", action="store_true", help="render scene clips and manifest")
+    parser.add_argument("--clips", default="", help="comma-separated subset of sprite clips")
     parser.add_argument("--strands", type=int, default=2800000)
     parser.add_argument("--res", type=int, default=1024)
     parser.add_argument("--samples", type=int, default=64)
@@ -210,11 +211,16 @@ def aim_camera(cam: bpy.types.Object, view: str) -> None:
     bpy.data.objects["LightRig"].rotation_euler = (0.0, 0.0, a)
 
 
-def render_sprites(rig: bpy.types.Object, cam: bpy.types.Object, out: Path) -> None:
-    """Render all 84 stop-motion sprite frames at 12 fps and write ``sprites.json``."""
-    from bear_poses import SCENE_CLIPS, reset_pose, walk_advance, wave_pose
+def render_sprites(
+    rig: bpy.types.Object,
+    cam: bpy.types.Object,
+    out: Path,
+    only_clips: set[str] | None = None,
+) -> None:
+    """Render stop-motion sprite frames at 12 fps and write ``sprites.json``."""
+    from bear_poses import SCENE_CLIPS, reset_pose, sit_down_pose, walk_advance, wave_pose
 
-    clips: dict[str, int] = {}
+    clips: dict[str, int] = {name: spec[0] for name, spec in SCENE_CLIPS.items()}
     manifest: dict[str, object] = {
         "fps": 12,
         "frame_heights_per_bear": 1.24 * 36.0 / 85.0 / H,
@@ -224,11 +230,14 @@ def render_sprites(rig: bpy.types.Object, cam: bpy.types.Object, out: Path) -> N
         "clips": clips,
     }
     for name, (frames, angle, pose) in SCENE_CLIPS.items():
-        clips[name] = frames
+        if only_clips is not None and name not in only_clips:
+            continue
         for i in range(frames):
             reset_pose(rig)
             if pose is wave_pose:
                 pose(rig, (i + 0.5) / frames)
+            elif pose is sit_down_pose:
+                pose(rig, (i + 1) / frames)
             elif pose is not None:
                 pose(rig, i / frames)
             bpy.context.view_layer.update()
@@ -336,7 +345,8 @@ def main() -> None:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     if args.sprites:
-        render_sprites(rig, cam, out)
+        only = {c for c in args.clips.split(",") if c} or None
+        render_sprites(rig, cam, out, only_clips=only)
     elif args.clip:
         _render_clip(rig, cam, out, args.clip, args.frames, args.tag)
     else:
