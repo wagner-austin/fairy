@@ -73,9 +73,9 @@ it("loads every picture the manifest names, each the studio's shape", async () =
 it("hands him over with the scenery and his breathing alone, then brings his actions in the order the page needs them", async () => {
   const counts: (readonly [number, number])[] = [];
   const { art, rest } = await loadArt((got, all) => { counts.push([got, all]); });
-  // Enough to draw him standing and breathing: the plate, three cut-outs and sixteen pictures, of 136 in all.
+  // Enough to draw him standing and breathing: the plate, three cut-outs and sixteen pictures, of 146 in all.
   expect([...art.frames.keys()]).toEqual([Clip.Idle]);
-  expect(counts).toEqual(Array.from({ length: 20 }, (_, index) => [index + 1, 136]));
+  expect(counts).toEqual(Array.from({ length: 20 }, (_, index) => [index + 1, 146]));
   new Scene(surface().canvas, art, directs(art)).draw(0);
   await rest;
   // The wave first, then each way's turn and walk together, sitting, and his look round last.
@@ -85,7 +85,7 @@ it("hands him over with the scenery and his breathing alone, then brings his act
   expect([...order.slice(4, 6)].sort()).toEqual([Clip.TurnLeft, Clip.WalkLeft]);
   expect([...order.slice(6, 9)].sort()).toEqual([Clip.SitDown, Clip.SitIdle, Clip.StandUp]);
   expect(order.slice(9)).toEqual([Clip.Look]);
-  expect(counts).toEqual(Array.from({ length: 136 }, (_, index) => [index + 1, 136]));
+  expect(counts).toEqual(Array.from({ length: 146 }, (_, index) => [index + 1, 146]));
 });
 
 it("ends every picture of him in clear edges, with his feet on the manifest's ground line", async () => {
@@ -109,8 +109,8 @@ it("ends every picture of him in clear edges, with his feet on the manifest's gr
     expect(lowest / 640, `${clip} ${String(index)} feet`).toBeLessThan(art.manifest.groundInFrame + 0.045);
     examined += 1;
   }
-  // 16 idle, 20 looking, 24 waving, 1 and 1 turning, 12 and 12 walking, 10 sitting down, 12 standing up, 24 seated idle.
-  expect(examined).toBe(132);
+  // 16 idle, 20 looking, 24 waving, 6 and 6 turning, 12 and 12 walking, 10 sitting down, 12 standing up, 24 seated idle.
+  expect(examined).toBe(142);
 }, 60000);
 
 it("draws him over the painted clearing, and changes nothing but him when his picture changes", async () => {

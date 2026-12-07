@@ -26,16 +26,16 @@ it("decodes the shipped manifest to the studio's own numbers", () => {
   const manifest = decodeManifest(shipped);
   // bear_poses.py's SCENE_CLIPS, and its 12 pictures a second.
   expect(manifest.fps).toBe(12);
-  expect(manifest.frames).toEqual({ idle: 16, look: 20, wave: 24, turnR: 1, turnL: 1, walkR: 12, walkL: 12, sitDown: 10, standUp: 12, sitIdle: 24 });
+  expect(manifest.frames).toEqual({ idle: 16, look: 20, wave: 24, turnR: 6, turnL: 6, walkR: 12, walkL: 12, sitDown: 10, standUp: 12, sitIdle: 24 });
   // The studio's camera: a 36 mm tall film gate behind an 85 mm lens, 1.24 m from a 0.46 m bear.
   expect(manifest.frameHeightsPerBear).toBeCloseTo(1.24 * 36 / 85 / 0.46, 12);
   expect(manifest.frameAspect).toBe(1.25);
   // Worked by hand from that camera, 0.276 m up and aimed at a point 0.2323 m up:
   // the ground under him lies 0.4389 of a picture below its middle.
   expect(manifest.groundInFrame).toBeCloseTo(0.9389, 4);
-  // A 9.5 degree swing of a leg hinged 0.33 of his height up carries him 2 * 0.33 * sin(9.5 deg) each half cycle.
+  // A 12 degree swing of a leg hinged 0.33 of his height up carries him 2 * 0.33 * sin(12 deg) each half cycle.
   const half = manifest.walkAdvance.slice(0, 6).reduce((sum, step) => sum + step, 0);
-  expect(half).toBeCloseTo(2 * 0.33 * Math.sin(9.5 * Math.PI / 180), 3);
+  expect(half).toBeCloseTo(2 * 0.33 * Math.sin(12 * Math.PI / 180), 3);
   expect(manifest.walkAdvance.slice(6)).toEqual(manifest.walkAdvance.slice(0, 6));
 });
 

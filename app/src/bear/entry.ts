@@ -22,8 +22,11 @@ const LONGEST_FRAME = 250;
 /** Two taps on the bear within this many milliseconds toggle sitting and standing. */
 const DOUBLE_TAP_MS = 350;
 
-/** Walk clips advance at this multiple of manifest fps so short steps cover ground briskly with zero foot slide. */
-const WALK_CADENCE = 2;
+/** Walk clips advance at 1.4x manifest fps (16.8 fps) for natural brisk steps with zero foot slide. */
+const WALK_CADENCE = 1.4;
+
+/** Standing idle plays at 0.25x manifest fps (3 fps, ~5.3 s per breath) for calm, slow breathing. */
+const IDLE_CADENCE = 0.25;
 
 const WALK_CLIPS: ReadonlySet<Clip> = new Set([Clip.WalkRight, Clip.WalkLeft]);
 
@@ -31,8 +34,8 @@ const WALK_CLIPS: ReadonlySet<Clip> = new Set([Clip.WalkRight, Clip.WalkLeft]);
  * Milliseconds one rendered picture of a clip stays on screen.
  *
  * Walk clips play at `WALK_CADENCE` times the manifest's base frame rate so
- * compact steps travel briskly while keeping each planted foot locked to its
- * measured advance.
+ * steps travel briskly while keeping each planted foot locked to its measured
+ * advance. Standing idle plays at `IDLE_CADENCE` for slow, peaceful breathing.
  *
  * @param fps - The manifest's base frame rate, in pictures per second.
  * @param clip - The clip currently on screen.
@@ -40,7 +43,9 @@ const WALK_CLIPS: ReadonlySet<Clip> = new Set([Clip.WalkRight, Clip.WalkLeft]);
  */
 export function frameStepMs(fps: number, clip: Clip): number {
   const base = 1000 / fps;
-  return WALK_CLIPS.has(clip) ? base / WALK_CADENCE : base;
+  if (WALK_CLIPS.has(clip)) return base / WALK_CADENCE;
+  if (clip === Clip.Idle) return base / IDLE_CADENCE;
+  return base;
 }
 
 /** The bear's page, running. */
