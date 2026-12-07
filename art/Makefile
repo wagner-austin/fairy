@@ -52,7 +52,7 @@ setup:
 lint: setup _lint-readonly
 
 _lint-readonly:
-	poetry run python -m mcp_shared_py.guard
+	poetry run python -m mcp_shared_py.guard src tests scripts blender
 	poetry run python scripts/guard.py
 	poetry run ruff check .
 	poetry run ruff format --check .

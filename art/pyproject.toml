@@ -31,7 +31,7 @@ pytest-xdist = "^3.8.0"
 mypy = "^2.3.1"
 ruff = "^0.16.6"
 # mcp-shared-py's mutation step, run after the suite.
-cosmic-ray = "8.7.0"
+cosmic-ray = "8.9.0"
 
 [tool.mypy]
 python_version = "3.11"

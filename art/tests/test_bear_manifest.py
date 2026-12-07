@@ -360,7 +360,7 @@ def test_verify_blender_studio_checks_modules_syntax_and_entrypoints(tmp_path: P
 
     bad_syntax = _make_studio_dir(tmp_path / "syntax")
     (bad_syntax / "bear_poses.py").write_text("def broken(:\n", encoding="utf-8")
-    with pytest.raises(RecordMalformedError, match="syntax error:"):
+    with pytest.raises(SyntaxError):
         verify_blender_studio(bad_syntax)
 
     no_entry = _make_studio_dir(tmp_path / "no-entry")

@@ -364,8 +364,8 @@ def verify_blender_studio(studio_dir: Path) -> tuple[Path, ...]:
 
     Raises:
         AnimationFileMissingError: When any required studio module is missing.
-        RecordMalformedError: When a module has a syntax error or ``bear_studio.py``
-            omits a required entry point.
+        SyntaxError: When a studio module does not parse as valid Python.
+        RecordMalformedError: When ``bear_studio.py`` omits a required entry point.
     """
     verified: list[Path] = []
     for name in STUDIO_MODULES:
@@ -373,10 +373,7 @@ def verify_blender_studio(studio_dir: Path) -> tuple[Path, ...]:
         if not module_path.is_file():
             raise AnimationFileMissingError(str(studio_dir), f"{name} is not present")
         source = read_file(str(module_path)).decode("utf-8")
-        try:
-            tree = ast.parse(source, filename=str(module_path))
-        except SyntaxError as exc:
-            raise RecordMalformedError(str(module_path), f"syntax error: {exc.msg}") from exc
+        tree = ast.parse(source, filename=str(module_path))
         if name in ("bear_studio.py",):
             _check_studio_entrypoints(tree, module_path)
         verified.append(module_path)

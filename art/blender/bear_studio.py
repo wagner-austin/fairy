@@ -38,7 +38,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--views", default="front,side,back")
     parser.add_argument("--pose", default="rest", choices=("rest", "wave", "step"))
     parser.add_argument("--studio", default="white", choices=("white", "black", "scene"))
-    parser.add_argument("--device", default="optix", choices=("optix", "cpu"))
+    parser.add_argument("--device", default="optix", choices=("optix", "cuda", "cpu"))
     parser.add_argument("--sprites", action="store_true", help="render scene clips and manifest")
     parser.add_argument("--strands", type=int, default=2800000)
     parser.add_argument("--res", type=int, default=1024)
@@ -84,14 +84,15 @@ def fade_edges(path: Path) -> None:
 
 def _configure_cycles(sc: bpy.types.Scene, kind: str, res: int, samples: int, device: str) -> None:
     sc.render.engine = "CYCLES"
-    if device == "optix":
+    if device in ("optix", "cuda"):
+        backend = device.upper()
         prefs = bpy.context.preferences.addons["cycles"].preferences
-        prefs.compute_device_type = "OPTIX"
+        prefs.compute_device_type = backend
         prefs.get_devices()
         for dev in prefs.devices:
-            dev.use = dev.type == "OPTIX"
+            dev.use = dev.type == backend
         if not any(d.use for d in prefs.devices):
-            raise RuntimeError("no OptiX device")
+            raise RuntimeError(f"no {backend} device")
         sc.cycles.device = "GPU"
     else:
         sc.cycles.device = "CPU"
