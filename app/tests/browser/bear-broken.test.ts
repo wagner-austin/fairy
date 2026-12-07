@@ -44,7 +44,7 @@ it("does not wake him without every picture of his breathing, and names the one 
   // picture arrived before the refusal did, and that is short of the twenty he needs.
   expect(canvas.dataset.clip).toBeUndefined();
   expect([canvas.width, canvas.height]).toEqual([300, 150]);
-  expect(output.textContent).toMatch(/^Waking the bear(…|: \d+ of 226 pictures)$/);
+  expect(output.textContent).toMatch(/^Waking the bear(…|: \d+ of 234 pictures)$/);
   expect(meter.value).toBeLessThan(20);
 });
 
@@ -55,9 +55,9 @@ it("wakes him and keeps him answering touches when a later picture is lost, and 
   await poster.decode();
   const bear = await startBear(document);
   await expect(bear.loaded).rejects.toThrow("FAIRY_BEAR_ART: /bear/spr_look_07.webp could not be loaded. Reload the page to fetch it again.");
-  // Everything before his look arrived, 226 - 20 = 206, and the bar stays to show some did not.
-  expect(meter.value).toBeGreaterThanOrEqual(206);
-  expect(meter.value).toBeLessThan(226);
+  // Everything before his look arrived, 234 - 20 = 214, and the bar stays to show some did not.
+  expect(meter.value).toBeGreaterThanOrEqual(214);
+  expect(meter.value).toBeLessThan(234);
   expect(meter.hidden).toBe(false);
   // The pictures that arrived after he woke left the hint alone.
   expect([output.textContent, output.hidden]).toEqual(["Tap the bear to say hello. Tap the ground and he walks there.", false]);

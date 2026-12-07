@@ -26,7 +26,7 @@ it("decodes the shipped manifest to the studio's own numbers", () => {
   const manifest = decodeManifest(shipped);
   // bear_poses.py's SCENE_CLIPS, and its 12 pictures a second.
   expect(manifest.fps).toBe(12);
-  expect(manifest.frames).toEqual({ idle: 16, look: 20, wave: 24, turnR: 8, turnL: 8, walkR: 12, walkL: 12, sitDown: 10, standUp: 12, sitIdle: 12, sitLookL: 16, sitLookR: 16, sitFeet: 16, sitPat: 20, sitWave: 20 });
+  expect(manifest.frames).toEqual({ idle: 16, look: 20, wave: 24, turnR: 12, turnL: 12, walkR: 12, walkL: 12, sitDown: 10, standUp: 12, sitIdle: 12, sitLookL: 16, sitLookR: 16, sitFeet: 16, sitPat: 20, sitWave: 20 });
   // The studio's camera: a 36 mm tall film gate behind an 85 mm lens, 1.24 m from a 0.46 m bear.
   expect(manifest.frameHeightsPerBear).toBeCloseTo(1.24 * 36 / 85 / 0.46, 12);
   expect(manifest.frameAspect).toBe(1.25);
