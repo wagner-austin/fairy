@@ -41,6 +41,11 @@ breathes and now and then looks round. The scenery sways and dust drifts on ever
 frame while he changes only with his next picture. It is one bear, one clearing and three
 actions: no outfit, no sitting or sleeping, and none of the planned mind. Sources and
 hashes of the plate and his 84 pictures are in `app/static/bear/provenance.json`.
+The page's poster is its own first picture, so he is there from the first paint. He wakes
+once the scenery and his breathing have arrived, under 4 MB, and his other actions follow
+in the order wave, walk right, walk left, look; a tap for one still on its way is kept and
+played when it arrives. A bar shows how much of his art is here, and a picture that cannot
+be loaded is named on the page.
 
 ## Retained earlier prototypes
 
