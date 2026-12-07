@@ -430,15 +430,15 @@ def test_verify_blender_studio_checks_modules_syntax_and_entrypoints(tmp_path: P
 
 
 def test_real_repository_bear_sprites_and_blender_studio_verify() -> None:
-    """The committed 230 bear sprites, provenance, and 4 Blender studio modules verify cleanly."""
+    """The committed 238 bear sprites, provenance, and 4 Blender studio modules verify cleanly."""
     modules = verify_blender_studio(REAL_STUDIO)
     assert [path.name for path in modules] == list(STUDIO_MODULES)
     manifest = verify_bear_directory(REAL_BEAR)
     assert manifest["fps"] == 12
     assert manifest["frame_aspect"] == 1.25
     assert len(manifest["walk_advance"]) == 12
-    assert manifest["clips"][BearClipName.TURN_R] == 12
-    assert manifest["clips"][BearClipName.TURN_L] == 12
+    assert manifest["clips"][BearClipName.TURN_R] == 16
+    assert manifest["clips"][BearClipName.TURN_L] == 16
     assert manifest["clips"][BearClipName.SIT_DOWN] == 10
     assert manifest["clips"][BearClipName.STAND_UP] == 12
     assert manifest["clips"][BearClipName.SIT_IDLE] == 12
@@ -447,7 +447,7 @@ def test_real_repository_bear_sprites_and_blender_studio_verify() -> None:
     assert manifest["clips"][BearClipName.SIT_FEET] == 16
     assert manifest["clips"][BearClipName.SIT_PAT] == 20
     assert manifest["clips"][BearClipName.SIT_WAVE] == 20
-    assert len(expected_sprite_files(manifest)) == 230
+    assert len(expected_sprite_files(manifest)) == 238
 
 
 @pytest.mark.parametrize("count", [1, 2])
@@ -472,4 +472,4 @@ def test_cli_verify_bear_runs_as_python_minus_m_on_committed_bear() -> None:
         check=True,
         timeout=120,
     )
-    assert done.stdout.strip() == f"verified bear {REAL_BEAR}: 230 frames and 4 studio modules"
+    assert done.stdout.strip() == f"verified bear {REAL_BEAR}: 238 frames and 4 studio modules"
