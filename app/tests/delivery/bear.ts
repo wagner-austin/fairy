@@ -1,17 +1,31 @@
-/** The built bear page at the touchscreen's size and the phone's: real touches, stepped time, photographs. */
+/**
+ * The built bear page at the touchscreen's size and the phone's, over a server that can keep
+ * answers back as a slow connection does and lose a file: real touches, stepped time, photographs.
+ *
+ * It also prints the page's own first picture, `.check-results/bear/first-picture.webp`, which
+ * `make poster` copies into the page's art as its poster.
+ */
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { readFileSync, readdirSync, mkdirSync } from "node:fs";
+import { readFileSync, readdirSync, mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { chromium } from "playwright";
 import type { Page } from "playwright";
 
 interface State { readonly clip: string; readonly facing: string; readonly x: number }
 
+/** The most the page may fetch before he first moves: the size a phone's mobile data brings in a few seconds. */
+const WAKING_BUDGET = 4_000_000;
+
 async function state(page: Page): Promise<State> {
   const data = await page.locator("canvas").evaluate(canvas => ({ ...canvas.dataset }));
   assert(data.clip !== undefined && data.facing !== undefined);
   return { clip: data.clip, facing: data.facing, x: Number(data.x) };
+}
+
+/** How many of his pictures the page's bar says have arrived, of how many, and whether the bar still shows. */
+async function arrived(page: Page): Promise<readonly [number, number, boolean]> {
+  return page.locator("progress").evaluate(bar => bar instanceof HTMLProgressElement ? [bar.value, bar.max, !bar.hidden] : [0, 0, false]);
 }
 
 /** A real touch at a point given in stage pixels. */
@@ -30,18 +44,45 @@ async function until(page: Page, done: (now: State) => boolean, most: number): P
   throw new Error(`The bear was not done in ${String(most)} frames: ${JSON.stringify(await state(page))}`);
 }
 
+/** The colour of the poster where his belly is, the stage's 620, 530: read from the picture the page is showing. */
+async function posterBelly(page: Page): Promise<readonly number[]> {
+  return page.locator(".poster").evaluate(async poster => {
+    if (!(poster instanceof HTMLImageElement)) return [];
+    await poster.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = 1600; canvas.height = 720;
+    const context = canvas.getContext("2d");
+    if (context === null) return [];
+    context.drawImage(poster, 0, 0, 1600, 720);
+    return [...context.getImageData(620, 530, 1, 1).data];
+  });
+}
+
 const files = new Map<string, Buffer>();
 for (const name of ["bear.html", "bear.js"]) files.set(`/${name}`, readFileSync(`dist/${name}`));
 for (const name of readdirSync("dist/bear")) files.set(`/bear/${name}`, readFileSync(`dist/bear/${name}`));
-for (const name of ["mushroom.png", "rock.png", "grasses.png"]) files.set(`/storybook/${name}`, readFileSync(`dist/storybook/${name}`));
 const requested = new Set<string>();
+/** Answers kept back, each waiting to be sent, and the paths being kept back. */
+const kept: (() => void)[] = [];
+let keeping: RegExp | null = null;
+/** A path the server has lost: it answers 404. */
+let lost = "";
+/** Bytes answered since it was last set to nothing. */
+let served = 0;
+const hold = (paths: RegExp): void => { keeping = paths; };
+const release = (): void => { keeping = null; for (const answer of kept.splice(0)) answer(); };
 const server = createServer((request, response) => {
   const path = request.url ?? "/";
   requested.add(path);
   const bytes = files.get(path);
-  if (bytes === undefined) { response.writeHead(404).end(); return; }
-  const mime = path.endsWith(".js") ? "text/javascript" : path.endsWith(".html") ? "text/html" : path.endsWith(".json") ? "application/json" : path.endsWith(".webp") ? "image/webp" : "image/png";
-  response.writeHead(200, { "content-type": mime }).end(bytes);
+  const answer = (): void => {
+    if (bytes === undefined || path === lost) { response.writeHead(404).end(); return; }
+    const mime = path.endsWith(".js") ? "text/javascript" : path.endsWith(".html") ? "text/html" : path.endsWith(".json") ? "application/json" : path.endsWith(".webp") ? "image/webp" : "image/png";
+    served += bytes.length;
+    response.writeHead(200, { "content-type": mime }).end(bytes);
+  };
+  if (keeping?.test(path) === true) kept.push(answer);
+  else answer();
 });
 server.listen(0, "127.0.0.1");
 await once(server, "listening");
@@ -51,7 +92,28 @@ const url = `http://127.0.0.1:${String(address.port)}/bear.html`;
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 mkdirSync(".check-results/bear", { recursive: true });
 let photographs = 0;
-try {
+let waking = 0;
+
+/**
+ * Print the page's own first picture, before any time has passed: what its poster is made from.
+ *
+ * At one and a half times the stage's pixels and WebP quality 0.75 it is a quarter of a megabyte, small
+ * enough to be the first thing a phone shows, and his fur still reads as fur until the canvas takes over.
+ */
+async function print(): Promise<void> {
+  const dense = await browser.newPage({ viewport: { width: 1600, height: 720 }, deviceScaleFactor: 1.5 });
+  await dense.clock.install({ time: new Date(0) });
+  await dense.clock.pauseAt(new Date(0));
+  await dense.goto(url);
+  await dense.waitForFunction(() => document.querySelector("canvas")?.dataset.clip !== undefined);
+  const [width, height, picture] = await dense.locator("canvas").evaluate(canvas => canvas instanceof HTMLCanvasElement ? [String(canvas.width), String(canvas.height), canvas.toDataURL("image/webp", 0.75)] : []);
+  assert(width === "2400" && height === "1080" && picture?.startsWith("data:image/webp;base64,") === true);
+  writeFileSync(".check-results/bear/first-picture.webp", Buffer.from(picture.slice("data:image/webp;base64,".length), "base64"));
+  await dense.close();
+}
+
+/** Everything the built page must do, on the touchscreen and on the phone. */
+async function check(): Promise<void> {
   // The touchscreen itself, and the S23 on its side: 824 x 384 CSS pixels at 3.75 device pixels each.
   for (const screen of [{ name: "panel", width: 1600, height: 720, density: 1, canvas: 1600 }, { name: "phone", width: 824, height: 384, density: 3.75, canvas: 3090 }]) {
     const page = await browser.newPage({ viewport: { width: screen.width, height: screen.height }, deviceScaleFactor: screen.density, hasTouch: true });
@@ -60,8 +122,25 @@ try {
     const shoot = async (name: string): Promise<void> => { await page.screenshot({ path: `.check-results/bear/${screen.name}-${name}.png` }); photographs += 1; };
     await page.clock.install({ time: new Date(0) });
     await page.clock.pauseAt(new Date(0));
+
+    // A connection that has brought the page and nothing of his art yet: the poster alone already shows him
+    // standing in the clearing, warm brown fur where his belly is, and the page says it is waking him.
+    hold(/^\/bear\/(?!poster\.webp$)/);
+    served = 0;
     await page.goto(url);
+    const [red, green, blue] = await posterBelly(page);
+    assert(red !== undefined && green !== undefined && blue !== undefined && red > green && green > blue && red - blue > 40, `the poster's belly is ${String([red, green, blue])}`);
+    assert.equal(await page.locator("output").textContent(), "Waking the bear…");
+    assert.equal(await page.locator("canvas").evaluate(canvas => canvas.dataset.clip), undefined);
+    await shoot("first-paint");
+
+    // His scenery and breathing arrive, and his wave does not: he wakes on those alone, inside the budget.
+    release();
+    hold(/^\/bear\/spr_wave_/);
     await page.waitForFunction(() => document.querySelector("canvas")?.dataset.clip !== undefined);
+    assert.deepEqual(await arrived(page), [20, 88, true]);
+    assert(served <= WAKING_BUDGET, `the page fetched ${String(served)} bytes before he woke`);
+    waking = served;
     // The stage fills the screen's width or height, whole, and the canvas holds the pixels that screen shows it with.
     const fit = Math.min(screen.width / 1600, screen.height / 720);
     const box = await page.locator("canvas").boundingBox();
@@ -73,8 +152,17 @@ try {
     assert.deepEqual(await state(page), { clip: "idle", facing: "front", x: 620 });
     await shoot("standing");
 
-    // A touch on his belly: he waves, whole, where he stands, and the hint goes.
+    // A touch on his belly before his wave has arrived: he breathes on, and the page says why in words.
     await touch(page, 620, 530);
+    for (let frame = 0; frame < 20; frame += 1) await page.clock.fastForward(100);
+    assert.deepEqual(await state(page), { clip: "idle", facing: "front", x: 620 });
+    assert.equal(await page.locator("output").isVisible(), true);
+    assert.equal(await page.locator("output").textContent(), "His pictures for that are still arriving: 20 of 88.");
+    await shoot("kept-touch");
+
+    // The wave arrives: he waves, whole, where he stands, with no second touch, and the words go.
+    release();
+    await page.waitForFunction(() => Number(document.querySelector("progress")?.value) >= 44);
     await until(page, now => now.clip === "wave", 3);
     assert.equal(await page.locator("output").isVisible(), false);
     for (let frame = 0; frame < 9; frame += 1) await page.clock.fastForward(100);
@@ -83,6 +171,10 @@ try {
     const waved = await until(page, now => now.clip === "idle", 30);
     // 24 pictures at 12 a second: two seconds, so the rest of it is 9 to 11 more frames a tenth of a second apart.
     assert(waved >= 9 && waved <= 11, `the wave ended ${String(waved)} frames after its middle`);
+
+    // Every picture is here by now, and the bar has gone.
+    await page.waitForFunction(() => document.querySelector("progress")?.hidden === true);
+    assert.deepEqual(await arrived(page), [88, 88, false]);
 
     // A touch on the ground by the rock: he turns, walks, and stops under it, in front of the rock.
     await touch(page, 1150, 695);
@@ -111,6 +203,25 @@ try {
     await page.close();
   }
 
+  // The phone on its side with a picture lost: first one of his breathing, so he cannot wake, then one of his
+  // look round, so he wakes without it. Either way the page names the picture in text 16 CSS pixels tall or more.
+  for (const [name, path, wakes] of [["lost-breath", "/bear/spr_idle_03.webp", false], ["lost-look", "/bear/spr_look_07.webp", true]] as const) {
+    lost = path;
+    const page = await browser.newPage({ viewport: { width: 824, height: 384 }, deviceScaleFactor: 3.75, hasTouch: true });
+    await page.goto(url);
+    const failed = page.locator(".failed");
+    await failed.waitFor({ state: "visible" });
+    assert.equal(await failed.textContent(), `FAIRY_BEAR_ART: ${path} could not be loaded. Reload the page to fetch it again.`);
+    assert(await failed.evaluate(line => Number.parseFloat(getComputedStyle(line).fontSize)) >= 16);
+    assert.equal(await page.locator("canvas").evaluate(canvas => canvas.dataset.clip !== undefined), wakes);
+    // Awake or not, he is on the page: the poster is under the canvas.
+    assert.equal((await posterBelly(page)).length, 4);
+    await page.screenshot({ path: `.check-results/bear/${name}.png` });
+    photographs += 1;
+    await page.close();
+  }
+  lost = "";
+
   // The phone held upright: the whole stage across the page's width, and a line asking for it to be turned.
   const upright = await browser.newPage({ viewport: { width: 412, height: 850 }, deviceScaleFactor: 3.75, hasTouch: true });
   await upright.goto(url);
@@ -123,9 +234,18 @@ try {
   photographs += 1;
   await upright.close();
 
-  for (const asset of ["/bear/clearing.webp", "/bear/sprites.json", "/bear/spr_idle_00.webp", "/bear/spr_wave_23.webp", "/bear/spr_walkL_11.webp", "/storybook/mushroom.png", "/storybook/rock.png", "/storybook/grasses.png"]) assert(requested.has(asset), `${asset} was never requested`);
-  console.log(`BEAR: the built page stood, waved, walked to the rock and back behind the grasses under real touches at 1600x720 and 824x384, and asked to be turned at 412x850; ${String(photographs)} photographs saved, no page errors.`);
+  for (const asset of ["/bear/poster.webp", "/bear/clearing.webp", "/bear/mushroom.webp", "/bear/rock.webp", "/bear/grasses.webp", "/bear/sprites.json", "/bear/spr_idle_00.webp", "/bear/spr_wave_23.webp", "/bear/spr_walkL_11.webp", "/bear/spr_look_15.webp"]) assert(requested.has(asset), `${asset} was never requested`);
+  for (const path of requested) assert(!path.startsWith("/storybook/"), `${path} was requested`);
+  console.log(`BEAR: the built page showed him on its poster before any art, woke on ${String(waking)} bytes of a ${String(WAKING_BUDGET)} budget, kept a touch until his wave arrived, waved, walked to the rock and back behind the grasses under real touches at 1600x720 and 824x384, named a lost picture, and asked to be turned at 412x850; ${String(photographs)} photographs and the first picture saved, no page errors.`);
+}
+
+try {
+  await print();
+  // `make poster` asks for the print alone: the poster the page ships may be the very thing that is out of date.
+  if (process.argv[2] === "poster") console.log("BEAR: the first picture is printed in .check-results/bear/first-picture.webp; nothing was checked.");
+  else await check();
 } finally {
+  release();
   await browser.close();
   server.close();
   await once(server, "close");

@@ -21,7 +21,7 @@ include $(MCPS)/scripts/make/shell.mk
 DEPLOY_HOST ?= moonstone
 DEPLOY_DIR ?= fairy-app
 
-.PHONY: setup lint _lint-readonly test _test-unlocked check build verify-visual deploy
+.PHONY: setup lint _lint-readonly test _test-unlocked check build verify-visual poster deploy
 
 setup:
 	npm ci
@@ -67,3 +67,13 @@ verify-visual: build
 	node tests/delivery/trial.ts
 	node tests/delivery/storybook.ts
 	node tests/delivery/bear.ts
+
+# The bear page's poster is the built page's own first picture, which its
+# delivery check prints before it checks anything; asked for `poster`, it
+# prints and checks nothing. Run this after his art or the clearing's layout
+# changes, then record the new file's SHA-256 in static/bear/provenance.json;
+# tests/browser/bear-art.test.ts fails while the poster and the first picture
+# differ.
+poster: build
+	node tests/delivery/bear.ts poster
+	cp .check-results/bear/first-picture.webp static/bear/poster.webp
