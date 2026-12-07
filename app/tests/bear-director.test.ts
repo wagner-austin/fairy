@@ -111,10 +111,10 @@ it("keeps a sit request until sitDown and sitIdle arrive, and can cancel it with
   director.sit();
   expect(play(director, 4)).toEqual(run(Clip.Idle, upTo(4)));
   expect(director.waits).toBe(true);
-  // Toggling while waiting cancels the pending sit request.
+  // Toggling while waiting cancels the pending sit request immediately.
   director.toggleSit();
-  expect(play(director, 12)).toEqual(run(Clip.Idle, upTo(16).slice(4)));
   expect(director.waits).toBe(false);
+  expect(play(director, 12)).toEqual(run(Clip.Idle, upTo(12)));
   // Requesting sit again waits until both sitDown and sitIdle arrive, then sits at once.
   director.sit();
   play(director, 3);

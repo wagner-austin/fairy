@@ -142,7 +142,10 @@ export class Director {
   stand(): void {
     this.wantsSit = false;
     this.greeting = false;
-    if (this.seated === Posture.Sitting) this.giveWay();
+    if (this.seated === Posture.Sitting || this.waits) {
+      this.wanting = [];
+      this.giveWay();
+    }
   }
 
   /** Sit down if standing, or stand back up if sitting or about to sit. */
@@ -214,6 +217,7 @@ export class Director {
     } else if (this.greeting) {
       this.greeting = false;
       this.queue = this.pictures(Clip.Wave);
+      this.lookAt = Math.max(this.lookAt, this.ticks + FIRST_LOOK * this.manifest.fps);
       this.sitAt = Math.max(this.sitAt, this.ticks + FIRST_SIT * this.manifest.fps);
     } else if (wanted !== Facing.Front) {
       const steps = this.manifest.frames.walkR;
@@ -224,6 +228,7 @@ export class Director {
         this.queue.push({ clip: WALK[wanted], picture: (this.stride + step) % steps, travel: sign * walkAdvance(this.manifest, (this.stride + step - 1) % steps) * this.ground.bearHeight });
       }
       this.stride = (this.stride + steps / 2) % steps;
+      this.lookAt = Math.max(this.lookAt, this.ticks + FIRST_LOOK * this.manifest.fps);
       this.sitAt = Math.max(this.sitAt, this.ticks + FIRST_SIT * this.manifest.fps);
     } else if (this.wantsSit || (this.ticks >= this.sitAt && this.has(Clip.SitDown) && this.has(Clip.SitIdle))) {
       this.wantsSit = true;
