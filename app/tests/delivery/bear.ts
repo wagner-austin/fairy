@@ -302,7 +302,7 @@ async function check(): Promise<void> {
   photographs += 1;
   await upright.close();
 
-  for (const asset of ["/bear/poster.webp", "/bear/clearing.webp", "/bear/mushroom.webp", "/bear/rock.webp", "/bear/grasses.webp", "/bear/sprites.json", "/bear/spr_idle_00.webp", "/bear/spr_wave_23.webp", "/bear/spr_walkL_11.webp", "/bear/spr_sitDown_09.webp", "/bear/spr_standUp_11.webp", "/bear/spr_sitIdle_23.webp", "/bear/spr_look_19.webp"]) assert(ever.has(asset), `${asset} was never requested`);
+  for (const asset of ["/bear/poster.webp", "/bear/clearing.webp", "/bear/mushroom.webp", "/bear/rock.webp", "/bear/grasses.webp", "/bear/sprites.json", "/bear/spr_idle_00.webp", "/bear/spr_wave_23.webp", "/bear/spr_turnR_07.webp", "/bear/spr_walkL_11.webp", "/bear/spr_sitDown_09.webp", "/bear/spr_standUp_11.webp", "/bear/spr_sitIdle_11.webp", "/bear/spr_sitLookL_15.webp", "/bear/spr_sitLookR_15.webp", "/bear/spr_sitFeet_15.webp", "/bear/spr_sitPat_19.webp", "/bear/spr_sitWave_19.webp", "/bear/spr_look_19.webp"]) assert(ever.has(asset), `${asset} was never requested`);
   for (const path of ever) assert(!path.startsWith("/storybook/"), `${path} was requested`);
   console.log(`BEAR: the built page showed him on its poster before any art, woke on ${String(waking)} bytes of a ${String(WAKING_BUDGET)} budget, kept a touch until his wave arrived, waved, walked to the rock and back behind the grasses under real touches at 1600x720 and 824x384, told its origin of opening, his poster, his waking and all his art, named a lost picture on the page and to its origin, and asked to be turned at 412x850; ${String(photographs)} photographs and the first picture saved, no page errors.`);
 }
