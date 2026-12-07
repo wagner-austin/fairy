@@ -2,6 +2,10 @@
  * The bear's clearing, drawn: the painted plate, the cut-outs behind him, the
  * rendered bear, and the cut-outs in front. The scenery moves on every display
  * frame; he changes only when the director shows his next picture.
+ *
+ * His art arrives in stages, so a slow network shows him soon: the scenery
+ * and his breathing first, which is enough to draw him standing, then one
+ * action after another.
  */
 import { STAGE_HEIGHT, STAGE_WIDTH } from "../stage.js";
 import { BEAR_HEIGHT, BEHIND, FRONT, GROUND_Y, Prop } from "./layout.js";
@@ -16,9 +20,23 @@ export interface Art {
   /** The painted clearing, the stage's own shape. */
   readonly plate: HTMLImageElement;
   readonly props: Readonly<Record<Prop, HTMLImageElement>>;
-  /** His rendered pictures, clip by clip. */
-  readonly frames: Readonly<Record<Clip, readonly HTMLImageElement[]>>;
+  /** His rendered pictures, clip by clip. A clip is here once every picture of it has arrived. */
+  readonly frames: ReadonlyMap<Clip, readonly HTMLImageElement[]>;
 }
+
+/** The art he wakes with, and the rest of it on its way. */
+export interface Arriving {
+  /** The scenery and his breathing. The other clips join its `frames` as they arrive. */
+  readonly art: Art;
+  /** Settles once every clip has arrived, and rejects with `FAIRY_BEAR_ART` naming the first picture that could not be loaded. */
+  readonly rest: Promise<void>;
+}
+
+/** The order his other actions arrive in: the wave the page's hint asks for first, his rare look round last. */
+const LATER: readonly (readonly Clip[])[] = [[Clip.Wave], [Clip.TurnRight, Clip.WalkRight], [Clip.TurnLeft, Clip.WalkLeft], [Clip.Look]];
+
+/** The pictures that are not of him: the plate and the three cut-outs. */
+const SCENERY = 4;
 
 /**
  * Load and decode one picture.
@@ -31,7 +49,7 @@ export async function picture(url: string): Promise<HTMLImageElement> {
   const image = new Image();
   await new Promise<void>((resolve, reject) => {
     image.onload = (): void => { resolve(); };
-    image.onerror = (): void => { reject(new Error(`FAIRY_BEAR_ART: ${url} could not be loaded.`)); };
+    image.onerror = (): void => { reject(new Error(`FAIRY_BEAR_ART: ${url} could not be loaded. Reload the page to fetch it again.`)); };
     image.src = url;
   });
   await image.decode();
@@ -39,26 +57,35 @@ export async function picture(url: string): Promise<HTMLImageElement> {
 }
 
 /**
- * Load the clearing's art.
+ * Load the clearing's art, the scenery and his breathing first.
  *
- * @param bear - The folder holding the plate, the manifest and his pictures.
- * @param cutouts - The folder holding the storybook's cut-outs.
- * @returns The art, every picture decoded.
+ * @param arrived - Told after each picture arrives how many have, and how many there are in all.
+ * @param folder - The folder holding the plate, the cut-outs, the manifest and his pictures.
+ * @returns The art once he can be drawn standing, and a promise for the rest of it.
  * @throws Error `FAIRY_BEAR_MANIFEST_MISSING` when the folder serves no manifest, and whatever `decodeManifest` and `picture` throw.
  */
-export async function loadArt(bear = "/bear", cutouts = "/storybook"): Promise<Art> {
-  const response = await fetch(`${bear}/sprites.json`);
-  if (!response.ok) throw new Error(`FAIRY_BEAR_MANIFEST_MISSING: ${bear}/sprites.json answered ${String(response.status)}.`);
+export async function loadArt(arrived: (got: number, all: number) => void, folder = "/bear"): Promise<Arriving> {
+  const response = await fetch(`${folder}/sprites.json`);
+  if (!response.ok) throw new Error(`FAIRY_BEAR_MANIFEST_MISSING: ${folder}/sprites.json answered ${String(response.status)}.`);
   const parsed: unknown = await response.json();
   const manifest = decodeManifest(parsed);
-  const clip = (name: Clip): Promise<HTMLImageElement[]> => Promise.all(
-    Array.from({ length: manifest.frames[name] }, (_, index) => picture(`${bear}/spr_${name}_${String(index).padStart(2, "0")}.webp`)),
-  );
-  const [plate, mushroom, rock, grasses, idle, look, wave, turnR, turnL, walkR, walkL] = await Promise.all([
-    picture(`${bear}/clearing.webp`), picture(`${cutouts}/${Prop.Mushroom}.png`), picture(`${cutouts}/${Prop.Rock}.png`), picture(`${cutouts}/${Prop.Grasses}.png`),
-    clip(Clip.Idle), clip(Clip.Look), clip(Clip.Wave), clip(Clip.TurnRight), clip(Clip.TurnLeft), clip(Clip.WalkRight), clip(Clip.WalkLeft),
-  ]);
-  return { manifest, plate, props: { mushroom, rock, grasses }, frames: { idle, look, wave, turnR, turnL, walkR, walkL } };
+  const all = SCENERY + Object.values(manifest.frames).reduce((sum, count) => sum + count, 0);
+  let got = 0;
+  const one = async (name: string): Promise<HTMLImageElement> => {
+    const image = await picture(`${folder}/${name}.webp`);
+    got += 1;
+    arrived(got, all);
+    return image;
+  };
+  const frames = new Map<Clip, readonly HTMLImageElement[]>();
+  const clip = async (name: Clip): Promise<void> => {
+    frames.set(name, await Promise.all(Array.from({ length: manifest.frames[name] }, (_, index) => one(`spr_${name}_${String(index).padStart(2, "0")}`))));
+  };
+  const [plate, mushroom, rock, grasses] = await Promise.all([one("clearing"), one(Prop.Mushroom), one(Prop.Rock), one(Prop.Grasses), clip(Clip.Idle)]);
+  const later = async (): Promise<void> => {
+    for (const group of LATER) await Promise.all(group.map(clip));
+  };
+  return { art: { manifest, plate, props: { mushroom, rock, grasses }, frames }, rest: later() };
 }
 
 export class Scene {
@@ -99,7 +126,7 @@ export class Scene {
     const c = this.context;
     const { manifest, plate, props, frames } = this.art;
     const shot = this.director.shot;
-    const frame = frames[shot.clip][shot.picture];
+    const frame = frames.get(shot.clip)?.[shot.picture];
     if (frame === undefined) throw new Error(`FAIRY_BEAR_PICTURE: The art holds no picture ${String(shot.picture)} of ${shot.clip}.`);
     c.setTransform(this.scale, 0, 0, this.scale, 0, 0);
     c.imageSmoothingQuality = "high";
