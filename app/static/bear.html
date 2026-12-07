@@ -11,19 +11,25 @@
     .poster { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
     canvas { position:relative; display:block; width:100%; height:100%; touch-action:none; cursor:pointer; }
     canvas { -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
-    output { position:absolute; top:3%; left:0; right:0; text-align:center; font-size:max(11px,min(2.6vh,1.6vw)); color:#3d2f1a; text-shadow:0 0 6px #fff6dc, 0 0 14px #fff6dc; pointer-events:none; }
+    output { position:absolute; top:3%; left:0; right:0; text-align:center; font-size:max(13px,min(3.4vh,1.7vw)); color:#3d2f1a; text-shadow:0 0 6px #fff6dc, 0 0 14px #fff6dc; pointer-events:none; }
     output.ready { animation:leave 1.5s ease 9s forwards; }
     @keyframes leave { to { opacity:0; } }
+    progress { position:absolute; left:30%; width:40%; bottom:3.5%; height:max(3px,min(0.9vh,0.405vw)); appearance:none; -webkit-appearance:none; border:0; border-radius:99px; overflow:hidden; background:#3d2f1a66; pointer-events:none; }
+    progress::-webkit-progress-bar { background:transparent; }
+    progress::-webkit-progress-value { background:#fff2d6; }
+    progress::-moz-progress-bar { background:#fff2d6; }
+    .failed { position:absolute; left:8%; right:8%; top:12%; margin:0; padding:.7em 1em; border-radius:.6em; background:#1d1a12e6; color:#ffe9c2; text-align:center; font-size:max(16px,min(4.4vh,2.2vw)); overflow-wrap:anywhere; pointer-events:none; }
     .turn { display:none; position:absolute; top:calc(50% + 22.5vw); left:0; right:0; margin:16px 0 0; text-align:center; font-size:14px; color:#cbbf9f; }
     @media (orientation:portrait) { .turn { display:block; } }
   </style>
 </head>
 <body>
-  <main><img class="poster" src="/bear/clearing.webp" width="3200" height="1440" alt="" fetchpriority="high"><canvas aria-label="A stuffed bear standing in a sunlit forest clearing"></canvas><output>Waking the bear…</output></main>
+  <main><img class="poster" src="/bear/poster.webp" width="2400" height="1080" alt="" fetchpriority="high"><canvas aria-label="A stuffed bear standing in a sunlit forest clearing"></canvas><output>Waking the bear…</output><progress aria-label="His pictures arriving"></progress><p class="failed" role="alert" hidden></p></main>
   <p class="turn">Turn the phone sideways for the whole clearing.</p>
   <script type="module">
     import { startBear } from './bear.js';
-    startBear(document).then(dispose => window.addEventListener('pagehide',dispose,{once:true})).catch(error => {const output=document.querySelector('output');output.hidden=false;output.className='';output.textContent=error.message;console.error(error);});
+    const failed = document.querySelector('.failed');
+    startBear(document).then(bear => { window.addEventListener('pagehide',bear.dispose,{once:true}); return bear.loaded; }).catch(error => { failed.textContent = error.message; failed.hidden = false; console.error(error); });
   </script>
 </body>
 </html>
