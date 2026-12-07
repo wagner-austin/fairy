@@ -44,6 +44,29 @@ async function until(page: Page, done: (now: State) => boolean, most: number): P
   throw new Error(`The bear was not done in ${String(most)} frames: ${JSON.stringify(await state(page))}`);
 }
 
+/** Wait, on the real clock, until the page has told its origin of a happening; its beacons leave the page when the browser chooses. */
+async function told(happening: string): Promise<void> {
+  for (let tries = 0; tries < 250; tries += 1) {
+    if (reported().some(record => record[0] === happening)) return;
+    await new Promise(resolve => { setTimeout(resolve, 20); });
+  }
+  throw new Error(`The page never reported ${happening}: ${JSON.stringify(records)}`);
+}
+
+/**
+ * What the newest opening of the page has told its origin: each record's happening, pictures arrived,
+ * pictures in all and message, in the order one opening meets its happenings.
+ *
+ * Two beacons sent together may reach the server either way round, and a page closed earlier says it
+ * was left, under its own visit, after the next one has opened.
+ */
+function reported(): readonly (readonly unknown[])[] {
+  const visit = records.filter(record => record.happening === "opened").at(-1)?.visit;
+  return records.filter(record => record.visit === visit)
+    .sort((one, other) => HAPPENINGS.indexOf(one.happening) - HAPPENINGS.indexOf(other.happening))
+    .map(record => [record.happening, record.arrived, record.pictures, record.message]);
+}
+
 /** The colour of the poster where his belly is, the stage's 620, 530: read from the picture the page is showing. */
 async function posterBelly(page: Page): Promise<readonly number[]> {
   return page.locator(".poster").evaluate(async poster => {
@@ -73,10 +96,28 @@ let lost = "";
 let served = 0;
 const hold = (paths: RegExp): void => { keeping = paths; };
 const release = (): void => { keeping = null; for (const answer of kept.splice(0)) answer(); };
+/** The happenings a page reports, in the order one opening of it meets them. */
+const HAPPENINGS = ["opened", "poster", "awake", "whole", "failed", "left"];
+/** Every record a page has sent this server, as it arrived. */
+const records: { readonly visit: string; readonly happening: string; readonly arrived: unknown; readonly pictures: unknown; readonly message: unknown }[] = [];
 const server = createServer((request, response) => {
   const path = request.url ?? "/";
   requested.add(path);
   ever.add(path);
+  if (path === "/api/client-log" && request.method === "POST") {
+    // As the page's origin is to: keep the line, answer 204.
+    const chunks: Buffer[] = [];
+    request.on("data", (chunk: Buffer) => { chunks.push(chunk); });
+    request.on("end", () => {
+      const sent: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      assert(typeof sent === "object" && sent !== null && "visit" in sent && "happening" in sent && "arrived" in sent && "pictures" in sent && "message" in sent);
+      const { visit, happening, arrived, pictures, message } = sent;
+      assert(typeof visit === "string" && typeof happening === "string" && HAPPENINGS.includes(happening), `the page sent ${JSON.stringify(sent)}`);
+      records.push({ visit, happening, arrived, pictures, message });
+      response.writeHead(204).end();
+    });
+    return;
+  }
   const bytes = files.get(path);
   const answer = (): void => {
     if (bytes === undefined || path === lost) { response.writeHead(404).end(); return; }
@@ -131,6 +172,7 @@ async function check(): Promise<void> {
     hold(/^\/bear\//);
     served = 0;
     requested.clear();
+    records.length = 0;
     await page.goto(url, { waitUntil: "commit" });
     await page.locator("canvas").waitFor({ state: "attached" });
     await new Promise(resolve => { setTimeout(resolve, 500); });
@@ -187,6 +229,9 @@ async function check(): Promise<void> {
     // Every picture is here by now, and the bar has gone.
     await page.waitForFunction(() => document.querySelector("progress")?.hidden === true);
     assert.deepEqual(await arrived(page), [88, 88, false]);
+    // The page has told its origin each step of that, with how many of his pictures were here at each.
+    await told("whole");
+    assert.deepEqual(reported(), [["opened", 0, 0, ""], ["poster", 0, 0, ""], ["awake", 20, 88, ""], ["whole", 88, 88, ""]]);
 
     // A touch on the ground by the rock: he turns, walks, and stops under it, in front of the rock.
     await touch(page, 1150, 695);
@@ -220,11 +265,16 @@ async function check(): Promise<void> {
   // in text 16 CSS pixels tall or more.
   for (const [name, path, wakes] of [["lost-poster", "/bear/poster.webp", false], ["lost-breath", "/bear/spr_idle_03.webp", false], ["lost-look", "/bear/spr_look_07.webp", true]] as const) {
     lost = path;
+    records.length = 0;
     const page = await browser.newPage({ viewport: { width: 824, height: 384 }, deviceScaleFactor: 3.75, hasTouch: true });
     await page.goto(url);
     const failed = page.locator(".failed");
     await failed.waitFor({ state: "visible" });
     assert.equal(await failed.textContent(), `FAIRY_BEAR_ART: ${path} could not be loaded. Reload the page to fetch it again.`);
+    // And its origin is told the same words, once, and whether he woke.
+    await told("failed");
+    assert.deepEqual(reported().filter(record => record[0] === "failed").map(record => record[3]), [`FAIRY_BEAR_ART: ${path} could not be loaded. Reload the page to fetch it again.`]);
+    assert.equal(reported().some(record => record[0] === "awake"), wakes);
     assert(await failed.evaluate(line => Number.parseFloat(getComputedStyle(line).fontSize)) >= 16);
     assert.equal(await page.locator("canvas").evaluate(canvas => canvas.dataset.clip !== undefined), wakes);
     // With the poster, awake or not, he is on the page: it is under the canvas.
@@ -249,7 +299,7 @@ async function check(): Promise<void> {
 
   for (const asset of ["/bear/poster.webp", "/bear/clearing.webp", "/bear/mushroom.webp", "/bear/rock.webp", "/bear/grasses.webp", "/bear/sprites.json", "/bear/spr_idle_00.webp", "/bear/spr_wave_23.webp", "/bear/spr_walkL_11.webp", "/bear/spr_look_15.webp"]) assert(ever.has(asset), `${asset} was never requested`);
   for (const path of ever) assert(!path.startsWith("/storybook/"), `${path} was requested`);
-  console.log(`BEAR: the built page showed him on its poster before any art, woke on ${String(waking)} bytes of a ${String(WAKING_BUDGET)} budget, kept a touch until his wave arrived, waved, walked to the rock and back behind the grasses under real touches at 1600x720 and 824x384, named a lost picture, and asked to be turned at 412x850; ${String(photographs)} photographs and the first picture saved, no page errors.`);
+  console.log(`BEAR: the built page showed him on its poster before any art, woke on ${String(waking)} bytes of a ${String(WAKING_BUDGET)} budget, kept a touch until his wave arrived, waved, walked to the rock and back behind the grasses under real touches at 1600x720 and 824x384, told its origin of opening, his poster, his waking and all his art, named a lost picture on the page and to its origin, and asked to be turned at 412x850; ${String(photographs)} photographs and the first picture saved, no page errors.`);
 }
 
 try {

@@ -45,7 +45,7 @@ export const touchTap: BrowserCommand<[x: number, y: number]> = async (context, 
 /** The requests one glob is keeping from the network: whether they now pass, and those still waiting to. */
 interface Hold { passing: boolean; readonly waiting: (() => Promise<void>)[] }
 
-/** The globs whose requests are held, and those whose requests are refused. */
+/** The globs whose requests are held, and those whose requests are answered here: refused, or collected. */
 const holds = new Map<string, Hold>();
 const refusals: string[] = [];
 
@@ -82,8 +82,26 @@ export const refuseRequests: BrowserCommand<[pattern: string]> = async (context,
   await context.page.route(pattern, route => route.fulfill({ status: 404 }));
 };
 
+/** The bodies of the requests `collectRequests` has answered since they were last read. */
+const collected: string[] = [];
+
 /**
- * Let every held request through, and hold or refuse none from now on.
+ * Answer every request matching a glob with 204 and keep its body, as a server
+ * that takes the page's records does, until `releaseRequests`.
+ */
+export const collectRequests: BrowserCommand<[pattern: string]> = async (context, pattern) => {
+  refusals.push(pattern);
+  await context.page.route(pattern, async route => {
+    collected.push(route.request().postData() ?? "");
+    await route.fulfill({ status: 204 });
+  });
+};
+
+/** The bodies collected since this was last asked, in the order they arrived. */
+export const collectedRequests: BrowserCommand<[]> = () => collected.splice(0);
+
+/**
+ * Let every held request through, and hold, refuse or collect none from now on.
  *
  * The held ones go on before their routes are taken away, since Playwright
  * answers for a route still waiting when its pattern is removed.
@@ -95,6 +113,7 @@ export const releaseRequests: BrowserCommand<[]> = async context => {
   }
   holds.clear();
   for (const pattern of refusals.splice(0)) await context.page.unroute(pattern);
+  collected.splice(0);
 };
 
 declare module "vitest/browser" {
@@ -103,6 +122,8 @@ declare module "vitest/browser" {
     holdRequests: (pattern: string) => Promise<void>;
     passRequests: (pattern: string) => Promise<void>;
     refuseRequests: (pattern: string) => Promise<void>;
+    collectRequests: (pattern: string) => Promise<void>;
+    collectedRequests: () => Promise<string[]>;
     releaseRequests: () => Promise<void>;
   }
 }
