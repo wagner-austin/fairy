@@ -14,6 +14,13 @@ WALK_SWING = 20.0  # degrees each leg swings either side of straight down
 HIP = 0.33  # hip height in H
 SIT_DROP = 0.235  # pelvis drop in H units so the seated bear rests on z=0
 
+REST_ARM_L = (0.385, -0.069, -0.920)
+REST_ARM_R = (-0.385, -0.069, -0.920)
+SIT_ARM_L = (0.48, -0.48, -0.74)
+SIT_ARM_R = (-0.48, -0.48, -0.74)
+SIT_LEG_L = (0.44, -0.89, 0.08)
+SIT_LEG_R = (-0.44, -0.89, 0.08)
+
 
 def aim(rig: bpy.types.Object, bone: str, direction: tuple[float, float, float]) -> None:
     """Point a bone along a world direction."""
@@ -100,60 +107,103 @@ def look_pose(rig: bpy.types.Object, t: float) -> None:
     turn(rig, "ear_R", (0.0, 0.0, -6.0 * perk))
 
 
-def _apply_sit(
-    rig: bpy.types.Object,
-    weight: float,
-    sway: float = 0.0,
-    breath: float = 0.0,
-) -> None:
-    """Interpolate from standing (0) to plush V-sit on the ground (1) with optional idle sway."""
-    k = _ease(weight)
-    rig.pose.bones["pelvis"].location = (0.0, (-SIT_DROP * k + 0.004 * breath) * H, 0.0)
-    turn(rig, "pelvis", (-6.0 * k + 1.0 * breath, 2.0 * sway, 2.5 * sway))
-    rig.pose.bones["chest"].scale = (
-        1.0 + 0.024 * breath,
-        1.0 + 0.008 * breath,
-        1.0 + 0.024 * breath,
-    )
-    turn(rig, "chest", (3.0 * k + 2.0 * breath, 2.0 * sway, 2.5 * sway))
-    turn(rig, "head", (4.0 * k + 3.0 * breath, 7.0 * sway, -6.0 * sway))
-    turn(rig, "ear_L", (0.0, 0.0, 5.0 * breath))
-    turn(rig, "ear_R", (0.0, 0.0, -5.0 * breath))
-    leg_l = _lerp3((0.0, 0.0, -1.0), (0.44, -0.89, 0.08 + 0.04 * sway), k)
-    leg_r = _lerp3((0.0, 0.0, -1.0), (-0.44, -0.89, 0.08 - 0.04 * sway), k)
-    aim(rig, "leg_L", leg_l)
-    aim(rig, "leg_R", leg_r)
-    turn(rig, "foot_L", (6.0 * sway * k, 0.0, 0.0))
-    turn(rig, "foot_R", (-6.0 * sway * k, 0.0, 0.0))
-    arm_l = _lerp3((0.385, -0.069, -0.920), (0.48, -0.48 - 0.04 * breath, -0.74), k)
-    arm_r = _lerp3((-0.385, -0.069, -0.920), (-0.48, -0.48 - 0.04 * breath, -0.74), k)
-    aim(rig, "arm_L", arm_l)
-    aim(rig, "arm_R", arm_r)
+def _apply_seated_rest(rig: bpy.types.Object) -> None:
+    """Place the bear completely still in his neutral plush V-sit on the ground."""
+    rig.pose.bones["pelvis"].location = (0.0, -SIT_DROP * H, 0.0)
+    turn(rig, "pelvis", (-6.0, 0.0, 0.0))
+    turn(rig, "chest", (3.0, 0.0, 0.0))
+    turn(rig, "head", (4.0, 0.0, 0.0))
+    aim(rig, "leg_L", SIT_LEG_L)
+    aim(rig, "leg_R", SIT_LEG_R)
+    aim(rig, "arm_L", SIT_ARM_L)
+    aim(rig, "arm_R", SIT_ARM_R)
 
 
 def sit_down_pose(rig: bpy.types.Object, t: float) -> None:
-    """Sit down onto the clearing floor (t in 0..1), ending in the exact sitIdle rest pose."""
-    _apply_sit(rig, t)
+    """Plop backward onto his butt with feet sliding out forward and a soft plush settle."""
+    drop = _ease((t - 0.10) / 0.60)
+    bounce = math.sin(math.pi * max(0.0, min(1.0, (t - 0.68) / 0.32)))
+    fall = _ease((t - 0.14) / 0.44) * (1.0 - _ease((t - 0.66) / 0.34))
+    leg_k = _ease((t - 0.16) / 0.56)
+    slide = math.sin(math.pi * max(0.0, min(1.0, (t - 0.56) / 0.44)))
+
+    y_drop = (-SIT_DROP * drop + 0.012 * bounce) * H
+    z_back = -0.022 * fall * H
+    rig.pose.bones["pelvis"].location = (0.0, y_drop, z_back)
+    turn(rig, "pelvis", (-6.0 * drop - 11.0 * fall, 0.0, 0.0))
+    turn(rig, "chest", (3.0 * drop - 5.0 * fall + 2.0 * bounce, 0.0, 0.0))
+    turn(rig, "head", (4.0 * drop + 6.0 * fall, 0.0, 0.0))
+    turn(rig, "ear_L", (0.0, 0.0, 7.0 * fall + 4.0 * bounce))
+    turn(rig, "ear_R", (0.0, 0.0, -7.0 * fall - 4.0 * bounce))
+
+    leg_target_l = (
+        SIT_LEG_L[0] + 0.06 * slide,
+        SIT_LEG_L[1] - 0.05 * slide,
+        SIT_LEG_L[2] + 0.07 * fall,
+    )
+    leg_target_r = (
+        SIT_LEG_R[0] - 0.06 * slide,
+        SIT_LEG_R[1] - 0.05 * slide,
+        SIT_LEG_R[2] + 0.07 * fall,
+    )
+    aim(rig, "leg_L", _lerp3((0.0, 0.0, -1.0), leg_target_l, leg_k))
+    aim(rig, "leg_R", _lerp3((0.0, 0.0, -1.0), leg_target_r, leg_k))
+
+    arm_base_l = _lerp3(REST_ARM_L, SIT_ARM_L, drop)
+    arm_base_r = _lerp3(REST_ARM_R, SIT_ARM_R, drop)
+    aim(rig, "arm_L", _lerp3(arm_base_l, (0.68, -0.34, -0.46), 0.65 * fall))
+    aim(rig, "arm_R", _lerp3(arm_base_r, (-0.68, -0.34, -0.46), 0.65 * fall))
+
+
+def stand_up_pose(rig: bpy.types.Object, t: float) -> None:
+    """Lean forward with arms reaching forward for counterbalance, rise leaning, then straighten."""
+    seated = 1.0 - _ease((t - 0.24) / 0.50)
+    lean = _ease(t / 0.30) * (1.0 - _ease((t - 0.62) / 0.38))
+    arm_fwd = _ease(t / 0.26) * (1.0 - _ease((t - 0.66) / 0.34))
+    leg_seated = 1.0 - _ease((t - 0.14) / 0.50)
+
+    rig.pose.bones["pelvis"].location = (0.0, -SIT_DROP * seated * H, 0.025 * lean * H)
+    turn(rig, "pelvis", (-6.0 * seated + 17.0 * lean, 0.0, 0.0))
+    turn(rig, "chest", (3.0 * seated + 15.0 * lean, 0.0, 0.0))
+    turn(rig, "head", (4.0 * seated - 14.0 * lean, 0.0, 0.0))
+    turn(rig, "ear_L", (0.0, 0.0, 3.0 * lean))
+    turn(rig, "ear_R", (0.0, 0.0, -3.0 * lean))
+
+    aim(rig, "leg_L", _lerp3((0.0, 0.0, -1.0), SIT_LEG_L, leg_seated))
+    aim(rig, "leg_R", _lerp3((0.0, 0.0, -1.0), SIT_LEG_R, leg_seated))
+
+    arm_base_l = _lerp3(REST_ARM_L, SIT_ARM_L, seated)
+    arm_base_r = _lerp3(REST_ARM_R, SIT_ARM_R, seated)
+    aim(rig, "arm_L", _lerp3(arm_base_l, (0.38, -0.88, -0.34), arm_fwd))
+    aim(rig, "arm_R", _lerp3(arm_base_r, (-0.38, -0.88, -0.34), arm_fwd))
 
 
 def sit_idle_pose(rig: bpy.types.Object, t: float) -> None:
-    """Seated idle loop on the ground: gentle sway, breathing, head tilt, and toe/ear wiggle."""
-    breath = 0.5 - 0.5 * math.cos(2 * math.pi * t)
-    sway = math.sin(2 * math.pi * t)
-    _apply_sit(rig, 1.0, sway=sway, breath=breath)
+    """Seated idle: body stays still on the ground; occasional head tilt and foot wiggle."""
+    _apply_seated_rest(rig)
+    inq = _ease((t - 0.14) / 0.14) * (1.0 - _ease((t - 0.48) / 0.14))
+    turn(rig, "head", (4.0 + 3.0 * inq, 15.0 * inq, 9.5 * inq))
+    turn(rig, "ear_L", (0.0, 0.0, 4.5 * inq))
+    turn(rig, "ear_R", (0.0, 0.0, -4.5 * inq))
+    w_l = math.sin(2 * math.pi * (t - 0.56) / 0.18) if 0.56 <= t <= 0.74 else 0.0
+    w_r = math.sin(2 * math.pi * (t - 0.70) / 0.18) if 0.70 <= t <= 0.88 else 0.0
+    turn(rig, "foot_L", (11.0 * w_l, 0.0, 5.0 * w_l))
+    turn(rig, "foot_R", (11.0 * w_r, 0.0, -5.0 * w_r))
 
 
 def walk_pose(rig: bpy.types.Object, t: float) -> None:
-    """Stiff-legged teddy walk: legs swing from hip, arms counter-swing, hips dip as legs part."""
+    """Stiff-legged teddy walk with hip weight-shift waddle over each planted foot."""
     s = math.sin(2 * math.pi * t)
-    turn(rig, "leg_L", (-WALK_SWING * s, 0.0, 0.0))
-    turn(rig, "leg_R", (WALK_SWING * s, 0.0, 0.0))
-    turn(rig, "arm_L", (14.0 * s, 0.0, 0.0))
-    turn(rig, "arm_R", (-14.0 * s, 0.0, 0.0))
-    turn(rig, "pelvis", (0.0, 3.0 * s, 0.0))
-    turn(rig, "head", (0.0, -2.0 * s, 0.0))
+    c = math.cos(2 * math.pi * t)
+    turn(rig, "pelvis", (3.0 + 2.0 * abs(s), 8.5 * s, -7.0 * c))
+    turn(rig, "chest", (-1.5, -5.5 * s, 5.0 * c))
+    turn(rig, "head", (-1.5, -3.0 * s, 2.0 * c))
+    turn(rig, "leg_L", (-WALK_SWING * s, 0.0, 4.0 * max(0.0, c)))
+    turn(rig, "leg_R", (WALK_SWING * s, 0.0, -4.0 * max(0.0, -c)))
+    turn(rig, "arm_L", (16.0 * s, 0.0, 4.0))
+    turn(rig, "arm_R", (-16.0 * s, 0.0, -4.0))
     rig.pose.bones["pelvis"].location = (
-        0.0,
+        -0.022 * H * c,
         -HIP * H * (1.0 - math.cos(math.radians(WALK_SWING * s))),
         0.0,
     )
@@ -176,8 +226,9 @@ SCENE_CLIPS: dict[str, tuple[int, float, Callable[[bpy.types.Object, float], Non
     "turnL": (1, 45.0, None),
     "walkR": (12, -90.0, walk_pose),
     "walkL": (12, 90.0, walk_pose),
-    "sitDown": (8, 0.0, sit_down_pose),
-    "sitIdle": (16, 0.0, sit_idle_pose),
+    "sitDown": (10, 0.0, sit_down_pose),
+    "standUp": (12, 0.0, stand_up_pose),
+    "sitIdle": (24, 0.0, sit_idle_pose),
 }
 
 
@@ -188,6 +239,8 @@ def apply_pose(rig: bpy.types.Object, pose: str, phase: float = 0.25) -> None:
         wave_pose(rig, 0.51 if phase == 0.25 else phase)
     elif pose == "sit":
         sit_down_pose(rig, 1.0 if phase == 0.25 else phase)
+    elif pose == "standup":
+        stand_up_pose(rig, 0.42 if phase == 0.25 else phase)
     elif pose == "step":
         turn(rig, "leg_L", (-22.0 * s, 0.0, 0.0))
         turn(rig, "leg_R", (18.0 * s, 0.0, 0.0))

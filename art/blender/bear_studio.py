@@ -36,7 +36,9 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True)
     parser.add_argument("--views", default="front,side,back")
-    parser.add_argument("--pose", default="rest", choices=("rest", "wave", "step", "sit"))
+    parser.add_argument(
+        "--pose", default="rest", choices=("rest", "wave", "step", "sit", "standup")
+    )
     parser.add_argument("--studio", default="white", choices=("white", "black", "scene"))
     parser.add_argument("--device", default="optix", choices=("optix", "cuda", "cpu"))
     parser.add_argument("--sprites", action="store_true", help="render scene clips and manifest")
@@ -218,7 +220,14 @@ def render_sprites(
     only_clips: set[str] | None = None,
 ) -> None:
     """Render stop-motion sprite frames at 12 fps and write ``sprites.json``."""
-    from bear_poses import SCENE_CLIPS, reset_pose, sit_down_pose, walk_advance, wave_pose
+    from bear_poses import (
+        SCENE_CLIPS,
+        reset_pose,
+        sit_down_pose,
+        stand_up_pose,
+        walk_advance,
+        wave_pose,
+    )
 
     clips: dict[str, int] = {name: spec[0] for name, spec in SCENE_CLIPS.items()}
     manifest: dict[str, object] = {
@@ -236,7 +245,7 @@ def render_sprites(
             reset_pose(rig)
             if pose is wave_pose:
                 pose(rig, (i + 0.5) / frames)
-            elif pose is sit_down_pose:
+            elif pose in (sit_down_pose, stand_up_pose):
                 pose(rig, (i + 1) / frames)
             elif pose is not None:
                 pose(rig, i / frames)

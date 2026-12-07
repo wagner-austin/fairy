@@ -1,9 +1,9 @@
 """Stop-motion bear sprite manifest, provenance, and Blender studio verification.
 
-The Blender Cycles studio (:file:`art/blender/bear_studio.py`) renders 110
-stop-motion frames across nine clips (``idle``, ``look``, ``wave``, ``turnR``,
-``turnL``, ``walkR``, ``walkL``, ``sitDown``, ``sitIdle``) and writes
-``sprites.json``. This module
+The Blender Cycles studio (:file:`art/blender/bear_studio.py`) renders 132
+stop-motion frames across ten clips (``idle``, ``look``, ``wave``, ``turnR``,
+``turnL``, ``walkR``, ``walkL``, ``sitDown``, ``standUp``, ``sitIdle``) and
+writes ``sprites.json``. This module
 decodes and encodes that manifest strictly, verifies every shipped WebP frame
 and SHA-256 digest in ``app/static/bear/provenance.json``, and verifies that
 the modular Blender studio sources parse cleanly and expose the studio entry
@@ -65,7 +65,7 @@ STUDIO_ENTRYPOINTS: Final[tuple[str, ...]] = ("main", "render_sprites")
 
 
 class BearClipName(StrEnum):
-    """The nine stop-motion clip names rendered by the bear studio."""
+    """The ten stop-motion clip names rendered by the bear studio."""
 
     IDLE = "idle"
     LOOK = "look"
@@ -75,6 +75,7 @@ class BearClipName(StrEnum):
     WALK_R = "walkR"
     WALK_L = "walkL"
     SIT_DOWN = "sitDown"
+    STAND_UP = "standUp"
     SIT_IDLE = "sitIdle"
 
 

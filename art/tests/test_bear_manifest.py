@@ -64,6 +64,7 @@ def _sample_manifest() -> BearSpriteManifest:
             BearClipName.WALK_R: 2,
             BearClipName.WALK_L: 2,
             BearClipName.SIT_DOWN: 2,
+            BearClipName.STAND_UP: 2,
             BearClipName.SIT_IDLE: 2,
         },
     )
@@ -85,6 +86,7 @@ def _sample_doc() -> dict[str, object]:
             "walkR": 2,
             "walkL": 2,
             "sitDown": 2,
+            "standUp": 2,
             "sitIdle": 2,
         },
     }
@@ -179,6 +181,7 @@ def test_documented_constants() -> None:
         "walkR",
         "walkL",
         "sitDown",
+        "standUp",
         "sitIdle",
     )
 
@@ -206,6 +209,7 @@ def test_encode_decode_manifest_round_trip_property() -> None:
                 BearClipName.WALK_R: walk_len,
                 BearClipName.WALK_L: walk_len,
                 BearClipName.SIT_DOWN: rng.randint(1, 12),
+                BearClipName.STAND_UP: rng.randint(1, 14),
                 BearClipName.SIT_IDLE: rng.randint(1, 24),
             },
         )
@@ -315,6 +319,8 @@ def test_expected_sprite_files_and_digest_format(tmp_path: Path) -> None:
         "spr_sitDown_01.webp",
         "spr_sitIdle_00.webp",
         "spr_sitIdle_01.webp",
+        "spr_standUp_00.webp",
+        "spr_standUp_01.webp",
         "spr_turnL_00.webp",
         "spr_turnR_00.webp",
         "spr_walkL_00.webp",
@@ -349,7 +355,7 @@ def test_verify_bear_directory_accepts_valid_and_refuses_every_drift(tmp_path: P
     bad_count, _, manifest_sha, frames_sha = _make_bear_dir(tmp_path, "bad-count")
     prov = _provenance_doc(99, manifest_sha, frames_sha)
     (bad_count / PROVENANCE_NAME).write_text(json.dumps(prov), encoding="utf-8")
-    with pytest.raises(RecordMalformedError, match=r"sprites\.frames is 99, not manifest total 15"):
+    with pytest.raises(RecordMalformedError, match=r"sprites\.frames is 99, not manifest total 17"):
         verify_bear_directory(bad_count)
 
     changed_manifest, _, _, _ = _make_bear_dir(tmp_path, "changed-manifest")
@@ -399,7 +405,7 @@ def test_verify_blender_studio_checks_modules_syntax_and_entrypoints(tmp_path: P
 
 
 def test_real_repository_bear_sprites_and_blender_studio_verify() -> None:
-    """The committed 110 bear sprites, provenance, and 4 Blender studio modules verify cleanly."""
+    """The committed 132 bear sprites, provenance, and 4 Blender studio modules verify cleanly."""
     modules = verify_blender_studio(REAL_STUDIO)
     assert [path.name for path in modules] == list(STUDIO_MODULES)
     manifest = verify_bear_directory(REAL_BEAR)
@@ -408,9 +414,10 @@ def test_real_repository_bear_sprites_and_blender_studio_verify() -> None:
     assert len(manifest["walk_advance"]) == 12
     assert manifest["clips"][BearClipName.TURN_R] == 1
     assert manifest["clips"][BearClipName.TURN_L] == 1
-    assert manifest["clips"][BearClipName.SIT_DOWN] == 8
-    assert manifest["clips"][BearClipName.SIT_IDLE] == 16
-    assert len(expected_sprite_files(manifest)) == 110
+    assert manifest["clips"][BearClipName.SIT_DOWN] == 10
+    assert manifest["clips"][BearClipName.STAND_UP] == 12
+    assert manifest["clips"][BearClipName.SIT_IDLE] == 24
+    assert len(expected_sprite_files(manifest)) == 132
 
 
 @pytest.mark.parametrize("count", [1, 2])
@@ -422,7 +429,7 @@ def test_cli_verify_bear_reports_each_directory(tmp_path: Path, count: int) -> N
         ["verify-bear", "--studio", str(studio), *map(str, bears)],
         http_post_factory=_transport,
     )
-    assert lines == [f"verified bear {bear}: 15 frames and 4 studio modules" for bear in bears]
+    assert lines == [f"verified bear {bear}: 17 frames and 4 studio modules" for bear in bears]
 
 
 def test_cli_verify_bear_runs_as_python_minus_m_on_committed_bear() -> None:
@@ -435,4 +442,4 @@ def test_cli_verify_bear_runs_as_python_minus_m_on_committed_bear() -> None:
         check=True,
         timeout=120,
     )
-    assert done.stdout.strip() == f"verified bear {REAL_BEAR}: 110 frames and 4 studio modules"
+    assert done.stdout.strip() == f"verified bear {REAL_BEAR}: 132 frames and 4 studio modules"
