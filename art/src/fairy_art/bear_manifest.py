@@ -17,6 +17,7 @@ import ast
 import hmac
 import json
 import math
+from collections.abc import Mapping
 from enum import StrEnum
 from pathlib import Path
 from typing import Final, TypedDict
@@ -197,7 +198,7 @@ def encode_bear_manifest(manifest: BearSpriteManifest) -> str:
 
 
 def _decode_advance_pair(
-    document: dict[str, object],
+    document: Mapping[str, object],
     clips: dict[BearClipName, int],
     field: str,
     clip_r: BearClipName,
@@ -212,7 +213,7 @@ def _decode_advance_pair(
     )
     for clip in (clip_r, clip_l):
         expected = clips[clip]
-        if len(values) != expected:
+        if len(values) not in (expected,):
             raise RecordMalformedError(
                 source,
                 f"{field} has {len(values)} entries, not {clip.value}'s {expected}",

@@ -292,6 +292,7 @@ def test_decode_manifest_refuses_wrong_field_order() -> None:
         (_set_clip("walkR", 3), r"walk_advance has 2 entries, not walkR's 3"),
         (_set_clip("walkL", 3), r"walk_advance has 2 entries, not walkL's 3"),
         (_set_clip("turnR", 3), r"turn_advance has 1 entries, not turnR's 3"),
+        (_set_top("turn_advance", [0.01, 0.02]), r"turn_advance has 2 entries, not turnR's 1"),
         (_set_clip("stopL", 3), r"stop_advance has 1 entries, not stopL's 3"),
     ],
 )
