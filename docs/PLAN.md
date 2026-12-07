@@ -1,35 +1,41 @@
 # Plan
 
-## Current direction, confirmed 2026-12-03
+## Current direction, confirmed 2026-12-06
 
-The fairy character is **stop-motion**. The environment uses **layered 2D scenery**:
-background, midground and foreground, with the character composited at the appropriate
-depth and scenery able to occlude her. A 2D cutout/mesh puppet and the earlier real-time
-3D rig are historical studies, not competing production requirements.
+The character is a **Blender Cycles stop-motion stuffed bear** (an almond-brown standing
+teddy bear modeled, rigged, groomed with 2.8 million plush fur strands, and rendered
+through a scripted 36 mm / 85 mm studio in `art/blender/`). The environment uses
+**2.5D layered scenery** (`app/src/bear/`, served at `bear.html`): a painted 20:9 woodland
+clearing plate with separately addressable background, midground and foreground cut-outs
+(`mushroom`, `rock`, `grasses`), compositing the bear at depth with shadow-catcher contact
+inside each frame, staged progressive loading (`6eca1bae`), and client load/error beacons
+to moonstone (`29532821`).
 
-The storybook identity and approved artwork carry forward. This choice does not by itself
-select physical puppets, a new generation tool, or a finished interpolation method.
-Route C (`b80db936`) remains unfinished; route A (`51e841c5`) was cancelled on November 27,
-and route B (`25893817`) was cancelled as superseded on December 3. Do not restart those
-alternative prototypes merely because their historical comparison remains below.
+The earlier AI 2D fairy character line (`b80db936`, route C) is retired and superseded by
+`0d45777d`, alongside previously cancelled route A (`51e841c5`, November 27) and route B
+(`25893817`, December 3). Do not restart those alternative fairy prototypes merely because
+their historical comparison remains below.
 
-Current authoring evidence and limits are in `animation-research/route-c.md`;
-`ART_BIBLE.md` owns the visual rules. The existing storybook's baked scenery film is not
-proof that separately addressable background, midground and foreground are delivered.
-The finished character must be reviewed in motion in the assembled scene, with preserved
-identity, readable contact and occlusion, and measured playback on the actual device.
+The modular Blender studio (`art/blender/bear_{mesh,groom,poses,studio}.py`) and strict
+manifest/provenance check (`python -m fairy_art verify-bear`, wired into `art/Makefile`)
+own reproducible bear sprite verification against `app/static/bear/sprites.json` and
+`app/static/bear/provenance.json`. The cognition architecture (`cognition-research/architecture.md`)
+remains the planned mind beneath the bear performance adapter; outfits, sitting, sleeping,
+persistent world state and sustained Pi frame pacing remain future work.
 
 There is one development repository and checkout, on `main`, with no feature branches
 or linked worktrees. `REPOSITORY.md` records its location and the cleanup evidence.
 
 The remaining dated sections retain the 2026-11-21 brief and subsequent investigations
-as history. Their earlier rigging proposals do not override the current direction above.
+as history. Their earlier rigging and fairy-character proposals do not override the current
+direction above.
 
 ## Progress
 
 | Task | Landed | Next |
 | --- | --- | --- |
-| 29532821 (page half) | The bear page reports to its own origin, after the operator asked whether it had any telemetry or error beacon and it had none. `app/src/bear/report.ts` holds the record (page, visit, happening, milliseconds since opening, pictures arrived and in all, window size, pixel ratio, connection, message), its encoder and its strict decoder, and a `Reporter` that sends each with `sendBeacon` as a JSON string to `/api/client-log`. `app/src/bear/page.ts` (`openBear`) is now the page's one boundary and its bundle's entry: it reports `opened`, `poster`, `awake`, `whole` and `left`, and every failure, thrown error and unhandled rejection is both shown in the alert line and reported as `failed`. Browser tests read the real beacons through a Playwright route, and the built-page check (`tests/delivery/bear.ts`) takes them on its own server and holds the four load records to 0 of 0, 0 of 0, 20 of 88 and 88 of 88. | Nothing keeps the records yet. Still owed on task `29532821`: a sink on moonstone declared in MCPs `fleet-mcp/nixos` (the leading design is nginx on loopback with the `location = /api/client-log` of MCPs `fiesta/nginx.conf`, logging arrival time and body as one line, reached by `tailscale serve --set-path /api/client-log` beside the static `/` mapping, both declared in the flake), its NixOS check through `dispatch_submit(project="MCPs/fleet-nixos", ...)`, a `dry-activate` then switch of moonstone, and a record from the operator's S23 read from the file over ssh. A page whose script never loads reports nothing; only a server-side log would show that. |
+| 0d45777d | Landed the modular Blender 5.1 Cycles bear studio in `art/blender/` (`bear_mesh.py`, `bear_groom.py`, `bear_poses.py`, `bear_studio.py`), splitting the 0.46 m standing plush mesh and shoulder-isolated rig, 2.8M-strand numpy fur groom and shader, 12 fps stop-motion poses and foot-planted walk math, and full-frame 85 mm Cycles/OptiX+CPU studio CLI into clean modules. Added strict manifest, provenance and studio verification (`art/src/fairy_art/bear_manifest.py`, `python -m fairy_art verify-bear`) wired into `art/Makefile` `check`, verifying the 84 shipped `app/static/bear/spr_*.webp` frames, `sprites.json` and `provenance.json` hashes. Updated this plan to the confirmed 2026-12-06 stuffed-bear direction beside the 2.5D layered clearing delivered in `a1c438f4`, `6eca1bae` and `29532821`. | Future work: finer face-fur grooming, outfits, sitting and sleeping clips, cognition adapter wiring (`88c71d62`), and sustained Pi 4 frame-pacing measurements on moonstone. |
+| 29532821 | Completed both halves of bear page telemetry. The `fairy/app` half (`app/src/bear/report.ts`, `app/src/bear/page.ts`) sends JSON beacons (`opened`, `poster`, `awake`, `whole`, `left`, `failed`) via `sendBeacon` to `/api/client-log`. The `moonstone` sink landed in MCPs `fleet-mcp/nixos` (`15c399d2`, fleet check `52cf1424` passing 44 NixOS checks including the `fairy-host` VM test), declaring nginx on `127.0.0.1:8081` logging one line per POST to `/var/log/fairy/client.log` (mode `0644`, group `corvis`) and `tailscale serve --set-path /api/client-log` beside `/`. Switched `moonstone` to `15c399d2` and verified all four load beacons (`opened`, `poster`, `awake`, `whole`) from the operator's S23 over Tailscale. | A page whose script never loads still reports nothing; server-side request logs remain optional follow-up if needed. |
 | 6eca1bae | The bear page shows him from its first paint and wakes in stages, after the operator's first open on mobile data showed the plate alone. Its poster is now the page's own first picture with him standing in it (2400 x 1080, a quarter of a megabyte, printed by `make poster` and held to `Scene.draw(0)` by a test). He wakes on the scenery and his sixteen breathing pictures, 3.7 MB with the page and poster against 16 MB before, and his wave, each way's turn and walk, and his look follow in that order. A tap for an action still on its way is kept and played when it arrives, with a line saying how many of his 88 pictures are here; a bar shows the same until all are. A picture that cannot be loaded is named on the page in text 16 pixels or larger. The cut-outs ship as WebP copies of the storybook's paintings, a tenth of their bytes. | The page still reports nothing to anyone but the person looking at it: a beacon for load times and errors, and somewhere on moonstone to keep them, is task `29532821`. |
 | a1c438f4 | Added the bear's clearing at `bear.html` (`app/src/bear/`), the first page built to the 2026-12-06 direction. A stuffed bear rendered in Blender plays as stop-motion pictures, twelve a second, over a painted 20:9 plate, with the storybook's mushroom and rock behind him and its grasses in front, laid out at the 1600 x 720 stage and drawn with up to twice the pixels on a denser screen. A tap on him plays one wave; a tap anywhere else walks him there in half cycles that end legs together, moved by the distance the studio measured for each picture; left alone he breathes and looks round. His 84 pictures (800 x 640, his shadow fading out inside each) and the plate carry their sources and hashes in `app/static/bear/provenance.json`, which a test checks against the shipped files. | Operator review on the S23 and on the touchscreen. Frame pacing on the Pi is unmeasured. The studio script that renders him is not in this repository yet (task `0d45777d`). The outfit, sitting, sleeping and the planned mind are not started, and his face fur is still coarser than the reference photos. |
 | 88c71d62 | Wrote `cognition-research/architecture.md` from the inventory and the three predecessor deep reads. It recommends a life-mode HFSM (asleep, drowsy, awake) with separate entry and exit gates, over utility arbitration with ordered tiers, a commitment margin and closed reason codes, over authored methods refined forward against what she believes, with completion decided from world evidence and one append-only event log owning her history. GOAP, behavior trees and a blackboard are rejected with reasons, and she needs no separate whole-plan validator, so she consumes no JavaScript build of the Java core `corvis-os.md` § 5.3 proposes. It specifies her state stores as TypeScript sketches with update rules and bounds, a type-enforced rule that her own decisions and performances never count as preference evidence (worked on rain at the window), her world (clock, daylight, simulated or synced weather, places, shelter, objects with capabilities and completion evidence, two-process sleep pressure, save, reload, catch-up while closed, deterministic replay), and the performance interface with the storybook as its first adapter, agreed with the animation session. | Evaluation `b0440db3` tunes and tests the page's starting constants with seeded replay; learned affect `221708d4` measures against this baseline; the asset contract owes the view sign convention; `corvis-os.md` (MCPs task `9ab5aa38`) re-maps its fairy column from this page. |
