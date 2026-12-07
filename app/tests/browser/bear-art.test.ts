@@ -73,9 +73,9 @@ it("loads every picture the manifest names, each the studio's shape", async () =
 it("hands him over with the scenery and his breathing alone, then brings his actions in the order the page needs them", async () => {
   const counts: (readonly [number, number])[] = [];
   const { art, rest } = await loadArt((got, all) => { counts.push([got, all]); });
-  // Enough to draw him standing and breathing: the plate, three cut-outs and sixteen pictures, of 234 in all.
+  // Enough to draw him standing and breathing: the plate, three cut-outs and sixteen pictures, of 242 in all.
   expect([...art.frames.keys()]).toEqual([Clip.Idle]);
-  expect(counts).toEqual(Array.from({ length: 20 }, (_, index) => [index + 1, 234]));
+  expect(counts).toEqual(Array.from({ length: 20 }, (_, index) => [index + 1, 242]));
   new Scene(surface().canvas, art, directs(art)).draw(0);
   await rest;
   // The wave first, then each way's turn and walk together, sitting, seated fidgets, and his look round last.
@@ -86,7 +86,7 @@ it("hands him over with the scenery and his breathing alone, then brings his act
   expect([...order.slice(6, 9)].sort()).toEqual([Clip.SitDown, Clip.SitIdle, Clip.StandUp]);
   expect([...order.slice(9, 14)].sort()).toEqual([Clip.SitFeet, Clip.SitLookLeft, Clip.SitLookRight, Clip.SitPat, Clip.SitWave]);
   expect(order.slice(14)).toEqual([Clip.Look]);
-  expect(counts).toEqual(Array.from({ length: 234 }, (_, index) => [index + 1, 234]));
+  expect(counts).toEqual(Array.from({ length: 242 }, (_, index) => [index + 1, 242]));
 });
 
 it("ends every picture of him in clear edges, with his feet on the manifest's ground line", async () => {
@@ -110,8 +110,8 @@ it("ends every picture of him in clear edges, with his feet on the manifest's gr
     expect(lowest / 640, `${clip} ${String(index)} feet`).toBeLessThan(art.manifest.groundInFrame + 0.045);
     examined += 1;
   }
-  // 16 idle, 20 looking, 24 waving, 12+12 turning, 12+12 walking, 10 sitDown, 12 standUp, 12 sitIdle, 16+16 sitLook, 16 sitFeet, 20 sitPat, 20 sitWave.
-  expect(examined).toBe(230);
+  // 16 idle, 20 looking, 24 waving, 16+16 turning, 12+12 walking, 10 sitDown, 12 standUp, 12 sitIdle, 16+16 sitLook, 16 sitFeet, 20 sitPat, 20 sitWave.
+  expect(examined).toBe(238);
 }, 60000);
 
 it("draws him over the painted clearing, and changes nothing but him when his picture changes", async () => {
