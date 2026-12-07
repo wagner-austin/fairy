@@ -13,6 +13,7 @@
  */
 import { Director, Posture } from "./director.js";
 import { GROUND, backingScale, stagePoint, touchesBear } from "./layout.js";
+import { Clip } from "./manifest.js";
 import { Scene, loadArt } from "./scene.js";
 
 /** The longest gap between two display frames that is played out in full, in milliseconds; a longer one is a pause. */
@@ -20,6 +21,27 @@ const LONGEST_FRAME = 250;
 
 /** Two taps on the bear within this many milliseconds toggle sitting and standing. */
 const DOUBLE_TAP_MS = 350;
+
+/** Walk clips advance at this multiple of manifest fps so short steps cover ground briskly with zero foot slide. */
+const WALK_CADENCE = 2;
+
+const WALK_CLIPS: ReadonlySet<Clip> = new Set([Clip.WalkRight, Clip.WalkLeft]);
+
+/**
+ * Milliseconds one rendered picture of a clip stays on screen.
+ *
+ * Walk clips play at `WALK_CADENCE` times the manifest's base frame rate so
+ * compact steps travel briskly while keeping each planted foot locked to its
+ * measured advance.
+ *
+ * @param fps - The manifest's base frame rate, in pictures per second.
+ * @param clip - The clip currently on screen.
+ * @returns Frame duration in milliseconds.
+ */
+export function frameStepMs(fps: number, clip: Clip): number {
+  const base = 1000 / fps;
+  return WALK_CLIPS.has(clip) ? base / WALK_CADENCE : base;
+}
 
 /** The bear's page, running. */
 export interface Bear {
@@ -128,7 +150,6 @@ export async function startBear(doc: Document): Promise<Bear> {
   canvas.addEventListener("pointerdown", tap);
   if (sitButton instanceof HTMLButtonElement) sitButton.addEventListener("click", toggleSit);
   window.addEventListener("resize", fit);
-  const tick = 1000 / art.manifest.fps;
   let previous: number | null = null;
   let elapsed = 0;
   let owed = 0;
@@ -138,7 +159,7 @@ export async function startBear(doc: Document): Promise<Bear> {
     previous = now;
     elapsed += delta;
     owed += delta;
-    for (; owed >= tick; owed -= tick) {
+    for (let step = frameStepMs(art.manifest.fps, director.shot.clip); owed >= step; owed -= step, step = frameStepMs(art.manifest.fps, director.shot.clip)) {
       director.step();
       // A tap he cannot answer yet is answered in words, until its pictures are here.
       if (tapped) {
