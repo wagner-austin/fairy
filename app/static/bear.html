@@ -27,9 +27,8 @@
   <main><img class="poster" src="/bear/poster.webp" width="2400" height="1080" alt="" fetchpriority="high"><canvas aria-label="A stuffed bear standing in a sunlit forest clearing"></canvas><output>Waking the bear…</output><progress aria-label="His pictures arriving"></progress><p class="failed" role="alert" hidden></p></main>
   <p class="turn">Turn the phone sideways for the whole clearing.</p>
   <script type="module">
-    import { startBear } from './bear.js';
-    const failed = document.querySelector('.failed');
-    startBear(document).then(bear => { window.addEventListener('pagehide',bear.dispose,{once:true}); return bear.loaded; }).catch(error => { failed.textContent = error.message; failed.hidden = false; console.error(error); });
+    import { openBear } from './bear.js';
+    openBear(document, window);
   </script>
 </body>
 </html>
