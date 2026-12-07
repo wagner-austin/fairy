@@ -63,7 +63,8 @@ def test_the_constants_are_the_documented_ones() -> None:
     assert USAGE == (
         "python -m fairy_art verify|derive <asset directory>... | "
         "python -m fairy_art paint --key-file <file> <asset directory>... | "
-        "python -m fairy_art validate-animation --root <repository> <animation directory>..."
+        "python -m fairy_art validate-animation --root <repository> <animation directory>... | "
+        "python -m fairy_art verify-bear --studio <studio directory> <bear directory>..."
     )
 
 
@@ -141,6 +142,14 @@ def test_paint_reads_the_key_and_paints_each_asset(tmp_path: Path, count: int) -
         (
             ["paint", "--key-filez", "f", "a"],
             "paint takes --key-file <file> and at least one asset",
+        ),
+        (
+            ["verify-bear", "--studio", "s"],
+            "verify-bear takes --studio <studio directory> and at least one bear directory",
+        ),
+        (
+            ["verify-bear", "--root", "s", "b"],
+            "verify-bear takes --studio <studio directory> and at least one bear directory",
         ),
         (["show", "a"], "'show' is not a step"),
         (["zzz", "a"], "'zzz' is not a step"),

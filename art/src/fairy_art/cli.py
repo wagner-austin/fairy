@@ -23,13 +23,15 @@ from mcp_shared_py.gemini_image import GEMINI_MODELS_URL
 from .animation import manifest_files
 from .animation_verify import verify_animation
 from .assets import verify_any
+from .bear_manifest import expected_sprite_files, verify_bear_directory, verify_blender_studio
 from .pipeline import derive_asset, paint_asset
 
 #: How the command is run, for a refusal of its arguments.
 USAGE: Final[str] = (
     "python -m fairy_art verify|derive <asset directory>... | "
     "python -m fairy_art paint --key-file <file> <asset directory>... | "
-    "python -m fairy_art validate-animation --root <repository> <animation directory>..."
+    "python -m fairy_art validate-animation --root <repository> <animation directory>... | "
+    "python -m fairy_art verify-bear --studio <studio directory> <bear directory>..."
 )
 
 #: The line of the key file that holds the key.
@@ -102,6 +104,39 @@ def _validate_animations(rest: Sequence[str]) -> list[str]:
     return validated
 
 
+def _paint_assets(
+    rest: Sequence[str],
+    *,
+    http_post_factory: Callable[[int], HttpPostFn],
+    models_url: str,
+) -> list[str]:
+    """Paint each asset named after ``--key-file <file>``."""
+    if len(rest) < 3 or rest[0] not in ("--key-file",):
+        raise UsageError("paint takes --key-file <file> and at least one asset")
+    key = read_key(Path(rest[1]))
+    http_post = http_post_factory(PAINT_TIMEOUT_SECONDS)
+    done = []
+    for asset in rest[2:]:
+        record = paint_asset(Path(asset), api_key=key, models_url=models_url, http_post=http_post)
+        done.append(f"painted {asset}: {record['master']}")
+    return done
+
+
+def _verify_bear(rest: Sequence[str]) -> list[str]:
+    """Verify the Blender studio and each bear sprite directory after ``--studio <dir>``."""
+    if len(rest) < 3 or rest[0] not in ("--studio",):
+        raise UsageError(
+            "verify-bear takes --studio <studio directory> and at least one bear directory"
+        )
+    modules = verify_blender_studio(Path(rest[1]))
+    verified = []
+    for bear in rest[2:]:
+        manifest = verify_bear_directory(Path(bear))
+        frames = len(expected_sprite_files(manifest))
+        verified.append(f"verified bear {bear}: {frames} frames and {len(modules)} studio modules")
+    return verified
+
+
 def run(
     argv: Sequence[str],
     *,
@@ -126,19 +161,11 @@ def run(
         raise UsageError("no step given")
     step, *rest = argv
     if step == "paint":
-        if len(rest) < 3 or rest[0] not in ("--key-file",):
-            raise UsageError("paint takes --key-file <file> and at least one asset")
-        key = read_key(Path(rest[1]))
-        http_post = http_post_factory(PAINT_TIMEOUT_SECONDS)
-        done = []
-        for asset in rest[2:]:
-            record = paint_asset(
-                Path(asset), api_key=key, models_url=models_url, http_post=http_post
-            )
-            done.append(f"painted {asset}: {record['master']}")
-        return done
+        return _paint_assets(rest, http_post_factory=http_post_factory, models_url=models_url)
     if step == "validate-animation":
         return _validate_animations(rest)
+    if step in ("verify-bear",):
+        return _verify_bear(rest)
     if not rest:
         raise UsageError(f"{step} takes at least one asset")
     if step == "verify":

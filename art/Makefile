@@ -69,6 +69,7 @@ check: setup
 	$(PYTHON) $(MAKETOOLS_RUN) check-lock --beside-lint
 	poetry run python -m fairy_art verify $(ASSETS)
 	poetry run python -m fairy_art validate-animation --root .. $(ANIMATIONS)
+	poetry run python -m fairy_art verify-bear --studio blender ../app/static/bear
 	@echo "=== ALL CHECKS PASSED ==="
 
 # Writing targets.
