@@ -306,40 +306,58 @@ def walk_advance(frames: int) -> list[float]:
 
 
 def _turn_pose(rig: bpy.types.Object, t: float, direction: float) -> None:
-    """Single-step pivot turn: inner leg stays planted while outer leg takes one clean arc step."""
-    outer = math.sin(math.pi * _clamp01((t - 0.08) / 0.80))
-    yaw = 90.0 * direction * _ease(t)
-    roll = -4.2 * direction * outer
-    pitch = 1.5 * outer
+    """Four-step alternating 90-degree turn: inner, outer, inner, outer (zero forward kick)."""
+    s1 = math.sin(math.pi * _clamp01(t / 0.25))
+    s2 = math.sin(math.pi * _clamp01((t - 0.25) / 0.25))
+    s3 = math.sin(math.pi * _clamp01((t - 0.50) / 0.25))
+    s4 = math.sin(math.pi * _clamp01((t - 0.75) / 0.21))
+    in_lift = s1 + s3
+    out_lift = s2 + s4
+
+    yaw = direction * (
+        22.0 * _ease(t / 0.25)
+        + 26.0 * _ease((t - 0.25) / 0.25)
+        + 22.0 * _ease((t - 0.50) / 0.25)
+        + 20.0 * _ease((t - 0.75) / 0.21)
+    )
+    roll = direction * (4.0 * in_lift - 4.5 * out_lift)
+    pitch = 1.5 * (in_lift + out_lift)
 
     pelvis = rig.pose.bones["pelvis"]
     pelvis.rotation_mode = "XZY"
     pelvis.rotation_euler = (math.radians(pitch), math.radians(yaw), math.radians(roll))
-    pelvis.location = (0.015 * H * direction * outer, 0.0, 0.045 * H * outer)
+    pelvis.location = (
+        0.014 * H * direction * (out_lift - in_lift),
+        0.0,
+        0.050 * H * out_lift,
+    )
 
-    turn(rig, "chest", (0.0, 5.0 * direction * outer, 2.5 * direction * outer))
-    turn(rig, "head", (0.0, 10.0 * direction * outer, 0.0))
+    chest_roll = direction * (-2.2 * in_lift + 2.5 * out_lift)
+    turn(rig, "chest", (0.0, 5.0 * direction * math.sin(math.pi * t), chest_roll))
+    turn(rig, "head", (0.0, 10.0 * direction * math.sin(math.pi * t), 0.0))
 
-    pivot = "leg_L" if direction > 0.0 else "leg_R"
-    outer_leg = "leg_R" if direction > 0.0 else "leg_L"
-    # Inner leg stays planted on the floor (zero lift, zero forward pitch);
-    # outer leg lifts straight up once (rx=0) and sweeps cleanly around the outer arc.
-    turn(rig, pivot, (0.0, 6.0 * direction * outer, 0.0))
-    turn(rig, outer_leg, (0.0, 14.0 * direction * outer, 4.0 * direction * outer))
-    rig.pose.bones[outer_leg].location = (0.0, -0.026 * H * outer, 0.0)
+    inner = "leg_L" if direction > 0.0 else "leg_R"
+    outer = "leg_R" if direction > 0.0 else "leg_L"
+    # Zero forward leg pitch (rx=0): inner leg opens clearly toward turn direction on steps 1 & 3,
+    # outer leg sweeps cleanly toward it along the outer circumference on steps 2 & 4.
+    turn(rig, inner, (0.0, -14.0 * direction * in_lift, -5.0 * direction * in_lift))
+    rig.pose.bones[inner].location = (0.0, -0.026 * H * in_lift, 0.0)
+    turn(rig, outer, (0.0, 14.0 * direction * out_lift, 4.5 * direction * out_lift))
+    rig.pose.bones[outer].location = (0.0, -0.028 * H * out_lift, 0.0)
 
-    arm_out = 3.0 * outer
-    turn(rig, "arm_L", (0.0, 0.0, arm_out))
-    turn(rig, "arm_R", (0.0, 0.0, -arm_out))
+    arm_sway = 5.0 * (in_lift - out_lift)
+    arm_out = 2.5 * (in_lift + out_lift)
+    turn(rig, "arm_L", (arm_sway * direction, 0.0, arm_out))
+    turn(rig, "arm_R", (-arm_sway * direction, 0.0, -arm_out))
 
 
 def turn_right_pose(rig: bpy.types.Object, t: float) -> None:
-    """Two-step foot-stepping turn from front (0 deg) to screen right (+90 deg)."""
+    """Four-step alternating turn from front (0 deg) to screen right (+90 deg)."""
     _turn_pose(rig, t, 1.0)
 
 
 def turn_left_pose(rig: bpy.types.Object, t: float) -> None:
-    """Two-step foot-stepping turn from front (0 deg) to screen left (-90 deg)."""
+    """Four-step alternating turn from front (0 deg) to screen left (-90 deg)."""
     _turn_pose(rig, t, -1.0)
 
 
@@ -347,8 +365,8 @@ SCENE_CLIPS: dict[str, tuple[int, float, Callable[[bpy.types.Object, float], Non
     "idle": (16, 0.0, idle_pose),
     "look": (20, 0.0, look_pose),
     "wave": (24, 0.0, wave_pose),
-    "turnR": (8, 0.0, turn_right_pose),
-    "turnL": (8, 0.0, turn_left_pose),
+    "turnR": (12, 0.0, turn_right_pose),
+    "turnL": (12, 0.0, turn_left_pose),
     "walkR": (12, -90.0, walk_pose),
     "walkL": (12, 90.0, walk_pose),
     "sitDown": (10, 0.0, sit_down_pose),
