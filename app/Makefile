@@ -54,6 +54,9 @@ build: setup
 	cp -rL static/rose3d dist/
 	cp static/storybook.html dist/
 	cp -rL static/storybook dist/
+	npx esbuild src/bear/entry.ts --bundle --format=esm --target=es2022 --minify --sourcemap --outfile=dist/bear.js --log-level=warning
+	cp static/bear.html dist/
+	cp -rL static/bear dist/
 
 deploy: build
 	rsync -a --delete dist/ $(DEPLOY_HOST):$(DEPLOY_DIR)/
@@ -63,3 +66,4 @@ verify-visual: build
 	node tests/delivery/verify.ts
 	node tests/delivery/trial.ts
 	node tests/delivery/storybook.ts
+	node tests/delivery/bear.ts
