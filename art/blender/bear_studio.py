@@ -213,21 +213,38 @@ def aim_camera(cam: bpy.types.Object, view: str) -> None:
     bpy.data.objects["LightRig"].rotation_euler = (0.0, 0.0, a)
 
 
+def _pose_sprite_frame(
+    obj: bpy.types.Object,
+    rig: bpy.types.Object,
+    pose: object,
+    index: int,
+    frames: int,
+) -> None:
+    from bear_poses import clamp_above_floor, reset_pose, sit_down_pose, stand_up_pose, wave_pose
+
+    reset_pose(rig)
+    if pose is wave_pose:
+        wave_pose(rig, (index + 0.5) / frames)
+    elif pose is sit_down_pose:
+        sit_down_pose(rig, (index + 1) / frames)
+    elif pose is stand_up_pose:
+        stand_up_pose(rig, (index + 1) / frames)
+        clamp_above_floor(obj, rig)
+        return
+    elif callable(pose):
+        pose(rig, index / frames)
+    bpy.context.view_layer.update()
+
+
 def render_sprites(
+    obj: bpy.types.Object,
     rig: bpy.types.Object,
     cam: bpy.types.Object,
     out: Path,
     only_clips: set[str] | None = None,
 ) -> None:
     """Render stop-motion sprite frames at 12 fps and write ``sprites.json``."""
-    from bear_poses import (
-        SCENE_CLIPS,
-        reset_pose,
-        sit_down_pose,
-        stand_up_pose,
-        walk_advance,
-        wave_pose,
-    )
+    from bear_poses import SCENE_CLIPS, walk_advance
 
     clips: dict[str, int] = {name: spec[0] for name, spec in SCENE_CLIPS.items()}
     manifest: dict[str, object] = {
@@ -242,14 +259,7 @@ def render_sprites(
         if only_clips is not None and name not in only_clips:
             continue
         for i in range(frames):
-            reset_pose(rig)
-            if pose is wave_pose:
-                pose(rig, (i + 0.5) / frames)
-            elif pose in (sit_down_pose, stand_up_pose):
-                pose(rig, (i + 1) / frames)
-            elif pose is not None:
-                pose(rig, i / frames)
-            bpy.context.view_layer.update()
+            _pose_sprite_frame(obj, rig, pose, i, frames)
             aim_camera(cam, str(angle * (i + 1) if pose is None else angle))
             path = out / f"spr_{name}_{i:02d}.png"
             bpy.context.scene.render.filepath = str(path)
@@ -355,7 +365,7 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     if args.sprites:
         only = {c for c in args.clips.split(",") if c} or None
-        render_sprites(rig, cam, out, only_clips=only)
+        render_sprites(obj, rig, cam, out, only_clips=only)
     elif args.clip:
         _render_clip(rig, cam, out, args.clip, args.frames, args.tag)
     else:

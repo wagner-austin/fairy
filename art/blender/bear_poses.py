@@ -79,17 +79,12 @@ def wave_pose(rig: bpy.types.Object, t: float) -> None:
 
 
 def idle_pose(rig: bpy.types.Object, t: float) -> None:
-    """Lively standing idle: visible breath, gentle weight shift, soft arm sway, and ear perk."""
+    """Calm standing idle: planted body with zero waddle, soft chest breath and tiny ear twitch."""
     b = 0.5 - 0.5 * math.cos(2 * math.pi * t)
-    s = math.sin(2 * math.pi * t)
-    turn(rig, "pelvis", (1.2 * b, 2.0 * s, 2.6 * s))
-    rig.pose.bones["chest"].scale = (1.0 + 0.026 * b, 1.0 + 0.010 * b, 1.0 + 0.026 * b)
-    turn(rig, "chest", (1.8 * b, 1.5 * s, 2.8 * s))
-    turn(rig, "head", (3.2 * b, -2.5 * s, -4.5 * s))
-    turn(rig, "arm_L", (5.5 * s, 0.0, 3.0 * b))
-    turn(rig, "arm_R", (-5.5 * s, 0.0, -3.0 * b))
-    turn(rig, "ear_L", (0.0, 0.0, 4.5 * b))
-    turn(rig, "ear_R", (0.0, 0.0, -4.5 * b))
+    rig.pose.bones["chest"].scale = (1.0 + 0.018 * b, 1.0 + 0.006 * b, 1.0 + 0.018 * b)
+    turn(rig, "head", (-1.5 * b, 0.0, 0.0))
+    turn(rig, "ear_L", (0.0, 0.0, 2.5 * b))
+    turn(rig, "ear_R", (0.0, 0.0, -2.5 * b))
 
 
 def look_pose(rig: bpy.types.Object, t: float) -> None:
@@ -156,16 +151,17 @@ def sit_down_pose(rig: bpy.types.Object, t: float) -> None:
 
 
 def stand_up_pose(rig: bpy.types.Object, t: float) -> None:
-    """Lean forward with arms reaching forward for counterbalance, rise leaning, then straighten."""
-    seated = 1.0 - _ease((t - 0.24) / 0.50)
-    lean = _ease(t / 0.30) * (1.0 - _ease((t - 0.62) / 0.38))
+    """Lean forward with arms out for balance, rise with feet clearing floor, then straighten."""
+    rise = _ease((t - 0.26) / 0.48)
+    seated = 1.0 - rise
+    lean = _ease(t / 0.28) * (1.0 - _ease((t - 0.62) / 0.38))
     arm_fwd = _ease(t / 0.26) * (1.0 - _ease((t - 0.66) / 0.34))
-    leg_seated = 1.0 - _ease((t - 0.14) / 0.50)
+    leg_seated = 1.0 - _ease((t - 0.30) / 0.46)
 
-    rig.pose.bones["pelvis"].location = (0.0, -SIT_DROP * seated * H, 0.025 * lean * H)
-    turn(rig, "pelvis", (-6.0 * seated + 17.0 * lean, 0.0, 0.0))
-    turn(rig, "chest", (3.0 * seated + 15.0 * lean, 0.0, 0.0))
-    turn(rig, "head", (4.0 * seated - 14.0 * lean, 0.0, 0.0))
+    rig.pose.bones["pelvis"].location = (0.0, -SIT_DROP * seated * H, 0.022 * lean * H)
+    turn(rig, "pelvis", (-6.0 * seated + 15.0 * lean, 0.0, 0.0))
+    turn(rig, "chest", (3.0 * seated + 14.0 * lean, 0.0, 0.0))
+    turn(rig, "head", (4.0 * seated - 13.0 * lean, 0.0, 0.0))
     turn(rig, "ear_L", (0.0, 0.0, 3.0 * lean))
     turn(rig, "ear_R", (0.0, 0.0, -3.0 * lean))
 
@@ -176,6 +172,20 @@ def stand_up_pose(rig: bpy.types.Object, t: float) -> None:
     arm_base_r = _lerp3(REST_ARM_R, SIT_ARM_R, seated)
     aim(rig, "arm_L", _lerp3(arm_base_l, (0.38, -0.88, -0.34), arm_fwd))
     aim(rig, "arm_R", _lerp3(arm_base_r, (-0.38, -0.88, -0.34), arm_fwd))
+
+
+def clamp_above_floor(obj: bpy.types.Object, rig: bpy.types.Object) -> None:
+    """Lift pelvis along world +Z if any posed mesh vertex dips below the floor plane z=0."""
+    bpy.context.view_layer.update()
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    eval_obj = obj.evaluated_get(depsgraph)
+    eval_mesh = eval_obj.to_mesh()
+    min_z = min((eval_obj.matrix_world @ v.co).z for v in eval_mesh.vertices)
+    eval_obj.to_mesh_clear()
+    if min_z < 0.0:
+        pelvis = rig.pose.bones["pelvis"]
+        pelvis.location = (pelvis.location.x, pelvis.location.y - min_z, pelvis.location.z)
+        bpy.context.view_layer.update()
 
 
 def sit_idle_pose(rig: bpy.types.Object, t: float) -> None:
@@ -192,18 +202,20 @@ def sit_idle_pose(rig: bpy.types.Object, t: float) -> None:
 
 
 def walk_pose(rig: bpy.types.Object, t: float) -> None:
-    """Stiff-legged teddy walk with hip weight-shift waddle over each planted foot."""
+    """Forward stiff-leg teddy walk: hip reaches with leading leg and lifts swinging foot."""
     s = math.sin(2 * math.pi * t)
     c = math.cos(2 * math.pi * t)
-    turn(rig, "pelvis", (3.0 + 2.0 * abs(s), 8.5 * s, -7.0 * c))
-    turn(rig, "chest", (-1.5, -5.5 * s, 5.0 * c))
-    turn(rig, "head", (-1.5, -3.0 * s, 2.0 * c))
-    turn(rig, "leg_L", (-WALK_SWING * s, 0.0, 4.0 * max(0.0, c)))
-    turn(rig, "leg_R", (WALK_SWING * s, 0.0, -4.0 * max(0.0, -c)))
-    turn(rig, "arm_L", (16.0 * s, 0.0, 4.0))
-    turn(rig, "arm_R", (-16.0 * s, 0.0, -4.0))
+    turn(rig, "pelvis", (2.5 + 1.5 * abs(s), -7.0 * s, 5.5 * c))
+    turn(rig, "chest", (-1.0, 4.5 * s, -4.0 * c))
+    turn(rig, "head", (-1.5, 2.5 * s, -1.5 * c))
+    turn(rig, "leg_L", (-WALK_SWING * s, 0.0, 0.0))
+    turn(rig, "leg_R", (WALK_SWING * s, 0.0, 0.0))
+    rig.pose.bones["leg_L"].location = (0.0, -0.026 * H * max(0.0, c), 0.0)
+    rig.pose.bones["leg_R"].location = (0.0, -0.026 * H * max(0.0, -c), 0.0)
+    turn(rig, "arm_L", (15.0 * s, 0.0, 3.0))
+    turn(rig, "arm_R", (-15.0 * s, 0.0, -3.0))
     rig.pose.bones["pelvis"].location = (
-        -0.022 * H * c,
+        -0.018 * H * c,
         -HIP * H * (1.0 - math.cos(math.radians(WALK_SWING * s))),
         0.0,
     )
