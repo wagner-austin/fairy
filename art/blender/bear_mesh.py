@@ -256,10 +256,7 @@ def vertex_fields(obj: bpy.types.Object, eyes: list[Vector], nose: Vector) -> di
     dz = (pts[:, 2] - nz) / NOSE_H
     half = NOSE_W * 0.75 * np.where(dz < 0, np.clip(1 + dz / 1.45, 0, 1) ** 0.62, 1.0)
     under_nose = (
-        (np.abs(pts[:, 0]) < half)
-        & (dz > -0.8)
-        & (dz < 0.25)
-        & (np.abs(pts[:, 1] - ny) < 0.03)
+        (np.abs(pts[:, 0]) < half) & (dz > -0.8) & (dz < 0.25) & (np.abs(pts[:, 1] - ny) < 0.03)
     )
     mask[under_nose] = 0.0
     dn = np.linalg.norm(pts - np.array([nx, ny, nz - 0.4 * NOSE_H]), axis=1)
