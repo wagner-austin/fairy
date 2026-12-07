@@ -40,6 +40,25 @@ it("ships every picture the manifest names, no other, and all of them as recorde
   expect(shipped.length).toBe(sprites.get("frames"));
   const lines = shipped.map(name => `${sha256(readFileSync(`${FOLDER}/${name}`))}  ${name}\n`).join("");
   expect(sha256(lines)).toBe(sprites.get("framesSha256"));
-  // Nothing else is in the folder: the plate, its master and prompt, the manifest, this record, and the pictures.
-  expect(readdirSync(FOLDER).filter(name => !name.startsWith("spr_")).sort()).toEqual(["clearing-master.png", "clearing-prompt.txt", "clearing.webp", "provenance.json", "sprites.json"]);
+  // Nothing else is in the folder: the plate, its master and prompt, the cut-outs, the poster, the manifest, this record, and the pictures.
+  expect(readdirSync(FOLDER).filter(name => !name.startsWith("spr_")).sort()).toEqual(["clearing-master.png", "clearing-prompt.txt", "clearing.webp", "grasses.webp", "mushroom.webp", "poster.webp", "provenance.json", "rock.webp", "sprites.json"]);
+});
+
+it("ships the cut-outs as recorded, each made from the storybook's painting of that name, and the poster as recorded", () => {
+  for (const name of ["mushroom", "rock", "grasses"]) {
+    const cutout = entry(name);
+    expect(sha256(readFileSync(`${FOLDER}/${name}.webp`)), name).toBe(cutout.get("sha256"));
+    expect(cutout.get("source"), name).toBe(`../storybook/${name}.png`);
+    expect(sha256(readFileSync(`static/storybook/${name}.png`)), name).toBe(cutout.get("sourceSha256"));
+  }
+  expect(sha256(readFileSync(`${FOLDER}/poster.webp`))).toBe(entry("poster").get("sha256"));
+});
+
+it("wakes him on under four megabytes: the poster, the scenery, the manifest and his breathing", () => {
+  const manifest = decodeManifest(JSON.parse(readFileSync(`${FOLDER}/sprites.json`, "utf8")));
+  const first = ["poster.webp", "clearing.webp", "mushroom.webp", "rock.webp", "grasses.webp", "sprites.json", ...Array.from({ length: manifest.frames.idle }, (_, index) => `spr_idle_${String(index).padStart(2, "0")}.webp`)];
+  const bytes = first.reduce((sum, name) => sum + readFileSync(`${FOLDER}/${name}`).length, 0);
+  // What a phone on mobile data fetches before he first moves. The whole of his art is more than three times this.
+  expect(bytes).toBeLessThan(4_000_000);
+  expect(readdirSync(FOLDER).filter(name => name.endsWith(".webp")).reduce((sum, name) => sum + readFileSync(`${FOLDER}/${name}`).length, 0)).toBeGreaterThan(3 * bytes);
 });
