@@ -14,7 +14,7 @@ const MANIFEST: Manifest = {
   frameAspect: 1.25,
   groundInFrame: 0.9389,
   walkAdvance: [...ADVANCE, ...ADVANCE],
-  frames: { idle: 16, look: 20, wave: 24, turnR: 1, turnL: 1, walkR: 12, walkL: 12, sitDown: 8, sitIdle: 16 },
+  frames: { idle: 16, look: 20, wave: 24, turnR: 1, turnL: 1, walkR: 12, walkL: 12, sitDown: 10, standUp: 12, sitIdle: 24 },
 };
 // A bear 100 pixels tall, so a distance in bear heights reads as a percentage.
 const GROUND: Ground = { start: 500, left: 100, right: 900, bearHeight: 100 };
@@ -62,50 +62,50 @@ it("looks round once four seconds have passed, then again five to nine seconds l
 
 it("sits down automatically after standing idle for sixteen seconds and loops seated idle", () => {
   const director = new Director(MANIFEST, GROUND, ALL, () => 0);
-  // Idle/look ticks run until tick >= 192 (16 s), then he sits down (8 frames) and loops sitIdle (16 frames).
-  const shown = play(director, 260);
+  // Idle/look ticks run until tick >= 192 (16 s), then he sits down (10 frames) and loops sitIdle (24 frames).
+  const shown = play(director, 270);
   const sitStart = shown.indexOf("sitDown 0");
   expect(sitStart).toBeGreaterThanOrEqual(192);
-  expect(shown.slice(sitStart, sitStart + 24)).toEqual([...run(Clip.SitDown, upTo(8)), ...run(Clip.SitIdle, upTo(16))]);
+  expect(shown.slice(sitStart, sitStart + 34)).toEqual([...run(Clip.SitDown, upTo(10)), ...run(Clip.SitIdle, upTo(24))]);
   expect([director.posture, director.facing, director.x]).toEqual([Posture.Sitting, Facing.Front, 500]);
 });
 
-it("sits and stands on command, and stands up cleanly before waving or walking", () => {
+it("sits and stands on command using dedicated standUp, and stands cleanly before waving or walking", () => {
   const director = new Director(MANIFEST, GROUND, ALL, () => 0);
   play(director, 5);
   // Standing -> sit() yields idle immediately and plays sitDown then sitIdle.
   director.sit();
-  expect(play(director, 8 + 5)).toEqual([...run(Clip.SitDown, upTo(8)), ...run(Clip.SitIdle, upTo(5))]);
+  expect(play(director, 10 + 5)).toEqual([...run(Clip.SitDown, upTo(10)), ...run(Clip.SitIdle, upTo(5))]);
   expect(director.posture).toBe(Posture.Sitting);
   // Calling sit() again while already seated does not restart sitIdle.
   director.sit();
   expect(play(director, 3)).toEqual(run(Clip.SitIdle, [5, 6, 7]));
-  // toggleSit() stands back up cleanly with sitDown reversed, then returns to standing idle.
+  // toggleSit() stands back up with dedicated standUp clip, then returns to standing idle.
   director.toggleSit();
-  expect(play(director, 8 + 4)).toEqual([...run(Clip.SitDown, [7, 6, 5, 4, 3, 2, 1, 0]), ...run(Clip.Idle, upTo(4))]);
+  expect(play(director, 12 + 4)).toEqual([...run(Clip.StandUp, upTo(12)), ...run(Clip.Idle, upTo(4))]);
   expect(director.posture).toBe(Posture.Standing);
   // stand() while already standing does not stutter idle.
   director.stand();
   expect(play(director, 3)).toEqual(run(Clip.Idle, [4, 5, 6]));
   // toggleSit() while standing sits down again; greet() while seated stands up then waves.
   director.toggleSit();
-  play(director, 8 + 2);
+  play(director, 10 + 2);
   director.greet();
-  expect(play(director, 8 + 24)).toEqual([...run(Clip.SitDown, [7, 6, 5, 4, 3, 2, 1, 0]), ...run(Clip.Wave, upTo(24))]);
+  expect(play(director, 12 + 24)).toEqual([...run(Clip.StandUp, upTo(12)), ...run(Clip.Wave, upTo(24))]);
   expect(director.posture).toBe(Posture.Standing);
   // Sit again, then walkTo() stands up, turns in 1 frame, and walks right.
   director.sit();
-  play(director, 8 + 2);
+  play(director, 10 + 2);
   director.walkTo(600);
-  expect(play(director, 8 + 1 + 6)).toEqual([
-    ...run(Clip.SitDown, [7, 6, 5, 4, 3, 2, 1, 0]),
+  expect(play(director, 12 + 1 + 6)).toEqual([
+    ...run(Clip.StandUp, upTo(12)),
     ...run(Clip.TurnRight, [0]),
     ...run(Clip.WalkRight, [1, 2, 3, 4, 5, 6]),
   ]);
   expect([director.posture, director.facing]).toEqual([Posture.Standing, Facing.Right]);
 });
 
-it("keeps a sit request until sitDown and sitIdle arrive, and can cancel it with toggleSit", () => {
+it("keeps a sit request until sitDown, standUp and sitIdle arrive, and can cancel it with toggleSit", () => {
   const here = new Set<Clip>([Clip.Idle]);
   const director = new Director(MANIFEST, GROUND, clip => here.has(clip), () => 0);
   director.sit();
@@ -115,15 +115,18 @@ it("keeps a sit request until sitDown and sitIdle arrive, and can cancel it with
   director.toggleSit();
   expect(director.waits).toBe(false);
   expect(play(director, 12)).toEqual(run(Clip.Idle, upTo(12)));
-  // Requesting sit again waits until both sitDown and sitIdle arrive, then sits at once.
+  // Requesting sit again waits until sitDown, standUp and sitIdle all arrive, then sits at once.
   director.sit();
   play(director, 3);
   expect(director.waits).toBe(true);
   here.add(Clip.SitDown);
   play(director, 3);
   expect(director.waits).toBe(true);
+  here.add(Clip.StandUp);
+  play(director, 3);
+  expect(director.waits).toBe(true);
   here.add(Clip.SitIdle);
-  expect(play(director, 8)).toEqual(run(Clip.SitDown, upTo(8)));
+  expect(play(director, 10)).toEqual(run(Clip.SitDown, upTo(10)));
   expect([director.waits, director.posture]).toEqual([false, Posture.Sitting]);
 });
 
@@ -230,10 +233,10 @@ it("finishes his step before sitting when asked to sit mid-walk", () => {
   director.walkTo(900);
   play(director, 1 + 2);
   director.sit();
-  expect(play(director, 4 + 1 + 8)).toEqual([
+  expect(play(director, 4 + 1 + 10)).toEqual([
     ...run(Clip.WalkRight, [3, 4, 5, 6]),
     ...run(Clip.TurnRight, [0]),
-    ...run(Clip.SitDown, upTo(8)),
+    ...run(Clip.SitDown, upTo(10)),
   ]);
   expect([director.facing, director.posture]).toEqual([Facing.Front, Posture.Sitting]);
 });
@@ -283,7 +286,7 @@ it("keeps to his pictures, his strip and his order whatever is tapped", () => {
       if (walking && previous.clip === shot.clip) expect(shot.picture).toBe((previous.picture + 1) % 12);
       if (walking && previous.clip !== shot.clip) expect([previous.clip, shot.picture]).toEqual([shot.clip === Clip.WalkRight ? Clip.TurnRight : Clip.TurnLeft, 1]);
       // He waves, looks, and sits only facing the viewer, and never swaps sides without facing the viewer between.
-      if (shot.clip === Clip.Wave || shot.clip === Clip.Look || shot.clip === Clip.SitDown || shot.clip === Clip.SitIdle) expect(director.facing).toBe(Facing.Front);
+      if (shot.clip === Clip.Wave || shot.clip === Clip.Look || shot.clip === Clip.SitDown || shot.clip === Clip.StandUp || shot.clip === Clip.SitIdle) expect(director.facing).toBe(Facing.Front);
       if (director.facing !== facing) expect([director.facing, facing]).toContain(Facing.Front);
       // A wave, once begun, plays to its end.
       if (previous.clip === Clip.Wave && previous.picture < 23) expect([shot.clip, shot.picture]).toEqual([Clip.Wave, previous.picture + 1]);

@@ -57,6 +57,7 @@ const SIT_GAP = { least: 18, most: 28 } as const;
 
 const TURN: Readonly<Record<Facing.Right | Facing.Left, Clip>> = { right: Clip.TurnRight, left: Clip.TurnLeft };
 const WALK: Readonly<Record<Facing.Right | Facing.Left, Clip>> = { right: Clip.WalkRight, left: Clip.WalkLeft };
+const SIT_CLIPS: readonly Clip[] = [Clip.SitDown, Clip.StandUp, Clip.SitIdle];
 
 export class Director {
   private at: number;
@@ -195,7 +196,7 @@ export class Director {
         this.yielding = true;
         this.queue = this.pictures(Clip.SitIdle);
       } else {
-        this.queue = this.pictures(Clip.SitDown, true);
+        this.queue = this.pictures(Clip.StandUp);
         this.seated = Posture.Standing;
         this.sitAt = this.ticks + this.sample(SIT_GAP.least, SIT_GAP.most);
       }
@@ -210,7 +211,7 @@ export class Director {
       this.stride = 0;
       return;
     }
-    const needs = this.greeting ? [Clip.Wave] : wanted !== Facing.Front ? [TURN[wanted], WALK[wanted]] : this.wantsSit ? [Clip.SitDown, Clip.SitIdle] : [];
+    const needs = this.greeting ? [Clip.Wave] : wanted !== Facing.Front ? [TURN[wanted], WALK[wanted]] : this.wantsSit ? SIT_CLIPS : [];
     if (!needs.every(this.has)) {
       this.wanting = needs;
       this.breathe();
@@ -230,7 +231,7 @@ export class Director {
       this.stride = (this.stride + steps / 2) % steps;
       this.lookAt = Math.max(this.lookAt, this.ticks + FIRST_LOOK * this.manifest.fps);
       this.sitAt = Math.max(this.sitAt, this.ticks + FIRST_SIT * this.manifest.fps);
-    } else if (this.wantsSit || (this.ticks >= this.sitAt && this.has(Clip.SitDown) && this.has(Clip.SitIdle))) {
+    } else if (this.wantsSit || (this.ticks >= this.sitAt && SIT_CLIPS.every(this.has))) {
       this.wantsSit = true;
       this.seated = Posture.Sitting;
       this.queue = this.pictures(Clip.SitDown);

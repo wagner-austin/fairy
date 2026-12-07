@@ -25,7 +25,8 @@
   "turnL": 1,
   "walkR": 12,
   "walkL": 12,
-  "sitDown": 8,
-  "sitIdle": 16
+  "sitDown": 10,
+  "standUp": 12,
+  "sitIdle": 24
  }
 }

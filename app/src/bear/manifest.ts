@@ -18,6 +18,7 @@ export enum Clip {
   WalkRight = "walkR",
   WalkLeft = "walkL",
   SitDown = "sitDown",
+  StandUp = "standUp",
   SitIdle = "sitIdle",
 }
 
@@ -91,6 +92,7 @@ export function decodeManifest(value: unknown): Manifest {
       walkR: requireCount(clips, Clip.WalkRight),
       walkL: requireCount(clips, Clip.WalkLeft),
       sitDown: requireCount(clips, Clip.SitDown),
+      standUp: requireCount(clips, Clip.StandUp),
       sitIdle: requireCount(clips, Clip.SitIdle),
     },
   };

@@ -40,8 +40,8 @@ it("wakes him on the scenery and his breathing alone, keeps a touch until its pi
   expect({ ...canvas.dataset }).toEqual({ clip: "idle", picture: "0", facing: "front", posture: "standing", x: "620" });
   expect([sitButton.hidden, sitButton.textContent, sitButton.getAttribute("aria-pressed")]).toEqual([false, "Sit", "false"]);
   expect([output.textContent, output.className, output.hidden]).toEqual(["Tap the bear to say hello. Tap the ground and he walks there.", "ready", false]);
-  // The plate, three cut-outs and his sixteen idle pictures are here, of 114 in all, and the bar says so.
-  expect([meter.value, meter.max, meter.hidden]).toEqual([20, 114, false]);
+  // The plate, three cut-outs and his sixteen idle pictures are here, of 136 in all, and the bar says so.
+  expect([meter.value, meter.max, meter.hidden]).toEqual([20, 136, false]);
   const context = canvas.getContext("2d");
   if (context === null) throw new Error("Expected the page's own canvas context");
   expect(context.getImageData(620, 530, 1, 1).data[3]).toBe(255);
@@ -53,7 +53,7 @@ it("wakes him on the scenery and his breathing alone, keeps a touch until its pi
   // A real touch on his belly, with his wave still on its way: the hint goes, the page says in words why he
   // does not wave, and he goes on breathing for as long as it takes.
   await commands.touchTap(310, 265);
-  await expect.poll(() => [output.textContent, output.hidden, output.className], { timeout: 3000 }).toEqual(["His pictures for that are still arriving: 20 of 114.", false, ""]);
+  await expect.poll(() => [output.textContent, output.hidden, output.className], { timeout: 3000 }).toEqual(["His pictures for that are still arriving: 20 of 136.", false, ""]);
   await new Promise(resolve => { setTimeout(resolve, 1500); });
   expect([canvas.dataset.clip, canvas.dataset.x, meter.value]).toEqual(["idle", "620", 20]);
 
@@ -71,7 +71,7 @@ it("wakes him on the scenery and his breathing alone, keeps a touch until its pi
 
   // Every picture arrives in the end, and the bar goes.
   await bear.loaded;
-  expect([meter.value, meter.max, meter.hidden, output.hidden]).toEqual([114, 114, true, true]);
+  expect([meter.value, meter.max, meter.hidden, output.hidden]).toEqual([136, 136, true, true]);
 
   // Pressing the Sit button makes him sit down on the ground and flips the button to Stand.
   sitButton.click();
