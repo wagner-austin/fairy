@@ -232,6 +232,8 @@ def _pose_sprite_frame(
         sit_pat_pose,
         sit_wave_pose,
         stand_up_pose,
+        stop_left_pose,
+        stop_right_pose,
         turn_left_pose,
         turn_right_pose,
         wave_pose,
@@ -239,30 +241,55 @@ def _pose_sprite_frame(
 
     midpoint_poses = (
         wave_pose,
-        turn_right_pose,
-        turn_left_pose,
         sit_look_left_pose,
         sit_look_right_pose,
         sit_feet_pose,
         sit_pat_pose,
         sit_wave_pose,
     )
+    turn_poses = (turn_right_pose, turn_left_pose, stop_right_pose, stop_left_pose)
     reset_pose(rig)
     if pose is None:
         bpy.context.view_layer.update()
         return
     if pose in midpoint_poses:
         pose(rig, (index + 0.5) / frames)
-    elif pose in (sit_down_pose, stand_up_pose):
+    elif pose in (sit_down_pose, stand_up_pose, *turn_poses):
         pose(rig, (index + 1) / frames)
     else:
         pose(rig, index / frames)
-    if pose in (turn_right_pose, turn_left_pose):
+    if pose in turn_poses:
         plant_on_floor(obj, rig)
     elif pose is stand_up_pose:
         clamp_above_floor(obj, rig)
     else:
         bpy.context.view_layer.update()
+
+
+def _measure_turn_advance(
+    obj: bpy.types.Object,
+    rig: bpy.types.Object,
+    pose: Callable[[bpy.types.Object, float], None],
+    frames: int,
+) -> list[float]:
+    """Measure per-frame horizontal advance (in bear heights) that pins the planted foot."""
+    from bear_poses import plant_on_floor, reset_pose
+
+    feet: list[tuple[float, float]] = []
+    for i in range(frames + 1):
+        reset_pose(rig)
+        pose(rig, i / frames)
+        plant_on_floor(obj, rig)
+        left_x = float((rig.matrix_world @ rig.pose.bones["foot_L"].head).x)
+        right_x = float((rig.matrix_world @ rig.pose.bones["foot_R"].head).x)
+        feet.append((left_x, right_x))
+    quarter = frames // 4
+    advances: list[float] = []
+    for i in range(1, frames + 1):
+        foot_idx = 1 if (i <= quarter or i > 3 * quarter) else 0
+        dx = feet[i][foot_idx] - feet[i - 1][foot_idx]
+        advances.append(max(0.0, round(-dx / H, 5)))
+    return advances
 
 
 def render_sprites(
@@ -273,7 +300,7 @@ def render_sprites(
     only_clips: set[str] | None = None,
 ) -> None:
     """Render stop-motion sprite frames at 12 fps and write ``sprites.json``."""
-    from bear_poses import SCENE_CLIPS, walk_advance
+    from bear_poses import SCENE_CLIPS, stop_right_pose, turn_right_pose, walk_advance
 
     clips: dict[str, int] = {name: spec[0] for name, spec in SCENE_CLIPS.items()}
     manifest: dict[str, object] = {
@@ -282,6 +309,8 @@ def render_sprites(
         "frame_aspect": SCENE_ASPECT,
         "ground_in_frame": ground_in_frame(),
         "walk_advance": walk_advance(12),
+        "turn_advance": _measure_turn_advance(obj, rig, turn_right_pose, clips["turnR"]),
+        "stop_advance": _measure_turn_advance(obj, rig, stop_right_pose, clips["stopR"]),
         "clips": clips,
     }
     for name, (frames, angle, pose) in SCENE_CLIPS.items():

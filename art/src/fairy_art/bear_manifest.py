@@ -1,10 +1,10 @@
 """Stop-motion bear sprite manifest, provenance, and Blender studio verification.
 
-The Blender Cycles studio (:file:`art/blender/bear_studio.py`) renders 238
-stop-motion frames across fifteen clips (``idle``, ``look``, ``wave``,
-``turnR``, ``turnL``, ``walkR``, ``walkL``, ``sitDown``, ``standUp``,
-``sitIdle``, ``sitLookL``, ``sitLookR``, ``sitFeet``, ``sitPat``, ``sitWave``)
-and writes ``sprites.json``. This module
+The Blender Cycles studio (:file:`art/blender/bear_studio.py`) renders 254
+stop-motion frames across seventeen clips (``idle``, ``look``, ``wave``,
+``turnR``, ``turnL``, ``stopR``, ``stopL``, ``walkR``, ``walkL``,
+``sitDown``, ``standUp``, ``sitIdle``, ``sitLookL``, ``sitLookR``,
+``sitFeet``, ``sitPat``, ``sitWave``) and writes ``sprites.json``. This module
 decodes and encodes that manifest strictly, verifies every shipped WebP frame
 and SHA-256 digest in ``app/static/bear/provenance.json``, and verifies that
 the modular Blender studio sources parse cleanly and expose the studio entry
@@ -42,6 +42,8 @@ MANIFEST_FIELDS: Final[tuple[str, ...]] = (
     "frame_aspect",
     "ground_in_frame",
     "walk_advance",
+    "turn_advance",
+    "stop_advance",
     "clips",
 )
 
@@ -66,13 +68,15 @@ STUDIO_ENTRYPOINTS: Final[tuple[str, ...]] = ("main", "render_sprites")
 
 
 class BearClipName(StrEnum):
-    """The fifteen stop-motion clip names rendered by the bear studio."""
+    """The seventeen stop-motion clip names rendered by the bear studio."""
 
     IDLE = "idle"
     LOOK = "look"
     WAVE = "wave"
     TURN_R = "turnR"
     TURN_L = "turnL"
+    STOP_R = "stopR"
+    STOP_L = "stopL"
     WALK_R = "walkR"
     WALK_L = "walkL"
     SIT_DOWN = "sitDown"
@@ -98,7 +102,9 @@ class BearSpriteManifest(TypedDict):
         frame_aspect: Width divided by height of each sprite frame.
         ground_in_frame: Vertical fraction from top to the bear's ground plane.
         walk_advance: Horizontal bear-height advance for each walk frame.
-        clips: Frame count for each of the seven named clips.
+        turn_advance: Horizontal bear-height advance for each start-turn frame.
+        stop_advance: Horizontal bear-height advance for each stop-turn frame.
+        clips: Frame count for each of the seventeen named clips.
     """
 
     fps: int
@@ -106,6 +112,8 @@ class BearSpriteManifest(TypedDict):
     frame_aspect: float
     ground_in_frame: float
     walk_advance: tuple[float, ...]
+    turn_advance: tuple[float, ...]
+    stop_advance: tuple[float, ...]
     clips: dict[BearClipName, int]
 
 
@@ -181,9 +189,35 @@ def encode_bear_manifest(manifest: BearSpriteManifest) -> str:
         "frame_aspect": manifest["frame_aspect"],
         "ground_in_frame": manifest["ground_in_frame"],
         "walk_advance": list(manifest["walk_advance"]),
+        "turn_advance": list(manifest["turn_advance"]),
+        "stop_advance": list(manifest["stop_advance"]),
         "clips": {clip.value: manifest["clips"][clip] for clip in BearClipName},
     }
     return json.dumps(document, indent=2) + "\n"
+
+
+def _decode_advance_pair(
+    document: dict[str, object],
+    clips: dict[BearClipName, int],
+    field: str,
+    clip_r: BearClipName,
+    clip_l: BearClipName,
+    source: str,
+) -> tuple[float, ...]:
+    """Decode one non-negative per-frame advance table and verify it matches both clips."""
+    raw = require_list(document[field], field)
+    values = tuple(
+        _require_non_negative_float(item, f"{field}[{index}]", source)
+        for index, item in enumerate(raw)
+    )
+    for clip in (clip_r, clip_l):
+        expected = clips[clip]
+        if len(values) != expected:
+            raise RecordMalformedError(
+                source,
+                f"{field} has {len(values)} entries, not {clip.value}'s {expected}",
+            )
+    return values
 
 
 def decode_bear_manifest(text: str, source: str) -> BearSpriteManifest:
@@ -197,7 +231,7 @@ def decode_bear_manifest(text: str, source: str) -> BearSpriteManifest:
         The validated manifest.
 
     Raises:
-        RecordMalformedError: When keys, bounds, or walk-advance counts fail.
+        RecordMalformedError: When keys, bounds, or advance counts fail.
         JSONTypeError: When a field has the wrong JSON type.
     """
     parsed: object = json.loads(text)
@@ -209,23 +243,15 @@ def decode_bear_manifest(text: str, source: str) -> BearSpriteManifest:
         clip: _require_positive_int(clips_raw[clip.value], f"clips.{clip.value}", source)
         for clip in BearClipName
     }
-    walk_list = require_list(document["walk_advance"], "walk_advance")
-    walk_advance = tuple(
-        _require_non_negative_float(item, f"walk_advance[{index}]", source)
-        for index, item in enumerate(walk_list)
+    walk_advance = _decode_advance_pair(
+        document, clips, "walk_advance", BearClipName.WALK_R, BearClipName.WALK_L, source
     )
-    walk_r = clips[BearClipName.WALK_R]
-    if len(walk_advance) not in (walk_r,):
-        raise RecordMalformedError(
-            source,
-            f"walk_advance has {len(walk_advance)} entries, not walkR's {walk_r}",
-        )
-    walk_l = clips[BearClipName.WALK_L]
-    if len(walk_advance) not in (walk_l,):
-        raise RecordMalformedError(
-            source,
-            f"walk_advance has {len(walk_advance)} entries, not walkL's {walk_l}",
-        )
+    turn_advance = _decode_advance_pair(
+        document, clips, "turn_advance", BearClipName.TURN_R, BearClipName.TURN_L, source
+    )
+    stop_advance = _decode_advance_pair(
+        document, clips, "stop_advance", BearClipName.STOP_R, BearClipName.STOP_L, source
+    )
     return BearSpriteManifest(
         fps=_require_positive_int(document["fps"], "fps", source),
         frame_heights_per_bear=_require_positive_float(
@@ -236,6 +262,8 @@ def decode_bear_manifest(text: str, source: str) -> BearSpriteManifest:
             document["ground_in_frame"], "ground_in_frame", source
         ),
         walk_advance=walk_advance,
+        turn_advance=turn_advance,
+        stop_advance=stop_advance,
         clips=clips,
     )
 
