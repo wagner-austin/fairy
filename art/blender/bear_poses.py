@@ -261,6 +261,7 @@ def _turn_pose(rig: bpy.types.Object, t: float, direction: float) -> None:
     pelvis = rig.pose.bones["pelvis"]
     pelvis.rotation_mode = "XZY"
     pelvis.rotation_euler = (math.radians(pitch), math.radians(yaw), math.radians(roll))
+    pelvis.location = (0.0, 0.0, 0.055 * H * step2_arc)
 
     turn(
         rig,
@@ -298,7 +299,7 @@ def _turn_pose(rig: bpy.types.Object, t: float, direction: float) -> None:
             7.0 * direction * step2_arc,
         ),
     )
-    rig.pose.bones[trail].location = (0.0, -0.045 * H * step2_arc, 0.0)
+    rig.pose.bones[trail].location = (0.0, -0.036 * H * step2_arc, 0.0)
 
     arm_sway = -7.0 * step1_arc + 8.0 * step2_arc
     arm_out = 5.0 * (step1_arc + step2_arc)
