@@ -2,7 +2,7 @@
  * The stage: the touchscreen's 1600 x 720 frame, and how it fits any screen.
  *
  * Everything in the fairy's home is laid out in stage pixels, once, at the
- * Waveshare 10.4HP-CAPQLED's own resolution (docs/ART_BIBLE.md, section 1).
+ * Waveshare 10.4HP-CAPQLED's own resolution (1600x720, 20:9).
  * A screen of any other size shows the same picture scaled uniformly to fit,
  * centred, with bars where its shape differs: the S23 Ultra's landscape
  * viewport, 824 x 384 CSS px, is narrower than 20:9, so it shows the stage

@@ -2,7 +2,7 @@
  * Real input for the browser tests, run in Node through Playwright.
  *
  * A tap reaches the page through the browser's own touch pipeline, as a
- * finger on the touchscreen or the S23 does, so PixiJS's event system sees
+ * finger on the touchscreen or the S23 does, so the page's event handlers see
  * exactly the events it will see on the device; a PointerEvent dispatched
  * from inside the page is not that. Tests run inside Vitest's iframe, so a
  * point is given in the iframe's CSS pixels and shifted by the iframe's place

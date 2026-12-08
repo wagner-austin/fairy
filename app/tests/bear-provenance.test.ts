@@ -25,8 +25,8 @@ it("ships the painted clearing, its master and its prompt exactly as recorded", 
   const master = entry("clearing-master");
   expect(sha256(readFileSync(`${FOLDER}/clearing-master.png`))).toBe(master.get("sha256"));
   expect(sha256(readFileSync(`${FOLDER}/clearing-prompt.txt`))).toBe(master.get("promptSha256"));
-  // Its style reference is the storybook's background, still in the storybook's folder.
-  expect(sha256(readFileSync("static/storybook/background.png"))).toBe(master.get("referenceSha256"));
+  // Its style reference is the archived woodland painting under assets/bear-sources/.
+  expect(sha256(readFileSync("../assets/bear-sources/background.png"))).toBe(master.get("referenceSha256"));
   expect(sha256(readFileSync(`${FOLDER}/clearing.webp`))).toBe(entry("clearing").get("sha256"));
 });
 
@@ -44,12 +44,12 @@ it("ships every picture the manifest names, no other, and all of them as recorde
   expect(readdirSync(FOLDER).filter(name => !name.startsWith("spr_")).sort()).toEqual(["clearing-master.png", "clearing-prompt.txt", "clearing.webp", "grasses.webp", "mushroom.webp", "poster.webp", "provenance.json", "rock.webp", "sprites.json"]);
 });
 
-it("ships the cut-outs as recorded, each made from the storybook's painting of that name, and the poster as recorded", () => {
+it("ships the cut-outs as recorded, each made from its archived source painting, and the poster as recorded", () => {
   for (const name of ["mushroom", "rock", "grasses"]) {
     const cutout = entry(name);
     expect(sha256(readFileSync(`${FOLDER}/${name}.webp`)), name).toBe(cutout.get("sha256"));
-    expect(cutout.get("source"), name).toBe(`../storybook/${name}.png`);
-    expect(sha256(readFileSync(`static/storybook/${name}.png`)), name).toBe(cutout.get("sourceSha256"));
+    expect(cutout.get("source"), name).toBe(`../../../assets/bear-sources/${name}.png`);
+    expect(sha256(readFileSync(`../assets/bear-sources/${name}.png`)), name).toBe(cutout.get("sourceSha256"));
   }
   expect(sha256(readFileSync(`${FOLDER}/poster.webp`))).toBe(entry("poster").get("sha256"));
 });

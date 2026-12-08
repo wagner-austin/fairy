@@ -1,14 +1,13 @@
-# The fairy's app (board task 72b47a51): TypeScript and PixiJS, laid out at
-# the touchscreen's 1600x720.
+# The bear companion app: TypeScript and Canvas 2D, laid out at the
+# touchscreen's 1600x720 (20:9).
 #
 # `make setup` installs node_modules and Playwright's Chromium. `make check`
 # then verifies and writes nothing in this tree: tsc, eslint, and the node
 # and browser suites at 100% of statements, branches, functions and lines.
 # It reads no network, so the fleet project fairy/app runs `make setup` as
 # its install phase in the host's network and `make check` in a namespace
-# holding only loopback, where Chromium's in-flight requests survive the
-# host's addresses changing (MCPs board task 2f112284). `make build` writes
-# dist/, the page moonstone serves; `make deploy` copies it there.
+# holding only loopback. `make build` writes dist/, the page moonstone
+# serves at both `/` (index.html) and `/bear.html`; `make deploy` copies it there.
 #
 # maketools and its make prologue come from the MCPs checkout beside this
 # repository (MCPS), as fairy/art's do.
@@ -17,7 +16,7 @@ MCPS ?= ../../MCPs
 include $(MCPS)/scripts/make/shell.mk
 
 # Where the page is served from: moonstone, the Pi behind the touchscreen,
-# over the tailnet (approved by the operator on 2026-11-23).
+# over the tailnet.
 DEPLOY_HOST ?= moonstone
 DEPLOY_DIR ?= fairy-app
 
@@ -43,19 +42,11 @@ check:
 	$(PYTHON) $(MAKETOOLS_RUN) check-lock --beside-lint
 	@echo "=== ALL CHECKS PASSED ==="
 
-# The page: the bundle, the HTML and manifest, and the home plate the link
-# in static/ points at, copied as a file.
+# The page: the bear bundle, index.html (and bear.html alias), manifest, and bear art.
 build: setup
-	npx esbuild src/entry.ts --bundle --format=esm --target=es2022 --minify --sourcemap --outfile=dist/app.js --log-level=warning
-	npx esbuild src/trial/entry.ts --bundle --format=esm --target=es2022 --minify --sourcemap --outfile=dist/trial.js --log-level=warning
-	npx esbuild src/storybook/entry.ts --bundle --format=esm --target=es2022 --minify --sourcemap --outfile=dist/storybook.js --log-level=warning
-	cp -L static/index.html static/manifest.webmanifest static/plate.png static/character.png dist/
-	cp static/trial.html dist/
-	cp -rL static/rose3d dist/
-	cp static/storybook.html dist/
-	cp -rL static/storybook dist/
+	mkdir -p dist
 	npx esbuild src/bear/page.ts --bundle --format=esm --target=es2022 --minify --sourcemap --outfile=dist/bear.js --log-level=warning
-	cp static/bear.html dist/
+	cp static/index.html static/bear.html static/manifest.webmanifest dist/
 	cp -rL static/bear dist/
 
 deploy: build
@@ -63,9 +54,6 @@ deploy: build
 
 # Run on a browser-capable worker; photographs the delivered bundle, not Vite.
 verify-visual: build
-	node tests/delivery/verify.ts
-	node tests/delivery/trial.ts
-	node tests/delivery/storybook.ts
 	node tests/delivery/bear.ts
 
 # The bear page's poster is the built page's own first picture, which its
