@@ -133,7 +133,7 @@ await once(server, "listening");
 const address = server.address();
 assert(address !== null && typeof address !== "string");
 const url = `http://127.0.0.1:${String(address.port)}/bear.html`;
-const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+const browser = await chromium.launch();
 mkdirSync(".check-results/bear", { recursive: true });
 let photographs = 0;
 let waking = 0;
