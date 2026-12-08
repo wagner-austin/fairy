@@ -47,7 +47,6 @@ export default defineConfig({
             viewport: { width: 824, height: 384 },
             provider: playwright({
               contextOptions: { hasTouch: true },
-              launchOptions: { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] },
             }),
             headless: true,
             instances: [{ browser: "chromium" }],
