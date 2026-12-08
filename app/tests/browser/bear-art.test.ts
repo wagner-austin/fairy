@@ -223,7 +223,7 @@ it("refuses a canvas it cannot draw on, a picture of him it does not hold and ar
   const art = await whole();
   const director = directs(art);
   const taken = document.createElement("canvas");
-  taken.getContext("webgl");
+  taken.getContext("bitmaprenderer");
   expect(() => new Scene(taken, art, director)).toThrow("FAIRY_BEAR_CANVAS");
   // A clip that has arrived short of the picture he shows, and one that has not arrived at all.
   for (const frames of [new Map<Clip, readonly HTMLImageElement[]>([[Clip.Idle, []]]), new Map<Clip, readonly HTMLImageElement[]>()]) {

@@ -135,6 +135,7 @@ it("reports that he woke and then the picture of his look it could not load", as
   expect([alert.textContent, alert.hasAttribute("hidden")]).toEqual([failed?.message, false]);
   // He is awake all the same.
   expect(canvas.dataset.clip).toBeDefined();
+  win.dispatchEvent(new PageTransitionEvent("pagehide"));
 });
 
 it("reports the page opening, its poster, his waking, all his art, every later error, and the page being left", async () => {

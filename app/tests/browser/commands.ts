@@ -70,10 +70,12 @@ export const holdRequests: BrowserCommand<[pattern: string]> = async (context, p
  *
  * @throws Error `BROWSER_HOLD_UNKNOWN` when `holdRequests` was not given that glob.
  */
-export const passRequests: BrowserCommand<[pattern: string]> = async (_context, pattern) => {
+export const passRequests: BrowserCommand<[pattern: string]> = async (context, pattern) => {
   const hold = holds.get(pattern);
   if (hold === undefined) throw new Error(`BROWSER_HOLD_UNKNOWN: no requests are held by ${pattern}`);
   await pass(hold);
+  await context.page.unroute(pattern);
+  holds.delete(pattern);
 };
 
 /** Answer every request matching a glob with 404, as a server that has lost the file does, until `releaseRequests`. */
