@@ -27,7 +27,7 @@ from mcp_shared_py.validation import require_float, require_int, require_str
 from mcp_shared_py.validation_containers import require_list, require_mapping
 
 from .errors import AnimationFileMissingError, AssetFileChangedError
-from .record import RecordMalformedError, require_digest, require_keys, sha256_hex
+from .record import RecordMalformedError, require_digest, require_exact_keys, sha256_hex
 
 #: Manifest file name written by the Blender studio.
 SPRITES_MANIFEST_NAME: Final[str] = "sprites.json"
@@ -238,7 +238,7 @@ def decode_bear_manifest(text: str, source: str) -> BearSpriteManifest:
     document = require_mapping(parsed, source)
     if tuple(document) not in (MANIFEST_FIELDS,):
         raise RecordMalformedError(source, f"holds {list(document)}, not {list(MANIFEST_FIELDS)}")
-    clips_raw = require_keys(document["clips"], CLIP_NAMES, "clips", source)
+    clips_raw = require_exact_keys(document["clips"], CLIP_NAMES, "clips", source)
     clips: dict[BearClipName, int] = {
         clip: _require_positive_int(clips_raw[clip.value], f"clips.{clip.value}", source)
         for clip in BearClipName

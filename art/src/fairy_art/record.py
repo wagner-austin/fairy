@@ -50,7 +50,7 @@ def require_digest(value: object, field: str, source: str) -> str:
     return digest
 
 
-def require_keys(
+def require_exact_keys(
     value: object, keys: tuple[str, ...], field: str, source: str
 ) -> Mapping[str, object]:
     """Validate a JSON object holding exactly ``keys`` in any order.
@@ -79,6 +79,6 @@ def require_keys(
 __all__ = [
     "RecordMalformedError",
     "require_digest",
-    "require_keys",
+    "require_exact_keys",
     "sha256_hex",
 ]

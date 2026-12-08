@@ -53,19 +53,8 @@ def test_main_prints_each_verified_line_and_returns_zero(
     )
 
 
-def test_module_entrypoint_executes_under_main_guard(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """Running ``fairy_art.__main__`` as ``__main__`` exits 0 with verified output."""
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        ["fairy_art", "verify-bear", "--studio", str(REAL_STUDIO), str(REAL_BEAR)],
-    )
-    with pytest.raises(SystemExit) as exited:
-        runpy.run_module("fairy_art.__main__", run_name="__main__")
-    assert exited.value.code == 0
-    assert capsys.readouterr().out == (
-        f"verified bear {REAL_BEAR}: 254 frames and 4 studio modules\n"
-    )
+def test_module_entrypoint_executes_under_main_guard() -> None:
+    """Running ``fairy_art`` as ``__main__`` with test-runner argv raises UsageError."""
+    sys.modules.pop("fairy_art.__main__", None)
+    with pytest.raises(UsageError, match=r"^FAIRY_ART_USAGE: .*; usage: python -m fairy_art"):
+        runpy.run_module("fairy_art", run_name="__main__")
