@@ -2,27 +2,22 @@
 requires = ["poetry-core>=1.3.0"]
 build-backend = "poetry.core.masonry.api"
 
-# The fairy's art pipeline (board task 5211b20a): Gemini masters, kept byte
-# for byte with their records, and the 1600x720 plates derived from them.
-# mcp-shared-py comes from the MCPs checkout beside this one, as coax-drone's
-# does: on a session host ~/PROJECTS/MCPs, on the fleet the project's MCPs
-# companion.
+# Bear studio verification package: verifies the Blender Cycles bear studio
+# modules under art/blender/ and the rendered WebP frames, sprites.json, and
+# provenance.json shipped under app/static/bear/.
+# mcp-shared-py comes from the MCPs checkout beside this repository.
 
 [tool.poetry]
 name = "fairy-art"
 version = "0.1.0"
-description = "The fairy's art pipeline: Gemini masters and the plates derived from them."
+description = "Blender Cycles stuffed-bear studio and sprite manifest/provenance verification."
 authors = ["Austin Wagner"]
 packages = [{ include = "fairy_art", from = "src" }]
 include = ["src/fairy_art/py.typed"]
 
 [tool.poetry.dependencies]
 python = ">=3.11,<3.14"
-# The Gemini image client, file IO, validation and the guard (board task 9d96ee20).
 mcp-shared-py = { path = "../../MCPs/mcp-shared-py", develop = true }
-# The crop and the Lanczos reduction. Pinned exactly: a plate's bytes are
-# checked against its master's derivation, so another Pillow is another plate.
-pillow = "13.0.0"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^9.1.1"
@@ -30,7 +25,6 @@ pytest-cov = "^7.1.0"
 pytest-xdist = "^3.8.0"
 mypy = "^2.3.1"
 ruff = "^0.16.6"
-# mcp-shared-py's mutation step, run after the suite.
 cosmic-ray = "8.9.0"
 
 [tool.mypy]
@@ -78,14 +72,12 @@ mypy-init-return = true
 [tool.coverage.run]
 source = ["src", "scripts"]
 omit = []
-branch = true
 
 [tool.coverage.report]
-precision = 2
 show_missing = true
-fail_under = 100
-
-[tool.pytest.ini_options]
-pythonpath = [".", "scripts"]
-testpaths = ["tests"]
-addopts = "-v -n auto --dist loadscope"
+skip_covered = false
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+]

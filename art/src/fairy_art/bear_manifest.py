@@ -27,8 +27,7 @@ from mcp_shared_py.validation import require_float, require_int, require_str
 from mcp_shared_py.validation_containers import require_list, require_mapping
 
 from .errors import AnimationFileMissingError, AssetFileChangedError
-from .pipeline import sha256_hex
-from .record import RecordMalformedError, require_digest, require_keys
+from .record import RecordMalformedError, require_digest, require_keys, sha256_hex
 
 #: Manifest file name written by the Blender studio.
 SPRITES_MANIFEST_NAME: Final[str] = "sprites.json"

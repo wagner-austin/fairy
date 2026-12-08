@@ -10,7 +10,6 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from mcp_shared_py.event_poster import HttpPostFn, make_stdlib_http_post
 from mcp_shared_py.validation import JSONTypeError
 from mcp_shared_py.validation_containers import require_mapping
 
@@ -35,17 +34,12 @@ from fairy_art.bear_manifest import (
 )
 from fairy_art.cli import run
 from fairy_art.errors import AnimationFileMissingError, AssetFileChangedError
-from fairy_art.pipeline import sha256_hex
-from fairy_art.record import RecordMalformedError
+from fairy_art.record import RecordMalformedError, sha256_hex
 
 ART = Path(__file__).resolve().parents[1]
 REPO = ART.parent
 REAL_BEAR = REPO / "app" / "static" / "bear"
 REAL_STUDIO = ART / "blender"
-
-
-def _transport(seconds: int) -> HttpPostFn:
-    return make_stdlib_http_post(timeout_seconds=seconds, user_agent="test/1")
 
 
 def _sample_manifest() -> BearSpriteManifest:
@@ -345,9 +339,10 @@ def test_decode_provenance_sprites_checks_required_fields() -> None:
         RecordMalformedError, match=r"sprites\.file is 'other\.json', not 'sprites\.json'"
     ):
         decode_provenance_sprites(json.dumps(wrong_file), "provenance.json")
-    bad_hash = {"sprites": {**sprites_entry, "framesSha256": "not-a-sha"}}
-    with pytest.raises(RecordMalformedError, match="not a lowercase SHA-256"):
-        decode_provenance_sprites(json.dumps(bad_hash), "provenance.json")
+    for bad in ("not-a-sha", "a" * 63, "a" * 65, "A" * 64, "g" * 64):
+        bad_hash = {"sprites": {**sprites_entry, "framesSha256": bad}}
+        with pytest.raises(RecordMalformedError, match="not a lowercase SHA-256"):
+            decode_provenance_sprites(json.dumps(bad_hash), "provenance.json")
 
 
 def test_expected_sprite_files_and_digest_format(tmp_path: Path) -> None:
@@ -484,10 +479,7 @@ def test_cli_verify_bear_reports_each_directory(tmp_path: Path, count: int) -> N
     """``verify-bear`` accepts one or more bear directories and reports frame and module counts."""
     studio = _make_studio_dir(tmp_path / "s")
     bears = [_make_bear_dir(tmp_path, f"b{index}")[0] for index in range(count)]
-    lines = run(
-        ["verify-bear", "--studio", str(studio), *map(str, bears)],
-        http_post_factory=_transport,
-    )
+    lines = run(["verify-bear", "--studio", str(studio), *map(str, bears)])
     assert lines == [f"verified bear {bear}: 24 frames and 4 studio modules" for bear in bears]
 
 

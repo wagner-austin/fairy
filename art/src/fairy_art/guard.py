@@ -1,6 +1,6 @@
 """This repository's own guard rules, beside mcp-shared-py's workspace ones.
 
-Two rules hold docs/ART_BIBLE.md section 2 in code rather than in prose:
+Two rules hold our image-quality invariants in code rather than in prose:
 
 - ``no-jpeg-write``: nothing writes JPEG. A master is kept as Gemini sent it
   and everything derived is PNG, so no picture is JPEG-compressed twice. A
