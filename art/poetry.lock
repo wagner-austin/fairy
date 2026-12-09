@@ -190,7 +190,6 @@ attrs = ">=17.3.0"
 frozenlist = ">=1.1.1"
 multidict = ">=4.5,<8.0"
 propcache = ">=0.2.0"
-typing_extensions = {version = ">=4.4", markers = "python_version < \"3.13\""}
 yarl = ">=1.25.1,<2.0"
 
 [package.extras]
@@ -210,7 +209,6 @@ files = [
 
 [package.dependencies]
 frozenlist = ">=1.1.0"
-typing-extensions = {version = ">=4.2", markers = "python_version < \"3.13\""}
 
 [[package]]
 name = "annotated-doc"
@@ -1013,7 +1011,7 @@ name = "mcp-shared-py"
 version = "0.1.0"
 description = "Shared Python helpers for the MCPs workspace (auth, validation, logging, db, testing)."
 optional = false
-python-versions = ">=3.11,<3.14"
+python-versions = ">=3.14,<3.15"
 groups = ["main"]
 files = []
 develop = true
@@ -1484,7 +1482,7 @@ name = "process-stop"
 version = "0.1.0"
 description = "Stop a process tree whole (TERM, a grace, then KILL, orphans and other sessions included) and run a command as the reaper of its own tree."
 optional = false
-python-versions = ">=3.11,<3.14"
+python-versions = ">=3.14,<3.15"
 groups = ["main"]
 files = []
 develop = true
@@ -2204,7 +2202,6 @@ files = [
 
 [package.dependencies]
 anyio = ">=4.0.0,<5"
-typing-extensions = {version = ">=4.10.0", markers = "python_version < \"3.13\""}
 
 [package.extras]
 full = ["httpx (>=0.27.0,<0.29.0)", "httpx2 (>=2.0.0)", "itsdangerous", "jinja2", "opentelemetry-api", "python-multipart (>=0.0.18)", "pyyaml"]
@@ -2489,5 +2486,5 @@ files = [
 
 [metadata]
 lock-version = "2.1"
-python-versions = ">=3.11,<3.14"
-content-hash = "1e503778e92982e0bec62d4fa57139616fbedf63bea42beee54f5e0329c1c668"
+python-versions = ">=3.14,<3.15"
+content-hash = "d1f858e0888f434591bdff4a8203bf3e731304da5e1e03abcd41f3712568f6e9"

@@ -16,7 +16,7 @@ packages = [{ include = "fairy_art", from = "src" }]
 include = ["src/fairy_art/py.typed"]
 
 [tool.poetry.dependencies]
-python = ">=3.11,<3.14"
+python = ">=3.14,<3.15"
 mcp-shared-py = { path = "../../MCPs/mcp-shared-py", develop = true }
 
 [tool.poetry.group.dev.dependencies]
@@ -28,7 +28,7 @@ ruff = "^0.16.6"
 cosmic-ray = "8.9.0"
 
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.14"
 platform = "linux"
 strict = true
 warn_unused_ignores = true
@@ -51,7 +51,7 @@ explicit_package_bases = true
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py314"
 src = ["src", "tests", "scripts"]
 exclude = [".venv"]
 
