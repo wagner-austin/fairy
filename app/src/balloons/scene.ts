@@ -3,7 +3,7 @@ import { balloonManifest } from "./manifest.js";
 import type { BalloonManifest } from "./manifest.js";
 import { BalloonWorld } from "./physics.js";
 import type { Body } from "./physics.js";
-import { drawNeckTie, drawString } from "./string.js";
+import { drawNeckTie, drawString } from "./rope-render.js";
 
 export interface BalloonArt {
   readonly manifest: BalloonManifest;
