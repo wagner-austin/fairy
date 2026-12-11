@@ -52,6 +52,7 @@ def studio(
         if not any(dev.use for dev in prefs.devices):
             raise RuntimeError(f"No {device} device available")
         scene.cycles.device = "GPU"
+        print(f"Cycles {device} GPU: {', '.join(dev.name for dev in prefs.devices if dev.use)}")
     scene.render.resolution_x = scene.render.resolution_y = resolution
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = "PNG"
@@ -68,7 +69,7 @@ def studio(
     ambient = world.node_tree.nodes.new("ShaderNodeMixRGB")
     ambient.blend_type = "ADD"
     ambient.inputs[0].default_value = 1
-    ambient.inputs[2].default_value = (0.65, 0.65, 0.65, 1)
+    ambient.inputs[2].default_value = (0.2, 0.2, 0.2, 1)
     world.node_tree.links.new(environment_node.outputs["Color"], ambient.inputs[1])
     world.node_tree.links.new(
         ambient.outputs["Color"], world.node_tree.nodes["Background"].inputs["Color"]
@@ -109,10 +110,10 @@ def studio(
     light("Narrow white strip right", (1.6, -1.5, 0.6), 55, 0.25, 2.8)
     light("Ceiling softbox", (0, -0.5, 2.4), 45, 2.4, 0.35)
     light("Front window", (-1.6, -3, 0.5), 50, 0.7, 3.0)
-    # Warm bounce cards keep the deep reflection bands amber rather than
-    # black/olive, matching the photographed gold film.
+    # Dark warm cards place deep reflection bands beside the white softboxes,
+    # preserving contrast instead of filling the foil uniformly with yellow.
     dark = bpy.data.materials.new("Warm amber bounce card")
-    dark.diffuse_color = (0.40, 0.22, 0.025, 1)
+    dark.diffuse_color = (0.035, 0.018, 0.003, 1)
     dark.use_nodes = True
     card_shader = dark.node_tree.nodes["Principled BSDF"]
     card_shader.inputs["Base Color"].default_value = dark.diffuse_color
@@ -123,7 +124,7 @@ def studio(
         )
         flag = bpy.context.object
         flag.name = "Reflection flag"
-        flag.scale = (0.11, 2.2, 1)
+        flag.scale = (0.275, 2.2, 1)
         flag.data.materials.append(dark)
         flag.visible_camera = False
         flag.visible_shadow = False

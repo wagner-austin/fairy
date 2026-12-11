@@ -96,7 +96,7 @@ def verify_studio_materials() -> None:
     # Viewport diffuse_color does not color Cycles materials in Blender 5.
     for name, expected_color in (
         ("Matte white background", (0.38, 0.40, 0.42, 1)),
-        ("Warm amber bounce card", (0.40, 0.22, 0.025, 1)),
+        ("Warm amber bounce card", (0.035, 0.018, 0.003, 1)),
         ("Warm perimeter reflection", (0.22, 0.14, 0.045, 1)),
     ):
         shader = bpy.data.materials[name].node_tree.nodes["Principled BSDF"]
