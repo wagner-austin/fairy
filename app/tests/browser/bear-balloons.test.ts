@@ -2,6 +2,7 @@ import { afterEach, expect, it } from "vitest";
 import { commands } from "vitest/browser";
 import { startBear } from "../../src/bear/entry.js";
 import { openBear } from "../../src/bear/page.js";
+import { Happening, decodeReport } from "../../src/bear/report.js";
 import { loadBalloons } from "../../src/balloons/scene.js";
 import { ClearingBalloons } from "../../src/balloons/clearing.js";
 
@@ -44,13 +45,43 @@ it("shares the clearing with interactive foil while bear controls still work", a
   } finally { bear.dispose(); }
 }, 30000);
 
-it("loads the graduation decoration through the real page boundary", async () => {
+it("loads the graduation decoration through the real page boundary with content-versioned sprites", async () => {
   await commands.collectRequests("**/api/client-log");
   const canvas = markup();
-  openBear(document, window, true);
+  openBear(document, window, true, "v1");
   await expect.poll(() => canvas.dataset.balloons, { timeout: 15000 }).toBe("ready");
   expect(document.querySelector("[role=alert]")?.hasAttribute("hidden")).toBe(true);
   window.dispatchEvent(new PageTransitionEvent("pagehide"));
+});
+
+it("reports a parallel balloon load failure exactly once after waking without an unhandled rejection", async () => {
+  await commands.collectRequests("**/api/client-log");
+  await commands.holdRequests("**/bear/poster.webp?v=vfail");
+  await commands.refuseRequests("**/balloons/sprites.json");
+  document.body.style.margin = "0";
+  document.body.innerHTML = "<img src=\"/bear/poster.webp?v=vfail\" style=\"position:absolute;width:800px;height:360px\"><canvas style=\"position:relative;display:block;width:800px;height:360px\"></canvas><progress></progress><p role=\"alert\" hidden></p><iframe style=\"border:0;width:320px;height:200px\"></iframe>";
+  const win = document.querySelector("iframe")?.contentWindow;
+  const alert = document.querySelector("[role=alert]");
+  if (win === null || win === undefined || alert === null) throw new Error("Missing test frame or alert");
+  openBear(document, win, true, "vfail");
+  await new Promise(resolve => { setTimeout(resolve, 250); });
+  const whileHeld = (await commands.collectedRequests()).map(decodeReport);
+  expect(whileHeld.some(report => report.happening === Happening.Failed)).toBe(false);
+  await commands.passRequests("**/bear/poster.webp?v=vfail");
+  const collected: ReturnType<typeof decodeReport>[] = [...whileHeld];
+  await expect.poll(async () => {
+    for (const line of await commands.collectedRequests()) collected.push(decodeReport(line));
+    return collected.some(report => report.happening === Happening.Failed);
+  }, { timeout: 15000 }).toBe(true);
+  await new Promise(resolve => { setTimeout(resolve, 250); });
+  for (const line of await commands.collectedRequests()) collected.push(decodeReport(line));
+  const visit = collected.filter(report => report.happening === Happening.Opened).at(-1)?.visit;
+  const mine = collected.filter(report => report.visit === visit);
+  const failures = mine.filter(report => report.happening === Happening.Failed);
+  expect(failures).toHaveLength(1);
+  expect(failures[0]?.message).toContain("BALLOON_MANIFEST");
+  expect(alert.hasAttribute("hidden")).toBe(false);
+  win.dispatchEvent(new PageTransitionEvent("pagehide"));
 });
 
 it("keeps held touch momentum bounded and releases decoration contacts", async () => {
@@ -97,3 +128,33 @@ it("picks up the dangling heart string, scatters letters while carrying, release
     await expect.poll(() => Number(canvas.dataset.scattered ?? "0"), { timeout: 8000 }).toBe(beforeScattered - 1);
   } finally { bear.dispose(); }
 }, 45000);
+
+it("automatically grabs the dangling heart string when walking straight under it", async () => {
+  const canvas = markup();
+  const bear = await startBear(document, () => 0.1);
+  const art = await loadBalloons("/balloons");
+  bear.addBalloons(art);
+  try {
+    await bear.loaded;
+    // Tap the ground directly beneath the heart (rather than past it) so he decelerates into the string.
+    await commands.touchTap(Number(canvas.dataset.heartX) * 0.5, 320);
+    await expect.poll(() => canvas.dataset.carrying, { timeout: 15000 }).toBe("true");
+    expect(canvas.dataset.heart).toBe("carried");
+  } finally { bear.dispose(); }
+}, 30000);
+
+it("acquires the string during stopR when carry clips finish arriving mid-deceleration", async () => {
+  await commands.holdRequests("**/bear/spr_carryIdle_00.webp?v=vstop");
+  const canvas = markup();
+  const bear = await startBear(document, () => 0.1, "vstop");
+  const art = await loadBalloons("/balloons", "vstop");
+  bear.addBalloons(art);
+  try {
+    // Walk straight under the heart while carry clips are still waiting on spr_carryIdle_00.webp.
+    await commands.touchTap(Number(canvas.dataset.heartX) * 0.5, 320);
+    await expect.poll(() => canvas.dataset.clip, { timeout: 15000 }).toBe("stopR");
+    await commands.passRequests("**/bear/spr_carryIdle_00.webp?v=vstop");
+    await expect.poll(() => canvas.dataset.carrying, { timeout: 15000 }).toBe("true");
+    expect(canvas.dataset.heart).toBe("carried");
+  } finally { bear.dispose(); }
+}, 30000);

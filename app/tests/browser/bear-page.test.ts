@@ -129,8 +129,8 @@ it("reports that he woke and then the picture of his look it could not load", as
   const [, , awake, failed] = sent;
   expect([awake?.arrived, awake?.pictures, awake?.message]).toEqual([20, 366, ""]);
   expect(failed?.message).toBe("FAIRY_BEAR_ART: /bear/spr_look_07.webp could not be loaded. Reload the page to fetch it again.");
-  // Everything before his look had arrived: 238 pictures, short of 366 in all.
-  expect(failed?.arrived).toBeGreaterThanOrEqual(238);
+  // Everything before his look had arrived: 346 pictures, short of 366 in all.
+  expect(failed?.arrived).toBeGreaterThanOrEqual(346);
   expect(failed?.arrived).toBeLessThan(366);
   expect([alert.textContent, alert.hasAttribute("hidden")]).toEqual([failed?.message, false]);
   // He is awake all the same.

@@ -122,15 +122,15 @@ it("hands him over with the scenery and his breathing alone, then brings his act
   expect(counts).toEqual(Array.from({ length: 20 }, (_, index) => [index + 1, total]));
   new Scene(surface().canvas, art, directs(art)).draw(0);
   await rest;
-  // The wave first, then each way's turn, walk and stop together, sitting, seated fidgets, look round, and carry clips last.
+  // The wave first, then each way's turn, walk and stop together, balloon carry clips right after walking, then sitting, seated fidgets, and look round.
   const order = [...art.frames.keys()];
   expect(order.slice(0, 2)).toEqual([Clip.Idle, Clip.Wave]);
   expect([...order.slice(2, 5)].sort()).toEqual([Clip.StopRight, Clip.TurnRight, Clip.WalkRight]);
   expect([...order.slice(5, 8)].sort()).toEqual([Clip.StopLeft, Clip.TurnLeft, Clip.WalkLeft]);
-  expect([...order.slice(8, 11)].sort()).toEqual([Clip.SitDown, Clip.SitIdle, Clip.StandUp]);
-  expect([...order.slice(11, 16)].sort()).toEqual([Clip.SitFeet, Clip.SitLookLeft, Clip.SitLookRight, Clip.SitPat, Clip.SitWave]);
-  expect(order[16]).toBe(Clip.Look);
-  expect([...order.slice(17)].sort()).toEqual([...CARRY_CLIPS].sort());
+  expect([...order.slice(8, 18)].sort()).toEqual([...CARRY_CLIPS].sort());
+  expect([...order.slice(18, 21)].sort()).toEqual([Clip.SitDown, Clip.SitIdle, Clip.StandUp]);
+  expect([...order.slice(21, 26)].sort()).toEqual([Clip.SitFeet, Clip.SitLookLeft, Clip.SitLookRight, Clip.SitPat, Clip.SitWave]);
+  expect(order[26]).toBe(Clip.Look);
   expect(counts).toEqual(Array.from({ length: total }, (_, index) => [index + 1, total]));
 });
 
