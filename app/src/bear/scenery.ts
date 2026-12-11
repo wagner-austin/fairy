@@ -1,5 +1,6 @@
 /** The clearing's moving scenery: swaying cut-outs and dust drifting in the sun shafts. */
 import type { Cutout } from "./layout.js";
+import { breeze } from "../breeze.js";
 
 /** The part of the stage the sun shafts cross, where dust shows. */
 const SHAFTS = { left: 560, top: 70, width: 580, height: 540 } as const;
@@ -55,4 +56,26 @@ export function drawMotes(c: CanvasRenderingContext2D, seconds: number): void {
     c.fill();
   }
   c.restore();
+}
+
+/** Sparse small leaves turn slowly through the clearing's breeze. */
+export function drawLeaves(c: CanvasRenderingContext2D, seconds: number): void {
+  for (let index = 0; index < 7; index++) {
+    const phase = index * 2.4;
+    const gust = breeze(seconds, phase);
+    const x = (index * 257 + seconds * (7 + index * 0.4)) % 1700 - 50;
+    const y = 80 + (index * 79 + seconds * 2.8) % 470;
+    c.save();
+    c.translate(x + gust.x * 2, y + gust.y * 3);
+    c.rotate(phase + seconds * 0.32);
+    c.scale(0.35 + 0.65 * Math.abs(Math.sin(seconds * 0.5 + phase)), 1);
+    c.globalAlpha = 0.45;
+    c.fillStyle = index % 2 === 0 ? "#777248" : "#9a7748";
+    c.beginPath();
+    c.moveTo(-7, 0);
+    c.quadraticCurveTo(0, -5, 7, 0);
+    c.quadraticCurveTo(0, 5, -7, 0);
+    c.fill();
+    c.restore();
+  }
 }

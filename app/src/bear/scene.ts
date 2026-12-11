@@ -10,7 +10,9 @@
 import { STAGE_HEIGHT, STAGE_WIDTH } from "../stage.js";
 import { BEAR_HEIGHT, BEHIND, FRONT, GROUND_Y, Prop } from "./layout.js";
 import { Clip, decodeManifest } from "./manifest.js";
-import { drawCutout, drawMotes } from "./scenery.js";
+import { drawCutout, drawLeaves, drawMotes } from "./scenery.js";
+import { Plush, drawPlush } from "./plush.js";
+import type { StagePoint } from "./layout.js";
 import type { Director } from "./director.js";
 import type { Manifest } from "./manifest.js";
 import type { ClearingBalloons } from "../balloons/clearing.js";
@@ -100,10 +102,14 @@ export class Scene {
   balloons: ClearingBalloons | null = null;
   private readonly context: CanvasRenderingContext2D;
   private scale = 1;
-  private touchedAt = Number.NEGATIVE_INFINITY;
+  private readonly plush = new Plush();
 
-  /** A small, ground-anchored plush compression that relaxes in 350 ms. */
-  poke(seconds: number): void { this.touchedAt = seconds; }
+  /** Press only the touched patch, following his body as he moves. */
+  poke(point: StagePoint, seconds: number): void {
+    this.plush.press({ x: point.x - this.director.x, y: point.y }, seconds);
+  }
+
+  release(seconds: number): void { this.plush.release(seconds); }
 
   /**
    * @param canvas - The canvas the clearing is drawn on.
@@ -146,18 +152,17 @@ export class Scene {
     c.drawImage(plate, 0, 0, STAGE_WIDTH, STAGE_HEIGHT);
     drawMotes(c, seconds);
     for (const cutout of BEHIND) drawCutout(c, props[cutout.prop], cutout, seconds);
+    drawLeaves(c, seconds);
     this.balloons?.draw(c);
     const height = BEAR_HEIGHT * manifest.frameHeightsPerBear;
     const width = height * manifest.frameAspect;
     // On a whole canvas pixel, so his fur is not smeared between two as he walks.
     const left = Math.round((this.director.x - width / 2) * this.scale) / this.scale;
-    const press = Math.max(0, 1 - (seconds - this.touchedAt) / 0.35);
-    const squash = 0.035 * Math.sin(Math.PI * press);
-    c.save();
-    c.translate(this.director.x, GROUND_Y);
-    c.scale(1 + squash, 1 - squash);
-    c.drawImage(frame, left - this.director.x, -manifest.groundInFrame * height, width, height);
-    c.restore();
+    const top = GROUND_Y - manifest.groundInFrame * height;
+    const press = this.plush.sample(seconds);
+    if (press === null) c.drawImage(frame, left, top, width, height);
+    else drawPlush(c, frame, { x: left, y: top, width, height },
+      { x: press.point.x + this.director.x, y: press.point.y }, press.pressure);
     for (const cutout of FRONT) drawCutout(c, props[cutout.prop], cutout, seconds);
   }
 }

@@ -107,6 +107,7 @@ export async function startBear(doc: Document, random: () => number = Math.rando
   };
   fit();
   show(0);
+  let plushPointer: number | null = null;
   const tap = (event: PointerEvent): void => {
     const point = stagePoint(event.clientX, event.clientY, canvas.getBoundingClientRect());
     if (scene.balloons?.touch(event.pointerId, point, true)) {
@@ -115,7 +116,9 @@ export async function startBear(doc: Document, random: () => number = Math.rando
     }
     if (touchesBear(point, director.x)) {
       director.poke();
-      scene.poke(elapsed / 1000);
+      plushPointer = event.pointerId;
+      scene.poke(point, elapsed / 1000);
+      canvas.setPointerCapture(event.pointerId);
     } else {
       director.walkTo(point.x);
     }
@@ -124,8 +127,12 @@ export async function startBear(doc: Document, random: () => number = Math.rando
   const move = (event: PointerEvent): void => {
     scene.balloons?.touch(event.pointerId, stagePoint(event.clientX, event.clientY, canvas.getBoundingClientRect()), false);
   };
-  const release = (event: PointerEvent): void => { scene.balloons?.release(event.pointerId); };
-  const pause = (): void => { scene.balloons?.releaseAll(); previous = null; };
+  const releasePlush = (): void => { scene.release(elapsed / 1000); plushPointer = null; };
+  const release = (event: PointerEvent): void => {
+    scene.balloons?.release(event.pointerId);
+    if (event.pointerId === plushPointer) releasePlush();
+  };
+  const pause = (): void => { scene.balloons?.releaseAll(); releasePlush(); previous = null; };
   canvas.addEventListener("pointermove", move);
   for (const name of RELEASE_EVENTS) canvas.addEventListener(name, release);
   window.addEventListener("blur", pause);
