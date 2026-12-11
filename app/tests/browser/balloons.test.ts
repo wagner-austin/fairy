@@ -1,0 +1,71 @@
+import { afterEach, expect, it } from "vitest";
+import { commands } from "vitest/browser";
+import { startBalloons } from "../../src/balloons/entry.js";
+import { BalloonScene, loadBalloons } from "../../src/balloons/scene.js";
+import type { BalloonArt } from "../../src/balloons/scene.js";
+import { fixture } from "../balloons-fixture.js";
+
+const frame = (): Promise<void> => new Promise(resolve => { requestAnimationFrame(() => { resolve(); }); });
+
+async function art(): Promise<BalloonArt> {
+  const image = new Image();
+  image.src = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#b68a22"/></svg>');
+  await image.decode();
+  return { manifest: fixture(), images: new Map([["01_H", image], ["02_A", image]]) };
+}
+
+afterEach(async () => { await commands.releaseRequests(); });
+
+it("renders fixed proportions and real touch moves letters, then disposes input", async () => {
+  document.body.style.margin = "0";
+  document.body.innerHTML = '<canvas style="touch-action:none;display:block"></canvas><output></output>';
+  const running = await startBalloons(document, window, art);
+  const { scene } = running;
+  const { canvas } = scene;
+  try {
+    expect(canvas.width / canvas.height).toBe(1);
+    const box = canvas.getBoundingClientRect();
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Missing context");
+    expect(ctx.getImageData(80, 80, 1, 1).data[3]).toBe(255);
+    const initial = scene.world.bodies.map(body => body.x);
+    canvas.dispatchEvent(new PointerEvent("pointermove", { pointerId: 99, clientX: 80, clientY: 80 }));
+    canvas.dispatchEvent(new PointerEvent("pointerdown", { button: 2 }));
+    expect(scene.world.bodies.map(body => body.x)).toEqual(initial);
+    await commands.touchTap(box.left + 310 * box.width / 1200, box.top + 250 * box.height / 1200);
+    const [left, right] = scene.world.bodies;
+    if (!left || !right) throw new Error("Missing bodies");
+    expect(left.x).toBeLessThan(200);
+    expect(right.x).toBeGreaterThan(320);
+    expect(document.querySelector("output")?.hidden).toBe(true);
+    await frame(); await frame();
+    window.dispatchEvent(new Event("resize"));
+    window.dispatchEvent(new Event("blur"));
+    document.dispatchEvent(new Event("visibilitychange"));
+    canvas.dispatchEvent(new PointerEvent("pointercancel", { pointerId: 1 }));
+    canvas.dispatchEvent(new PointerEvent("lostpointercapture", { pointerId: 1 }));
+    running.dispose();
+    const snapshot = scene.world.bodies.map(body => ({ x: body.x, y: body.y }));
+    await commands.touchTap(80, 80); await frame();
+    expect(scene.world.bodies.map(body => ({ x: body.x, y: body.y }))).toEqual(snapshot);
+  } finally { running.dispose(); }
+});
+
+it("rejects missing page elements, unavailable contexts and incomplete art", async () => {
+  for (const markup of ["", "<canvas></canvas>", "<output></output>"]) {
+    const doc = document.implementation.createHTMLDocument(); doc.body.innerHTML = markup;
+    await expect(startBalloons(doc, window, art)).rejects.toThrow("BALLOON_MARKUP");
+  }
+  const loaded = await art();
+  const canvas = document.createElement("canvas"); canvas.getContext("webgl");
+  expect(() => new BalloonScene(canvas, loaded)).toThrow("BALLOON_CANVAS");
+  expect(() => new BalloonScene(document.createElement("canvas"), { ...loaded, images: new Map() })).toThrow("BALLOON_IMAGE");
+  const images = new Map(loaded.images);
+  const scene = new BalloonScene(document.createElement("canvas"), { ...loaded, images });
+  images.clear();
+  expect(() => scene.draw()).toThrow("BALLOON_IMAGE");
+});
+
+it("surfaces real missing-network manifest errors", async () => {
+  await expect(loadBalloons("/missing-balloon-manifest")).rejects.toThrow("BALLOON_MANIFEST");
+});
