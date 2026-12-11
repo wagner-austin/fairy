@@ -192,6 +192,15 @@ it("scatters letters persistently on carried-heart impact and restores only the 
   revB.mode = "scattered";
   revB.x = revA.x + 30;
   revB.y = revA.y;
+  // Tapping closer to revA restores revA even when revB is also inside finger reach (and vice versa).
+  const reversedA = new BalloonWorld(fixture([block("01_H", 500, 170), block("02_A", 530, 170)]), 0);
+  const [firstA, secondB] = reversedA.bodies;
+  if (!firstA || !secondB) throw new Error("Missing tie-break bodies");
+  firstA.mode = "scattered";
+  secondB.mode = "scattered";
+  expect(reversedA.tapDown(14, { x: 525, y: 220 })).toBe("restored-letter");
+  expect(firstA.mode).toBe("returning");
+  expect(secondB.mode).toBe("scattered");
   // Tapping closer to revB restores revB, not revA.
   expect(reversed.tapDown(13, { x: revB.x + 80, y: revB.y + 50 })).toBe("restored-letter");
   expect(revB.mode).toBe("returning");
