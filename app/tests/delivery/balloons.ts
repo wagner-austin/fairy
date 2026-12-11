@@ -9,7 +9,7 @@ const files = new Map<string, Buffer>();
 for (const name of ["balloons.html", "balloons.js", "balloons/sprites.json"])
   files.set(`/${name}`, readFileSync(`dist-balloons/${name}`));
 for (const name of readdirSync("dist-balloons/balloons/sprites")) {
-  assert(/^\d{2}_[A-Z]\.png$/.test(name));
+  assert(/^\d{2}_[A-Z]+\.png$/.test(name));
   files.set(`/balloons/sprites/${name}`, readFileSync(`dist-balloons/balloons/sprites/${name}`));
 }
 const requested = new Set<string>();
