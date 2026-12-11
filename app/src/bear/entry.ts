@@ -25,8 +25,11 @@ const WALK_CADENCE = 1.4;
 const IDLE_CADENCE = 0.25;
 const RELEASE_EVENTS: readonly ("pointerup" | "pointercancel" | "lostpointercapture")[] = ["pointerup", "pointercancel", "lostpointercapture"];
 
-const WALK_CLIPS: ReadonlySet<Clip> = new Set([Clip.WalkRight, Clip.WalkLeft, Clip.TurnRight, Clip.TurnLeft, Clip.StopRight, Clip.StopLeft]);
-const SLOW_CLIPS: ReadonlySet<Clip> = new Set([Clip.Idle, Clip.SitIdle]);
+const WALK_CLIPS: ReadonlySet<Clip> = new Set([
+  Clip.WalkRight, Clip.WalkLeft, Clip.TurnRight, Clip.TurnLeft, Clip.StopRight, Clip.StopLeft,
+  Clip.CarryWalkRight, Clip.CarryWalkLeft, Clip.CarryTurnRight, Clip.CarryTurnLeft, Clip.CarryStopRight, Clip.CarryStopLeft,
+]);
+const SLOW_CLIPS: ReadonlySet<Clip> = new Set([Clip.Idle, Clip.SitIdle, Clip.CarryIdle]);
 
 /**
  * Milliseconds one rendered picture of a clip stays on screen.
