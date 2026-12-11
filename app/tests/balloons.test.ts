@@ -8,6 +8,7 @@ import { block, fixture } from "./balloons-fixture.js";
 it("accepts only bounded, unique, local sprite and collider declarations", () => {
   expect(balloonManifest.parse(fixture())).toEqual(fixture());
   const h = block("01_H", 200);
+  expect(balloonManifest.parse(fixture([{ ...h, id: "14_HEART", image: "sprites/14_HEART.png" }])).letters[0]?.id).toBe("14_HEART");
   for (const value of [
     { ...fixture(), extra: true }, { ...fixture(), version: 2 },
     fixture([h, h]), fixture([{ ...h, image: "../secret.png" }]),
