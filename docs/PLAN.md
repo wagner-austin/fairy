@@ -56,6 +56,8 @@ visual quality. The source and implementation contract are in [BALLOONS.md](BALL
   Further S23 review asks for a barely visible reflected rim, fine gathered
   creases and shallow surface irregularity; numerical weld thickness alone
   does not establish visual acceptance.
+  The later color correction requires darker gold with both dark and white
+  reflection bands. Final rendering moves to Demure's RTX 3090 Ti via OptiX.
 - `ba713a98`: deliver touch interaction in a private S23 scene. Taps and swipes
   push individual letters, a finger between neighbours separates them, contact
   transfers motion, and damped motion returns them to their original layout.

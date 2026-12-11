@@ -44,7 +44,10 @@ the saturated yellow while rolling off bright highlights. A neutral-gray sweep
 keeps the contact shadows visible. This is a visual approximation to the photo,
 not a measured material or recovered lighting setup.
 
-The latest lighting uses stronger studio fill and gentler softboxes. A warm
+The latest lighting reduces uniform ambient fill and widens dark reflection
+cards, preserving dark bands alongside crisp white highlights. This follows
+the operator's correction that the preceding bright-yellow draft lacked contrast.
+Gentler softboxes retain the highlight ribbons. A warm
 camera-hidden reflection card replaces the pale backdrop in glossy rays, keeping
 the curved perimeter amber rather than creating a uniform pale halo. This is
 explicit studio art direction; no dark outline is painted into the letter.
@@ -117,6 +120,9 @@ Use Blender 5.0.1 with its bundled numpy. Install the pinned Linux CPython 3.11
 Bullet wheel into an isolated directory using
 `art/blender/requirements-balloon.txt` and `pip --require-hashes --target`.
 Pass that directory explicitly; do not change Blender's system installation.
+The latest renders use Demure's RTX 3090 Ti with Cycles OptiX, as requested by
+the operator. The studio logs the selected GPU name and fails if the requested
+GPU backend has no available device.
 
 ```bash
 blender -b -t 4 --python art/blender/balloon_studio.py -- \
