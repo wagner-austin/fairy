@@ -54,9 +54,9 @@ export class BalloonString {
   private readonly dangleLinks: readonly { readonly a: Node; readonly b: Node; readonly lockA: boolean }[];
   private isHeld = false;
 
-  constructor(top: Point) {
+  constructor(top: Point, wind = 1) {
     const makeNode = (index: number): Node => {
-      const x = top.x + Math.sin(index / ROPE_SEGMENTS * Math.PI * 1.3) * 10;
+      const x = top.x + Math.sin(index / ROPE_SEGMENTS * Math.PI * 1.3) * 10 * wind;
       const y = top.y + index * SEG_LEN;
       return { x, y, px: x, py: y };
     };
@@ -167,6 +167,7 @@ export class BalloonString {
     held: Point | null,
     grab: RopeGrab | null = null,
     guide: Point | null = null,
+    wind = 1,
   ): void {
     const dt2 = dt * dt;
     const wasHeld = this.isHeld;
@@ -174,7 +175,7 @@ export class BalloonString {
     const slack = held === null
       ? 1
       : Math.min(1, Math.max(0, (STRING_REST_LENGTH - Math.hypot(top.x - held.x, top.y - held.y)) / (STRING_REST_LENGTH * 0.28)));
-    const swayScale = held === null ? 1 : 0.08 + 0.65 * slack;
+    const swayScale = (held === null ? 1 : 0.08 + 0.65 * slack) * wind;
     const gravity = held === null ? GRAVITY : GRAVITY * (0.25 + 0.75 * slack);
     const curlAmp = held === null ? 10 : 0;
 
@@ -440,34 +441,84 @@ function drawRopeBody(ctx: CanvasRenderingContext2D, samples: readonly Sample[])
   }
 }
 
-function drawNeckKnot(ctx: CanvasRenderingContext2D, top: Sample): void {
+/** Draw the metallic foil neck tab and cinched cotton twine collar knot directly over the balloon tip. */
+export function drawNeckTie(ctx: CanvasRenderingContext2D, rope: BalloonString): void {
+  const top = sampleMainSpline(rope.spline()).first;
   const nx = -top.ty;
   const ny = top.tx;
-  ctx.lineWidth = 1.15;
-  ctx.strokeStyle = "rgba(186, 162, 128, 0.92)";
+  const angle = Math.atan2(ny, nx);
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  // Crimped ruby-magenta metallic foil inflation neck tab emerging cleanly from the heart tip.
+  ctx.fillStyle = "rgba(104, 10, 44, 0.98)";
+  ctx.beginPath();
+  ctx.moveTo(top.x - nx * 2.5 - top.tx * 2.2, top.y - ny * 2.5 - top.ty * 2.2);
+  ctx.lineTo(top.x + nx * 2.5 - top.tx * 2.2, top.y + ny * 2.5 - top.ty * 2.2);
+  ctx.lineTo(top.x + nx * 1.9 + top.tx * 3.8, top.y + ny * 1.9 + top.ty * 3.8);
+  ctx.lineTo(top.x - nx * 1.9 + top.tx * 3.8, top.y - ny * 1.9 + top.ty * 3.8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "rgba(218, 42, 92, 0.86)";
+  ctx.beginPath();
+  ctx.moveTo(top.x - nx * 1.4 - top.tx * 1.6, top.y - ny * 1.4 - top.ty * 1.6);
+  ctx.lineTo(top.x + nx * 0.6 - top.tx * 1.6, top.y + ny * 0.6 - top.ty * 1.6);
+  ctx.lineTo(top.x + nx * 0.3 + top.tx * 3.1, top.y + ny * 0.3 + top.ty * 3.1);
+  ctx.lineTo(top.x - nx * 1.2 + top.tx * 3.1, top.y - ny * 1.2 + top.ty * 3.1);
+  ctx.closePath();
+  ctx.fill();
+
+  // Two short knotted cotton bow ends hanging out from the cinched collar.
+  const ky = top.y + top.ty * 1.2;
+  const kx = top.x + top.tx * 1.2;
+  ctx.lineWidth = 1.25;
+  ctx.strokeStyle = "rgba(68, 46, 28, 0.55)";
   for (const side of [-1, 1]) {
     ctx.beginPath();
-    ctx.moveTo(top.x + nx * side * 1.4, top.y + ny * side * 1.4);
+    ctx.moveTo(kx + nx * side * 1.5 + 0.5, ky + ny * side * 1.5 + 0.7);
     ctx.quadraticCurveTo(
-      top.x + nx * side * 4.8 + top.tx * 2.8,
-      top.y + ny * side * 4.8 + top.ty * 2.8,
-      top.x + nx * side * 6.4 + top.tx * 6.8,
-      top.y + ny * side * 6.4 + top.ty * 6.8,
+      kx + nx * side * 5.2 + top.tx * 2.8 + 0.5,
+      ky + ny * side * 5.2 + top.ty * 2.8 + 0.7,
+      kx + nx * side * 6.8 + top.tx * 7.2 + 0.5,
+      ky + ny * side * 6.8 + top.ty * 7.2 + 0.7,
     );
     ctx.stroke();
   }
-  ctx.fillStyle = "rgba(68, 46, 28, 0.94)";
+  ctx.lineWidth = 1.15;
+  ctx.strokeStyle = "rgba(212, 188, 152, 0.96)";
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(kx + nx * side * 1.5, ky + ny * side * 1.5);
+    ctx.quadraticCurveTo(
+      kx + nx * side * 5.2 + top.tx * 2.8,
+      ky + ny * side * 5.2 + top.ty * 2.8,
+      kx + nx * side * 6.8 + top.tx * 7.2,
+      ky + ny * side * 6.8 + top.ty * 7.2,
+    );
+    ctx.stroke();
+  }
+
+  // Tightly cinched 3D braided twine collar wrapped right around the foil neck tab.
+  ctx.fillStyle = "rgba(62, 42, 24, 0.96)";
   ctx.beginPath();
-  ctx.ellipse(top.x + 0.6, top.y + 0.8, 3.2, 2.0, Math.atan2(ny, nx), 0, Math.PI * 2);
+  ctx.ellipse(kx + 0.5, ky + 0.7, 3.6, 2.1, angle, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = "rgba(218, 196, 162, 0.98)";
+  ctx.fillStyle = "rgba(216, 192, 156, 0.99)";
   ctx.beginPath();
-  ctx.ellipse(top.x, top.y, 2.9, 1.8, Math.atan2(ny, nx), 0, Math.PI * 2);
+  ctx.ellipse(kx, ky, 3.3, 1.9, angle, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = "rgba(255, 250, 236, 0.88)";
+  ctx.strokeStyle = "rgba(74, 52, 34, 0.65)";
+  ctx.lineWidth = 0.8;
   ctx.beginPath();
-  ctx.arc(top.x - 0.7, top.y - 0.5, 0.85, 0, Math.PI * 2);
+  ctx.moveTo(kx - nx * 1.4 - top.tx * 1.3, ky - ny * 1.4 - top.ty * 1.3);
+  ctx.lineTo(kx + nx * 1.4 + top.tx * 1.3, ky + ny * 1.4 + top.ty * 1.3);
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255, 250, 234, 0.92)";
+  ctx.beginPath();
+  ctx.arc(kx - 0.8, ky - 0.55, 0.9, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
 }
 
 function drawPawClasp(ctx: CanvasRenderingContext2D, grip: Sample): void {
@@ -526,7 +577,6 @@ export function drawString(ctx: CanvasRenderingContext2D, rope: BalloonString): 
   ctx.lineJoin = "round";
 
   drawRopeBody(ctx, main.samples);
-  drawNeckKnot(ctx, main.first);
   if (spline.held) {
     const tail = sampleTail(spline.tail, spline.dangle);
     drawRopeBody(ctx, tail.samples);

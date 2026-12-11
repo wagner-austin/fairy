@@ -3,7 +3,7 @@ import { balloonManifest } from "./manifest.js";
 import type { BalloonManifest } from "./manifest.js";
 import { BalloonWorld } from "./physics.js";
 import type { Body } from "./physics.js";
-import { drawString } from "./string.js";
+import { drawNeckTie, drawString } from "./string.js";
 
 export interface BalloonArt {
   readonly manifest: BalloonManifest;
@@ -87,4 +87,5 @@ export function drawBalloons(
     if (layer === "heart" && body.letter.role !== "heart") continue;
     drawBody(ctx, art, body);
   }
+  if (showString && layer !== "letters" && world.rope !== null) drawNeckTie(ctx, world.rope);
 }

@@ -106,7 +106,7 @@ function heartKnotLocal(letter: Letter): Point {
     if (bottom > bestBottom) {
       bestBottom = bottom;
       x = box.x + box.width * 0.5;
-      y = bottom - Math.min(3, box.height * 0.35);
+      y = bottom - Math.min(1.5, box.height * 0.2);
     }
   }
   return { x, y };
@@ -132,7 +132,7 @@ export class BalloonWorld {
       letter, x: letter.x, y: letter.y, vx: 0, vy: 0, angle: 0, spin: 0, mode: "home",
     }));
     const heart = this.bodies.find(body => body.letter.role === "heart") ?? null;
-    this.tethered = heart === null ? null : { heart, rope: new BalloonString(heartKnot(heart)) };
+    this.tethered = heart === null ? null : { heart, rope: new BalloonString(heartKnot(heart), this.wind) };
   }
 
   get rope(): BalloonString | null { return this.tethered?.rope ?? null; }
@@ -265,12 +265,14 @@ export class BalloonWorld {
       if (this.tethered !== null) {
         if (this.heart.mode === "free" && this.ropeGrab === null) {
           const pull = this.tethered.rope.topPull();
-          this.tethered.heart.vx += pull.x * 65 * STEP;
-          this.tethered.heart.spin += pull.x * 1.6 * STEP;
+          if (Math.abs(pull.x) > 0.04) {
+            this.tethered.heart.vx += pull.x * 65 * STEP;
+            this.tethered.heart.spin += pull.x * 1.6 * STEP;
+          }
         }
         const held = this.heart.mode === "carried" ? this.heart.paw : null;
         const guide = this.heart.mode === "acquiring" ? this.heart.paw : null;
-        this.tethered.rope.step(STEP, heartKnot(this.tethered.heart), this.elapsed, held, this.ropeGrab, guide);
+        this.tethered.rope.step(STEP, heartKnot(this.tethered.heart), this.elapsed, held, this.ropeGrab, guide, this.wind);
       }
     }
   }
