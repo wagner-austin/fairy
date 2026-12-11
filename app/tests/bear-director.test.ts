@@ -1,5 +1,6 @@
 /** What the bear does: every action played whole, in order, with the studio's own distances. */
 import { expect, it } from "vitest";
+import { frameStepMs } from "../src/bear/entry.js";
 
 import { Director, Facing, Posture } from "../src/bear/director.js";
 import { Clip } from "../src/bear/manifest.js";
@@ -92,6 +93,33 @@ it("waits calmly for a requested head or toe clip and then plays it without anot
   }
 });
 
+it("uses real playback time for curiosity and alternates rest, greetings and short outings", () => {
+  let state = 1337;
+  const director = new Director(MANIFEST, GROUND, ALL, () => {
+    state = (state * 1664525 + 1013904223) % 4294967296;
+    return state / 4294967296;
+  });
+  const starts = new Map<Clip, number>();
+  let seconds = 0, rest = 0;
+  while (seconds < 160) {
+    const duration = frameStepMs(MANIFEST.fps, director.shot.clip) / 1000;
+    if (director.shot.clip === Clip.Idle || director.shot.clip === Clip.SitIdle) rest += duration;
+    director.step(duration);
+    seconds += duration;
+    if (!starts.has(director.shot.clip)) starts.set(director.shot.clip, seconds);
+  }
+  expect(starts.get(Clip.Look)).toBeGreaterThanOrEqual(4);
+  expect(starts.get(Clip.Look)).toBeLessThan(7);
+  expect(starts.get(Clip.Wave)).toBeLessThan(60);
+  expect(starts.get(Clip.SitDown)).toBeLessThan(24);
+  expect(starts.get(Clip.StandUp)).toBeLessThan(50);
+  expect(starts.get(Clip.WalkLeft)).toBeLessThan(55);
+  expect(starts.has(Clip.SitFeet)).toBe(true);
+  expect(rest / seconds).toBeGreaterThan(.5);
+  expect(director.x).toBeGreaterThanOrEqual(GROUND.left);
+  expect(director.x).toBeLessThanOrEqual(GROUND.right);
+});
+
 it("stands at his start facing the viewer, and breathes", () => {
   const director = new Director(MANIFEST, GROUND, ALL);
   expect([director.x, director.facing, director.posture, director.shot]).toEqual([500, Facing.Front, Posture.Standing, { clip: Clip.Idle, picture: 0, travel: 0 }]);
@@ -101,10 +129,10 @@ it("stands at his start facing the viewer, and breathes", () => {
 
 it("looks round once four seconds have passed, then again five to nine seconds later", () => {
   // Without sitting clips he stays standing so the look cadence can be observed directly.
-  const standingOnly = (clip: Clip): boolean => clip !== Clip.SitDown && clip !== Clip.SitIdle;
+  const standingOnly = (clip: Clip): boolean => clip !== Clip.SitDown && clip !== Clip.SitIdle && clip !== Clip.Wave;
   // First look is due at tick 48 (4 s), which is exact end of the third 16-frame idle.
-  // Look lasts 20 ticks (48..68), then next wait from tick 48 is 60, 84 or 108 ticks -> due at 108, 132 or 156.
-  for (const [random, secondStart] of [[0, 116], [0.5, 132], [0.999, 164]]) {
+  // Wait is measured after the 20-picture look, then the current idle finishes.
+  for (const [random, secondStart] of [[0, 132], [0.5, 164], [0.999, 180]]) {
     if (random === undefined || secondStart === undefined) throw new Error("Malformed look case");
     const director = new Director(MANIFEST, GROUND, standingOnly, () => random);
     const lookStarts: number[] = [];
@@ -471,8 +499,9 @@ it("does not look round until his look has arrived, and then does at his next id
   here.add(Clip.Look);
   // He is eight pictures into an idle, which he finishes; then he looks (20 pictures).
   expect(play(director, 8 + 20)).toEqual([...run(Clip.Idle, upTo(16).slice(8)), ...run(Clip.Look, upTo(20))]);
-  // That look began at tick 80, so the next falls due at tick 140 (5 s) and starts at tick 148 after 3 idles.
-  expect(play(director, 3 * 16 + 20).slice(-21)).toEqual(["idle 15", ...run(Clip.Look, upTo(20))]);
+  // The look ends at tick 100; five seconds of rest end at 160. After
+  // four idle cycles he gives a small greeting instead of another head turn.
+  expect(play(director, 4 * 16 + 24).slice(-25)).toEqual(["idle 15", ...run(Clip.Wave, upTo(24))]);
 });
 
 it("never shows a picture that has not arrived, whatever is tapped and whenever his clips arrive", () => {

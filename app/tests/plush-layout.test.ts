@@ -32,11 +32,12 @@ it("dents only the touched patch, ramps under pressure, and relaxes after releas
   plush.press(point, 5);
   plush.release(5.01);
   expect(plush.sample(5.12)?.pressure).toBeCloseTo(1);
-  expect(dent(point, point, 1)).toEqual(point);
-  expect(dent({ x: 112, y: 100 }, point, 1)).toEqual({ x: 112, y: 100 });
-  expect(dent({ x: -100, y: 10 }, point, 1)).toEqual({ x: -100, y: 10 });
-  expect(dent({ x: 70, y: 100 }, point, 1).x).toBeLessThan(62);
-  expect(dent({ x: 70, y: 100 }, point, 0).x).toBe(70);
+  const inward = { x: 12, y: 4 };
+  expect(dent(point, point, 1, inward)).toEqual({ x: 52, y: 104 });
+  expect(dent({ x: 112, y: 100 }, point, 1, inward)).toEqual({ x: 112, y: 100 });
+  expect(dent({ x: -100, y: 10 }, point, 1, inward)).toEqual({ x: -100, y: 10 });
+  expect(dent({ x: 20, y: 100 }, point, 1, inward).x).toBeGreaterThan(30);
+  expect(dent({ x: 70, y: 100 }, point, 0, inward).x).toBe(70);
 });
 
 it("lays out two enlarged straight rows with equal left edges and a heart spanning them", () => {
