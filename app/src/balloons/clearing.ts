@@ -10,6 +10,7 @@ interface Point { readonly x: number; readonly y: number }
 export class ClearingBalloons {
   readonly world: BalloonWorld;
   private readonly fingers = new Set<number>();
+  private readonly hovers = new Map<number, Point>();
 
   constructor(private readonly art: BalloonArt) {
     this.world = new BalloonWorld(clearingLayout(art.manifest), 1);
@@ -19,25 +20,33 @@ export class ClearingBalloons {
     drawBalloons(context, this.art, this.world, true, layer);
   }
 
-  /** Capture an actual balloon or its immediate finger-width neighborhood. */
+  /** Capture an actual balloon or rope, or brush the hanging rope on free pointer sweeps. */
   touch(id: number, stage: Point, begin: boolean): TouchOutcome {
     if (begin) {
+      this.hovers.delete(id);
       const outcome = this.world.tapDown(id, stage);
       if (outcome === "pushed") this.fingers.add(id);
       return outcome;
     }
-    if (!this.fingers.has(id)) return "none";
+    if (!this.fingers.has(id)) {
+      const prev = this.hovers.get(id);
+      if (prev !== undefined) this.world.brushRope(prev, stage);
+      this.hovers.set(id, stage);
+      return "none";
+    }
     this.world.pointer(id, stage);
     return "pushed";
   }
 
   release(id: number): void {
     this.fingers.delete(id);
+    this.hovers.delete(id);
     this.world.release(id);
   }
 
   releaseAll(): void {
     this.fingers.clear();
+    this.hovers.clear();
     this.world.releaseAll();
   }
 }

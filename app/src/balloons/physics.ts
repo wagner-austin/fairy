@@ -238,6 +238,10 @@ export class BalloonWorld {
     this.fingers.set(id, point);
   }
 
+  brushRope(from: Point, to: Point): boolean {
+    return this.tethered !== null && this.tethered.rope.brush(from, to);
+  }
+
   release(id: number): void {
     this.fingers.delete(id);
     if (this.ropeGrab !== null && this.ropeGrab.id === id) this.ropeGrab = null;
@@ -259,6 +263,11 @@ export class BalloonWorld {
       this.contacts();
       for (const body of this.bodies) this.clampBody(body);
       if (this.tethered !== null) {
+        if (this.heart.mode === "free" && this.ropeGrab === null) {
+          const pull = this.tethered.rope.topPull();
+          this.tethered.heart.vx += pull.x * 65 * STEP;
+          this.tethered.heart.spin += pull.x * 1.6 * STEP;
+        }
         const held = this.heart.mode === "carried" ? this.heart.paw : null;
         const guide = this.heart.mode === "acquiring" ? this.heart.paw : null;
         this.tethered.rope.step(STEP, heartKnot(this.tethered.heart), this.elapsed, held, this.ropeGrab, guide);

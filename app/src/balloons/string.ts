@@ -28,16 +28,24 @@ export const ROPE_SEGMENTS = 10;
 const SEG_LEN = STRING_REST_LENGTH / ROPE_SEGMENTS;
 const TAIL_SEGMENTS = 3;
 const TAIL_SEG_LEN = 11;
-const GRAVITY = 520;
-const TAIL_GRAVITY = 920;
-const DAMP_PAR = 0.96;
-const DAMP_PERP = 0.86;
+const GRAVITY = 880;
+const TAIL_GRAVITY = 1040;
+const DAMP_PAR = 0.9985;
+const DAMP_PERP = 0.9945;
 const ITERATIONS = 16;
 const TAIL_ITERATIONS = 8;
+
+function pointSegmentDistance(point: Point, a: Point, b: Point): { readonly dist: number; readonly t: number } {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const t = Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / Math.max(1e-6, dx * dx + dy * dy)));
+  return { dist: Math.hypot(point.x - (a.x + dx * t), point.y - (a.y + dy * t)), t };
+}
 
 /** Multi-node Verlet rope with touch grab, tension-aware slack, paw clasp, and live dangling tail. */
 export class BalloonString {
   private readonly head: Node;
+  private readonly neck: Node;
   private readonly tail: Node;
   private readonly movable: readonly Node[];
   private readonly lower: readonly Node[];
@@ -57,13 +65,16 @@ export class BalloonString {
     const lower: Node[] = [];
     const links: Link[] = [];
     let prev = this.head;
+    let neck = this.head;
     for (let index = 1; index <= ROPE_SEGMENTS; index++) {
       const node = makeNode(index);
+      if (index === 1) neck = node;
       movable.push(node);
       if (index >= Math.floor(ROPE_SEGMENTS / 2)) lower.push(node);
       links.push({ a: prev, b: node, lockA: index === 1, atTail: index === ROPE_SEGMENTS });
       prev = node;
     }
+    this.neck = neck;
     this.tail = prev;
     this.movable = movable;
     this.lower = lower;
@@ -105,21 +116,50 @@ export class BalloonString {
     };
   }
 
-  /** Return the 1-based movable node index closest to `point` within `radius`, or null. */
-  nearestNode(point: Point, radius = 18): number | null {
+  /** Return the 1-based movable node index closest to `point` along any rope segment within `radius`, or null. */
+  nearestNode(point: Point, radius = 28): number | null {
     let bestIndex: number | null = null;
     let bestDist = radius;
-    for (const [offset, node] of this.movable.entries()) {
-      const dist = Math.hypot(point.x - node.x, point.y - node.y);
+    for (const [linkIdx, { a, b }] of this.links.entries()) {
+      const { dist, t } = pointSegmentDistance(point, a, b);
       if (dist <= bestDist) {
         bestDist = dist;
-        bestIndex = offset + 1;
+        bestIndex = Math.max(1, linkIdx + (t >= 0.5 ? 1 : 0));
       }
     }
     return bestIndex;
   }
 
-  /** Advance one fixed physics substep with anisotropic drag, interactive grab, paw guide, and dangling tail. */
+  /** Transfer swipe/cursor brush momentum into nearby rope nodes so swiping across the rope whips it. */
+  brush(from: Point, to: Point, radius = 34): boolean {
+    const rawDx = to.x - from.x;
+    const rawDy = to.y - from.y;
+    const rawLen = Math.hypot(rawDx, rawDy);
+    if (rawLen <= 0.5) return false;
+    const scale = Math.min(38, rawLen) / rawLen;
+    const dx = rawDx * scale;
+    const dy = rawDy * scale;
+    let hit = false;
+    for (const [offset, node] of this.movable.entries()) {
+      const { dist } = pointSegmentDistance(node, from, to);
+      if (dist > radius) continue;
+      const falloff = (1 - dist / radius) * ((offset + 1) / ROPE_SEGMENTS);
+      node.px -= dx * falloff * 0.38;
+      node.py -= dy * falloff * 0.24;
+      hit = true;
+    }
+    return hit;
+  }
+
+  /** Normalized pull vector of the top rope segment beneath the balloon neck knot. */
+  topPull(): Point {
+    const dx = this.neck.x - this.head.x;
+    const dy = this.neck.y - this.head.y;
+    const len = Math.max(SEG_LEN, Math.hypot(dx, dy));
+    return { x: dx / len, y: dy / len };
+  }
+
+  /** Advance one fixed physics substep with continuous-time air drag, interactive grab, paw guide, and dangling tail. */
   step(
     dt: number,
     top: Point,
@@ -134,9 +174,9 @@ export class BalloonString {
     const slack = held === null
       ? 1
       : Math.min(1, Math.max(0, (STRING_REST_LENGTH - Math.hypot(top.x - held.x, top.y - held.y)) / (STRING_REST_LENGTH * 0.28)));
-    const swayScale = held === null ? 1 : 0.03 + 0.55 * slack;
-    const gravity = held === null ? GRAVITY : GRAVITY * (0.04 + 0.96 * slack);
-    const curlAmp = held === null ? 16 : 0;
+    const swayScale = held === null ? 1 : 0.08 + 0.65 * slack;
+    const gravity = held === null ? GRAVITY : GRAVITY * (0.25 + 0.75 * slack);
+    const curlAmp = held === null ? 10 : 0;
 
     let prevNode: Node = this.head;
     for (const [offset, node] of this.movable.entries()) {
@@ -150,14 +190,17 @@ export class BalloonString {
       const rawVx = node.x - node.px;
       const rawVy = node.y - node.py;
       const vPar = rawVx * tx + rawVy * ty;
-      const vx = tx * vPar * DAMP_PAR + (rawVx - tx * vPar) * DAMP_PERP;
-      const vy = ty * vPar * DAMP_PAR + (rawVy - ty * vPar) * DAMP_PERP;
+      const vPerpX = rawVx - tx * vPar;
+      const vPerpY = rawVy - ty * vPar;
+      const perpDrag = DAMP_PERP / (1 + Math.hypot(vPerpX, vPerpY) * 0.015);
+      const vx = tx * vPar * DAMP_PAR + vPerpX * perpDrag;
+      const vy = ty * vPar * DAMP_PAR + vPerpY * perpDrag;
       node.px = node.x;
       node.py = node.y;
       const gust = breeze(elapsed, index * 0.45);
-      const wave = Math.sin(elapsed * 1.45 + index * 0.65) * 34;
+      const wave = Math.sin(elapsed * 1.45 + index * 0.65) * 28;
       const curl = Math.sin(index / ROPE_SEGMENTS * Math.PI * 1.35) * curlAmp;
-      let ax = (gust.x * 26 + wave + curl) * swayScale;
+      let ax = (gust.x * 24 + wave + curl) * swayScale;
       let ay = gravity + gust.y * 10 * swayScale;
       if (guide !== null && held === null && index >= ROPE_SEGMENTS - 2) {
         ax += (guide.x - node.x) * 44;
@@ -245,8 +288,11 @@ export class BalloonString {
       const rawVx = node.x - node.px;
       const rawVy = node.y - node.py;
       const vPar = rawVx * tx + rawVy * ty;
-      const vx = tx * vPar * 0.97 + (rawVx - tx * vPar) * 0.90;
-      const vy = ty * vPar * 0.97 + (rawVy - ty * vPar) * 0.90;
+      const vPerpX = rawVx - tx * vPar;
+      const vPerpY = rawVy - ty * vPar;
+      const perpDrag = 0.984 / (1 + Math.hypot(vPerpX, vPerpY) * 0.04);
+      const vx = tx * vPar * 0.994 + vPerpX * perpDrag;
+      const vy = ty * vPar * 0.994 + vPerpY * perpDrag;
       node.px = node.x;
       node.py = node.y;
       const gust = breeze(elapsed, 6 + offset * 0.8);
