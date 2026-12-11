@@ -14,22 +14,25 @@ import { startBear } from "../../src/bear/entry.js";
 interface Page { readonly poster: HTMLImageElement; readonly canvas: HTMLCanvasElement; readonly output: HTMLOutputElement; readonly meter: HTMLProgressElement }
 
 /** The page's markup, the stage at half size over its poster. */
-function page(): Page {
+function page(posterUrl = "/bear/poster.webp"): Page {
   document.body.style.margin = "0";
-  document.body.innerHTML = "<img src=\"/bear/poster.webp\" style=\"position:absolute;width:800px;height:360px\"><canvas style=\"position:relative;display:block;width:800px;height:360px\"></canvas><output>Waking the bear…</output><progress></progress>";
+  document.body.innerHTML = "<img style=\"position:absolute;width:800px;height:360px\"><canvas style=\"position:relative;display:block;width:800px;height:360px\"></canvas><output>Waking the bear…</output><progress></progress>";
   const poster = document.querySelector("img");
   const canvas = document.querySelector("canvas");
   const output = document.querySelector("output");
   const meter = document.querySelector("progress");
   if (poster === null || canvas === null || output === null || meter === null) throw new Error("Test page missing its poster, canvas, output or progress bar");
+  poster.src = posterUrl;
   return { poster, canvas, output, meter };
 }
 
 afterEach(async () => { await commands.releaseRequests(); });
 
 it("does not go on to his art without the poster, and names it", async () => {
-  await commands.refuseRequests("**/bear/poster.webp");
-  const { canvas, output, meter } = page();
+  // Chromium can reuse decoded images across Vitest's isolated iframes. This
+  // failure must make a fresh request, never inherit a successful poster.
+  await commands.refuseRequests("**/bear/poster.webp?failure=poster");
+  const { canvas, output, meter } = page("/bear/poster.webp?failure=poster");
   await expect(startBear(document)).rejects.toThrow("FAIRY_BEAR_ART: /bear/poster.webp could not be loaded. Reload the page to fetch it again.");
   // Not one picture of the clearing was counted, and the page says what it said when it opened.
   expect(canvas.dataset.clip).toBeUndefined();

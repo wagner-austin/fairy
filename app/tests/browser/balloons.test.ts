@@ -33,12 +33,12 @@ it("renders fixed proportions and real touch moves letters, then disposes input"
     canvas.dispatchEvent(new PointerEvent("pointerdown", { button: 2 }));
     expect(scene.world.bodies.map(body => body.x)).toEqual(initial);
     await commands.touchTap(box.left + 310 * box.width / 1200, box.top + 250 * box.height / 1200);
+    await frame(); await frame();
     const [left, right] = scene.world.bodies;
     if (!left || !right) throw new Error("Missing bodies");
     expect(left.x).toBeLessThan(200);
     expect(right.x).toBeGreaterThan(320);
     expect(document.querySelector("output")?.hidden).toBe(true);
-    await frame(); await frame();
     window.dispatchEvent(new Event("resize"));
     window.dispatchEvent(new Event("blur"));
     document.dispatchEvent(new Event("visibilitychange"));
