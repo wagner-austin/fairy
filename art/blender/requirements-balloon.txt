@@ -1,0 +1,2 @@
+# Offline studio dependency for Blender 5.0.1's CPython 3.11, Linux x86_64.
+pybullet==3.2.7 --hash=sha256:5d858abf7c12a21ef3ed351cf81dac1b5e486ec25c9ab59bfc84beb89034edff

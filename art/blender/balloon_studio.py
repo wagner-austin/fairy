@@ -1,0 +1,225 @@
+"""Build and render the reference-matched foil balloon models in Blender Cycles.
+
+blender -b --python art/blender/balloon_studio.py -- --out assets/balloons
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import sys
+from pathlib import Path
+
+import bmesh
+import bpy
+from mathutils import Vector
+
+
+def light(
+    name: str, location: tuple[float, float, float], energy: float, size: float, height: float
+) -> None:
+    data = bpy.data.lights.new(name, "AREA")
+    data.energy = energy
+    data.color = (1.0, 0.94, 0.83)
+    data.shape = "RECTANGLE"
+    data.size, data.size_y = size, height
+    obj = bpy.data.objects.new(name, data)
+    bpy.context.collection.objects.link(obj)
+    obj.location = location
+    obj.rotation_euler = (-Vector(location)).to_track_quat("-Z", "Y").to_euler()
+
+
+def studio(
+    resolution: int, samples: int, device: str, metres_per_pixel: float, environment: Path
+) -> None:
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = samples
+    scene.cycles.use_denoising = True
+    scene.cycles.max_bounces = 10
+    if device != "CPU":
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        prefs.compute_device_type = device
+        prefs.get_devices()
+        for dev in prefs.devices:
+            dev.use = dev.type == device
+        if not any(dev.use for dev in prefs.devices):
+            raise RuntimeError(f"No {device} device available")
+        scene.cycles.device = "GPU"
+    scene.render.resolution_x = scene.render.resolution_y = resolution
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
+    scene.view_settings.view_transform = "AgX"
+    scene.world.color = (0.08, 0.08, 0.08)
+    world = bpy.data.worlds.new("Neutral photographic studio")
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (1, 1, 1, 1)
+    environment_node = world.node_tree.nodes.new("ShaderNodeTexEnvironment")
+    environment_node.image = bpy.data.images.load(str(environment))
+    environment_node.image.pack()
+    ambient = world.node_tree.nodes.new("ShaderNodeMixRGB")
+    ambient.blend_type = "ADD"
+    ambient.inputs[0].default_value = 1
+    ambient.inputs[2].default_value = (0.08, 0.06, 0.025, 1)
+    world.node_tree.links.new(environment_node.outputs["Color"], ambient.inputs[1])
+    world.node_tree.links.new(
+        ambient.outputs["Color"], world.node_tree.nodes["Background"].inputs["Color"]
+    )
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.6
+    scene.world = world
+    wall_mat = bpy.data.materials.new("Matte white background")
+    wall_mat.diffuse_color = (0.82, 0.82, 0.82, 1)
+    bpy.ops.mesh.primitive_plane_add(
+        size=200, location=(0, 0.075, 0), rotation=(1.5707963267948966, 0, 0)
+    )
+    wall = bpy.context.object
+    wall.name = "Backdrop"
+    wall.data.materials.append(wall_mat)
+    light("Large window left", (-1.4, -2.1, 2.2), 180, 1.0, 2.5)
+    light("Narrow white strip right", (1.6, -1.5, 0.6), 110, 0.25, 2.8)
+    light("Ceiling softbox", (0, -0.5, 2.4), 90, 2.4, 0.35)
+    light("Front window", (-0.1, -3, 1.2), 100, 2.4, 1.0)
+    # Warm bounce cards keep the deep reflection bands amber rather than
+    # black/olive, matching the photographed gold film.
+    dark = bpy.data.materials.new("Warm amber bounce card")
+    dark.diffuse_color = (0.55, 0.34, 0.10, 1)
+    for x in (-0.65, 0.7):
+        bpy.ops.mesh.primitive_plane_add(
+            size=1, location=(x, -1.1, 0), rotation=(1.5707963267948966, 0, 0)
+        )
+        flag = bpy.context.object
+        flag.name = "Reflection flag"
+        flag.scale = (0.11, 2.2, 1)
+        flag.data.materials.append(dark)
+        flag.visible_camera = False
+        flag.visible_shadow = False
+    camera_data = bpy.data.cameras.new("Reference orthographic camera")
+    camera = bpy.data.objects.new("Reference camera", camera_data)
+    bpy.context.collection.objects.link(camera)
+    camera.location = (0, -6, 0)
+    camera.rotation_euler = (
+        (Vector((0, 0, 0)) - camera.location).to_track_quat("-Z", "Y").to_euler()
+    )
+    camera_data.type = "ORTHO"
+    camera_data.ortho_scale = 1200 * metres_per_pixel
+    scene.camera = camera
+
+
+def inspect_mesh(obj: bpy.types.Object) -> dict[str, str | int | bool]:
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bad = sum(not edge.is_manifold for edge in bm.edges)
+    bm.free()
+    if bad:
+        raise ValueError(f"{obj.name}: {bad} nonmanifold edges")
+    return {
+        "name": obj.name,
+        "vertices": len(obj.data.vertices),
+        "faces": len(obj.data.polygons),
+        "nonmanifold_edges": bad,
+        "scale_calibrated": False,
+        "depth_measured": False,
+    }
+
+
+def main() -> None:
+    here = Path(__file__).resolve().parent
+    sys.path.insert(0, str(here))
+    from balloon_mesh import build_letter, foil_material
+    from balloon_reference import LETTERS, crease_guides, trace
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument(
+        "--reference",
+        type=Path,
+        default=here.parent.parent / "assets/balloon-sources/happy-birthday.png",
+    )
+    parser.add_argument("--res", type=int, default=1200)
+    parser.add_argument("--samples", type=int, default=128)
+    parser.add_argument("--device", choices=("CPU", "CUDA", "OPTIX"), default="OPTIX")
+    parser.add_argument("--metres-per-pixel", type=float, default=0.002)
+    parser.add_argument("--physics-libs", type=Path)
+    parser.add_argument(
+        "--environment",
+        type=Path,
+        default=here.parent.parent / "assets/balloon-sources/studio_small_03_1k.hdr",
+    )
+    parser.add_argument("--frames", type=int, default=96)
+    parser.add_argument("--render-motion", action="store_true")
+    parser.add_argument("--export-letters", action="store_true")
+    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
+    if not (64 <= args.res <= 4096 and 1 <= args.samples <= 4096 and 2 <= args.frames <= 720):
+        parser.error("Require resolution 64..4096, samples 1..4096, frames 2..720")
+    if not math.isfinite(args.metres_per_pixel) or args.metres_per_pixel <= 0:
+        parser.error("metres-per-pixel must be positive and finite")
+    args.out.mkdir(parents=True, exist_ok=True)
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.delete(use_global=False)
+    masks = trace(args.reference)
+    creases = crease_guides(args.reference)
+    body, weld = foil_material("Gold metallized film", 0.13), foil_material("Heat weld", 0.23)
+    objects = [
+        build_letter(letter, mask, args.metres_per_pixel, body, weld, guide)
+        for letter, mask, guide in zip(LETTERS, masks, creases, strict=True)
+    ]
+    report = {
+        "reference_sha256": hashlib.sha256(args.reference.read_bytes()).hexdigest(),
+        "reference_dimensions": [1200, 1200],
+        "metres_per_pixel": args.metres_per_pixel,
+        "scale_calibrated": False,
+        "depth_measured": False,
+        "note": "Frontal photo trace; unobserved depth and back construction inferred.",
+        "letters": [inspect_mesh(obj) for obj in objects],
+    }
+    studio(args.res, args.samples, args.device, args.metres_per_pixel, args.environment)
+    if args.physics_libs is not None:
+        sys.path.insert(0, str(args.physics_libs.resolve()))
+        from balloon_physics import bake
+
+        physics = bake(objects, masks, args.metres_per_pixel, args.frames)
+        (args.out / "physics-report.json").write_text(json.dumps(physics, indent=2) + "\n")
+    bpy.context.scene["scale_calibrated"] = False
+    bpy.context.scene["reference"] = str(args.reference.name)
+    bpy.ops.wm.save_as_mainfile(filepath=str(args.out / "happy-birthday.blend"), compress=True)
+    if args.export_letters:
+        for obj in objects:
+            bpy.ops.object.select_all(action="DESELECT")
+            obj.select_set(True)
+            bpy.context.view_layer.objects.active = obj
+            original_location = obj.location.copy()
+            obj.location = (0, 0, 0)
+            bpy.ops.export_scene.gltf(
+                filepath=str(args.out / (obj.name + ".glb")),
+                use_selection=True,
+                export_format="GLB",
+                export_apply=True,
+                export_animations=False,
+            )
+            obj.location = original_location
+    (args.out / "geometry-report.json").write_text(json.dumps(report, indent=2) + "\n")
+    bpy.context.scene.render.filepath = str(args.out / "front.png")
+    bpy.ops.render.render(write_still=True)
+    camera = bpy.context.scene.camera
+    camera.location = (2.7, -6, 1)
+    camera.rotation_euler = (-camera.location).to_track_quat("-Z", "Y").to_euler()
+    bpy.context.scene.render.filepath = str(args.out / "three-quarter.png")
+    bpy.ops.render.render(write_still=True)
+    camera.location = (0, -6, 0)
+    camera.rotation_euler = (-camera.location).to_track_quat("-Z", "Y").to_euler()
+    if args.render_motion:
+        if args.physics_libs is None:
+            raise ValueError("Motion render requires --physics-libs")
+        scene = bpy.context.scene
+        scene.render.resolution_x = scene.render.resolution_y = 600
+        scene.cycles.samples = 32
+        scene.render.use_persistent_data = True
+        scene.render.filepath = str(args.out / "motion" / "frame_")
+        bpy.ops.render.render(animation=True)
+
+
+if __name__ == "__main__":
+    main()
