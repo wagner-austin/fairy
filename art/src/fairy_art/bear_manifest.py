@@ -1,14 +1,12 @@
 """Stop-motion bear sprite manifest, provenance, and Blender studio verification.
 
-The Blender Cycles studio (:file:`art/blender/bear_studio.py`) renders 254
-stop-motion frames across seventeen clips (``idle``, ``look``, ``wave``,
-``turnR``, ``turnL``, ``stopR``, ``stopL``, ``walkR``, ``walkL``,
-``sitDown``, ``standUp``, ``sitIdle``, ``sitLookL``, ``sitLookR``,
-``sitFeet``, ``sitPat``, ``sitWave``) and writes ``sprites.json``. This module
-decodes and encodes that manifest strictly, verifies every shipped WebP frame
-and SHA-256 digest in ``app/static/bear/provenance.json``, and verifies that
-the modular Blender studio sources parse cleanly and expose the studio entry
-points.
+The Blender Cycles studio (:file:`art/blender/bear_studio.py`) renders 362
+stop-motion frames across twenty-seven clips (seventeen base clips plus ten
+grab/carry clips) and writes ``sprites.json`` with rig-projected per-frame
+``paw_anchors`` and authored ``grip_events``. This module decodes and encodes
+that manifest strictly, verifies every shipped WebP frame and SHA-256 digest in
+``app/static/bear/provenance.json``, and verifies that the modular Blender
+studio sources parse cleanly and expose the studio entry points.
 """
 
 from __future__ import annotations
@@ -45,6 +43,14 @@ MANIFEST_FIELDS: Final[tuple[str, ...]] = (
     "turn_advance",
     "stop_advance",
     "clips",
+    "paw_anchors",
+    "grip_events",
+)
+
+#: Exact keys of ``sprites.json["grip_events"]``, in order.
+GRIP_EVENT_FIELDS: Final[tuple[str, ...]] = (
+    "grab_contact_frame",
+    "release_frame",
 )
 
 #: Required keys inside ``provenance.json["sprites"]``.
@@ -68,7 +74,7 @@ STUDIO_ENTRYPOINTS: Final[tuple[str, ...]] = ("main", "render_sprites")
 
 
 class BearClipName(StrEnum):
-    """The seventeen stop-motion clip names rendered by the bear studio."""
+    """The twenty-seven stop-motion clip names rendered by the bear studio."""
 
     IDLE = "idle"
     LOOK = "look"
@@ -87,25 +93,48 @@ class BearClipName(StrEnum):
     SIT_FEET = "sitFeet"
     SIT_PAT = "sitPat"
     SIT_WAVE = "sitWave"
+    GRAB_R = "grabR"
+    GRAB_L = "grabL"
+    CARRY_WALK_R = "carryWalkR"
+    CARRY_WALK_L = "carryWalkL"
+    CARRY_TURN_R = "carryTurnR"
+    CARRY_TURN_L = "carryTurnL"
+    CARRY_STOP_R = "carryStopR"
+    CARRY_STOP_L = "carryStopL"
+    CARRY_IDLE = "carryIdle"
+    CARRY_RELEASE = "carryRelease"
 
 
 #: Expected clip keys in canonical order.
 CLIP_NAMES: Final[tuple[str, ...]] = tuple(clip.value for clip in BearClipName)
 
+#: Grab and carry clips that carry projected per-frame paw anchors.
+CARRY_CLIPS: Final[tuple[BearClipName, ...]] = (
+    BearClipName.GRAB_R,
+    BearClipName.GRAB_L,
+    BearClipName.CARRY_WALK_R,
+    BearClipName.CARRY_WALK_L,
+    BearClipName.CARRY_TURN_R,
+    BearClipName.CARRY_TURN_L,
+    BearClipName.CARRY_STOP_R,
+    BearClipName.CARRY_STOP_L,
+    BearClipName.CARRY_IDLE,
+    BearClipName.CARRY_RELEASE,
+)
+
+#: Expected keys of ``paw_anchors`` in canonical order.
+CARRY_CLIP_NAMES: Final[tuple[str, ...]] = tuple(clip.value for clip in CARRY_CLIPS)
+
+
+class BearGripEvents(TypedDict):
+    """Authored frame indices for grabbing and releasing the balloon string."""
+
+    grab_contact_frame: int
+    release_frame: int
+
 
 class BearSpriteManifest(TypedDict):
-    """Decoded contents of ``app/static/bear/sprites.json``.
-
-    Attributes:
-        fps: Stop-motion playback rate in frames per second.
-        frame_heights_per_bear: Camera frame height in bear-height units.
-        frame_aspect: Width divided by height of each sprite frame.
-        ground_in_frame: Vertical fraction from top to the bear's ground plane.
-        walk_advance: Horizontal bear-height advance for each walk frame.
-        turn_advance: Horizontal bear-height advance for each start-turn frame.
-        stop_advance: Horizontal bear-height advance for each stop-turn frame.
-        clips: Frame count for each of the seventeen named clips.
-    """
+    """Decoded contents of ``app/static/bear/sprites.json``."""
 
     fps: int
     frame_heights_per_bear: float
@@ -115,17 +144,12 @@ class BearSpriteManifest(TypedDict):
     turn_advance: tuple[float, ...]
     stop_advance: tuple[float, ...]
     clips: dict[BearClipName, int]
+    paw_anchors: dict[BearClipName, tuple[tuple[float, float], ...]]
+    grip_events: BearGripEvents
 
 
 class BearProvenanceSprites(TypedDict):
-    """Verified ``sprites`` record extracted from ``provenance.json``.
-
-    Attributes:
-        file: The manifest filename, always ``sprites.json``.
-        frames: Total number of rendered sprite frames.
-        manifest_sha256: Lowercase SHA-256 of ``sprites.json``.
-        frames_sha256: Lowercase SHA-256 of the sorted ``sha256sum`` table.
-    """
+    """Verified ``sprites`` record extracted from ``provenance.json``."""
 
     file: str
     frames: int
@@ -134,15 +158,20 @@ class BearProvenanceSprites(TypedDict):
 
 
 def _require_positive_int(value: object, field: str, source: str) -> int:
-    """Require an integer strictly greater than zero."""
     number = require_int(value, field)
     if number <= 0:
         raise RecordMalformedError(source, f"{field} must be positive, got {number}")
     return number
 
 
+def _require_index_in_range(value: object, limit: int, field: str, source: str) -> int:
+    number = require_int(value, field)
+    if number < 0 or number >= limit:
+        raise RecordMalformedError(source, f"{field} must lie in [0, {limit}), got {number}")
+    return number
+
+
 def _require_finite_float(value: object, field: str, source: str) -> float:
-    """Require a finite JSON number as ``float``."""
     number = require_float(value, field)
     if not math.isfinite(number):
         raise RecordMalformedError(source, f"{field} must be finite, got {number}")
@@ -150,7 +179,6 @@ def _require_finite_float(value: object, field: str, source: str) -> float:
 
 
 def _require_positive_float(value: object, field: str, source: str) -> float:
-    """Require a finite JSON number strictly greater than zero."""
     number = _require_finite_float(value, field, source)
     if number <= 0.0:
         raise RecordMalformedError(source, f"{field} must be positive, got {number}")
@@ -158,7 +186,6 @@ def _require_positive_float(value: object, field: str, source: str) -> float:
 
 
 def _require_unit_fraction(value: object, field: str, source: str) -> float:
-    """Require a finite JSON number strictly between zero and one."""
     number = _require_finite_float(value, field, source)
     if number <= 0.0 or number >= 1.0:
         raise RecordMalformedError(source, f"{field} must lie in (0, 1), got {number}")
@@ -166,7 +193,6 @@ def _require_unit_fraction(value: object, field: str, source: str) -> float:
 
 
 def _require_non_negative_float(value: object, field: str, source: str) -> float:
-    """Require a finite JSON number greater than or equal to zero."""
     number = _require_finite_float(value, field, source)
     if number < 0.0:
         raise RecordMalformedError(source, f"{field} must be non-negative, got {number}")
@@ -174,15 +200,7 @@ def _require_non_negative_float(value: object, field: str, source: str) -> float
 
 
 def encode_bear_manifest(manifest: BearSpriteManifest) -> str:
-    """Encode a bear sprite manifest as formatted JSON.
-
-    Args:
-        manifest: The manifest to encode.
-
-    Returns:
-        Two-space indented JSON ending in a newline, with fields in
-        :data:`MANIFEST_FIELDS` order.
-    """
+    """Encode a bear sprite manifest as formatted JSON."""
     document: dict[str, object] = {
         "fps": manifest["fps"],
         "frame_heights_per_bear": manifest["frame_heights_per_bear"],
@@ -192,25 +210,30 @@ def encode_bear_manifest(manifest: BearSpriteManifest) -> str:
         "turn_advance": list(manifest["turn_advance"]),
         "stop_advance": list(manifest["stop_advance"]),
         "clips": {clip.value: manifest["clips"][clip] for clip in BearClipName},
+        "paw_anchors": {
+            clip.value: [[u, v] for u, v in manifest["paw_anchors"][clip]] for clip in CARRY_CLIPS
+        },
+        "grip_events": {
+            "grab_contact_frame": manifest["grip_events"]["grab_contact_frame"],
+            "release_frame": manifest["grip_events"]["release_frame"],
+        },
     }
     return json.dumps(document, indent=2) + "\n"
 
 
-def _decode_advance_pair(
+def _decode_advance_group(
     document: Mapping[str, object],
     clips: dict[BearClipName, int],
     field: str,
-    clip_r: BearClipName,
-    clip_l: BearClipName,
+    group: tuple[BearClipName, ...],
     source: str,
 ) -> tuple[float, ...]:
-    """Decode one non-negative per-frame advance table and verify it matches both clips."""
     raw = require_list(document[field], field)
     values = tuple(
         _require_non_negative_float(item, f"{field}[{index}]", source)
         for index, item in enumerate(raw)
     )
-    for clip in (clip_r, clip_l):
+    for clip in group:
         expected = clips[clip]
         if len(values) not in (expected,):
             raise RecordMalformedError(
@@ -220,20 +243,65 @@ def _decode_advance_pair(
     return values
 
 
+def _decode_paw_anchors(
+    raw: object,
+    clips: dict[BearClipName, int],
+    source: str,
+) -> dict[BearClipName, tuple[tuple[float, float], ...]]:
+    anchors_raw = require_exact_keys(raw, CARRY_CLIP_NAMES, "paw_anchors", source)
+    anchors: dict[BearClipName, tuple[tuple[float, float], ...]] = {}
+    for clip in CARRY_CLIPS:
+        entries = require_list(anchors_raw[clip.value], f"paw_anchors.{clip.value}")
+        expected = clips[clip]
+        if len(entries) not in (expected,):
+            raise RecordMalformedError(
+                source,
+                f"paw_anchors.{clip.value} has {len(entries)} entries, not {expected}",
+            )
+        parsed_points: list[tuple[float, float]] = []
+        for idx, pair_raw in enumerate(entries):
+            pair = require_list(pair_raw, f"paw_anchors.{clip.value}[{idx}]")
+            if len(pair) not in (2,):
+                raise RecordMalformedError(
+                    source,
+                    f"paw_anchors.{clip.value}[{idx}] must have 2 coordinates, got {len(pair)}",
+                )
+            u = _require_unit_fraction(pair[0], f"paw_anchors.{clip.value}[{idx}][0]", source)
+            v = _require_unit_fraction(pair[1], f"paw_anchors.{clip.value}[{idx}][1]", source)
+            parsed_points.append((u, v))
+        anchors[clip] = tuple(parsed_points)
+    return anchors
+
+
+def _decode_grip_events(
+    raw: object,
+    clips: dict[BearClipName, int],
+    source: str,
+) -> BearGripEvents:
+    if clips[BearClipName.GRAB_R] not in (clips[BearClipName.GRAB_L],):
+        raise RecordMalformedError(
+            source,
+            f"grabR ({clips[BearClipName.GRAB_R]}) and grabL ({clips[BearClipName.GRAB_L]}) differ",
+        )
+    events_raw = require_exact_keys(raw, GRIP_EVENT_FIELDS, "grip_events", source)
+    return BearGripEvents(
+        grab_contact_frame=_require_index_in_range(
+            events_raw["grab_contact_frame"],
+            clips[BearClipName.GRAB_R],
+            "grip_events.grab_contact_frame",
+            source,
+        ),
+        release_frame=_require_index_in_range(
+            events_raw["release_frame"],
+            clips[BearClipName.CARRY_RELEASE],
+            "grip_events.release_frame",
+            source,
+        ),
+    )
+
+
 def decode_bear_manifest(text: str, source: str) -> BearSpriteManifest:
-    """Decode and validate ``sprites.json``.
-
-    Args:
-        text: The JSON text.
-        source: Path or label for refusal messages.
-
-    Returns:
-        The validated manifest.
-
-    Raises:
-        RecordMalformedError: When keys, bounds, or advance counts fail.
-        JSONTypeError: When a field has the wrong JSON type.
-    """
+    """Decode and validate ``sprites.json``."""
     parsed: object = json.loads(text)
     document = require_mapping(parsed, source)
     if tuple(document) not in (MANIFEST_FIELDS,):
@@ -243,15 +311,44 @@ def decode_bear_manifest(text: str, source: str) -> BearSpriteManifest:
         clip: _require_positive_int(clips_raw[clip.value], f"clips.{clip.value}", source)
         for clip in BearClipName
     }
-    walk_advance = _decode_advance_pair(
-        document, clips, "walk_advance", BearClipName.WALK_R, BearClipName.WALK_L, source
+    walk_advance = _decode_advance_group(
+        document,
+        clips,
+        "walk_advance",
+        (
+            BearClipName.WALK_R,
+            BearClipName.WALK_L,
+            BearClipName.CARRY_WALK_R,
+            BearClipName.CARRY_WALK_L,
+        ),
+        source,
     )
-    turn_advance = _decode_advance_pair(
-        document, clips, "turn_advance", BearClipName.TURN_R, BearClipName.TURN_L, source
+    turn_advance = _decode_advance_group(
+        document,
+        clips,
+        "turn_advance",
+        (
+            BearClipName.TURN_R,
+            BearClipName.TURN_L,
+            BearClipName.CARRY_TURN_R,
+            BearClipName.CARRY_TURN_L,
+        ),
+        source,
     )
-    stop_advance = _decode_advance_pair(
-        document, clips, "stop_advance", BearClipName.STOP_R, BearClipName.STOP_L, source
+    stop_advance = _decode_advance_group(
+        document,
+        clips,
+        "stop_advance",
+        (
+            BearClipName.STOP_R,
+            BearClipName.STOP_L,
+            BearClipName.CARRY_STOP_R,
+            BearClipName.CARRY_STOP_L,
+        ),
+        source,
     )
+    paw_anchors = _decode_paw_anchors(document["paw_anchors"], clips, source)
+    grip_events = _decode_grip_events(document["grip_events"], clips, source)
     return BearSpriteManifest(
         fps=_require_positive_int(document["fps"], "fps", source),
         frame_heights_per_bear=_require_positive_float(
@@ -265,23 +362,13 @@ def decode_bear_manifest(text: str, source: str) -> BearSpriteManifest:
         turn_advance=turn_advance,
         stop_advance=stop_advance,
         clips=clips,
+        paw_anchors=paw_anchors,
+        grip_events=grip_events,
     )
 
 
 def decode_provenance_sprites(text: str, source: str) -> BearProvenanceSprites:
-    """Extract and validate the ``sprites`` entry from ``provenance.json``.
-
-    Args:
-        text: The provenance JSON text.
-        source: Path or label for refusal messages.
-
-    Returns:
-        The validated sprites provenance record.
-
-    Raises:
-        RecordMalformedError: When required keys, filename, or digests are invalid.
-        JSONTypeError: When a field has the wrong JSON type.
-    """
+    """Extract and validate the ``sprites`` entry from ``provenance.json``."""
     parsed: object = json.loads(text)
     root = require_mapping(parsed, source)
     if "sprites" not in root:
@@ -326,23 +413,7 @@ def compute_frames_digest(bear_dir: Path, names: tuple[str, ...]) -> str:
 
 
 def verify_bear_directory(bear_dir: Path) -> BearSpriteManifest:
-    """Verify ``sprites.json``, ``provenance.json``, and all shipped bear WebP frames.
-
-    Args:
-        bear_dir: Directory containing ``sprites.json``, ``provenance.json``,
-            and ``spr_*.webp`` frames.
-
-    Returns:
-        The verified :class:`BearSpriteManifest`.
-
-    Raises:
-        AnimationFileMissingError: When ``sprites.json``, ``provenance.json``,
-            or any expected sprite frame is missing.
-        RecordMalformedError: When the manifest, provenance, frame count, or
-            set of ``spr_*.webp`` files is inconsistent.
-        AssetFileChangedError: When ``sprites.json`` or the sprite frames
-            digest does not match ``provenance.json``.
-    """
+    """Verify ``sprites.json``, ``provenance.json``, and all shipped bear WebP frames."""
     manifest_path = bear_dir / SPRITES_MANIFEST_NAME
     if not manifest_path.is_file():
         raise AnimationFileMissingError(str(bear_dir), f"{SPRITES_MANIFEST_NAME} is not present")
@@ -384,7 +455,6 @@ def verify_bear_directory(bear_dir: Path) -> BearSpriteManifest:
 
 
 def _check_studio_entrypoints(tree: ast.Module, module_path: Path) -> None:
-    """Require ``bear_studio.py`` to define its public CLI entry points."""
     defined = {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
     missing = [entry for entry in STUDIO_ENTRYPOINTS if entry not in defined]
     if missing:
@@ -392,19 +462,7 @@ def _check_studio_entrypoints(tree: ast.Module, module_path: Path) -> None:
 
 
 def verify_blender_studio(studio_dir: Path) -> tuple[Path, ...]:
-    """Verify the modular Blender studio files exist, parse cleanly, and define entry points.
-
-    Args:
-        studio_dir: Directory containing ``bear_{mesh,groom,poses,studio}.py``.
-
-    Returns:
-        The verified module paths, in :data:`STUDIO_MODULES` order.
-
-    Raises:
-        AnimationFileMissingError: When any required studio module is missing.
-        SyntaxError: When a studio module does not parse as valid Python.
-        RecordMalformedError: When ``bear_studio.py`` omits a required entry point.
-    """
+    """Verify the modular Blender studio files exist, parse cleanly, and define entry points."""
     verified: list[Path] = []
     for name in STUDIO_MODULES:
         module_path = studio_dir / name
@@ -419,7 +477,10 @@ def verify_blender_studio(studio_dir: Path) -> tuple[Path, ...]:
 
 
 __all__ = [
+    "CARRY_CLIPS",
+    "CARRY_CLIP_NAMES",
     "CLIP_NAMES",
+    "GRIP_EVENT_FIELDS",
     "MANIFEST_FIELDS",
     "PROVENANCE_NAME",
     "PROVENANCE_SPRITE_FIELDS",
@@ -427,6 +488,7 @@ __all__ = [
     "STUDIO_ENTRYPOINTS",
     "STUDIO_MODULES",
     "BearClipName",
+    "BearGripEvents",
     "BearProvenanceSprites",
     "BearSpriteManifest",
     "compute_frames_digest",
