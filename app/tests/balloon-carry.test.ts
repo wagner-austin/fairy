@@ -348,7 +348,7 @@ it("lets users grab and pull the free rope to tug the heart, guides acquiring, a
   expect(world.heartState).toBe("returning");
   stepWorld(world, 0.1);
   expect(rope.danglePoints()).toHaveLength(0);
-  const returnNode = rope.points()[6];
+  const returnNode = rope.points()[ROPE_SEGMENTS];
   if (returnNode === undefined) throw new Error("Missing return node");
   expect(world.tapDown(11, returnNode)).toBe("pushed");
   expect(world.heartState).toBe("free");
