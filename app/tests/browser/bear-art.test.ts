@@ -106,12 +106,11 @@ it("loads every picture the manifest names, each the studio's shape", async () =
     // Rendered 640 tall and a quarter wider than tall.
     for (const frame of pictures(art, clip)) expect([frame.naturalWidth, frame.naturalHeight], clip).toEqual([800, 640]);
   }
-  // The plate is the stage's 20:9 at twice its size. The cut-outs are the storybook's, each no larger than
-  // twice the height it is drawn at (540, 180 and 420): the mushroom whole, the rock and the grasses reduced.
+  // The plate is the stage's 20:9 at twice its size. Each layered woodland cut-out is at twice its tallest drawn height.
   expect([art.plate.naturalWidth, art.plate.naturalHeight]).toEqual([3200, 1440]);
-  expect([art.props.mushroom.naturalWidth, art.props.mushroom.naturalHeight]).toEqual([777, 982]);
-  expect([art.props.rock.naturalWidth, art.props.rock.naturalHeight]).toEqual([614, 360]);
-  expect([art.props.grasses.naturalWidth, art.props.grasses.naturalHeight]).toEqual([670, 840]);
+  expect([art.props.thicket.naturalWidth, art.props.thicket.naturalHeight]).toEqual([848, 760]);
+  expect([art.props.mossrock.naturalWidth, art.props.mossrock.naturalHeight]).toEqual([801, 360]);
+  expect([art.props.ferns.naturalWidth, art.props.ferns.naturalHeight]).toEqual([781, 720]);
 });
 
 it("hands him over with the scenery and his breathing alone, then brings his actions in the order the page needs them", async () => {
@@ -200,20 +199,20 @@ it("moves the scenery with time while he holds his pose", async () => {
   expect(differing(still, await clearing(620, 0), () => true)).toBe(0);
 });
 
-it("stands him in front of the rock and behind the grasses", async () => {
+it("stands him in front of the mossy rock and behind the foreground ferns", async () => {
   const art = await whole();
   const away = await clearing(620, 0);
-  // At the rock: the rock and mushroom, drawn alone, are solid where his belly will be, and with him there it is his fur.
+  // At the mossy rock: drawn alone, it is solid where his belly will be, and with him there it is his fur.
   const stone = surface();
   stone.context.imageSmoothingQuality = "high";
   for (const cutout of BEHIND) drawCutout(stone.context, art.props[cutout.prop], cutout, 0);
-  expect(stone.context.getImageData(1150, 560, 1, 1).data[3]).toBe(255);
-  const rock = await clearing(1150, 0);
-  const belly = (1150 + 560 * 1600) * 4;
-  expect([away[belly], away[belly + 1], away[belly + 2]]).toEqual([...stone.context.getImageData(1150, 560, 1, 1).data.slice(0, 3)]);
+  expect(stone.context.getImageData(1170, 585, 1, 1).data[3]).toBe(255);
+  const rock = await clearing(1170, 0);
+  const belly = (1170 + 585 * 1600) * 4;
+  expect([away[belly], away[belly + 1], away[belly + 2]]).toEqual([...stone.context.getImageData(1170, 585, 1, 1).data.slice(0, 3)]);
   expect([rock[belly], rock[belly + 1], rock[belly + 2]]).not.toEqual([away[belly], away[belly + 1], away[belly + 2]]);
   expect((rock[belly] ?? 0) - (rock[belly + 2] ?? 0)).toBeGreaterThan(40);
-  // At the left end of his walk: the grasses, drawn alone, say where their blades are solid.
+  // At the left end of his walk: the foreground ferns, drawn alone, say where their fronds are solid.
   const mask = surface();
   mask.context.imageSmoothingQuality = "high";
   for (const cutout of FRONT) drawCutout(mask.context, art.props[cutout.prop], cutout, 0);
@@ -236,7 +235,7 @@ it("draws a mirrored cut-out as the same painting flipped about the point it is 
   /** How far the painting's weight lies right of the stage's 800, and how much of it there is. */
   const weight = (mirrored: boolean): { readonly lean: number; readonly mass: number } => {
     const { context } = surface();
-    drawCutout(context, art.props.grasses, { prop: Prop.Grasses, height: 360, pivotX: 0.5, pivotY: 1, x: 800, y: 700, sway: 0, period: 1, mirrored }, 0);
+    drawCutout(context, art.props.ferns, { prop: Prop.Ferns, height: 360, pivotX: 0.5, pivotY: 1, x: 800, y: 700, sway: 0, period: 1, mirrored }, 0);
     const alpha = context.getImageData(0, 0, 1600, 720).data;
     let mass = 0; let moment = 0;
     for (let y = 0; y < 720; y += 1) for (let x = 0; x < 1600; x += 1) {
