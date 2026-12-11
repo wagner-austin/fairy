@@ -1,0 +1,11 @@
+[
+  {
+    "letter": "14_HEART",
+    "loop": 0,
+    "segments": 780,
+    "maximum_turn_degrees": 26.94848470092206,
+    "absolute_turn_degrees": 910.8650082948193,
+    "maximum_x_reference_pixels": 600.0,
+    "maximum_y_reference_pixels": 292.1893748080039
+  }
+]

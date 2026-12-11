@@ -1,0 +1,25 @@
+{
+  "name": "14_HEART",
+  "vertices": 50826,
+  "faces": 50824,
+  "nonmanifold_edges": 0,
+  "scale_calibrated": false,
+  "depth_measured": false,
+  "alpha_iou_vs_original_heart_mask": 0.9998401534526854,
+  "body_color_linear_rgba": [
+    0.24,
+    0.025,
+    0.16,
+    1.0
+  ],
+  "bounds_reference_pixels": [
+    490,
+    100,
+    710,
+    310
+  ],
+  "height_m": 0.2949540317058563,
+  "depth_m": 0.0915791317820549,
+  "original_thirteen_manifest_entries_unchanged": true,
+  "native_heart_letter_contact": "passed; <2mm penetration; deterministic repeat"
+}
