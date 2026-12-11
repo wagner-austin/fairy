@@ -14,14 +14,16 @@ def foil_material(name: str, roughness: float) -> bpy.types.Material:
     nodes = material.node_tree.nodes
     links = material.node_tree.links
     shader = nodes.get("Principled BSDF")
-    shader.inputs["Base Color"].default_value = (0.95, 0.46, 0.004, 1)
+    shader.inputs["Base Color"].default_value = (0.95, 0.56, 0.008, 1)
     shader.inputs["Metallic"].default_value = 1
     shader.inputs["Roughness"].default_value = roughness
+    shader.inputs["Coat Weight"].default_value = 0.03
+    shader.inputs["Coat Roughness"].default_value = 0.08
     noise = nodes.new("ShaderNodeTexNoise")
     noise.inputs["Scale"].default_value = 850
     noise.inputs["Detail"].default_value = 2
     bump = nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.035
+    bump.inputs["Strength"].default_value = 0.015
     bump.inputs["Distance"].default_value = 0.00003
     links.new(noise.outputs["Fac"], bump.inputs["Height"])
     links.new(bump.outputs["Normal"], shader.inputs["Normal"])
@@ -38,9 +40,11 @@ def build_letter(
 ) -> bpy.types.Object:
     h, w = mask.shape
     distance = edge_distance(mask)
-    inflated = mask & (distance > 2.0)
+    # Inflate to the outline: the former two-pixel flat flange read as a
+    # pale border. Only the thin side wall is now the welded join.
+    inflated = mask
     pressure = membrane(inflated)
-    crown = np.sqrt(pressure) * 1.50
+    crown = np.sqrt(pressure) * 2.10
     gy, gx = np.gradient(distance)
     yy, xx = np.indices(mask.shape)
     norm = np.maximum(np.hypot(gx, gy), 0.1)
@@ -49,7 +53,7 @@ def build_letter(
     edge_x = xx - distance * gx / norm
     edge_y = yy - distance * gy / norm
     phase = edge_x * 1.61 + edge_y * 1.37
-    wrinkles = 0.65 * np.sin(phase) * np.exp(-distance / 7.0)
+    wrinkles = 0.20 * np.sin(phase) * np.exp(-distance / 4.0)
     wrinkles += 0.035 * np.sin(xx * 0.24 + yy * 0.17) * np.sin(yy * 0.29)
     depth = np.where(inflated, np.maximum(0.25, crown + wrinkles), 0.18)
     crease_falloff = (0.25 + 0.75 * np.exp(-distance / 8)) * np.minimum(distance / 4, 1)
@@ -62,6 +66,7 @@ def build_letter(
         corner[dy : dy + h, dx : dx + w] += depth * mask
         counts[dy : dy + h, dx : dx + w] += mask
     corner /= np.maximum(counts, 1)
+    corner[(counts > 0) & (counts < 4)] = 0.08
     ys, xs = np.nonzero(counts)
     indices = np.full(corner.shape, -1, dtype=np.int32)
     indices[ys, xs] = np.arange(len(xs))
@@ -83,7 +88,7 @@ def build_letter(
         a, b = int(indices[y, x]), int(indices[y, x + 1])
         c, d = int(indices[y + 1, x + 1]), int(indices[y + 1, x])
         faces.extend(((a, d, c, b), (a + n, b + n, c + n, d + n)))
-        material_indices.extend([int(distance[y, x] < 2.5)] * 2)
+        material_indices.extend([0, 0])
         for first, second in ((a, b), (b, c), (c, d), (d, a)):
             reverse = (second, first)
             if reverse in boundaries:
@@ -118,4 +123,6 @@ def build_letter(
     smooth = obj.modifiers.new("Subpixel envelope smoothing", "SMOOTH")
     smooth.factor = 0.7
     smooth.iterations = 3
+    # Round the pixel-traced outline without spreading the seal in depth.
+    smooth.use_y = False
     return obj

@@ -92,6 +92,20 @@ def silhouette_check(reference: Path, output: Path) -> None:
     print(f"Rendered silhouette/source-trace intersection over union: {iou:.6f}")
 
 
+def verify_studio_materials() -> None:
+    # Viewport diffuse_color does not color Cycles materials in Blender 5.
+    for name, expected_color in (
+        ("Matte white background", (0.38, 0.40, 0.42, 1)),
+        ("Warm amber bounce card", (0.40, 0.22, 0.025, 1)),
+    ):
+        shader = bpy.data.materials[name].node_tree.nodes["Principled BSDF"]
+        actual_color = shader.inputs["Base Color"].default_value
+        assert all(
+            math.isclose(actual, expected, abs_tol=1e-6)
+            for actual, expected in zip(actual_color, expected_color, strict=True)
+        ), f"Cycles material differs from studio target: {name}"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--physics-libs", type=Path, required=True)
@@ -125,6 +139,7 @@ def main() -> None:
     print(
         f"Measured median letter height: {measured_height:.6f} m ({measured_height / H:.3f} bear)"
     )
+    verify_studio_materials()
 
     for letter in LETTERS:
         obj = bpy.data.objects.get(letter.name)
@@ -136,6 +151,15 @@ def main() -> None:
         assert len(mesh.materials) == 2
         assert obj["scale_calibrated"] is False
         assert obj["depth_measured"] is False
+        evaluated = obj.evaluated_get(graph)
+        weld_faces = [face for face in evaluated.data.polygons if face.material_index == 1]
+        assert weld_faces, f"Missing sealed join: {letter.name}"
+        for face in weld_faces:
+            vertices = [evaluated.data.vertices[index].co for index in face.vertices]
+            assert max(v.y for v in vertices) - min(v.y for v in vertices) < 0.001
+            # A weld belongs only to the edge joining front and back panels.
+            # A flattened front-face band would have every y on the same side.
+            assert min(v.y for v in vertices) < 0 < max(v.y for v in vertices)
     assert drag((0.0, 0.0, 0.0), 0.04) == (0.0, 0.0, 0.0)
     assert drag((-1.0, 0.0, 0.0), 0.04)[0] < 0
     assert math.isclose(drag((2.0, 0.0, 0.0), 0.04)[0], 4 * drag((1.0, 0.0, 0.0), 0.04)[0])
@@ -167,6 +191,7 @@ def main() -> None:
     silhouette_check(args.reference, args.out)
     print(
         "BALLOON VERIFY PASSED: actual bear-relative height; 13 letter topologies; "
+        "submillimetre edge-only welds; actual studio shader colors; "
         "drag; air and helium integration; "
         "real letter contact; deterministic repeat; rendered silhouette"
     )

@@ -56,7 +56,8 @@ def studio(
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGBA"
-    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.view_transform = "Khronos PBR Neutral"
+    scene.view_settings.exposure = -0.3
     scene.world.color = (0.08, 0.08, 0.08)
     world = bpy.data.worlds.new("Neutral photographic studio")
     world.use_nodes = True
@@ -67,7 +68,7 @@ def studio(
     ambient = world.node_tree.nodes.new("ShaderNodeMixRGB")
     ambient.blend_type = "ADD"
     ambient.inputs[0].default_value = 1
-    ambient.inputs[2].default_value = (0.08, 0.06, 0.025, 1)
+    ambient.inputs[2].default_value = (0.65, 0.65, 0.65, 1)
     world.node_tree.links.new(environment_node.outputs["Color"], ambient.inputs[1])
     world.node_tree.links.new(
         ambient.outputs["Color"], world.node_tree.nodes["Background"].inputs["Color"]
@@ -75,7 +76,11 @@ def studio(
     world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.6
     scene.world = world
     wall_mat = bpy.data.materials.new("Matte white background")
-    wall_mat.diffuse_color = (0.82, 0.82, 0.82, 1)
+    wall_mat.diffuse_color = (0.38, 0.40, 0.42, 1)
+    wall_mat.use_nodes = True
+    wall_shader = wall_mat.node_tree.nodes["Principled BSDF"]
+    wall_shader.inputs["Base Color"].default_value = wall_mat.diffuse_color
+    wall_shader.inputs["Roughness"].default_value = 1
     bpy.ops.mesh.primitive_plane_add(
         size=200, location=(0, 0.075, 0), rotation=(1.5707963267948966, 0, 0)
     )
@@ -85,11 +90,15 @@ def studio(
     light("Large window left", (-1.4, -2.1, 2.2), 180, 1.0, 2.5)
     light("Narrow white strip right", (1.6, -1.5, 0.6), 110, 0.25, 2.8)
     light("Ceiling softbox", (0, -0.5, 2.4), 90, 2.4, 0.35)
-    light("Front window", (-0.1, -3, 1.2), 100, 2.4, 1.0)
+    light("Front window", (-1.6, -3, 0.5), 100, 0.7, 3.0)
     # Warm bounce cards keep the deep reflection bands amber rather than
     # black/olive, matching the photographed gold film.
     dark = bpy.data.materials.new("Warm amber bounce card")
-    dark.diffuse_color = (0.55, 0.34, 0.10, 1)
+    dark.diffuse_color = (0.40, 0.22, 0.025, 1)
+    dark.use_nodes = True
+    card_shader = dark.node_tree.nodes["Principled BSDF"]
+    card_shader.inputs["Base Color"].default_value = dark.diffuse_color
+    card_shader.inputs["Roughness"].default_value = 1
     for x in (-0.65, 0.7):
         bpy.ops.mesh.primitive_plane_add(
             size=1, location=(x, -1.1, 0), rotation=(1.5707963267948966, 0, 0)
@@ -182,7 +191,7 @@ def main() -> None:
     bpy.ops.object.delete(use_global=False)
     masks = trace(args.reference)
     creases = crease_guides(args.reference)
-    body, weld = foil_material("Gold metallized film", 0.13), foil_material("Heat weld", 0.23)
+    body, weld = foil_material("Gold metallized film", 0.075), foil_material("Heat weld", 0.10)
     objects = [
         build_letter(letter, mask, TRACE_METRES_PER_PIXEL, body, weld, guide)
         for letter, mask, guide in zip(LETTERS, masks, creases, strict=True)
@@ -242,8 +251,8 @@ def main() -> None:
         if args.physics_libs is None:
             raise ValueError("Motion render requires --physics-libs")
         scene = bpy.context.scene
-        scene.render.resolution_x = scene.render.resolution_y = 600
-        scene.cycles.samples = 32
+        scene.render.resolution_x = scene.render.resolution_y = args.res
+        scene.cycles.samples = args.samples
         scene.render.use_persistent_data = True
         scene.render.filepath = str(args.out / "motion" / "frame_")
         bpy.ops.render.render(animation=True)
