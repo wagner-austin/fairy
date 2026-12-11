@@ -100,6 +100,10 @@ export class Scene {
   balloons: ClearingBalloons | null = null;
   private readonly context: CanvasRenderingContext2D;
   private scale = 1;
+  private touchedAt = Number.NEGATIVE_INFINITY;
+
+  /** A small, ground-anchored plush compression that relaxes in 350 ms. */
+  poke(seconds: number): void { this.touchedAt = seconds; }
 
   /**
    * @param canvas - The canvas the clearing is drawn on.
@@ -147,7 +151,13 @@ export class Scene {
     const width = height * manifest.frameAspect;
     // On a whole canvas pixel, so his fur is not smeared between two as he walks.
     const left = Math.round((this.director.x - width / 2) * this.scale) / this.scale;
-    c.drawImage(frame, left, GROUND_Y - manifest.groundInFrame * height, width, height);
+    const press = Math.max(0, 1 - (seconds - this.touchedAt) / 0.35);
+    const squash = 0.035 * Math.sin(Math.PI * press);
+    c.save();
+    c.translate(this.director.x, GROUND_Y);
+    c.scale(1 + squash, 1 - squash);
+    c.drawImage(frame, left - this.director.x, -manifest.groundInFrame * height, width, height);
+    c.restore();
     for (const cutout of FRONT) drawCutout(c, props[cutout.prop], cutout, seconds);
   }
 }

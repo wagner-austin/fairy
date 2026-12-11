@@ -76,6 +76,7 @@ export class Director {
   private stride = 0;
   private target: number | null = null;
   private greeting = false;
+  private reaction: Clip | null = null;
   private wantsSit = false;
   private ticks = 0;
   private lookAt: number;
@@ -125,6 +126,7 @@ export class Director {
 
   /** He was tapped: he waves right where he sits if seated and able, or stands and turns to wave. */
   greet(): void {
+    this.reaction = null;
     this.greeting = true;
     this.target = null;
     if (this.seated !== Posture.Sitting) this.wantsSit = false;
@@ -139,6 +141,8 @@ export class Director {
    */
   walkTo(x: number): void {
     if (!Number.isFinite(x)) throw new Error("FAIRY_BEAR_TARGET: A place to walk to must be a finite number.");
+    this.reaction = null;
+    this.greeting = false;
     this.target = Math.min(this.ground.right, Math.max(this.ground.left, x));
     this.wantsSit = false;
     this.giveWay();
@@ -146,6 +150,7 @@ export class Director {
 
   /** Ask him to sit down on the ground where he is. */
   sit(): void {
+    this.reaction = null;
     this.wantsSit = true;
     this.target = null;
     this.greeting = false;
@@ -154,6 +159,7 @@ export class Director {
 
   /** Ask him to stand back up where he is. */
   stand(): void {
+    this.reaction = null;
     this.wantsSit = false;
     this.greeting = false;
     if (this.seated === Posture.Sitting || this.waits) {
@@ -166,6 +172,27 @@ export class Director {
   toggleSit(): void {
     if (this.seated === Posture.Sitting || this.wantsSit) this.stand();
     else this.sit();
+  }
+
+  /** Answer a poke according to his posture, keeping the current action whole. */
+  poke(): void {
+    const choice = Math.floor(this.nextRandom() * 4);
+    const seated = this.seated === Posture.Sitting;
+    this.greeting = false;
+    this.target = null;
+    this.reaction = null;
+    if (choice === 3 && !seated) this.sit();
+    else if (choice === 2 && seated) this.stand();
+    else if ((choice === 2 && !seated) || choice === 3) {
+      // Walk a visible distance toward the half of the clearing with more room.
+      const direction = this.at < (this.ground.left + this.ground.right) / 2 ? 1 : -1;
+      this.walkTo(this.at + direction * this.ground.bearHeight * (0.8 + this.nextRandom() * 0.8));
+    } else if (choice === 0 && !seated) this.greet();
+    else {
+      this.wantsSit = seated;
+      this.reaction = seated ? choice === 1 ? Clip.SitFeet : this.nextRandom() < 0.5 ? Clip.SitLookLeft : Clip.SitLookRight : Clip.Look;
+      this.giveWay();
+    }
   }
 
   /**
@@ -225,6 +252,10 @@ export class Director {
         return;
       }
       if (this.wantsSit && !this.greeting) {
+        if (this.reaction !== null) {
+          this.answerPoke(this.reaction);
+          return;
+        }
         this.yielding = true;
         this.sitRest();
         return;
@@ -251,6 +282,8 @@ export class Director {
     if (!needs.every(this.has)) {
       this.wanting = needs;
       this.breathe();
+    } else if (this.reaction !== null) {
+      this.answerPoke(this.reaction);
     } else if (this.greeting) {
       this.greeting = false;
       this.queue = this.pictures(Clip.Wave);
@@ -281,6 +314,20 @@ export class Director {
     } else {
       this.breathe();
     }
+  }
+
+  /** Keep a requested head/toe response until its pictures arrive. */
+  private answerPoke(clip: Clip): void {
+    if (!this.has(clip)) {
+      this.wanting = [clip];
+      this.yielding = true;
+      this.queue = this.pictures(this.seated === Posture.Sitting ? Clip.SitIdle : Clip.Idle);
+      return;
+    }
+    this.queue = this.pictures(clip);
+    this.reaction = null;
+    this.lookAt = this.ticks + FIRST_LOOK * this.manifest.fps;
+    this.sitFidgetAt = this.ticks + this.manifest.frames[clip] + SIT_FIDGET_GAP.least;
   }
 
   /** Rest calmly in sitIdle, and after a randomized quiet pause play one independent seated fidget without back-to-back repeats. */
