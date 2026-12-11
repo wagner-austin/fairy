@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Birthday balloons</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #f5eee2; }
+    body { display: grid; place-items: center; font: 16px system-ui, sans-serif; color: #55452c; }
+    canvas { touch-action: none; display: block; }
+    output { position: fixed; bottom: max(24px, env(safe-area-inset-bottom)); padding: 12px 20px; text-align: center; pointer-events: none; background: #f5eee2dc; border-radius: 24px; }
+  </style>
+</head>
+<body>
+  <canvas aria-label="Gold foil birthday letters. Touch and swipe to move them."></canvas>
+  <output aria-live="polite">Opening the balloons…</output>
+  <script type="module">
+    import { startBalloons } from './balloons.js';
+    startBalloons(document, window).catch(error => {
+      const output = document.querySelector('output');
+      output.hidden = false;
+      output.setAttribute('role', 'alert');
+      output.textContent = `The balloons could not open: ${error.message}`;
+    });
+  </script>
+</body>
+</html>
