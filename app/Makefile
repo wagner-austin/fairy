@@ -20,7 +20,7 @@ include $(MCPS)/scripts/make/shell.mk
 DEPLOY_HOST ?= moonstone
 DEPLOY_DIR ?= fairy-app
 
-.PHONY: setup lint _lint-readonly test _test-unlocked check build verify-visual poster deploy
+.PHONY: setup lint _lint-readonly test _test-unlocked check build build-balloons verify-visual poster deploy
 
 setup:
 	npm ci
@@ -51,6 +51,14 @@ build: setup
 
 deploy: build
 	rsync -a --delete dist/ $(DEPLOY_HOST):$(DEPLOY_DIR)/
+
+# Separate private preview; never copied by the bear's build or deploy targets.
+build-balloons: setup
+	mkdir -p dist-balloons/balloons/sprites
+	npx esbuild src/balloons/entry.ts --bundle --format=esm --target=es2022 --minify --outfile=dist-balloons/balloons.js --log-level=warning
+	cp static/balloons.html dist-balloons/
+	cp ../assets/balloons/sprites.json dist-balloons/balloons/
+	cp ../assets/balloons/sprites/*.png dist-balloons/balloons/sprites/
 
 # Run on a browser-capable worker; photographs the delivered bundle, not Vite.
 verify-visual: build

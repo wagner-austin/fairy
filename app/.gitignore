@@ -1,5 +1,6 @@
 # What npm, the build and the suites write beside the sources.
 node_modules/
 dist/
+dist-balloons/
 coverage/
 .check-results/
