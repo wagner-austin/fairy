@@ -35,19 +35,19 @@ export interface Arriving {
   readonly rest: Promise<void>;
 }
 
-/** The order his other actions arrive in: the wave first, then turns and walks, sitting and its fidgets, his look round, and balloon grab/carry last. */
+/** The order his other actions arrive in: the wave first, then turns and walks, balloon grab/carry right after walking, then sitting, its fidgets, and his look round. */
 const LATER: readonly (readonly Clip[])[] = [
   [Clip.Wave],
   [Clip.TurnRight, Clip.WalkRight, Clip.StopRight],
   [Clip.TurnLeft, Clip.WalkLeft, Clip.StopLeft],
-  [Clip.SitDown, Clip.StandUp, Clip.SitIdle],
-  [Clip.SitLookLeft, Clip.SitLookRight, Clip.SitFeet, Clip.SitPat, Clip.SitWave],
-  [Clip.Look],
   [
     Clip.GrabRight, Clip.GrabLeft, Clip.CarryWalkRight, Clip.CarryWalkLeft,
     Clip.CarryTurnRight, Clip.CarryTurnLeft, Clip.CarryStopRight, Clip.CarryStopLeft,
     Clip.CarryIdle, Clip.CarryRelease,
   ],
+  [Clip.SitDown, Clip.StandUp, Clip.SitIdle],
+  [Clip.SitLookLeft, Clip.SitLookRight, Clip.SitFeet, Clip.SitPat, Clip.SitWave],
+  [Clip.Look],
 ];
 
 /** The pictures that are not of him: the plate and the three cut-outs. */
@@ -79,15 +79,16 @@ export async function picture(url: string): Promise<HTMLImageElement> {
  * @returns The art once he can be drawn standing, and a promise for the rest of it.
  * @throws Error `FAIRY_BEAR_MANIFEST_MISSING` when the folder serves no manifest, and whatever `decodeManifest` and `picture` throw.
  */
-export async function loadArt(arrived: (got: number, all: number) => void, folder = "/bear"): Promise<Arriving> {
+export async function loadArt(arrived: (got: number, all: number) => void, folder = "/bear", version = ""): Promise<Arriving> {
   const response = await fetch(`${folder}/sprites.json`);
   if (!response.ok) throw new Error(`FAIRY_BEAR_MANIFEST_MISSING: ${folder}/sprites.json answered ${String(response.status)}.`);
   const parsed: unknown = await response.json();
   const manifest = decodeManifest(parsed);
   const all = SCENERY + Object.values(manifest.frames).reduce((sum, count) => sum + count, 0);
+  const suffix = version === "" ? "" : `?v=${encodeURIComponent(version)}`;
   let got = 0;
   const one = async (name: string): Promise<HTMLImageElement> => {
-    const image = await picture(`${folder}/${name}.webp`);
+    const image = await picture(`${folder}/${name}.webp${suffix}`);
     got += 1;
     arrived(got, all);
     return image;

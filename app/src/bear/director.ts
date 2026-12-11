@@ -85,6 +85,7 @@ export class Director {
   private holding = false;
   private grabActive = false;
   private releaseQueued = false;
+  private stopFrom = 0;
   private ticks = 0;
   private seconds = 0;
   private exploreAt = 38;
@@ -143,9 +144,19 @@ export class Director {
   /** Whether he is currently reaching for the balloon string. */
   get grabbing(): boolean { return this.grabActive; }
 
-  /** Pause a walking bear to reach for a dangling balloon string, resuming his route after grip. */
+  private grabFacing(): Facing.Right | Facing.Left | null {
+    if (this.stands !== Facing.Front) return this.stands;
+    if (this.showing.clip === Clip.StopRight) return Facing.Right;
+    if (this.showing.clip === Clip.StopLeft) return Facing.Left;
+    return null;
+  }
+
+  /** Pause a walking, turning, or stopping bear to reach for a dangling balloon string, resuming his route or remaining stop after grip. */
   grabBalloon(): boolean {
-    if (this.seated !== Posture.Standing || this.holding || this.grabActive || this.stands === Facing.Front || !this.canCarry) return false;
+    const side = this.grabFacing();
+    if (this.seated !== Posture.Standing || this.holding || this.grabActive || side === null || !this.canCarry) return false;
+    this.stopFrom = this.stands === Facing.Front ? this.showing.picture + 1 : 0;
+    this.stands = side;
     this.exploreAt = this.seconds + 30;
     this.reaction = null;
     this.greeting = false;
@@ -154,7 +165,7 @@ export class Director {
     this.grabActive = true;
     this.yielding = false;
     this.stride = 0;
-    this.queue = this.pictures(GRAB[this.stands]);
+    this.queue = this.pictures(GRAB[side]);
     return true;
   }
 
@@ -343,11 +354,16 @@ export class Director {
     const wanted = goal === null ? Facing.Front : goal > this.at ? Facing.Right : Facing.Left;
     if (this.stands !== Facing.Front && (this.greeting || this.wantsSit || wanted !== this.stands)) {
       const sign = this.stands === Facing.Right ? 1 : -1;
+      const start = this.stopFrom;
+      this.stopFrom = 0;
       const stopClip = this.holding ? CARRY_STOP[this.stands] : STOP[this.stands];
-      this.queue = this.turnShots(stopClip, this.manifest.stopAdvance, sign);
+      const shots = this.turnShots(stopClip, this.manifest.stopAdvance, sign).slice(start);
       this.stands = Facing.Front;
       this.stride = 0;
-      return;
+      if (shots.length > 0) {
+        this.queue = shots;
+        return;
+      }
     }
     const turnMap = this.holding ? CARRY_TURN : TURN;
     const walkMap = this.holding ? CARRY_WALK : WALK;
@@ -367,6 +383,7 @@ export class Director {
       this.lookAt = Math.max(this.lookAt, this.seconds + FIRST_LOOK);
       this.sitAt = Math.max(this.sitAt, this.seconds + FIRST_SIT);
     } else if (goal !== null) {
+      this.stopFrom = 0;
       this.exploreAt = Math.max(this.exploreAt, this.seconds + 38);
       const direction = goal > this.at ? Facing.Right : Facing.Left;
       const steps = this.manifest.frames.walkR;

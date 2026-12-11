@@ -29,7 +29,9 @@ const WALK_CLIPS: ReadonlySet<Clip> = new Set([
   Clip.WalkRight, Clip.WalkLeft, Clip.TurnRight, Clip.TurnLeft, Clip.StopRight, Clip.StopLeft,
   Clip.CarryWalkRight, Clip.CarryWalkLeft, Clip.CarryTurnRight, Clip.CarryTurnLeft, Clip.CarryStopRight, Clip.CarryStopLeft,
 ]);
-const BARE_WALK_CLIPS: ReadonlySet<Clip> = new Set([Clip.WalkRight, Clip.WalkLeft]);
+const BARE_WALK_CLIPS: ReadonlySet<Clip> = new Set([
+  Clip.TurnRight, Clip.TurnLeft, Clip.WalkRight, Clip.WalkLeft, Clip.StopRight, Clip.StopLeft,
+]);
 const SLOW_CLIPS: ReadonlySet<Clip> = new Set([Clip.Idle, Clip.SitIdle, Clip.CarryIdle]);
 
 /**
@@ -87,7 +89,7 @@ async function posted(poster: HTMLImageElement): Promise<void> {
  * @returns The running page, once he is awake.
  * @throws Error `FAIRY_BEAR_MARKUP` when a required element is missing, and whatever loading the poster, the scenery and his idle throws.
  */
-export async function startBear(doc: Document, random: () => number = Math.random): Promise<Bear> {
+export async function startBear(doc: Document, random: () => number = Math.random, assetVersion = ""): Promise<Bear> {
   const poster = doc.querySelector("img");
   const canvas = doc.querySelector("canvas");
   const meter = doc.querySelector("progress");
@@ -97,7 +99,7 @@ export async function startBear(doc: Document, random: () => number = Math.rando
     meter.max = all;
     meter.value = got;
     meter.hidden = got === all;
-  });
+  }, "/bear", assetVersion);
   const director = new Director(art.manifest, GROUND, clip => art.frames.has(clip), random);
   const scene = new Scene(canvas, art, director);
   const fit = (): void => { scene.resize(backingScale(canvas.getBoundingClientRect().height, window.devicePixelRatio)); };
