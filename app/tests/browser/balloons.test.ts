@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { commands } from "vitest/browser";
 import { startBalloons } from "../../src/balloons/entry.js";
-import { BalloonScene, loadBalloons } from "../../src/balloons/scene.js";
+import { BalloonScene, drawBalloons, loadBalloons } from "../../src/balloons/scene.js";
 import type { BalloonArt } from "../../src/balloons/scene.js";
 import { fixture } from "../balloons-fixture.js";
 
@@ -91,4 +91,17 @@ it("loads every canonical sprite and rejects mismatched PNG dimensions", async (
     await expect(loadBalloons("/balloons")).rejects.toThrow("BALLOON_SIZE");
     await commands.releaseRequests();
   }
+});
+
+it("treats paw-layer draws as a no-op when string rendering is off or no heart rope exists", async () => {
+  const loaded = await art();
+  const canvas = document.createElement("canvas");
+  canvas.width = 40;
+  canvas.height = 40;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Missing context");
+  const scene = new BalloonScene(canvas, loaded);
+  drawBalloons(ctx, loaded, scene.world, false, "paw");
+  drawBalloons(ctx, loaded, scene.world, true, "paw");
+  expect([...ctx.getImageData(0, 0, 40, 40).data].every(channel => channel === 0)).toBe(true);
 });
