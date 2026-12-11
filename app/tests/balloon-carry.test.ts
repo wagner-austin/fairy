@@ -96,7 +96,7 @@ it("runs heart free -> acquiring -> carried -> returning -> free with recapture 
   world.attachHeart({ x: 750, y: 390 });
   expect(world.heartState).toBe("carried");
   world.updateCarriedPaw({ x: 520, y: 390 });
-  stepWorld(world, 1.2);
+  stepWorld(world, 1.5);
   expect(heart.x).toBeLessThan(560);
   // Tapping empty space while carrying does not release the heart.
   expect(world.tapDown(2, { x: 20, y: 1100 })).toBe("none");
@@ -284,7 +284,7 @@ it("attaches the cord to the visible heart collider tip and pulls the buoyant he
   expect(knotSettled.y).toBeLessThan(targetPaw.y - STRING_REST_LENGTH * 0.9);
 });
 
-it("lets users grab and pull the free rope to tug the heart, guides acquiring, and swings a live dangling paw tail", () => {
+it("lets users grab and pull the free rope to tug the heart, guides acquiring, and eases smoothly into the paw without snapping", () => {
   const realManifest = clearingLayout(balloonManifest.parse(
     JSON.parse(readFileSync(new URL("../../assets/balloons/sprites.json", import.meta.url), "utf8")),
   ));
@@ -294,9 +294,8 @@ it("lets users grab and pull the free rope to tug the heart, guides acquiring, a
   if (rope === null || heart === null) throw new Error("Missing real heart rope");
   stepWorld(world, 0.2);
 
-  // Calling guideAcquiringPaw outside acquiring mode is a safe no-op; no tail while free.
+  // Calling guideAcquiringPaw outside acquiring mode is a safe no-op.
   world.guideAcquiringPaw({ x: 1200, y: 500 });
-  expect(rope.danglePoints()).toHaveLength(0);
 
   // Grab the lower free rope directly and drag it left and down: XPBD tether tension pulls the heart along.
   const freeNodes = rope.points();
@@ -325,14 +324,15 @@ it("lets users grab and pull the free rope to tug the heart, guides acquiring, a
     Math.hypot(beforeGuide.x - reachPaw.x, beforeGuide.y - reachPaw.y),
   );
 
-  // Carrying deploys a 3-segment live dangling tail hanging below the paw that lags behind horizontal motion.
-  world.attachHeart(reachPaw);
-  stepWorld(world, 0.4);
-  const tailHanging = rope.danglePoints();
-  expect(tailHanging).toHaveLength(3);
-  const tipHanging = tailHanging[2];
-  if (tipHanging === undefined) throw new Error("Missing dangling tip");
-  expect(tipHanging.y).toBeGreaterThan(reachPaw.y + 20);
+  // On initial contact, the string eases smoothly from its current tip into the paw instead of jumping in 1 substep.
+  const tipBeforeAttach = rope.tailPoint();
+  const offsetPaw = { x: tipBeforeAttach.x - 45, y: tipBeforeAttach.y - 10 };
+  world.attachHeart(offsetPaw);
+  world.advance(1 / 120);
+  const tipAfterOneStep = rope.tailPoint();
+  expect(Math.hypot(tipAfterOneStep.x - tipBeforeAttach.x, tipAfterOneStep.y - tipBeforeAttach.y)).toBeLessThan(1);
+  stepWorld(world, 0.35);
+  expect(rope.tailPoint()).toEqual(offsetPaw);
 
   // Plucking a carried rope bows an interior node without detaching from the bear's paw.
   const midNode = rope.points()[5];
@@ -340,14 +340,13 @@ it("lets users grab and pull the free rope to tug the heart, guides acquiring, a
   expect(world.tapDown(9, midNode)).toBe("pushed");
   world.pointer(9, { x: midNode.x + 28, y: midNode.y });
   stepWorld(world, 0.1);
-  expect(rope.points()[ROPE_SEGMENTS]).toEqual(reachPaw);
+  expect(rope.points()[ROPE_SEGMENTS]).toEqual(offsetPaw);
   world.release(9);
 
   // Grabbing the rope while returning catches the balloon back into free interactive drag.
   world.releaseHeart();
   expect(world.heartState).toBe("returning");
   stepWorld(world, 0.1);
-  expect(rope.danglePoints()).toHaveLength(0);
   const returnNode = rope.points()[ROPE_SEGMENTS];
   if (returnNode === undefined) throw new Error("Missing return node");
   expect(world.tapDown(11, returnNode)).toBe("pushed");
@@ -355,7 +354,7 @@ it("lets users grab and pull the free rope to tug the heart, guides acquiring, a
   world.releaseAll();
 });
 
-it("preserves real underdamped pendulum swing, swipe whip waves, mid-segment grabs, and free rope-to-heart coupling", () => {
+it("gives calm air-damped swipe response, mid-segment grabs, and gentle rope-to-heart coupling without bouncy whip", () => {
   const realManifest = clearingLayout(balloonManifest.parse(
     JSON.parse(readFileSync(new URL("../../assets/balloons/sprites.json", import.meta.url), "utf8")),
   ));
@@ -365,16 +364,15 @@ it("preserves real underdamped pendulum swing, swipe whip waves, mid-segment gra
   if (rope === null || heart === null) throw new Error("Missing real heart rope");
   stepWorld(world, 0.3);
 
-  // Tiny zero-length brush is a safe no-op; sweeping right across the rope whips it sideways and rocks the heart.
+  // Tiny zero-length brush is a safe no-op; sweeping right across the rope swings it calmly and settles without bouncy ringing.
   const mid = rope.points()[6];
   const next = rope.points()[7];
   if (mid === undefined || next === undefined) throw new Error("Missing mid rope nodes");
   expect(world.brushRope(mid, mid)).toBe(false);
   expect(world.brushRope({ x: mid.x - 45, y: mid.y }, { x: mid.x + 45, y: mid.y })).toBe(true);
   let maxRight = -Infinity;
-  let maxLeft = Infinity;
   let maxAngle = 0;
-  for (let i = 0; i < 300; i++) {
+  for (let i = 0; i < 360; i++) {
     world.advance(1 / 120);
     const pts = rope.points();
     const head = pts[0];
@@ -382,13 +380,15 @@ it("preserves real underdamped pendulum swing, swipe whip waves, mid-segment gra
     if (head === undefined || tip === undefined) throw new Error("Missing rope endpoints");
     const relX = tip.x - head.x;
     maxRight = Math.max(maxRight, relX);
-    maxLeft = Math.min(maxLeft, relX);
     maxAngle = Math.max(maxAngle, Math.abs(heart.angle));
   }
-  // Underdamped pendulum: whipping right swings past vertical into negative relX instead of dying in syrup.
-  expect(maxRight).toBeGreaterThan(22);
-  expect(maxLeft).toBeLessThan(-8);
-  expect(maxAngle).toBeGreaterThan(0.005);
+  const settledPts = rope.points();
+  const settledHead = settledPts[0];
+  const settledTip = settledPts[ROPE_SEGMENTS];
+  if (settledHead === undefined || settledTip === undefined) throw new Error("Missing settled endpoints");
+  expect(maxRight).toBeGreaterThan(15);
+  expect(Math.abs(settledTip.x - settledHead.x)).toBeLessThan(8);
+  expect(maxAngle).toBeGreaterThan(0.003);
 
   // Mid-segment tap between two rope nodes grabs cleanly.
   const a = rope.points()[4];
