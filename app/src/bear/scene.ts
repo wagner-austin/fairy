@@ -13,6 +13,7 @@ import { Clip, decodeManifest } from "./manifest.js";
 import { drawCutout, drawMotes } from "./scenery.js";
 import type { Director } from "./director.js";
 import type { Manifest } from "./manifest.js";
+import type { ClearingBalloons } from "../balloons/clearing.js";
 
 /** Everything the clearing is drawn from. */
 export interface Art {
@@ -96,6 +97,7 @@ export async function loadArt(arrived: (got: number, all: number) => void, folde
 }
 
 export class Scene {
+  balloons: ClearingBalloons | null = null;
   private readonly context: CanvasRenderingContext2D;
   private scale = 1;
 
@@ -140,6 +142,7 @@ export class Scene {
     c.drawImage(plate, 0, 0, STAGE_WIDTH, STAGE_HEIGHT);
     drawMotes(c, seconds);
     for (const cutout of BEHIND) drawCutout(c, props[cutout.prop], cutout, seconds);
+    this.balloons?.draw(c);
     const height = BEAR_HEIGHT * manifest.frameHeightsPerBear;
     const width = height * manifest.frameAspect;
     // On a whole canvas pixel, so his fur is not smeared between two as he walks.

@@ -8,6 +8,7 @@
  */
 import { startBear } from "./entry.js";
 import { Happening, Reporter } from "./report.js";
+import { loadBalloons } from "../balloons/scene.js";
 
 /**
  * Open the bear's page.
@@ -16,7 +17,7 @@ import { Happening, Reporter } from "./report.js";
  * @param win - The page's window: its errors, its leaving, its clock and its beacon.
  * @throws Error `FAIRY_BEAR_MARKUP` when the page has no poster image, no progress bar or no alert line.
  */
-export function openBear(doc: Document, win: Window): void {
+export function openBear(doc: Document, win: Window, birthday = false): void {
   const poster = doc.querySelector("img");
   const meter = doc.querySelector("progress");
   const alert = doc.querySelector("[role=alert]");
@@ -37,6 +38,6 @@ export function openBear(doc: Document, win: Window): void {
   startBear(doc).then(bear => {
     reporter.tell(Happening.Awake);
     win.addEventListener("pagehide", bear.dispose, { once: true });
-    return bear.loaded;
+    return Promise.all([bear.loaded, birthday ? loadBalloons("/balloons").then(bear.addBalloons) : Promise.resolve()]);
   }).then(() => { reporter.tell(Happening.Whole); }).catch(fail);
 }

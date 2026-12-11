@@ -15,6 +15,8 @@ import { Director, Posture } from "./director.js";
 import { GROUND, backingScale, stagePoint, touchesBear } from "./layout.js";
 import { Clip } from "./manifest.js";
 import { Scene, loadArt } from "./scene.js";
+import { ClearingBalloons } from "../balloons/clearing.js";
+import type { BalloonArt } from "../balloons/scene.js";
 
 /** The longest gap between two display frames that is played out in full, in milliseconds; a longer one is a pause. */
 const LONGEST_FRAME = 250;
@@ -27,6 +29,7 @@ const WALK_CADENCE = 1.4;
 
 /** Calm resting idle clips play at 0.25x manifest fps (3 fps) for slow, peaceful breathing. */
 const IDLE_CADENCE = 0.25;
+const RELEASE_EVENTS: readonly ("pointerup" | "pointercancel" | "lostpointercapture")[] = ["pointerup", "pointercancel", "lostpointercapture"];
 
 const WALK_CLIPS: ReadonlySet<Clip> = new Set([Clip.WalkRight, Clip.WalkLeft, Clip.TurnRight, Clip.TurnLeft, Clip.StopRight, Clip.StopLeft]);
 const SLOW_CLIPS: ReadonlySet<Clip> = new Set([Clip.Idle, Clip.SitIdle]);
@@ -52,6 +55,7 @@ export function frameStepMs(fps: number, clip: Clip): number {
 
 /** The bear's page, running. */
 export interface Bear {
+  readonly addBalloons: (art: BalloonArt) => void;
   /** Stops the page and lets go of its listeners. */
   readonly dispose: () => void;
   /** Settles once every picture of him has arrived, and rejects with `FAIRY_BEAR_ART` naming the first picture that could not be loaded. */
@@ -136,6 +140,11 @@ export async function startBear(doc: Document): Promise<Bear> {
   };
   const tap = (event: PointerEvent): void => {
     const point = stagePoint(event.clientX, event.clientY, canvas.getBoundingClientRect());
+    if (scene.balloons?.touch(event.pointerId, point, true)) {
+      canvas.setPointerCapture(event.pointerId);
+      markTapped();
+      return;
+    }
     if (touchesBear(point, director.x)) {
       if (event.timeStamp - lastBearTap <= DOUBLE_TAP_MS) {
         lastBearTap = -DOUBLE_TAP_MS - 1;
@@ -155,6 +164,15 @@ export async function startBear(doc: Document): Promise<Bear> {
     markTapped();
   };
   canvas.addEventListener("pointerdown", tap);
+  const move = (event: PointerEvent): void => {
+    scene.balloons?.touch(event.pointerId, stagePoint(event.clientX, event.clientY, canvas.getBoundingClientRect()), false);
+  };
+  const release = (event: PointerEvent): void => { scene.balloons?.release(event.pointerId); };
+  const pause = (): void => { scene.balloons?.releaseAll(); previous = null; };
+  canvas.addEventListener("pointermove", move);
+  for (const name of RELEASE_EVENTS) canvas.addEventListener(name, release);
+  window.addEventListener("blur", pause);
+  doc.addEventListener("visibilitychange", pause);
   if (sitButton instanceof HTMLButtonElement) sitButton.addEventListener("click", toggleSit);
   window.addEventListener("resize", fit);
   let previous: number | null = null;
@@ -164,6 +182,7 @@ export async function startBear(doc: Document): Promise<Bear> {
   const animate = (now: number): void => {
     const delta = previous === null ? 0 : Math.min(now - previous, LONGEST_FRAME);
     previous = now;
+    scene.balloons?.world.advance(delta / 1000);
     elapsed += delta;
     owed += delta;
     for (let step = frameStepMs(art.manifest.fps, director.shot.clip); owed >= step; owed -= step, step = frameStepMs(art.manifest.fps, director.shot.clip)) {
@@ -179,9 +198,19 @@ export async function startBear(doc: Document): Promise<Bear> {
   };
   request = requestAnimationFrame(animate);
   return {
+    addBalloons: (art): void => {
+      scene.balloons = new ClearingBalloons(art);
+      canvas.dataset.balloons = "ready";
+      show(elapsed / 1000);
+    },
     dispose: (): void => {
       cancelAnimationFrame(request);
       canvas.removeEventListener("pointerdown", tap);
+      canvas.removeEventListener("pointermove", move);
+      for (const name of RELEASE_EVENTS) canvas.removeEventListener(name, release);
+      window.removeEventListener("blur", pause);
+      doc.removeEventListener("visibilitychange", pause);
+      scene.balloons?.releaseAll();
       if (sitButton instanceof HTMLButtonElement) sitButton.removeEventListener("click", toggleSit);
       window.removeEventListener("resize", fit);
     },
