@@ -197,6 +197,56 @@ The [Bullet quickstart](https://github.com/bulletphysics/bullet3/blob/master/doc
 documents the force, constraint and collision APIs. Reflections use Greg Zaal's
 CC0 [Studio Small 03](https://polyhaven.com/a/studio_small_03) environment.
 
+## Plum heart addition
+
+`14_HEART` is an original plum-purple heart, rendered in the approved letter
+studio. It shares the foil shader, 0.075 body roughness, metallic factor 1,
+clear film coat, micro-bump, inflation profile, thin edge weld and softened
+perimeter creases. Only its body color changes to linear RGBA
+`(0.24, 0.025, 0.16, 1)`. Its silhouette is designed rather than photo-traced;
+the broad centre remains taut, without inventing photo-derived crease depths.
+
+The original thirteen meshes, sprites and manifest entries remain unchanged.
+The appended heart entry uses `sprites/14_HEART.png`, padded logical bounds
+`(484, 94, 232, 222)` and a 464 × 444 transparent PNG. It sits above the gold
+letters in the 1200-square art layout. All fourteen padded assets span
+`(92, 94)` to `(1116, 835)`; the app positions this group within the existing bear
+clearing. The heart is about 0.29495 scene metres tall and 0.09158 metres deep
+at the default letter scale.
+
+`birthday-with-heart.blend`, `14_HEART.glb`, `heart-front.png` and
+`heart-three-quarter.png` supply the native model and studio previews. The
+original six-second letter movie remains a thirteen-letter motion proof; the
+heart is static in the native studio and receives interactive movement from
+the app's existing rigid-body touch model. Native Bullet heart/P contact is
+separately checked for contact, <2 mm penetration, no tunneling and exact repeat
+on the same runtime.
+
+`heart-verification.json` records sealed-manifold topology, material parameters,
+dimensions and alpha correspondence (0.999840 against the designed mask).
+`heart-contour-report.json` records its single smooth closed outline, with a
+maximum consecutive-segment turn of 26.948 degrees and no folded panel faces.
+The shared exporter regression retained identical alpha for all original
+letters; GPU RGB differences were at most one 8-bit level with mean absolute
+error below 0.00002. The shipped gold PNGs are preserved byte-for-byte.
+
+Build from the approved thirteen-letter native scene, then verify independently:
+
+```bash
+blender -b assets/balloons/happy-birthday.blend -t 8 \
+  --python-exit-code 1 --python art/blender/balloon_heart.py -- \
+  --out assets/balloons --manifest assets/balloons/sprites.json
+
+blender -b assets/balloons/birthday-with-heart.blend -t 8 \
+  --python-exit-code 1 --python art/blender/balloon_heart_verify.py -- \
+  --out assets/balloons --baseline-manifest assets/balloons/sprites.json \
+  --reference assets/balloon-sources/happy-birthday.png \
+  --physics-libs /absolute/path/to/physics-libs
+```
+
+Rebuilding replaces the heart entry without duplicating it. The heart's final
+render uses the RTX 3090 Ti with OptiX and 128 samples.
+
 ## Board ownership and remaining acceptance
 
 Goal Room `fairy-companion`, existing plan `docs/PLAN.md`:
@@ -225,10 +275,16 @@ Goal Room `fairy-companion`, existing plan `docs/PLAN.md`:
 - `9974be38`: smooth the outer and inner letter contours, preserve the softened
   foil surface, verify closed loops and unfolded faces, and regenerate the
   models, transparent sprites and matched still/motion previews.
+- `9d1bbcff`: add the matching plum heart and append its verified sprite/contact
+  metadata while preserving all thirteen approved letters.
+- `b805be71`: integrate the balloons and heart into the existing interactive
+  bear scene and publish it at the authenticated bear site. A separate balloon
+  page alone does not satisfy the operator's clarification.
 
 The operator's latest clarification is visual matching with adjustable size,
 starting around 60% of the bear's height. It supersedes the earlier request for
 real product dimensions. Hidden construction remains unverified.
 
-The models are standalone studio assets. They are not yet placed into the bear's
-Canvas scene or deployed to the Pi.
+The native models remain studio assets; the bear Canvas scene consumes their
+transparent rendered sprites. Website delivery is tracked separately from Pi
+deployment.

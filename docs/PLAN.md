@@ -74,6 +74,12 @@ visual quality. The source and implementation contract are in [BALLOONS.md](BALL
   Reuse the bear app infrastructure where suitable; verify contact, return and
   real browser pointer handling before delivery. Coordinate final art consumption
   with `52fefc24`; preserve the inflated foil appearance without rubber stretching.
+- `9d1bbcff`: add an original plum-purple heart using the approved foil shader,
+  inflation and subtle creases, with verified native geometry and a transparent
+  sprite appended to the unchanged thirteen-letter layout.
+- `b805be71`: place the interactive gold letters and plum heart into the existing
+  bear clearing at bear.austinwagner.org, preserving bear behavior and the site's
+  authentication. A standalone balloon page is only a diagnostic preview.
 - Evidence: `assets/balloons/`, the archived source in `assets/balloon-sources/`,
   Blender integration verification, and green `fairy/art` + `fairy/app` fleet
   checks at the published revision. A visual review against the reference is
