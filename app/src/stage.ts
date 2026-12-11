@@ -54,13 +54,13 @@ export class ViewportError extends Error {
  * @returns The stage's scale, its offsets and its size on the screen.
  * @throws ViewportError When either side is not a positive number.
  */
-export function fitStage(viewportWidth: number, viewportHeight: number): StageFit {
-  if (!(viewportWidth > 0 && viewportHeight > 0)) {
+export function fitStage(viewportWidth: number, viewportHeight: number, stageWidth = STAGE_WIDTH, stageHeight = STAGE_HEIGHT): StageFit {
+  if (!(viewportWidth > 0 && viewportHeight > 0 && stageWidth > 0 && stageHeight > 0)) {
     throw new ViewportError(viewportWidth, viewportHeight);
   }
-  const scale = Math.min(viewportWidth / STAGE_WIDTH, viewportHeight / STAGE_HEIGHT);
-  const width = STAGE_WIDTH * scale;
-  const height = STAGE_HEIGHT * scale;
+  const scale = Math.min(viewportWidth / stageWidth, viewportHeight / stageHeight);
+  const width = stageWidth * scale;
+  const height = stageHeight * scale;
   return {
     scale,
     offsetX: (viewportWidth - width) / 2,
