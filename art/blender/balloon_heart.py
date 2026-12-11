@@ -25,6 +25,25 @@ def heart_mask() -> NDArray[np.bool_]:
     return (x * x + y * y - 1) ** 3 - x * x * y**3 <= 0
 
 
+def heart_creases(shape: tuple[int, int]) -> NDArray[np.float64]:
+    """Short tapered folds at the shoulders and lower seam, with a smooth crown."""
+    y, x = np.indices(shape, dtype=np.float64)
+    guide = np.zeros(shape, dtype=np.float64)
+    for cx, cy, angle, length in (
+        (43, 25, 0.9, 22),
+        (169, 27, -0.8, 25),
+        (27, 87, 0.25, 19),
+        (191, 83, -0.3, 23),
+        (82, 160, -0.8, 20),
+        (132, 157, 0.85, 23),
+    ):
+        dx, dy = x - cx, y - cy
+        along = dx * np.cos(angle) + dy * np.sin(angle)
+        across = -dx * np.sin(angle) + dy * np.cos(angle)
+        guide -= 0.75 * np.exp(-((across / 1.8) ** 2) - (along / length) ** 2)
+    return guide
+
+
 def main() -> None:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from balloon_mesh import build_letter, foil_material
@@ -51,7 +70,9 @@ def main() -> None:
     mask = heart_mask()
     body = foil_material("Plum metallized film", 0.075, PLUM)
     weld = foil_material("Plum heat weld", 0.10, PLUM)
-    heart = build_letter(letter, mask, scene["metres_per_pixel"], body, weld, np.zeros(mask.shape))
+    heart = build_letter(
+        letter, mask, scene["metres_per_pixel"], body, weld, heart_creases(mask.shape)
+    )
     heart["construction"] = "original heart silhouette; same inflated foil envelope as letters"
     heart["photo_traced"] = False
     bpy.ops.object.select_all(action="DESELECT")
