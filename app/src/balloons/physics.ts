@@ -28,7 +28,7 @@ const STEP = 1 / 120;
 const FINGER_RADIUS = 32;
 const SCATTER_MARGIN = 12;
 const RECAPTURE_COOLDOWN = 4;
-const HEART_BUOYANCY = 760;
+const HEART_BUOYANCY = 680;
 
 /** Minimum translation separating two rectangles, normal pointing from a to b. */
 export function rectangleContact(a: Rectangle, b: Rectangle): Contact | null {
@@ -294,8 +294,8 @@ export class BalloonWorld {
 
   private integrateBody(body: Body, index: number): void {
     const gust = breeze(this.elapsed, index * 1.3);
-    if (body.letter.role === "heart") {
-      this.integrateHeart(body, gust);
+    if (this.tethered !== null && body === this.tethered.heart) {
+      this.integrateHeart(body, this.tethered.rope, gust);
       return;
     }
     if (body.mode === "scattered") {
@@ -334,20 +334,20 @@ export class BalloonWorld {
   }
 
   private integrateTetheredHeart(heart: Body, gust: Point, anchor: Point, maxLength: number): void {
-    // XPBD buoyant inverted pendulum with quadratic air drag and unilateral inextensible tether.
+    // XPBD buoyant inverted pendulum with calm helium air drag and non-bouncy inextensible tether.
     const prevX = heart.x;
     const prevY = heart.y;
     const prevAngle = heart.angle;
-    const vRelX = heart.vx - gust.x * this.wind * 0.45;
-    const vRelY = heart.vy - gust.y * this.wind * 0.35;
-    const drag = 0.0028 * Math.hypot(vRelX, vRelY) + 0.85;
+    const vRelX = heart.vx - gust.x * this.wind * 0.4;
+    const vRelY = heart.vy - gust.y * this.wind * 0.3;
+    const drag = 0.0036 * Math.hypot(vRelX, vRelY) + 1.35;
     heart.vx += (-vRelX * drag) * STEP;
     heart.vy += (-HEART_BUOYANCY - vRelY * drag) * STEP;
-    heart.spin += (-heart.angle * 7.5 - heart.spin * (3.4 + Math.abs(heart.spin) * 1.8) + gust.x * this.wind * 0.012) * STEP;
-    this.limitSpeed(heart, 360);
+    heart.spin += (-heart.angle * 5.2 - heart.spin * (4.6 + Math.abs(heart.spin) * 2.0) + gust.x * this.wind * 0.01) * STEP;
+    this.limitSpeed(heart, 340);
     heart.x += heart.vx * STEP;
     heart.y += heart.vy * STEP;
-    heart.angle = Math.max(-0.38, Math.min(0.38, heart.angle + heart.spin * STEP));
+    heart.angle = Math.max(-0.34, Math.min(0.34, heart.angle + heart.spin * STEP));
 
     const knot = heartKnot(heart);
     const dx = knot.x - anchor.x;
@@ -359,26 +359,26 @@ export class BalloonWorld {
       const rx = knot.x - (heart.x + heart.letter.width / 2);
       const ry = knot.y - (heart.y + heart.letter.height / 2);
       const rCrossN = rx * ny - ry * nx;
-      const invI = 3.2 / (heart.letter.width ** 2 + heart.letter.height ** 2);
+      const invI = 2.0 / (heart.letter.width ** 2 + heart.letter.height ** 2);
       const lambda = -(dist - maxLength) / (1 + rCrossN * rCrossN * invI + 0.002);
       heart.x += lambda * nx;
       heart.y += lambda * ny;
-      heart.angle = Math.max(-0.38, Math.min(0.38, heart.angle + lambda * rCrossN * invI));
+      heart.angle = Math.max(-0.34, Math.min(0.34, heart.angle + lambda * rCrossN * invI));
       heart.vx = (heart.x - prevX) / STEP;
       heart.vy = (heart.y - prevY) / STEP;
       heart.spin = (heart.angle - prevAngle) / STEP;
       const radial = heart.vx * nx + heart.vy * ny;
       if (radial > 0) {
-        heart.vx -= nx * radial * 0.75;
-        heart.vy -= ny * radial * 0.75;
+        heart.vx -= nx * radial * 0.95;
+        heart.vy -= ny * radial * 0.95;
       }
-      this.limitSpeed(heart, 360);
+      this.limitSpeed(heart, 340);
     }
   }
 
-  private integrateHeart(heart: Body, gust: Point): void {
+  private integrateHeart(heart: Body, rope: BalloonString, gust: Point): void {
     if (this.heart.mode === "carried") {
-      this.integrateTetheredHeart(heart, gust, this.heart.paw, STRING_REST_LENGTH);
+      this.integrateTetheredHeart(heart, gust, rope.tailPoint(), STRING_REST_LENGTH);
       return;
     }
     if (this.heart.mode === "free" && this.ropeGrab !== null) {

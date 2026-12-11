@@ -48,25 +48,6 @@ function sampleMainSpline(spline: Spline): SampledPath {
   return toSamples(spline.head, raw);
 }
 
-function sampleTail(start: Point, dangle: readonly Point[]): SampledPath {
-  const raw: Point[] = [start];
-  let prev = start;
-  for (const [index, pt] of dangle.entries()) {
-    const next = dangle[index + 1];
-    const target = next === undefined ? pt : { x: (pt.x + next.x) / 2, y: (pt.y + next.y) / 2 };
-    for (let step = 1; step <= 6; step++) {
-      const t = step / 6;
-      const u = 1 - t;
-      raw.push({
-        x: u * u * prev.x + 2 * u * t * pt.x + t * t * target.x,
-        y: u * u * prev.y + 2 * u * t * pt.y + t * t * target.y,
-      });
-    }
-    prev = target;
-  }
-  return toSamples(start, raw);
-}
-
 function strokeOffset(ctx: CanvasRenderingContext2D, samples: readonly Sample[], ox: number, oy: number): void {
   ctx.beginPath();
   for (const [index, pt] of samples.entries()) {
@@ -281,59 +262,42 @@ export function drawNeckTie(ctx: CanvasRenderingContext2D, rope: BalloonString):
 }
 
 function drawPawClasp(ctx: CanvasRenderingContext2D, grip: Sample): void {
-  const nx = -grip.ty;
-  const ny = grip.tx;
-  const shadow = ctx.createRadialGradient(grip.x, grip.y, 1, grip.x, grip.y, 10.5);
-  shadow.addColorStop(0, "rgba(64, 36, 18, 0.58)");
-  shadow.addColorStop(0.55, "rgba(86, 50, 26, 0.28)");
-  shadow.addColorStop(1, "rgba(86, 50, 26, 0)");
+  // Soft warm fur shadow tucking the rope end cleanly into the bear's palm with no protruding tail.
+  const shadow = ctx.createRadialGradient(grip.x, grip.y, 0.8, grip.x, grip.y, 7.2);
+  shadow.addColorStop(0, "rgba(72, 42, 22, 0.42)");
+  shadow.addColorStop(0.6, "rgba(88, 52, 28, 0.18)");
+  shadow.addColorStop(1, "rgba(88, 52, 28, 0)");
   ctx.fillStyle = shadow;
   ctx.beginPath();
-  ctx.arc(grip.x, grip.y, 10.5, 0, Math.PI * 2);
+  ctx.arc(grip.x, grip.y, 7.2, 0, Math.PI * 2);
   ctx.fill();
-
-  ctx.strokeStyle = "rgba(156, 108, 72, 0.74)";
-  ctx.lineWidth = 3.4;
-  ctx.beginPath();
-  ctx.moveTo(grip.x - nx * 3.2, grip.y - ny * 3.2);
-  ctx.lineTo(grip.x + nx * 3.2, grip.y + ny * 3.2);
-  ctx.stroke();
 }
 
 function drawStopperKnot(ctx: CanvasRenderingContext2D, end: Sample): void {
   const nx = -end.ty;
   const ny = end.tx;
-  // Frayed multi-fiber natural cotton twine tassel at the rope tip.
-  ctx.strokeStyle = "rgba(204, 180, 144, 0.88)";
-  ctx.lineWidth = 0.95;
-  for (const spread of [-3.2, -1.5, 0, 1.5, 3.2]) {
-    const len = 7.2 + Math.abs(spread) * 0.45;
-    ctx.beginPath();
-    ctx.moveTo(end.x, end.y);
-    ctx.lineTo(end.x + end.tx * len + nx * spread, end.y + end.ty * len + ny * spread);
-    ctx.stroke();
-  }
+  // Neat knotted cotton twine end when hanging free (no forked or protruding split tail).
   ctx.fillStyle = "rgba(62, 42, 24, 0.94)";
   ctx.beginPath();
-  ctx.arc(end.x + 0.7, end.y + 0.9, 3.9, 0, Math.PI * 2);
+  ctx.arc(end.x + 0.6, end.y + 0.8, 3.6, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "rgba(216, 192, 156, 0.99)";
   ctx.beginPath();
-  ctx.arc(end.x, end.y, 3.5, 0, Math.PI * 2);
+  ctx.arc(end.x, end.y, 3.2, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = "rgba(74, 52, 34, 0.62)";
-  ctx.lineWidth = 0.95;
+  ctx.lineWidth = 0.9;
   ctx.beginPath();
-  ctx.moveTo(end.x - nx * 2.4 - end.tx * 1.4, end.y - ny * 2.4 - end.ty * 1.4);
-  ctx.lineTo(end.x + nx * 2.4 + end.tx * 1.4, end.y + ny * 2.4 + end.ty * 1.4);
+  ctx.moveTo(end.x - nx * 2.1 - end.tx * 1.2, end.y - ny * 2.1 - end.ty * 1.2);
+  ctx.lineTo(end.x + nx * 2.1 + end.tx * 1.2, end.y + ny * 2.1 + end.ty * 1.2);
   ctx.stroke();
   ctx.fillStyle = "rgba(255, 250, 236, 0.88)";
   ctx.beginPath();
-  ctx.arc(end.x - 1.0, end.y - 1.0, 1.05, 0, Math.PI * 2);
+  ctx.arc(end.x - 0.9, end.y - 0.9, 0.95, 0, Math.PI * 2);
   ctx.fill();
 }
 
-/** Draw the main braided cotton twine behind the bear (plus stopper knot when free). */
+/** Draw the unified braided cotton twine ending cleanly in the bear's hand when held or in a knot when free. */
 export function drawString(ctx: CanvasRenderingContext2D, rope: BalloonString): void {
   const spline = rope.spline();
   const main = sampleMainSpline(spline);
@@ -342,29 +306,7 @@ export function drawString(ctx: CanvasRenderingContext2D, rope: BalloonString): 
   ctx.lineJoin = "round";
 
   drawRopeBody(ctx, main.samples);
-  if (!spline.held) drawStopperKnot(ctx, main.last);
-  ctx.restore();
-}
-
-/** Draw the paw clasp and live dangling tail on top of the bear's hand (plus front-arm rope when facing front). */
-export function drawPawGrip(ctx: CanvasRenderingContext2D, rope: BalloonString, includeFrontArm: boolean): void {
-  const spline = rope.spline();
-  if (!spline.held) return;
-  const main = sampleMainSpline(spline);
-  const tail = sampleTail(spline.tail, spline.dangle);
-  ctx.save();
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  if (includeFrontArm) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, main.last.y - 64, 1600, 720);
-    ctx.clip();
-    drawRopeBody(ctx, main.samples);
-    ctx.restore();
-  }
-  drawRopeBody(ctx, tail.samples);
-  drawPawClasp(ctx, main.last);
-  drawStopperKnot(ctx, tail.last);
+  if (spline.held) drawPawClasp(ctx, main.last);
+  else drawStopperKnot(ctx, main.last);
   ctx.restore();
 }
