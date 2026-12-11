@@ -1,10 +1,17 @@
-Blender 5.0.1 / Bullet 3.2.7 on sedona; actual scene verification output.
+Blender 5.0.1 / Bullet 3.2.7 on demure; actual scene verification output.
+Final stills, transparent sprites and motion: Cycles OptiX, NVIDIA RTX 3090 Ti.
 Published assets use ratio 0.60; ratio 0.80 is the alternate-size smoke.
 
 Independent exported GLB vertex-buffer read across all 13 letters:
 Previous median height=0.2759999632835388 median depth=0.061437204480171204
-Refined median height=0.2759999632835388 median depth=0.08743952214717865
+Refined median height=0.275999978 median depth=0.087576717
 All refined body materials retain metallic factor 1 and roughness 0.075.
+
+Transparent Cycles sprite export:
+13 independent RGBA PNGs at 2x photo-stage density; exact dimensions and
+transparent outer padding verified for every file.
+Minimum alpha/source-trace IoU=0.9996821562519865; maximum=1.0.
+Per-letter measurements: sprites-verification.json.
 
 Default build and balloon_verify.py --expected-height-ratio 0.60:
 Measured median letter height: 0.276000 m (0.600 bear)

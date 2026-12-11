@@ -4,8 +4,8 @@
   "fps": 12,
   "step_seconds": 0.004166666666666667,
   "maximum_penetration_m": 0.0,
-  "maximum_speed_m_s": 0.05833350626061899,
-  "maximum_travel_m": 0.046021267422096016,
+  "maximum_speed_m_s": 0.058332034518407114,
+  "maximum_travel_m": 0.04602108061305984,
   "gas": "air",
   "model": "rigid inflated foil; inferred mass and drag"
 }
