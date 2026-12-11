@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { clearingLayout } from "../src/balloons/layout.js";
 import { balloonManifest } from "../src/balloons/manifest.js";
-import { BalloonString, STRING_REST_LENGTH } from "../src/balloons/string.js";
+import { BalloonString, ROPE_SEGMENTS, STRING_REST_LENGTH } from "../src/balloons/string.js";
 import { BalloonWorld } from "../src/balloons/physics.js";
 import { bearBox, pawStagePoint } from "../src/bear/layout.js";
 import { Clip } from "../src/bear/manifest.js";
@@ -49,6 +49,7 @@ it("drifts the free heart laterally with modest amplitude and handles heartless 
   heartless.attachHeart({ x: 200, y: 450 });
   heartless.updateCarriedPaw({ x: 210, y: 450 });
   heartless.releaseHeart();
+  expect(heartless.tapDown(1, { x: 10, y: 10 })).toBe("none");
   expect(heartless.heartState).toBe("free");
   expect(heartless.status()).toEqual({ heart: "free", scattered: "0", heartX: "", heartY: "", looseX: "", looseY: "" });
 
@@ -280,4 +281,75 @@ it("attaches the cord to the visible heart collider tip and pulls the buoyant he
   if (knotSettled === null) throw new Error("Missing settled knot");
   expect(Math.abs(knotSettled.x - targetPaw.x)).toBeLessThan(18);
   expect(knotSettled.y).toBeLessThan(targetPaw.y - STRING_REST_LENGTH * 0.9);
+});
+
+it("lets users grab and pull the free rope to tug the heart, guides acquiring, and swings a live dangling paw tail", () => {
+  const realManifest = clearingLayout(balloonManifest.parse(
+    JSON.parse(readFileSync(new URL("../../assets/balloons/sprites.json", import.meta.url), "utf8")),
+  ));
+  const world = new BalloonWorld(realManifest, 0);
+  const rope = world.rope;
+  const heart = world.heartBody();
+  if (rope === null || heart === null) throw new Error("Missing real heart rope");
+  stepWorld(world, 0.2);
+
+  // Calling guideAcquiringPaw outside acquiring mode is a safe no-op; no tail while free.
+  world.guideAcquiringPaw({ x: 1200, y: 500 });
+  expect(rope.danglePoints()).toHaveLength(0);
+
+  // Grab the lower free rope directly and drag it left and down: XPBD tether tension pulls the heart along.
+  const freeNodes = rope.points();
+  const grabNode = freeNodes[8];
+  if (grabNode === undefined) throw new Error("Missing rope node 8");
+  const startHeartX = heart.x;
+  expect(world.tapDown(7, grabNode)).toBe("pushed");
+  const dragged = { x: grabNode.x - 190, y: grabNode.y + 40 };
+  world.pointer(7, dragged);
+  stepWorld(world, 0.5);
+  const pulledKnot = world.heartKnotPoint();
+  if (pulledKnot === null) throw new Error("Missing pulled knot");
+  expect(heart.x).toBeLessThan(startHeartX - 30);
+  expect(Math.hypot(pulledKnot.x - dragged.x, pulledKnot.y - dragged.y)).toBeLessThanOrEqual(8 * (STRING_REST_LENGTH / ROPE_SEGMENTS) + 3);
+  world.release(7);
+
+  // Acquiring guides the lower rope smoothly toward the reaching paw before contact.
+  const reachPaw = { x: grabNode.x - 90, y: grabNode.y - 20 };
+  world.beginAcquire();
+  world.guideAcquiringPaw(reachPaw);
+  const beforeGuide = rope.points()[ROPE_SEGMENTS];
+  stepWorld(world, 0.25);
+  const afterGuide = rope.points()[ROPE_SEGMENTS];
+  if (beforeGuide === undefined || afterGuide === undefined) throw new Error("Missing rope tail");
+  expect(Math.hypot(afterGuide.x - reachPaw.x, afterGuide.y - reachPaw.y)).toBeLessThan(
+    Math.hypot(beforeGuide.x - reachPaw.x, beforeGuide.y - reachPaw.y),
+  );
+
+  // Carrying deploys a 3-segment live dangling tail hanging below the paw that lags behind horizontal motion.
+  world.attachHeart(reachPaw);
+  stepWorld(world, 0.4);
+  const tailHanging = rope.danglePoints();
+  expect(tailHanging).toHaveLength(3);
+  const tipHanging = tailHanging[2];
+  if (tipHanging === undefined) throw new Error("Missing dangling tip");
+  expect(tipHanging.y).toBeGreaterThan(reachPaw.y + 20);
+
+  // Plucking a carried rope bows an interior node without detaching from the bear's paw.
+  const midNode = rope.points()[5];
+  if (midNode === undefined) throw new Error("Missing mid node");
+  expect(world.tapDown(9, midNode)).toBe("pushed");
+  world.pointer(9, { x: midNode.x + 28, y: midNode.y });
+  stepWorld(world, 0.1);
+  expect(rope.points()[ROPE_SEGMENTS]).toEqual(reachPaw);
+  world.release(9);
+
+  // Grabbing the rope while returning catches the balloon back into free interactive drag.
+  world.releaseHeart();
+  expect(world.heartState).toBe("returning");
+  stepWorld(world, 0.1);
+  expect(rope.danglePoints()).toHaveLength(0);
+  const returnNode = rope.points()[6];
+  if (returnNode === undefined) throw new Error("Missing return node");
+  expect(world.tapDown(11, returnNode)).toBe("pushed");
+  expect(world.heartState).toBe("free");
+  world.releaseAll();
 });
