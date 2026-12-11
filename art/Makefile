@@ -14,11 +14,9 @@ include $(MCPS)/scripts/make/shell.mk
 
 .PHONY: setup lint _lint-readonly test _test-unlocked check format
 
-# mcp-shared-py's contract hash is a gitignored module it imports at load,
-# generated into the MCPs checkout, never into this tree.
+# mcp-shared-py computes its contract hash at runtime; setup installs only.
 setup:
 	poetry install --no-cache --with dev
-	poetry run python $(MCPS)/mcp-shared-py/scripts/generate_contract_hash.py
 
 lint: setup _lint-readonly
 
