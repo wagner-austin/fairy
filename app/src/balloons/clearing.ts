@@ -22,12 +22,7 @@ export class ClearingBalloons {
   touch(id: number, stage: Point, begin: boolean): boolean {
     const point = stage;
     if (begin) {
-      const hit = this.world.bodies.some(body => body.letter.colliders.some(box => {
-        const dx = Math.max(body.x + box.x - point.x, 0, point.x - body.x - box.x - box.width);
-        const dy = Math.max(body.y + box.y - point.y, 0, point.y - body.y - box.y - box.height);
-        return Math.hypot(dx, dy) < 32;
-      }));
-      if (!hit) return false;
+      if (!this.world.hit(point)) return false;
       this.fingers.add(id);
     }
     if (!this.fingers.has(id)) return false;

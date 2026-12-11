@@ -63,6 +63,10 @@ export function drawBalloons(ctx: CanvasRenderingContext2D, art: BalloonArt, wor
   for (const body of world.bodies) {
     const image = art.images.get(body.letter.id);
     if (image === undefined) throw new Error(`BALLOON_IMAGE: ${body.letter.id}`);
-    ctx.drawImage(image, body.x, body.y, body.letter.width, body.letter.height);
+    ctx.save();
+    ctx.translate(body.x + body.letter.width / 2, body.y + body.letter.height / 2);
+    ctx.rotate(body.angle);
+    ctx.drawImage(image, -body.letter.width / 2, -body.letter.height / 2, body.letter.width, body.letter.height);
+    ctx.restore();
   }
 }

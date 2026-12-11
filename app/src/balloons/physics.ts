@@ -1,10 +1,12 @@
 import type { BalloonManifest, Letter, Rectangle } from "./manifest.js";
 import { breeze } from "../breeze.js";
+import { bounds, maskSweeps, toLocal } from "./rotation.js";
+import type { Interval } from "./rotation.js";
 
 export interface Point { readonly x: number; readonly y: number }
 export interface Body {
   readonly letter: Letter;
-  x: number; y: number; vx: number; vy: number;
+  x: number; y: number; vx: number; vy: number; angle: number; spin: number;
 }
 interface Contact { readonly x: number; readonly y: number; readonly depth: number }
 const STEP = 1 / 120;
@@ -22,21 +24,8 @@ export function rectangleContact(a: Rectangle, b: Rectangle): Contact | null {
 }
 
 function letterContact(a: Body, b: Body): Contact | null {
-  if (rectangleContact({ ...a.letter, x: a.x, y: a.y }, { ...b.letter, x: b.x, y: b.y }) === null) return null;
-  const horizontal: Interval[] = [];
-  const vertical: Interval[] = [];
-  let intersects = false;
-  for (const left of a.letter.colliders) {
-    const ax = a.x + left.x; const ay = a.y + left.y;
-    for (const right of b.letter.colliders) {
-      const bx = b.x + right.x; const by = b.y + right.y;
-      const xOverlap = ax < bx + right.width && ax + left.width > bx;
-      const yOverlap = ay < by + right.height && ay + left.height > by;
-      if (yOverlap) horizontal.push({ low: bx - ax - left.width, high: bx + right.width - ax });
-      if (xOverlap) vertical.push({ low: by - ay - left.height, high: by + right.height - ay });
-      if (xOverlap && yOverlap) intersects = true;
-    }
-  }
+  if (rectangleContact(bounds(a), bounds(b)) === null) return null;
+  const { horizontal, vertical, intersects } = maskSweeps(a, a.letter.colliders, b, b.letter.colliders);
   if (!intersects) return null;
   const x = escapeDistance(horizontal);
   const y = escapeDistance(vertical);
@@ -44,8 +33,6 @@ function letterContact(a: Body, b: Body): Contact | null {
     ? { x: -Math.sign(x), y: 0, depth: Math.abs(x) }
     : { x: 0, y: -Math.sign(y), depth: Math.abs(y) };
 }
-
-interface Interval { readonly low: number; readonly high: number }
 
 /** Exit the connected forbidden interval containing zero, not just one mask strip. */
 function escapeDistance(intervals: Interval[]): number {
@@ -64,11 +51,12 @@ function escapeDistance(intervals: Interval[]): number {
 }
 
 function fingerContact(point: Point, body: Body): Contact | null {
+  const local = toLocal(body, point);
   const horizontal: Interval[] = [];
   const vertical: Interval[] = [];
   let intersects = false;
   for (const box of body.letter.colliders) {
-    const x = body.x + box.x - point.x; const y = body.y + box.y - point.y;
+    const x = box.x - local.x; const y = box.y - local.y;
     const dx = Math.max(x, 0, -x - box.width);
     const dy = Math.max(y, 0, -y - box.height);
     if (dy < FINGER_RADIUS) {
@@ -84,12 +72,14 @@ function fingerContact(point: Point, body: Body): Contact | null {
   }
   if (!intersects) return null;
   const x = escapeDistance(horizontal); const y = escapeDistance(vertical);
-  return Math.abs(x) < Math.abs(y)
+  const contact = Math.abs(x) < Math.abs(y)
     ? { x: -Math.sign(x), y: 0, depth: Math.abs(x) }
     : { x: 0, y: -Math.sign(y), depth: Math.abs(y) };
+  const c = Math.cos(body.angle), s = Math.sin(body.angle);
+  return { x: contact.x * c - contact.y * s, y: contact.x * s + contact.y * c, depth: contact.depth };
 }
 
-/** Fixed-step, translational foil bodies: no sprite warping or per-frame scaling. */
+/** Fixed-step rigid foil bodies with a soft upright tether; sprites never stretch. */
 export class BalloonWorld {
   readonly bodies: readonly Body[];
   private owed = 0;
@@ -97,8 +87,10 @@ export class BalloonWorld {
   private readonly fingers = new Map<number, Point>();
 
   constructor(readonly manifest: BalloonManifest, private readonly wind = 0) {
-    this.bodies = manifest.letters.map(letter => ({ letter, x: letter.x, y: letter.y, vx: 0, vy: 0 }));
+    this.bodies = manifest.letters.map(letter => ({ letter, x: letter.x, y: letter.y, vx: 0, vy: 0, angle: 0, spin: 0 }));
   }
+
+  hit(point: Point): boolean { return this.bodies.some(body => fingerContact(point, body) !== null); }
 
   pointer(id: number, point: Point): void {
     const held = this.fingers.get(id);
@@ -131,14 +123,17 @@ export class BalloonWorld {
         const gust = breeze(this.elapsed, index * 1.3);
         body.vx += (dx * spring - body.vx * 1.8 + gust.x * this.wind) * STEP;
         body.vy += (dy * spring - body.vy * 1.8 + gust.y * this.wind) * STEP;
+        body.spin += (-body.angle * 5 - body.spin * 2.8 + gust.x * this.wind * 0.025) * STEP;
+        body.angle = Math.max(-0.12, Math.min(0.12, body.angle + body.spin * STEP));
         this.limitSpeed(body);
         body.x += body.vx * STEP;
         body.y += body.vy * STEP;
       }
       this.contacts();
       for (const body of this.bodies) {
-        body.x = Math.max(0, Math.min(body.x, this.manifest.stageWidth - body.letter.width));
-        body.y = Math.max(0, Math.min(body.y, this.manifest.stageHeight - body.letter.height));
+        const box = bounds(body);
+        body.x += Math.max(0, -box.x) - Math.max(0, box.x + box.width - this.manifest.stageWidth);
+        body.y += Math.max(0, -box.y) - Math.max(0, box.y + box.height - this.manifest.stageHeight);
       }
     }
   }
@@ -150,6 +145,9 @@ export class BalloonWorld {
       const impulse = Math.min(70, contact.depth) * strength;
       body.vx += (contact.x + motion.x * 0.8) * impulse;
       body.vy += (contact.y + motion.y * 0.8) * impulse;
+      const rx = point.x - body.x - body.letter.width / 2, ry = point.y - body.y - body.letter.height / 2;
+      const torque = (rx * (contact.y + motion.y * 0.8) - ry * (contact.x + motion.x * 0.8)) * impulse;
+      body.spin = Math.max(-0.6, Math.min(0.6, body.spin + torque * 6 / (body.letter.width ** 2 + body.letter.height ** 2)));
       this.limitSpeed(body);
     }
   }
