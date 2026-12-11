@@ -47,6 +47,12 @@ visual quality. The source and implementation contract are in [BALLOONS.md](BALL
   from `bear_mesh.H`, preserve relative photo proportions, and rebuild models
   and physics. Acceptance: measured default 0.60 and alternate 0.80 ratios,
   geometry/contact/silhouette checks, refreshed motion and both fleet checks.
+- `52fefc24`: after reviewing on S23, the operator requested a much smaller
+  perimeter seam, fuller inflation and brighter golden-yellow/jonquil foil.
+  Acceptance: remove the broad flat weld band, keep the sealed join below
+  1 mm at the default size, compare new front and angled renders with the
+  source, regenerate full-resolution motion and verify geometry/physics and
+  both fleet checks before publishing and refreshing the private phone preview.
 - Evidence: `assets/balloons/`, the archived source in `assets/balloon-sources/`,
   Blender integration verification, and green `fairy/art` + `fairy/app` fleet
   checks at the published revision. A visual review against the reference is

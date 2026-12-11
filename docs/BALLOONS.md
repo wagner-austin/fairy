@@ -20,12 +20,28 @@ studio environment belong to the Blender scene, not to the GLB material.
 Each occurrence is traced independently: the two Hs, As, Ps and Ys retain their
 photographed differences. No font is used. The silhouette, counters, small outer
 tabs and two-row positions come from the reference. Each envelope has separate
-front and back panels joined at a narrow welded perimeter. Inflation is inferred
-with a Poisson membrane profile. Fine crease relief is guided by high-frequency
+front and back panels joined at a thin welded edge. The broad flat perimeter
+flange and contrasting front-face weld band were removed after operator review.
+The seal now occupies only the side faces joining the two panels, below 1 mm
+at the default size. Outline smoothing leaves depth unchanged so it does not
+spread the join into a thick rim. Fine perimeter ripples are reduced.
+
+Inflation is inferred with a Poisson membrane profile. The crown multiplier is
+2.10 rather than the original 1.50, giving a fuller envelope without changing
+the photo-traced frontal shapes. Direct reads of the exported GLB vertex buffers
+measure median depth increasing from 0.06144 to 0.08744 scene metres, while median
+height remains 0.27600 metres. Fine crease relief is guided by high-frequency
 reference shading; it is an artistic inference, not measured surface depth.
 
+The revised finish targets warm golden-yellow/jonquil reflective foil, with a
+low-roughness metallic surface, a subtle clear film coat, warm amber reflection
+cards and a narrow frontal softbox. Khronos PBR Neutral tone mapping preserves
+the saturated yellow while rolling off bright highlights. A neutral-gray sweep
+keeps the contact shadows visible. This is a visual approximation to the photo,
+not a measured material or recovered lighting setup.
+
 The source-trace versus rendered-silhouette intersection over union measured
-**0.999436** in the 0.60-ratio verification pass. The test threshold is
+**0.999442** in the revised 0.60-ratio verification pass. The test threshold is
 0.985. This measures preservation of the automated trace through meshing and
 rendering, **not agreement with an independently hand-annotated silhouette**.
 It also says nothing about matching every crease, material property or reflection.
@@ -102,12 +118,15 @@ ffmpeg -framerate 12 -i assets/balloons/motion/frame_%04d.png \
 
 `balloon_verify.py` checks the actual smoothed median height against the expected
 bear ratio (within 1 µm), rejects invalid size ratios, and checks all thirteen
-Euler characteristics, the explicit
-calibration flags, drag sign and quadratic scaling, actual Bullet integration of
-air and helium buoyancy, deliberate letter contact, deterministic repetition, and
-rendered silhouette correspondence. The regular `fairy/art` and `fairy/app`
+Euler characteristics, submillimetre side-only welds, actual rendered studio
+shader colors, the explicit calibration flags, drag sign and quadratic scaling,
+actual Bullet integration of air and helium buoyancy, deliberate letter contact,
+deterministic repetition, and rendered silhouette correspondence. The regular `fairy/art` and `fairy/app`
 fleet checks remain required; the Blender/Bullet smoke is a separate explicit
 command because those optional studio runtimes are not installed on CPU CI nodes.
+Motion now uses the requested render resolution and sample count, just like the
+stills; the shipped preview is 1200 × 1200 at 128 samples, rather than the previous
+600 × 600, 32-sample video.
 
 The [Bullet quickstart](https://github.com/bulletphysics/bullet3/blob/master/docs/pybullet_quickstart_guide/PyBulletQuickstartGuide.md.html)
 documents the force, constraint and collision APIs. Reflections use Greg Zaal's
@@ -126,6 +145,12 @@ Goal Room `fairy-companion`, existing plan `docs/PLAN.md`:
   contact. Flexible strings and deformable foil are outside that approximation.
 - `86ca47db`: adjustable bear-relative size, refreshed models and motion, and
   real Blender verification at ratios 0.60 and 0.80. The published assets use 0.60.
+- `52fefc24`: operator-reviewed edge, puff and color refinement: much smaller
+  seal, fuller inflation, warm golden-yellow/jonquil reflections and a sharper
+  motion preview. The AGY manager reviewed the draft against the archived photo;
+  final operator visual acceptance remains open.
+  The refined models pass the real Blender/Bullet smoke at both 0.60 and 0.80;
+  `size-verification.txt` records the measured results.
 
 The operator's latest clarification is visual matching with adjustable size,
 starting around 60% of the bear's height. It supersedes the earlier request for
