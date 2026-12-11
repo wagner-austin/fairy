@@ -2,7 +2,7 @@ import type { BalloonManifest, Letter, Rectangle } from "./manifest.js";
 import { breeze } from "../breeze.js";
 import { bounds, maskSweeps, toLocal, toWorld } from "./rotation.js";
 import type { Interval } from "./rotation.js";
-import { BalloonString } from "./string.js";
+import { BalloonString, STRING_REST_LENGTH } from "./string.js";
 
 export interface Point { readonly x: number; readonly y: number }
 export type LetterMode = "home" | "scattered" | "returning";
@@ -26,6 +26,7 @@ const STEP = 1 / 120;
 const FINGER_RADIUS = 32;
 const SCATTER_MARGIN = 12;
 const RECAPTURE_COOLDOWN = 4;
+const HEART_BUOYANCY = 760;
 
 /** Minimum translation separating two rectangles, normal pointing from a to b. */
 export function rectangleContact(a: Rectangle, b: Rectangle): Contact | null {
@@ -94,8 +95,23 @@ function fingerContact(point: Point, body: Body): Contact | null {
   return { x: contact.x * c - contact.y * s, y: contact.x * s + contact.y * c, depth: contact.depth };
 }
 
+function heartKnotLocal(letter: Letter): Point {
+  let bestBottom = -1;
+  let x = letter.width * 0.5;
+  let y = letter.height;
+  for (const box of letter.colliders) {
+    const bottom = box.y + box.height;
+    if (bottom > bestBottom) {
+      bestBottom = bottom;
+      x = box.x + box.width * 0.5;
+      y = bottom - Math.min(3, box.height * 0.35);
+    }
+  }
+  return { x, y };
+}
+
 function heartKnot(heart: Body): Point {
-  return toWorld(heart, { x: heart.letter.width * 0.5, y: heart.letter.height * 0.93 });
+  return toWorld(heart, heartKnotLocal(heart.letter));
 }
 
 /** Fixed-step rigid foil bodies with home springs, carried heart scattering, and tap-to-restore. */
@@ -125,6 +141,9 @@ export class BalloonWorld {
   }
 
   heartBody(): Body | null { return this.tethered?.heart ?? null; }
+
+  /** Exact world-space neck attachment point where the cord joins the visible heart tip. */
+  heartKnotPoint(): Point | null { return this.tethered === null ? null : heartKnot(this.tethered.heart); }
 
   /** Live stage state for diagnostics and browser verification. */
   status(): Readonly<Record<string, string>> {
@@ -273,16 +292,46 @@ export class BalloonWorld {
 
   private integrateHeart(heart: Body, gust: Point): void {
     if (this.heart.mode === "carried") {
-      const targetX = this.heart.paw.x + Math.sin(this.elapsed * 0.9) * 14 - heart.letter.width / 2;
-      const targetY = Math.max(10, this.heart.paw.y - 195 - heart.letter.height * 0.93);
-      heart.vx += ((targetX - heart.x) * 18 - heart.vx * 5.2 + gust.x * this.wind * 0.5) * STEP;
-      heart.vy += ((targetY - heart.y) * 18 - heart.vy * 5.2 + gust.y * this.wind * 0.5) * STEP;
-      const lean = Math.max(-0.18, Math.min(0.18, -heart.vx * 0.0008));
-      heart.spin += ((lean - heart.angle) * 6 - heart.spin * 3.2) * STEP;
-      heart.angle = Math.max(-0.18, Math.min(0.18, heart.angle + heart.spin * STEP));
-      this.limitSpeed(heart, 320);
+      // XPBD buoyant inverted pendulum with quadratic air drag and unilateral inextensible tether.
+      const prevX = heart.x;
+      const prevY = heart.y;
+      const prevAngle = heart.angle;
+      const vRelX = heart.vx - gust.x * this.wind * 0.45;
+      const vRelY = heart.vy - gust.y * this.wind * 0.35;
+      const drag = 0.0028 * Math.hypot(vRelX, vRelY) + 0.85;
+      heart.vx += (-vRelX * drag) * STEP;
+      heart.vy += (-HEART_BUOYANCY - vRelY * drag) * STEP;
+      heart.spin += (-heart.angle * 7.5 - heart.spin * (3.4 + Math.abs(heart.spin) * 1.8) + gust.x * this.wind * 0.012) * STEP;
+      this.limitSpeed(heart, 360);
       heart.x += heart.vx * STEP;
       heart.y += heart.vy * STEP;
+      heart.angle = Math.max(-0.38, Math.min(0.38, heart.angle + heart.spin * STEP));
+
+      const knot = heartKnot(heart);
+      const dx = knot.x - this.heart.paw.x;
+      const dy = knot.y - this.heart.paw.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > STRING_REST_LENGTH) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        const rx = knot.x - (heart.x + heart.letter.width / 2);
+        const ry = knot.y - (heart.y + heart.letter.height / 2);
+        const rCrossN = rx * ny - ry * nx;
+        const invI = 3.2 / (heart.letter.width ** 2 + heart.letter.height ** 2);
+        const lambda = -(dist - STRING_REST_LENGTH) / (1 + rCrossN * rCrossN * invI + 0.002);
+        heart.x += lambda * nx;
+        heart.y += lambda * ny;
+        heart.angle = Math.max(-0.38, Math.min(0.38, heart.angle + lambda * rCrossN * invI));
+        heart.vx = (heart.x - prevX) / STEP;
+        heart.vy = (heart.y - prevY) / STEP;
+        heart.spin = (heart.angle - prevAngle) / STEP;
+        const radial = heart.vx * nx + heart.vy * ny;
+        if (radial > 0) {
+          heart.vx -= nx * radial * 0.75;
+          heart.vy -= ny * radial * 0.75;
+        }
+        this.limitSpeed(heart, 360);
+      }
       return;
     }
     if (this.heart.mode === "acquiring") {
