@@ -21,6 +21,17 @@ from numpy.typing import NDArray
 AIR_DENSITY = 1.204
 HELIUM_DENSITY = 0.166
 GRAVITY = 9.80665
+COLLISION_SUBSTEPS = 2
+
+
+def configure_solver() -> None:
+    """Resolve contacts twice per force update to bound discrete penetration."""
+    bullet.setTimeStep(1 / 240)
+    bullet.setPhysicsEngineParameter(
+        numSolverIterations=100,
+        deterministicOverlappingPairs=1,
+        numSubSteps=COLLISION_SUBSTEPS,
+    )
 
 
 @dataclass(frozen=True)
@@ -161,9 +172,8 @@ def bake(
     if client < 0:
         raise RuntimeError("Bullet DIRECT connection failed")
     step = 1 / 240
-    bullet.setTimeStep(step)
+    configure_solver()
     bullet.setGravity(0, 0, -GRAVITY)
-    bullet.setPhysicsEngineParameter(numSolverIterations=100, deterministicOverlappingPairs=1)
     bodies = [add_body(obj, mask, scale) for obj, mask in zip(objects, masks, strict=True)]
     max_penetration = 0.0
     maximum_speed = 0.0
@@ -206,6 +216,7 @@ def bake(
         "frames": frames,
         "fps": fps,
         "step_seconds": step,
+        "collision_substeps": COLLISION_SUBSTEPS,
         "maximum_penetration_m": max_penetration,
         "maximum_speed_m_s": maximum_speed,
         "maximum_travel_m": maximum_travel,

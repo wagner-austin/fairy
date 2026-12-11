@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import bpy
 import numpy as np
+from balloon_contours import contour_displacements
 from balloon_reference import Letter, edge_distance, membrane
 from numpy.typing import NDArray
 
@@ -108,6 +109,11 @@ def build_letter(
     for a, b in boundaries:
         faces.append((a, b, b + n, a + n))
         material_indices.append(1)
+    offsets = contour_displacements(indices, boundaries)
+    vertices = [
+        (x + offsets[i % n, 0] * metres_per_pixel, y, z - offsets[i % n, 1] * metres_per_pixel)
+        for i, (x, y, z) in enumerate(vertices)
+    ]
     mesh = bpy.data.meshes.new(letter.name + "_sealed_envelope")
     mesh.from_pydata(vertices, [], faces)
     mesh.materials.append(body)
@@ -130,9 +136,6 @@ def build_letter(
     obj["scale_calibrated"] = False
     obj["depth_measured"] = False
     obj["construction"] = "two foil panels, perimeter weld, inferred inflated depth"
-    smooth = obj.modifiers.new("Subpixel envelope smoothing", "SMOOTH")
-    smooth.factor = 0.7
-    smooth.iterations = 3
-    # Round the pixel-traced outline without spreading the seal in depth.
-    smooth.use_y = False
+    # The closed-loop contour pass already rounds the outline. A subsequent
+    # all-vertex smoother would pull it toward the interior pixel grid again.
     return obj

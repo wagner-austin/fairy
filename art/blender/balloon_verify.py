@@ -20,12 +20,11 @@ from numpy.typing import NDArray
 def contact_trial(libraries: Path, masks: list[NDArray[np.bool_]]) -> list[tuple[float, ...]]:
     sys.path.insert(0, str(libraries))
     import pybullet as bullet
-    from balloon_physics import collision_shape
+    from balloon_physics import collision_shape, configure_solver
 
     client = bullet.connect(bullet.DIRECT)
-    bullet.setTimeStep(1 / 240)
+    configure_solver()
     bullet.setGravity(0, 0, 0)
-    bullet.setPhysicsEngineParameter(numSolverIterations=100, deterministicOverlappingPairs=1)
     bodies: list[int] = []
     for index, name, x, speed in ((0, "01_H", -0.25, 0.3), (2, "03_P", 0.25, -0.3)):
         shape = collision_shape(
@@ -117,6 +116,7 @@ def main() -> None:
     sys.path.insert(0, str(args.physics_libs))
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import pybullet as bullet
+    from balloon_contour_verify import verify_contours
     from balloon_physics import AIR_DENSITY, GRAVITY, Envelope, drag
     from balloon_reference import LETTERS, trace
     from balloon_scale import resize_letters
@@ -141,6 +141,7 @@ def main() -> None:
         f"Measured median letter height: {measured_height:.6f} m ({measured_height / H:.3f} bear)"
     )
     verify_studio_materials()
+    verify_contours(args.out)
 
     for letter in LETTERS:
         obj = bpy.data.objects.get(letter.name)
