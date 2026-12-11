@@ -2,7 +2,7 @@ import type { BalloonManifest, Letter, Rectangle } from "./manifest.js";
 import { breeze } from "../breeze.js";
 import { bounds, maskSweeps, toLocal, toWorld } from "./rotation.js";
 import type { Interval } from "./rotation.js";
-import { BalloonString, STRING_REST_LENGTH } from "./string.js";
+import { BalloonString, ROPE_SEGMENTS, STRING_REST_LENGTH } from "./string.js";
 
 export interface Point { readonly x: number; readonly y: number }
 export type LetterMode = "home" | "scattered" | "returning";
@@ -17,9 +17,11 @@ export interface Body {
 
 type HeartState =
   | { readonly mode: "free" }
-  | { readonly mode: "acquiring" }
+  | { readonly mode: "acquiring"; paw: Point | null }
   | { readonly mode: "carried"; paw: Point }
   | { readonly mode: "returning" };
+
+interface ActiveRopeGrab { readonly id: number; readonly index: number; point: Point }
 
 interface Contact { readonly x: number; readonly y: number; readonly depth: number }
 const STEP = 1 / 120;
@@ -123,6 +125,7 @@ export class BalloonWorld {
   private heart: HeartState = { mode: "free" };
   private heartCooldown = 0;
   private readonly fingers = new Map<number, Point>();
+  private ropeGrab: ActiveRopeGrab | null = null;
 
   constructor(readonly manifest: BalloonManifest, private readonly wind = 0) {
     this.bodies = manifest.letters.map(letter => ({
@@ -172,9 +175,19 @@ export class BalloonWorld {
       scattered.mode = "returning";
       return "restored-letter";
     }
-    if (!this.hit(point)) return "none";
-    this.pointer(id, point);
-    return "pushed";
+    if (this.hit(point)) {
+      this.pointer(id, point);
+      return "pushed";
+    }
+    if (this.tethered !== null) {
+      const nodeIndex = this.tethered.rope.nearestNode(point);
+      if (nodeIndex !== null) {
+        if (this.heart.mode === "returning") this.heart = { mode: "free" };
+        this.ropeGrab = { id, index: nodeIndex, point };
+        return "pushed";
+      }
+    }
+    return "none";
   }
 
   canAcquire(bearX: number, pawY: number): boolean {
@@ -183,7 +196,14 @@ export class BalloonWorld {
   }
 
   beginAcquire(): void {
-    if (this.tethered !== null && this.heart.mode === "free") this.heart = { mode: "acquiring" };
+    if (this.tethered !== null && this.heart.mode === "free") {
+      this.ropeGrab = null;
+      this.heart = { mode: "acquiring", paw: null };
+    }
+  }
+
+  guideAcquiringPaw(paw: Point): void {
+    if (this.heart.mode === "acquiring") this.heart.paw = paw;
   }
 
   attachHeart(paw: Point): void {
@@ -202,6 +222,10 @@ export class BalloonWorld {
   }
 
   pointer(id: number, point: Point): void {
+    if (this.ropeGrab !== null && this.ropeGrab.id === id) {
+      this.ropeGrab.point = point;
+      return;
+    }
     const held = this.fingers.get(id);
     const previous = held ?? point;
     const distance = Math.hypot(point.x - previous.x, point.y - previous.y);
@@ -214,8 +238,15 @@ export class BalloonWorld {
     this.fingers.set(id, point);
   }
 
-  release(id: number): void { this.fingers.delete(id); }
-  releaseAll(): void { this.fingers.clear(); }
+  release(id: number): void {
+    this.fingers.delete(id);
+    if (this.ropeGrab !== null && this.ropeGrab.id === id) this.ropeGrab = null;
+  }
+
+  releaseAll(): void {
+    this.fingers.clear();
+    this.ropeGrab = null;
+  }
 
   advance(seconds: number): void {
     this.owed += Math.min(Math.max(seconds, 0), 0.1);
@@ -229,7 +260,8 @@ export class BalloonWorld {
       for (const body of this.bodies) this.clampBody(body);
       if (this.tethered !== null) {
         const held = this.heart.mode === "carried" ? this.heart.paw : null;
-        this.tethered.rope.step(STEP, heartKnot(this.tethered.heart), this.elapsed, held);
+        const guide = this.heart.mode === "acquiring" ? this.heart.paw : null;
+        this.tethered.rope.step(STEP, heartKnot(this.tethered.heart), this.elapsed, held, this.ropeGrab, guide);
       }
     }
   }
@@ -290,48 +322,56 @@ export class BalloonWorld {
     body.y += body.vy * STEP;
   }
 
+  private integrateTetheredHeart(heart: Body, gust: Point, anchor: Point, maxLength: number): void {
+    // XPBD buoyant inverted pendulum with quadratic air drag and unilateral inextensible tether.
+    const prevX = heart.x;
+    const prevY = heart.y;
+    const prevAngle = heart.angle;
+    const vRelX = heart.vx - gust.x * this.wind * 0.45;
+    const vRelY = heart.vy - gust.y * this.wind * 0.35;
+    const drag = 0.0028 * Math.hypot(vRelX, vRelY) + 0.85;
+    heart.vx += (-vRelX * drag) * STEP;
+    heart.vy += (-HEART_BUOYANCY - vRelY * drag) * STEP;
+    heart.spin += (-heart.angle * 7.5 - heart.spin * (3.4 + Math.abs(heart.spin) * 1.8) + gust.x * this.wind * 0.012) * STEP;
+    this.limitSpeed(heart, 360);
+    heart.x += heart.vx * STEP;
+    heart.y += heart.vy * STEP;
+    heart.angle = Math.max(-0.38, Math.min(0.38, heart.angle + heart.spin * STEP));
+
+    const knot = heartKnot(heart);
+    const dx = knot.x - anchor.x;
+    const dy = knot.y - anchor.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxLength) {
+      const nx = dx / dist;
+      const ny = dy / dist;
+      const rx = knot.x - (heart.x + heart.letter.width / 2);
+      const ry = knot.y - (heart.y + heart.letter.height / 2);
+      const rCrossN = rx * ny - ry * nx;
+      const invI = 3.2 / (heart.letter.width ** 2 + heart.letter.height ** 2);
+      const lambda = -(dist - maxLength) / (1 + rCrossN * rCrossN * invI + 0.002);
+      heart.x += lambda * nx;
+      heart.y += lambda * ny;
+      heart.angle = Math.max(-0.38, Math.min(0.38, heart.angle + lambda * rCrossN * invI));
+      heart.vx = (heart.x - prevX) / STEP;
+      heart.vy = (heart.y - prevY) / STEP;
+      heart.spin = (heart.angle - prevAngle) / STEP;
+      const radial = heart.vx * nx + heart.vy * ny;
+      if (radial > 0) {
+        heart.vx -= nx * radial * 0.75;
+        heart.vy -= ny * radial * 0.75;
+      }
+      this.limitSpeed(heart, 360);
+    }
+  }
+
   private integrateHeart(heart: Body, gust: Point): void {
     if (this.heart.mode === "carried") {
-      // XPBD buoyant inverted pendulum with quadratic air drag and unilateral inextensible tether.
-      const prevX = heart.x;
-      const prevY = heart.y;
-      const prevAngle = heart.angle;
-      const vRelX = heart.vx - gust.x * this.wind * 0.45;
-      const vRelY = heart.vy - gust.y * this.wind * 0.35;
-      const drag = 0.0028 * Math.hypot(vRelX, vRelY) + 0.85;
-      heart.vx += (-vRelX * drag) * STEP;
-      heart.vy += (-HEART_BUOYANCY - vRelY * drag) * STEP;
-      heart.spin += (-heart.angle * 7.5 - heart.spin * (3.4 + Math.abs(heart.spin) * 1.8) + gust.x * this.wind * 0.012) * STEP;
-      this.limitSpeed(heart, 360);
-      heart.x += heart.vx * STEP;
-      heart.y += heart.vy * STEP;
-      heart.angle = Math.max(-0.38, Math.min(0.38, heart.angle + heart.spin * STEP));
-
-      const knot = heartKnot(heart);
-      const dx = knot.x - this.heart.paw.x;
-      const dy = knot.y - this.heart.paw.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist > STRING_REST_LENGTH) {
-        const nx = dx / dist;
-        const ny = dy / dist;
-        const rx = knot.x - (heart.x + heart.letter.width / 2);
-        const ry = knot.y - (heart.y + heart.letter.height / 2);
-        const rCrossN = rx * ny - ry * nx;
-        const invI = 3.2 / (heart.letter.width ** 2 + heart.letter.height ** 2);
-        const lambda = -(dist - STRING_REST_LENGTH) / (1 + rCrossN * rCrossN * invI + 0.002);
-        heart.x += lambda * nx;
-        heart.y += lambda * ny;
-        heart.angle = Math.max(-0.38, Math.min(0.38, heart.angle + lambda * rCrossN * invI));
-        heart.vx = (heart.x - prevX) / STEP;
-        heart.vy = (heart.y - prevY) / STEP;
-        heart.spin = (heart.angle - prevAngle) / STEP;
-        const radial = heart.vx * nx + heart.vy * ny;
-        if (radial > 0) {
-          heart.vx -= nx * radial * 0.75;
-          heart.vy -= ny * radial * 0.75;
-        }
-        this.limitSpeed(heart, 360);
-      }
+      this.integrateTetheredHeart(heart, gust, this.heart.paw, STRING_REST_LENGTH);
+      return;
+    }
+    if (this.heart.mode === "free" && this.ropeGrab !== null) {
+      this.integrateTetheredHeart(heart, gust, this.ropeGrab.point, this.ropeGrab.index * (STRING_REST_LENGTH / ROPE_SEGMENTS));
       return;
     }
     if (this.heart.mode === "acquiring") {
