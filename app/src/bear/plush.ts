@@ -10,6 +10,9 @@ export function dent(point: StagePoint, centre: StagePoint, pressure: number, in
   return { x: point.x + (inward.x - dx * 0.12) * pull, y: point.y + (inward.y - dy * 0.12) * pull };
 }
 
+const PRESS_SECONDS = 0.06;
+const RELEASE_SECONDS = 0.22;
+
 /** One local press, attached to the bear rather than to the screen. */
 export class Plush {
   private contact: { point: StagePoint; began: number; released: number } | null = null;
@@ -19,13 +22,13 @@ export class Plush {
   }
 
   release(seconds: number): void {
-    if (this.contact !== null) this.contact.released = Math.min(this.contact.released, Math.max(seconds, this.contact.began + 0.12));
+    if (this.contact !== null) this.contact.released = Math.min(this.contact.released, Math.max(seconds, this.contact.began + PRESS_SECONDS));
   }
 
   sample(seconds: number): { point: StagePoint; pressure: number } | null {
     if (this.contact === null) return null;
-    const pressure = Math.min(1, (seconds - this.contact.began) / 0.12)
-      * Math.min(1, Math.max(0, 1 - (seconds - this.contact.released) / 0.45));
+    const pressure = Math.min(1, (seconds - this.contact.began) / PRESS_SECONDS)
+      * Math.min(1, Math.max(0, 1 - (seconds - this.contact.released) / RELEASE_SECONDS));
     if (pressure <= 0) return null;
     return { point: this.contact.point, pressure: Math.min(1, pressure) };
   }
@@ -63,12 +66,12 @@ export function drawPlush(c: CanvasRenderingContext2D, image: HTMLImageElement, 
       triangle(layer, image, box, e, d, b, centre, pressure, inward);
     }
   }
-  // Occlusion darkens the recessed fur, strongest on the upper side. Mask it
-  // to the deformed sprite so touching a silhouette never paints the clearing.
+  // Subtle warm occlusion softens the recessed fur, strongest on the upper side.
+  // Mask it to the deformed sprite so touching a silhouette never paints the clearing.
   layer.globalCompositeOperation = "source-atop";
-  const shadow = layer.createRadialGradient(centre.x, centre.y - 9, 4, centre.x, centre.y, 52);
-  shadow.addColorStop(0, `rgba(35, 18, 9, ${String(pressure * 0.28)})`);
-  shadow.addColorStop(1, "rgba(35, 18, 9, 0)");
+  const shadow = layer.createRadialGradient(centre.x, centre.y - 7, 4, centre.x, centre.y, 44);
+  shadow.addColorStop(0, `rgba(68, 38, 18, ${String(pressure * 0.11)})`);
+  shadow.addColorStop(1, "rgba(68, 38, 18, 0)");
   layer.fillStyle = shadow;
   layer.fillRect(left, top, 144, 144);
   layer.globalCompositeOperation = "source-over";
