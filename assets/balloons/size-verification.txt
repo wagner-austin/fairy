@@ -4,22 +4,34 @@ Published assets use ratio 0.60; ratio 0.80 is the alternate-size smoke.
 
 Independent exported GLB vertex-buffer read across all 13 letters:
 Previous median height=0.2759999632835388 median depth=0.061437204480171204
-Refined median height=0.275999978 median depth=0.087466963
+Refined median height=0.275999993 median depth=0.088416629
 Geometric surface relief is 65% of the preceding reviewed draft.
 All refined body materials retain metallic factor 1 and roughness 0.075.
 
 Transparent Cycles sprite export:
 13 independent RGBA PNGs at 2x photo-stage density; exact dimensions and
 transparent outer padding verified for every file.
-Minimum alpha/source-trace IoU=0.9996821562519865; maximum=1.0.
+Minimum alpha/source-trace IoU=0.9855128452771875; maximum=0.994761936740313.
 Per-letter measurements: sprites-verification.json.
+
+Actual evaluated mesh contours:
+21 closed loops with unfolded front/back panel faces.
+Maximum consecutive-segment turn=43.142 degrees; previous assets=88.117 degrees.
+P outer boundaries=22.333 and 21.821 degrees; holes=20.123 and 19.985 degrees.
+New contour bounds: overall <45 degrees, both P outlines/counters <25 degrees.
+Unchanged bounds: sprite and whole-stage source-trace IoU >0.985;
+contact penetration <0.002 m.
+The contour-turn check rejects the preceding published assets as expected.
+Two internal Bullet contact substeps share the production/contact-test setup.
 
 Default build and balloon_verify.py --expected-height-ratio 0.60:
 Measured median letter height: 0.276000 m (0.600 bear)
-Rendered silhouette/source-trace intersection over union: 0.999442
+Evaluated outlines: 21 loops, maximum turn 43.142 degrees
+Rendered silhouette/source-trace intersection over union: 0.989696
 BALLOON VERIFY PASSED: actual bear-relative height; 13 letter topologies; submillimetre edge-only welds; actual studio shader colors; drag; air and helium integration; real letter contact; deterministic repeat; rendered silhouette
 
 Build --letter-height-ratio 0.80 and verify --expected-height-ratio 0.80:
 Measured median letter height: 0.368000 m (0.800 bear)
-Rendered silhouette/source-trace intersection over union: 0.999461
+Evaluated outlines: 21 loops, maximum turn 43.142 degrees
+Rendered silhouette/source-trace intersection over union: 0.989702
 BALLOON VERIFY PASSED: actual bear-relative height; 13 letter topologies; submillimetre edge-only welds; actual studio shader colors; drag; air and helium integration; real letter contact; deterministic repeat; rendered silhouette
