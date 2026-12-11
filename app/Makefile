@@ -65,12 +65,13 @@ build-balloons: setup
 build-hosted: build build-balloons
 	mkdir -p dist-hosted/bear dist-hosted/balloons/sprites
 	cp dist/bear.js dist/manifest.webmanifest dist-hosted/
-	sed 's/openBear(document, window);/openBear(document, window, true);/' dist/bear.html > dist-hosted/bear.html
+	cp dist/bear.html dist-hosted/bear.html
 	cp dist-hosted/bear.html dist-hosted/index.html
 	cp dist/bear/sprites.json dist/bear/*.webp dist-hosted/bear/
 	cp dist-balloons/balloons.html dist-balloons/balloons.js dist-hosted/
 	cp dist-balloons/balloons/sprites.json dist-hosted/balloons/
 	cp dist-balloons/balloons/sprites/*.png dist-hosted/balloons/sprites/
+	$(PYTHON) -c 'import hashlib, pathlib; root = pathlib.Path("dist-hosted"); h = hashlib.sha256(); [h.update((p.relative_to(root).as_posix() + "\0").encode() + p.read_bytes()) for p in sorted([*root.glob("bear/*.webp"), *root.glob("balloons/sprites/*.png")])]; ver = h.hexdigest()[:12]; html = pathlib.Path("dist/bear.html").read_text().replace("/bear/poster.webp", f"/bear/poster.webp?v={ver}").replace("openBear(document, window);", f"openBear(document, window, true, \"{ver}\");"); pathlib.Path("dist-hosted/bear.html").write_text(html); pathlib.Path("dist-hosted/index.html").write_text(html)'
 
 # Run on a browser-capable worker; photographs the delivered bundle, not Vite.
 verify-visual: build
