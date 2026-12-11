@@ -1,9 +1,11 @@
 /** What the bear does: every action played whole, in order, with the studio's own distances. */
+import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { frameStepMs } from "../src/bear/entry.js";
 
 import { Director, Facing, Posture } from "../src/bear/director.js";
-import { Clip } from "../src/bear/manifest.js";
+import { GROUND as REAL_GROUND } from "../src/bear/layout.js";
+import { Clip, decodeManifest } from "../src/bear/manifest.js";
 import type { Ground, Shot } from "../src/bear/director.js";
 import type { Manifest } from "../src/bear/manifest.js";
 
@@ -683,4 +685,59 @@ it("grabs the balloon while walking, carries through turns and idle without sitt
   play(director, 8);
   director.greet();
   expect(director.carrying).toBe(false);
+  play(director, 30);
+
+  // Grabs during a turn before stop begins.
+  director.walkTo(director.x + 25);
+  director.step(); // turnR (facing Right)
+  expect([director.shot.clip, director.facing]).toEqual([Clip.TurnRight, Facing.Right]);
+  expect(director.grabBalloon()).toBe(true);
+  play(director, 8);
+  expect(director.carrying).toBe(true);
+});
+
+it("grabs during real-manifest stopR/stopL without replaying consumed stop travel", () => {
+  const realManifest = decodeManifest(JSON.parse(readFileSync(new URL("../static/bear/sprites.json", import.meta.url), "utf8")));
+  for (const [target, stopClip, carryStopClip] of [
+    [900, Clip.StopRight, Clip.CarryStopRight],
+    [400, Clip.StopLeft, Clip.CarryStopLeft],
+  ] as const) {
+    const baseline = new Director(realManifest, REAL_GROUND, ALL, () => 0.9);
+    baseline.walkTo(target);
+    play(baseline, 140);
+    const expectedX = baseline.x;
+
+    // Grab mid-stop (picture 10 of 12): finishes only remaining frame 11 so final x matches baseline exactly.
+    const partial = new Director(realManifest, REAL_GROUND, ALL, () => 0.9);
+    partial.walkTo(target);
+    while (!(partial.shot.clip === stopClip && partial.shot.picture === 10)) partial.step();
+    expect(partial.grabBalloon()).toBe(true);
+    const afterPartial = play(partial, 25);
+    expect(afterPartial.filter(entry => entry.startsWith(`${carryStopClip} `))).toEqual([`${carryStopClip} 11`]);
+    expect(partial.carrying).toBe(true);
+    expect(partial.facing).toBe(Facing.Front);
+    expect(partial.x).toBeCloseTo(expectedX, 6);
+
+    // Grab on final stop picture (picture 11 of 12): zero remaining stop frames, enters carryIdle directly at exact x.
+    const finalFrame = new Director(realManifest, REAL_GROUND, ALL, () => 0.9);
+    finalFrame.walkTo(target);
+    while (!(finalFrame.shot.clip === stopClip && finalFrame.shot.picture === 11)) finalFrame.step();
+    expect(finalFrame.grabBalloon()).toBe(true);
+    const afterFinal = play(finalFrame, 12);
+    expect(afterFinal.some(entry => entry.startsWith(`${carryStopClip} `))).toBe(false);
+    expect(afterFinal.some(entry => entry.startsWith("carryIdle "))).toBe(true);
+    expect(finalFrame.x).toBeCloseTo(expectedX, 6);
+
+    // Cancelling mid-grab (releaseBalloon) still consumes only remaining bare stop frame so x matches baseline exactly.
+    const cancelled = new Director(realManifest, REAL_GROUND, ALL, () => 0.9);
+    cancelled.walkTo(target);
+    while (!(cancelled.shot.clip === stopClip && cancelled.shot.picture === 10)) cancelled.step();
+    expect(cancelled.grabBalloon()).toBe(true);
+    cancelled.step();
+    cancelled.releaseBalloon();
+    const afterCancel = play(cancelled, 25);
+    expect(afterCancel.filter(entry => entry.startsWith(`${stopClip} `))).toEqual([`${stopClip} 11`]);
+    expect(cancelled.carrying).toBe(false);
+    expect(cancelled.x).toBeCloseTo(expectedX, 6);
+  }
 });
