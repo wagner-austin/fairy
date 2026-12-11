@@ -7,6 +7,7 @@ import { Clip } from "../../src/bear/manifest.js";
 import { Scene, loadArt, picture } from "../../src/bear/scene.js";
 import { drawCutout } from "../../src/bear/scenery.js";
 import type { Art } from "../../src/bear/scene.js";
+import { drawPlush } from "../../src/bear/plush.js";
 
 it("dents a cheek or belly locally and restores the same sprite after release", async () => {
   const art = await whole();
@@ -26,6 +27,29 @@ it("dents a cheek or belly locally and restores the same sprite after release", 
     const original = untouched.context.getImageData(0, 0, 1600, 720).data;
     expect(restored.every((value, index) => value === original[index])).toBe(true);
   }
+});
+
+it("pushes the touched silhouette into the stuffing and darkens a recessed belly patch", async () => {
+  const image = await picture("/bear/spr_idle_00.webp");
+  const original = surface(800, 640), pressed = surface(800, 640), layer = surface(144, 144);
+  original.context.drawImage(image, 0, 0);
+  const edge = (context: CanvasRenderingContext2D): number => {
+    const row = context.getImageData(0, 340, 800, 1).data;
+    for (let x = 0; x < 800; x++) if ((row[x * 4 + 3] ?? 0) > 245) return x;
+    throw new Error("Missing solid fur");
+  };
+  const left = edge(original.context);
+  const box = { x: 0, y: 0, width: 800, height: 640 };
+  drawPlush(pressed.context, image, box, { x: left + 5, y: 340 }, 1, layer.context);
+  expect(edge(pressed.context)).toBeGreaterThan(left + 4);
+  pressed.context.clearRect(0, 0, 800, 640);
+  drawPlush(pressed.context, image, box, { x: 400, y: 400 }, 1, layer.context);
+  const brightness = (context: CanvasRenderingContext2D): number => {
+    const pixels = context.getImageData(388, 383, 24, 24).data;
+    return pixels.reduce((sum, value, index) => sum + (index % 4 === 3 ? 0 : value), 0);
+  };
+  expect(brightness(pressed.context) / brightness(original.context)).toBeLessThan(.9);
+  expect(pressed.context.getImageData(20, 20, 1, 1).data[3]).toBe(0);
 });
 
 /** The clearing's art with every picture of him arrived. */
