@@ -29,6 +29,7 @@ const WALK_CLIPS: ReadonlySet<Clip> = new Set([
   Clip.WalkRight, Clip.WalkLeft, Clip.TurnRight, Clip.TurnLeft, Clip.StopRight, Clip.StopLeft,
   Clip.CarryWalkRight, Clip.CarryWalkLeft, Clip.CarryTurnRight, Clip.CarryTurnLeft, Clip.CarryStopRight, Clip.CarryStopLeft,
 ]);
+const BARE_WALK_CLIPS: ReadonlySet<Clip> = new Set([Clip.WalkRight, Clip.WalkLeft]);
 const SLOW_CLIPS: ReadonlySet<Clip> = new Set([Clip.Idle, Clip.SitIdle, Clip.CarryIdle]);
 
 /**
@@ -108,10 +109,7 @@ export async function startBear(doc: Document, random: () => number = Math.rando
     canvas.dataset.posture = director.posture;
     canvas.dataset.carrying = String(director.carrying);
     canvas.dataset.x = String(Math.round(director.x));
-    if (scene.balloons !== null) {
-      canvas.dataset.heart = scene.balloons.world.heartState;
-      canvas.dataset.scattered = String(scene.balloons.world.scatteredCount);
-    }
+    if (scene.balloons !== null) Object.assign(canvas.dataset, scene.balloons.world.status());
   };
   const syncCarry = (): void => {
     const world = scene.balloons?.world;
@@ -122,8 +120,7 @@ export async function startBear(doc: Document, random: () => number = Math.rando
       else world.updateCarriedPaw(paw);
       return;
     }
-    const walking = director.shot.clip === Clip.WalkRight || director.shot.clip === Clip.WalkLeft;
-    if (walking && world.canAcquire(director.x, GROUND_Y - BEAR_HEIGHT * 0.52) && director.grabBalloon()) {
+    if (BARE_WALK_CLIPS.has(director.shot.clip) && world.canAcquire(director.x, GROUND_Y - BEAR_HEIGHT * 0.52) && director.grabBalloon()) {
       world.beginAcquire();
     }
   };
