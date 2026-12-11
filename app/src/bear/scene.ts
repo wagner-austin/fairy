@@ -161,14 +161,14 @@ export class Scene {
     drawMotes(c, seconds);
     for (const cutout of BEHIND) drawCutout(c, props[cutout.prop], cutout, seconds);
     drawLeaves(c, seconds);
-    if (this.balloons !== null) this.balloons.draw(c, "letters");
+    this.balloons?.draw(c, "all");
     const box = bearBox(this.director.x, manifest, this.scale);
     const press = this.plush.sample(seconds);
     if (press === null) c.drawImage(frame, box.x, box.y, box.width, box.height);
     else drawPlush(c, frame, box,
       { x: press.point.x + this.director.x, y: press.point.y }, press.pressure, this.plushLayer);
+    this.balloons?.draw(c, this.director.facing === "front" ? "paw-front" : "paw");
     for (const cutout of FRONT) drawCutout(c, props[cutout.prop], cutout, seconds);
-    if (this.balloons !== null) this.balloons.draw(c, "heart");
   }
 }
 
