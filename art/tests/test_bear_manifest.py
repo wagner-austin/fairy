@@ -376,11 +376,9 @@ def test_decode_manifest_refuses_invalid_bounds_and_counts(
 def test_decode_manifest_refuses_mismatched_grab_lengths() -> None:
     """grabR and grabL must hold the same number of frames."""
     doc = _sample_doc()
-    clips = doc["clips"]
-    anchors = doc["paw_anchors"]
-    assert isinstance(clips, dict) and isinstance(anchors, dict)
-    clips["grabL"] = 3
-    anchors["grabL"] = [[0.5, 0.4], [0.5, 0.4], [0.5, 0.4]]
+    _set_clip("grabL", 3)(doc)
+    three: list[list[float]] = [[0.5, 0.4], [0.5, 0.4], [0.5, 0.4]]
+    _set_anchor("grabL", three)(doc)
     with pytest.raises(RecordMalformedError, match=r"grabR \(2\) and grabL \(3\) differ"):
         decode_bear_manifest(json.dumps(doc), "sprites.json")
 
