@@ -20,7 +20,7 @@ include $(MCPS)/scripts/make/shell.mk
 DEPLOY_HOST ?= moonstone
 DEPLOY_DIR ?= fairy-app
 
-.PHONY: setup lint _lint-readonly test _test-unlocked check build build-balloons verify-visual poster deploy
+.PHONY: setup lint _lint-readonly test _test-unlocked check build build-balloons build-hosted verify-visual poster deploy
 
 setup:
 	npm ci
@@ -59,6 +59,18 @@ build-balloons: setup
 	cp static/balloons.html dist-balloons/
 	cp ../assets/balloons/sprites.json dist-balloons/balloons/
 	cp ../assets/balloons/sprites/*.png dist-balloons/balloons/sprites/
+
+# Authenticated external hosting receives runtime assets alone. Moonstone's
+# existing build/deploy still uses dist/ and never receives this combined tree.
+build-hosted: build build-balloons
+	mkdir -p dist-hosted/bear dist-hosted/balloons/sprites
+	cp dist/bear.js dist/manifest.webmanifest dist-hosted/
+	sed 's/openBear(document, window);/openBear(document, window, true);/' dist/bear.html > dist-hosted/bear.html
+	cp dist-hosted/bear.html dist-hosted/index.html
+	cp dist/bear/sprites.json dist/bear/*.webp dist-hosted/bear/
+	cp dist-balloons/balloons.html dist-balloons/balloons.js dist-hosted/
+	cp dist-balloons/balloons/sprites.json dist-hosted/balloons/
+	cp dist-balloons/balloons/sprites/*.png dist-hosted/balloons/sprites/
 
 # Run on a browser-capable worker; photographs the delivered bundle, not Vite.
 verify-visual: build

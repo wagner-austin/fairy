@@ -2,6 +2,7 @@
 node_modules/
 dist/
 dist-balloons/
+dist-hosted/
 coverage/
 .check-results/
 .vitest/
