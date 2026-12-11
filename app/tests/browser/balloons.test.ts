@@ -93,7 +93,7 @@ it("loads every canonical sprite and rejects mismatched PNG dimensions", async (
   }
 });
 
-it("treats paw-layer draws as a no-op when string rendering is off or no heart rope exists", async () => {
+it("treats heart-layer draws as a no-op when string rendering is off or no heart balloon exists", async () => {
   const loaded = await art();
   const canvas = document.createElement("canvas");
   canvas.width = 40;
@@ -101,7 +101,7 @@ it("treats paw-layer draws as a no-op when string rendering is off or no heart r
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Missing context");
   const scene = new BalloonScene(canvas, loaded);
-  drawBalloons(ctx, loaded, scene.world, false, "paw");
-  drawBalloons(ctx, loaded, scene.world, true, "paw");
+  drawBalloons(ctx, loaded, scene.world, false, "heart");
+  drawBalloons(ctx, loaded, scene.world, true, "heart");
   expect([...ctx.getImageData(0, 0, 40, 40).data].every(channel => channel === 0)).toBe(true);
 });
