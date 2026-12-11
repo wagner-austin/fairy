@@ -1,0 +1,10 @@
+Layered natural woodland glade cutout prompts (e7b00271), each generated in lush painterly Studio Ghibli gouache/watercolor style matching clearing-master.png with upper-left golden morning sunlight, lower-right cool shadows, isolated on flat #FF00FF chroma-key background, then un-premultiplied, despilled, and tight-cropped to RGBA PNG under assets/bear-sources/ and Lanczos-scaled WebP under app/static/bear/:
+
+[thicket]
+Asymmetrical natural cluster of slender sunlit birch-like woodland saplings, leafy forest shrubs, and woodland ferns growing from a single mossy root base — taller on the right and tapering softly to the left, with generous margins on all sides. No furniture, mushrooms, animals, characters, text, or cast background shadow.
+
+[mossrock]
+Low, wide natural woodland boulder draped in velvety sunlit emerald-green moss with small delicate woodland ferns and tiny white wildflower blossoms nestled along its base, gently rounded organic silhouette with generous margins on all sides. No furniture, animals, characters, text, or cast background shadow.
+
+[ferns]
+Asymmetrical, airy foreground cluster of lush sunlit emerald-green woodland fern fronds, slender arching meadow grass blades, and tiny white woodland wildflowers sweeping predominantly upward and to the right from a compact leafy base, generous margins on all sides. No furniture, animals, characters, text, or cast background shadow.
