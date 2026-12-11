@@ -25,7 +25,7 @@ with a Poisson membrane profile. Fine crease relief is guided by high-frequency
 reference shading; it is an artistic inference, not measured surface depth.
 
 The source-trace versus rendered-silhouette intersection over union measured
-**0.999448** in the final complete verification pass. The test threshold is
+**0.999436** in the 0.60-ratio verification pass. The test threshold is
 0.985. This measures preservation of the automated trace through meshing and
 rendering, **not agreement with an independently hand-annotated silhouette**.
 It also says nothing about matching every crease, material property or reflection.
