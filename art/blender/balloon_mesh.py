@@ -7,6 +7,8 @@ import numpy as np
 from balloon_reference import Letter, edge_distance, membrane
 from numpy.typing import NDArray
 
+SURFACE_RELIEF = 0.65
+
 
 def foil_material(name: str, roughness: float) -> bpy.types.Material:
     material = bpy.data.materials.new(name)
@@ -61,9 +63,11 @@ def build_letter(
     # Shallow, broad unevenness changes reflections without looking dented
     # or giving the inflated letter a rubbery deformation.
     wrinkles += 0.06 * np.sin(xx * 0.24 + yy * 0.17) * np.sin(yy * 0.29)
-    depth = np.where(inflated, np.maximum(0.25, crown + wrinkles), 0.18)
+    # Operator review retained the puff and finish but requested gentler
+    # deformation. Scale the detail together without changing inflation.
+    depth = np.where(inflated, np.maximum(0.25, crown + SURFACE_RELIEF * wrinkles), 0.18)
     crease_falloff = (0.25 + 0.75 * np.exp(-distance / 8)) * np.minimum(distance / 4, 1)
-    depth += np.where(inflated, 1.6 * crease_guide * crease_falloff, 0)
+    depth += np.where(inflated, SURFACE_RELIEF * 1.6 * crease_guide * crease_falloff, 0)
     # Average cell depths at grid corners. Using shared corners closes both
     # panels and all interior counters without a triangulated-font shortcut.
     corner = np.zeros((h + 1, w + 1))
