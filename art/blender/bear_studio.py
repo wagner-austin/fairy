@@ -16,6 +16,7 @@ from pathlib import Path
 
 import bpy
 import numpy as np
+from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
@@ -222,7 +223,13 @@ def _pose_sprite_frame(
     frames: int,
 ) -> None:
     from bear_poses import (
+        carry_release_pose,
+        carry_stop_left_pose,
+        carry_stop_right_pose,
+        carry_turn_left_pose,
+        carry_turn_right_pose,
         clamp_above_floor,
+        grab_pose,
         plant_on_floor,
         reset_pose,
         sit_down_pose,
@@ -247,13 +254,25 @@ def _pose_sprite_frame(
         sit_pat_pose,
         sit_wave_pose,
     )
-    turn_poses = (turn_right_pose, turn_left_pose, stop_right_pose, stop_left_pose)
+    turn_poses = (
+        turn_right_pose,
+        turn_left_pose,
+        stop_right_pose,
+        stop_left_pose,
+        carry_turn_right_pose,
+        carry_turn_left_pose,
+        carry_stop_right_pose,
+        carry_stop_left_pose,
+    )
+    endpoint_poses = (grab_pose, carry_release_pose)
     reset_pose(rig)
     if pose is None:
         bpy.context.view_layer.update()
         return
     if pose in midpoint_poses:
         pose(rig, (index + 0.5) / frames)
+    elif pose in endpoint_poses:
+        pose(rig, index / max(1, frames - 1))
     elif pose in (sit_down_pose, stand_up_pose, *turn_poses):
         pose(rig, (index + 1) / frames)
     else:
@@ -264,6 +283,35 @@ def _pose_sprite_frame(
         clamp_above_floor(obj, rig)
     else:
         bpy.context.view_layer.update()
+
+
+def _project_paw(rig: bpy.types.Object, cam: bpy.types.Object) -> list[float]:
+    """Project the right-paw grip center into normalized top-down frame coordinates [u, v]."""
+    arm = rig.pose.bones["arm_R"]
+    paw_world = rig.matrix_world @ arm.head.lerp(arm.tail, 0.88)
+    co = world_to_camera_view(bpy.context.scene, cam, paw_world)
+    return [round(float(co.x), 5), round(float(1.0 - co.y), 5)]
+
+
+def _measure_paw_anchors(
+    obj: bpy.types.Object,
+    rig: bpy.types.Object,
+    cam: bpy.types.Object,
+) -> dict[str, list[list[float]]]:
+    """Measure normalized per-frame projected right-paw anchors for every grab/carry clip."""
+    from bear_poses import CARRY_CLIP_NAMES, SCENE_CLIPS
+
+    anchors: dict[str, list[list[float]]] = {}
+    for name in CARRY_CLIP_NAMES:
+        frames, angle, pose = SCENE_CLIPS[name]
+        points: list[list[float]] = []
+        for i in range(frames):
+            _pose_sprite_frame(obj, rig, pose, i, frames)
+            aim_camera(cam, str(angle))
+            bpy.context.view_layer.update()
+            points.append(_project_paw(rig, cam))
+        anchors[name] = points
+    return anchors
 
 
 def _measure_turn_advance(
@@ -300,7 +348,14 @@ def render_sprites(
     only_clips: set[str] | None = None,
 ) -> None:
     """Render stop-motion sprite frames at 12 fps and write ``sprites.json``."""
-    from bear_poses import SCENE_CLIPS, stop_right_pose, turn_right_pose, walk_advance
+    from bear_poses import (
+        GRAB_CONTACT_FRAME,
+        RELEASE_FRAME,
+        SCENE_CLIPS,
+        stop_right_pose,
+        turn_right_pose,
+        walk_advance,
+    )
 
     clips: dict[str, int] = {name: spec[0] for name, spec in SCENE_CLIPS.items()}
     manifest: dict[str, object] = {
@@ -312,6 +367,11 @@ def render_sprites(
         "turn_advance": _measure_turn_advance(obj, rig, turn_right_pose, clips["turnR"]),
         "stop_advance": _measure_turn_advance(obj, rig, stop_right_pose, clips["stopR"]),
         "clips": clips,
+        "paw_anchors": _measure_paw_anchors(obj, rig, cam),
+        "grip_events": {
+            "grab_contact_frame": GRAB_CONTACT_FRAME,
+            "release_frame": RELEASE_FRAME,
+        },
     }
     for name, (frames, angle, pose) in SCENE_CLIPS.items():
         if only_clips is not None and name not in only_clips:
@@ -324,7 +384,7 @@ def render_sprites(
             bpy.ops.render.render(write_still=True)
             fade_edges(path)
             print(f"RENDERED {path}", flush=True)
-    (out / "sprites.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
+    (out / "sprites.json").write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8")
 
 
 def _render_clip(

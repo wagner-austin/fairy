@@ -16,10 +16,14 @@ SIT_DROP = 0.235  # pelvis drop in H units so the seated bear rests on z=0
 
 REST_ARM_L = (0.385, -0.069, -0.920)
 REST_ARM_R = (-0.385, -0.069, -0.920)
+CARRY_ARM_R = (-0.340, -0.923, -0.180)
+GRAB_REACH_R = (-0.280, -0.959, -0.020)
 SIT_ARM_L = (0.48, -0.48, -0.74)
 SIT_ARM_R = (-0.48, -0.48, -0.74)
 SIT_LEG_L = (0.44, -0.89, 0.08)
 SIT_LEG_R = (-0.44, -0.89, 0.08)
+GRAB_CONTACT_FRAME = 5
+RELEASE_FRAME = 2
 
 
 def aim(rig: bpy.types.Object, bone: str, direction: tuple[float, float, float]) -> None:
@@ -59,6 +63,12 @@ def _lerp3(
         start[1] + (end[1] - start[1]) * weight,
         start[2] + (end[2] - start[2]) * weight,
     )
+
+
+def _rotate_z(vec: tuple[float, float, float], deg: float) -> tuple[float, float, float]:
+    rad = math.radians(deg)
+    c, s = math.cos(rad), math.sin(rad)
+    return (vec[0] * c - vec[1] * s, vec[0] * s + vec[1] * c, vec[2])
 
 
 def reset_pose(rig: bpy.types.Object) -> None:
@@ -384,6 +394,85 @@ def stop_left_pose(rig: bpy.types.Object, t: float) -> None:
     _walking_turn_pose(rig, t, -90.0, 0.0, mirror=True)
 
 
+def grab_pose(rig: bpy.types.Object, t: float) -> None:
+    """Pause with feet planted, reach right arm out to take the string, then settle into carry."""
+    reach = _ease(t / 0.72)
+    settle = _ease((t - 0.72) / 0.28)
+    arm_dir = _lerp3(_lerp3(REST_ARM_R, GRAB_REACH_R, reach), CARRY_ARM_R, settle)
+    aim(rig, "arm_R", arm_dir)
+    lean = math.sin(math.pi * _clamp01(t))
+    turn(rig, "chest", (3.5 * lean, -4.0 * lean, 0.0))
+    turn(rig, "head", (-5.0 * lean, -3.0 * lean, 2.0 * lean))
+    turn(rig, "ear_L", (0.0, 0.0, 3.0 * lean))
+    turn(rig, "ear_R", (0.0, 0.0, -3.0 * lean))
+
+
+def carry_walk_pose(rig: bpy.types.Object, t: float) -> None:
+    """Foot-planted walk identical to walk_pose with right arm steadily holding the string."""
+    walk_pose(rig, t)
+    bob = 0.04 * math.sin(2.0 * math.pi * t)
+    aim(rig, "arm_R", (CARRY_ARM_R[0], CARRY_ARM_R[1], CARRY_ARM_R[2] + bob))
+
+
+def _carry_turn_pose(
+    rig: bpy.types.Object, t: float, start_yaw: float, end_yaw: float, mirror: bool
+) -> None:
+    _walking_turn_pose(rig, t, start_yaw, end_yaw, mirror=mirror)
+    phase = t + 0.5 if mirror else t
+    pelvis_yaw = start_yaw + (end_yaw - start_yaw) * t - 3.0 * math.sin(2.0 * math.pi * phase)
+    aim(rig, "arm_R", _rotate_z(CARRY_ARM_R, pelvis_yaw))
+
+
+def carry_turn_right_pose(rig: bpy.types.Object, t: float) -> None:
+    """Curved walking turn 0 -> +90 deg while steadily holding the balloon string."""
+    _carry_turn_pose(rig, t, 0.0, 90.0, mirror=False)
+
+
+def carry_turn_left_pose(rig: bpy.types.Object, t: float) -> None:
+    """Curved walking turn 0 -> -90 deg while steadily holding the balloon string."""
+    _carry_turn_pose(rig, t, 0.0, -90.0, mirror=True)
+
+
+def carry_stop_right_pose(rig: bpy.types.Object, t: float) -> None:
+    """Curved stop turn +90 -> 0 deg while steadily holding the balloon string."""
+    _carry_turn_pose(rig, t, 90.0, 0.0, mirror=False)
+
+
+def carry_stop_left_pose(rig: bpy.types.Object, t: float) -> None:
+    """Curved stop turn -90 -> 0 deg while steadily holding the balloon string."""
+    _carry_turn_pose(rig, t, -90.0, 0.0, mirror=True)
+
+
+def carry_idle_pose(rig: bpy.types.Object, t: float) -> None:
+    """Calm standing breathing while holding the balloon string out in front."""
+    idle_pose(rig, t)
+    b = 0.5 - 0.5 * math.cos(2.0 * math.pi * t)
+    aim(rig, "arm_R", (CARRY_ARM_R[0], CARRY_ARM_R[1], CARRY_ARM_R[2] + 0.015 * b))
+
+
+def carry_release_pose(rig: bpy.types.Object, t: float) -> None:
+    """Smooth standing release: slight upward let-go then arm lowers back to rest."""
+    let_go = _bump(t, 0.28, 0.28)
+    lower = _ease((t - 0.25) / 0.75)
+    lifted = (CARRY_ARM_R[0], CARRY_ARM_R[1], CARRY_ARM_R[2] + 0.08 * let_go)
+    aim(rig, "arm_R", _lerp3(lifted, REST_ARM_R, lower))
+    turn(rig, "head", (-4.0 * let_go, 0.0, 2.0 * let_go))
+
+
+CARRY_CLIP_NAMES: tuple[str, ...] = (
+    "grabR",
+    "grabL",
+    "carryWalkR",
+    "carryWalkL",
+    "carryTurnR",
+    "carryTurnL",
+    "carryStopR",
+    "carryStopL",
+    "carryIdle",
+    "carryRelease",
+)
+
+
 SCENE_CLIPS: dict[str, tuple[int, float, Callable[[bpy.types.Object, float], None] | None]] = {
     "idle": (16, 0.0, idle_pose),
     "look": (20, 0.0, look_pose),
@@ -402,6 +491,16 @@ SCENE_CLIPS: dict[str, tuple[int, float, Callable[[bpy.types.Object, float], Non
     "sitFeet": (16, 0.0, sit_feet_pose),
     "sitPat": (20, 0.0, sit_pat_pose),
     "sitWave": (20, 0.0, sit_wave_pose),
+    "grabR": (8, -90.0, grab_pose),
+    "grabL": (8, 90.0, grab_pose),
+    "carryWalkR": (12, -90.0, carry_walk_pose),
+    "carryWalkL": (12, 90.0, carry_walk_pose),
+    "carryTurnR": (12, 0.0, carry_turn_right_pose),
+    "carryTurnL": (12, 0.0, carry_turn_left_pose),
+    "carryStopR": (12, 0.0, carry_stop_right_pose),
+    "carryStopL": (12, 0.0, carry_stop_left_pose),
+    "carryIdle": (12, 0.0, carry_idle_pose),
+    "carryRelease": (8, 0.0, carry_release_pose),
 }
 
 
