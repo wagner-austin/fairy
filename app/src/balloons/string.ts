@@ -19,7 +19,7 @@ export interface Spline {
 }
 
 /** Single-source rest length of the heart balloon twine in stage pixels. */
-export const STRING_REST_LENGTH = 208;
+export const STRING_REST_LENGTH = 262;
 const SEGMENTS = 10;
 const SEG_LEN = STRING_REST_LENGTH / SEGMENTS;
 const GRAVITY = 520;

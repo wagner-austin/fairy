@@ -1,8 +1,8 @@
 import { BalloonWorld } from "./physics.js";
 import type { TouchOutcome } from "./physics.js";
 import { drawBalloons } from "./scene.js";
+import type { BalloonArt, BalloonLayer } from "./scene.js";
 import { clearingLayout } from "./layout.js";
-import type { BalloonArt } from "./scene.js";
 
 interface Point { readonly x: number; readonly y: number }
 
@@ -15,8 +15,8 @@ export class ClearingBalloons {
     this.world = new BalloonWorld(clearingLayout(art.manifest), 1);
   }
 
-  draw(context: CanvasRenderingContext2D): void {
-    drawBalloons(context, this.art, this.world, true);
+  draw(context: CanvasRenderingContext2D, layer: BalloonLayer): void {
+    drawBalloons(context, this.art, this.world, true, layer);
   }
 
   /** Capture an actual balloon or its immediate finger-width neighborhood. */

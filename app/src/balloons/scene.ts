@@ -2,6 +2,7 @@ import { fitStage } from "../stage.js";
 import { balloonManifest } from "./manifest.js";
 import type { BalloonManifest } from "./manifest.js";
 import { BalloonWorld } from "./physics.js";
+import type { Body } from "./physics.js";
 import { drawString } from "./string.js";
 
 export interface BalloonArt {
@@ -60,16 +61,30 @@ export class BalloonScene {
   }
 }
 
+export type BalloonLayer = "all" | "letters" | "heart";
+
+function drawBody(ctx: CanvasRenderingContext2D, art: BalloonArt, body: Body): void {
+  const image = art.images.get(body.letter.id);
+  if (image === undefined) throw new Error(`BALLOON_IMAGE: ${body.letter.id}`);
+  ctx.save();
+  ctx.translate(body.x + body.letter.width / 2, body.y + body.letter.height / 2);
+  ctx.rotate(body.angle);
+  ctx.drawImage(image, -body.letter.width / 2, -body.letter.height / 2, body.letter.width, body.letter.height);
+  ctx.restore();
+}
+
 /** Draw the same rigid sprites (plus optional heart string) in either preview or clearing. */
-export function drawBalloons(ctx: CanvasRenderingContext2D, art: BalloonArt, world: BalloonWorld, showString = false): void {
-  if (showString && world.rope !== null) drawString(ctx, world.rope);
+export function drawBalloons(
+  ctx: CanvasRenderingContext2D,
+  art: BalloonArt,
+  world: BalloonWorld,
+  showString = false,
+  layer: BalloonLayer = "all",
+): void {
+  if (showString && layer !== "letters" && world.rope !== null) drawString(ctx, world.rope);
   for (const body of world.bodies) {
-    const image = art.images.get(body.letter.id);
-    if (image === undefined) throw new Error(`BALLOON_IMAGE: ${body.letter.id}`);
-    ctx.save();
-    ctx.translate(body.x + body.letter.width / 2, body.y + body.letter.height / 2);
-    ctx.rotate(body.angle);
-    ctx.drawImage(image, -body.letter.width / 2, -body.letter.height / 2, body.letter.width, body.letter.height);
-    ctx.restore();
+    if (layer === "letters" && body.letter.role === "heart") continue;
+    if (layer === "heart" && body.letter.role !== "heart") continue;
+    drawBody(ctx, art, body);
   }
 }
