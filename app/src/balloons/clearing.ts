@@ -1,11 +1,12 @@
 import { BalloonWorld } from "./physics.js";
+import type { TouchOutcome } from "./physics.js";
 import { drawBalloons } from "./scene.js";
 import { clearingLayout } from "./layout.js";
 import type { BalloonArt } from "./scene.js";
 
 interface Point { readonly x: number; readonly y: number }
 
-/** The banner hangs above the bear; its source layout and physics stay intact. */
+/** The banner hangs above the bear; its source layout, swaying heart string, and physics stay intact. */
 export class ClearingBalloons {
   readonly world: BalloonWorld;
   private readonly fingers = new Set<number>();
@@ -15,19 +16,19 @@ export class ClearingBalloons {
   }
 
   draw(context: CanvasRenderingContext2D): void {
-    drawBalloons(context, this.art, this.world);
+    drawBalloons(context, this.art, this.world, true);
   }
 
-  /** Capture only an actual balloon or its immediate finger-width neighborhood. */
-  touch(id: number, stage: Point, begin: boolean): boolean {
-    const point = stage;
+  /** Capture an actual balloon or its immediate finger-width neighborhood. */
+  touch(id: number, stage: Point, begin: boolean): TouchOutcome {
     if (begin) {
-      if (!this.world.hit(point)) return false;
-      this.fingers.add(id);
+      const outcome = this.world.tapDown(id, stage);
+      if (outcome === "pushed") this.fingers.add(id);
+      return outcome;
     }
-    if (!this.fingers.has(id)) return false;
-    this.world.pointer(id, point);
-    return true;
+    if (!this.fingers.has(id)) return "none";
+    this.world.pointer(id, stage);
+    return "pushed";
   }
 
   release(id: number): void {

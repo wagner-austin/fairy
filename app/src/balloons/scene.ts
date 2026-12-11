@@ -2,6 +2,7 @@ import { fitStage } from "../stage.js";
 import { balloonManifest } from "./manifest.js";
 import type { BalloonManifest } from "./manifest.js";
 import { BalloonWorld } from "./physics.js";
+import { drawString } from "./string.js";
 
 export interface BalloonArt {
   readonly manifest: BalloonManifest;
@@ -58,8 +59,9 @@ export class BalloonScene {
   }
 }
 
-/** Draw the same rigid sprites in either the standalone preview or clearing. */
-export function drawBalloons(ctx: CanvasRenderingContext2D, art: BalloonArt, world: BalloonWorld): void {
+/** Draw the same rigid sprites (plus optional heart string) in either preview or clearing. */
+export function drawBalloons(ctx: CanvasRenderingContext2D, art: BalloonArt, world: BalloonWorld, showString = false): void {
+  if (showString && world.rope !== null) drawString(ctx, world.rope);
   for (const body of world.bodies) {
     const image = art.images.get(body.letter.id);
     if (image === undefined) throw new Error(`BALLOON_IMAGE: ${body.letter.id}`);

@@ -1,16 +1,31 @@
 import type { BalloonManifest, Letter, Rectangle } from "./manifest.js";
 import { breeze } from "../breeze.js";
-import { bounds, maskSweeps, toLocal } from "./rotation.js";
+import { bounds, maskSweeps, toLocal, toWorld } from "./rotation.js";
 import type { Interval } from "./rotation.js";
+import { BalloonString } from "./string.js";
 
 export interface Point { readonly x: number; readonly y: number }
+export type LetterMode = "home" | "scattered" | "returning";
+export type HeartMode = "free" | "acquiring" | "carried" | "returning";
+export type TouchOutcome = "none" | "released-heart" | "restored-letter" | "pushed";
+
 export interface Body {
   readonly letter: Letter;
   x: number; y: number; vx: number; vy: number; angle: number; spin: number;
+  mode: LetterMode;
 }
+
+type HeartState =
+  | { readonly mode: "free" }
+  | { readonly mode: "acquiring" }
+  | { readonly mode: "carried"; paw: Point }
+  | { readonly mode: "returning" };
+
 interface Contact { readonly x: number; readonly y: number; readonly depth: number }
 const STEP = 1 / 120;
 const FINGER_RADIUS = 32;
+const SCATTER_MARGIN = 12;
+const RECAPTURE_COOLDOWN = 4;
 
 /** Minimum translation separating two rectangles, normal pointing from a to b. */
 export function rectangleContact(a: Rectangle, b: Rectangle): Contact | null {
@@ -79,18 +94,79 @@ function fingerContact(point: Point, body: Body): Contact | null {
   return { x: contact.x * c - contact.y * s, y: contact.x * s + contact.y * c, depth: contact.depth };
 }
 
-/** Fixed-step rigid foil bodies with a soft upright tether; sprites never stretch. */
+function heartKnot(heart: Body): Point {
+  return toWorld(heart, { x: heart.letter.width * 0.5, y: heart.letter.height * 0.93 });
+}
+
+/** Fixed-step rigid foil bodies with home springs, carried heart scattering, and tap-to-restore. */
 export class BalloonWorld {
   readonly bodies: readonly Body[];
+  private readonly tethered: { readonly heart: Body; readonly rope: BalloonString } | null;
   private owed = 0;
   private elapsed = 0;
+  private heart: HeartState = { mode: "free" };
+  private heartCooldown = 0;
   private readonly fingers = new Map<number, Point>();
 
   constructor(readonly manifest: BalloonManifest, private readonly wind = 0) {
-    this.bodies = manifest.letters.map(letter => ({ letter, x: letter.x, y: letter.y, vx: 0, vy: 0, angle: 0, spin: 0 }));
+    this.bodies = manifest.letters.map(letter => ({
+      letter, x: letter.x, y: letter.y, vx: 0, vy: 0, angle: 0, spin: 0, mode: "home",
+    }));
+    const heart = this.bodies.find(body => body.letter.role === "heart") ?? null;
+    this.tethered = heart === null ? null : { heart, rope: new BalloonString(heartKnot(heart)) };
   }
 
+  get rope(): BalloonString | null { return this.tethered?.rope ?? null; }
+
+  get heartState(): HeartMode { return this.heart.mode; }
+
+  get scatteredCount(): number {
+    return this.bodies.filter(body => body.letter.role === "letter" && body.mode === "scattered").length;
+  }
+
+  heartBody(): Body | null { return this.tethered?.heart ?? null; }
+
   hit(point: Point): boolean { return this.bodies.some(body => fingerContact(point, body) !== null); }
+
+  /** Handle an initial tap: release carried heart, restore one scattered letter, or push home foil. */
+  tapDown(id: number, point: Point): TouchOutcome {
+    if (this.tethered !== null && this.heartHeld() && fingerContact(point, this.tethered.heart) !== null) {
+      this.releaseHeart();
+      return "released-heart";
+    }
+    const scattered = this.nearestHit(point, body => body.letter.role === "letter" && body.mode === "scattered");
+    if (scattered !== null) {
+      scattered.mode = "returning";
+      return "restored-letter";
+    }
+    if (!this.hit(point)) return "none";
+    this.pointer(id, point);
+    return "pushed";
+  }
+
+  canAcquire(bearX: number, pawY: number): boolean {
+    return this.tethered !== null && this.heart.mode === "free" && this.heartCooldown <= 0
+      && this.tethered.rope.reachableFrom(bearX, pawY);
+  }
+
+  beginAcquire(): void {
+    if (this.tethered !== null && this.heart.mode === "free") this.heart = { mode: "acquiring" };
+  }
+
+  attachHeart(paw: Point): void {
+    if (this.tethered !== null) this.heart = { mode: "carried", paw };
+  }
+
+  updateCarriedPaw(paw: Point): void {
+    if (this.heart.mode === "carried") this.heart.paw = paw;
+  }
+
+  releaseHeart(): void {
+    if (this.tethered === null || !this.heartHeld()) return;
+    this.heart = { mode: "returning" };
+    this.heartCooldown = RECAPTURE_COOLDOWN;
+    this.tethered.heart.vy = Math.min(this.tethered.heart.vy, -45);
+  }
 
   pointer(id: number, point: Point): void {
     const held = this.fingers.get(id);
@@ -113,33 +189,134 @@ export class BalloonWorld {
     while (this.owed + 1e-12 >= STEP) {
       this.owed -= STEP;
       this.elapsed += STEP;
+      this.heartCooldown = Math.max(0, this.heartCooldown - STEP);
       for (const point of this.fingers.values()) this.push(point, STEP * 3.6);
-      for (const [index, body] of this.bodies.entries()) {
-        const dx = body.letter.x - body.x;
-        const dy = body.letter.y - body.y;
-        // A progressively stronger tether permits drifting but resists swapping
-        // slots in the suspended banner. It never snaps a body to a position.
-        const spring = 0.8 + 6 * (Math.hypot(dx, dy) / 65) ** 4;
-        const gust = breeze(this.elapsed, index * 1.3);
-        body.vx += (dx * spring - body.vx * 1.8 + gust.x * this.wind) * STEP;
-        body.vy += (dy * spring - body.vy * 1.8 + gust.y * this.wind) * STEP;
-        body.spin += (-body.angle * 5 - body.spin * 2.8 + gust.x * this.wind * 0.025) * STEP;
-        body.angle = Math.max(-0.12, Math.min(0.12, body.angle + body.spin * STEP));
-        this.limitSpeed(body);
-        body.x += body.vx * STEP;
-        body.y += body.vy * STEP;
-      }
+      for (const [index, body] of this.bodies.entries()) this.integrateBody(body, index);
       this.contacts();
-      for (const body of this.bodies) {
-        const box = bounds(body);
-        body.x += Math.max(0, -box.x) - Math.max(0, box.x + box.width - this.manifest.stageWidth);
-        body.y += Math.max(0, -box.y) - Math.max(0, box.y + box.height - this.manifest.stageHeight);
+      for (const body of this.bodies) this.clampBody(body);
+      if (this.tethered !== null) {
+        const held = this.heart.mode === "carried" ? this.heart.paw : null;
+        this.tethered.rope.step(STEP, heartKnot(this.tethered.heart), this.elapsed, held);
       }
     }
   }
 
+  private heartHeld(): boolean {
+    return this.heart.mode === "carried" || this.heart.mode === "acquiring";
+  }
+
+  private nearestHit(point: Point, match: (body: Body) => boolean): Body | null {
+    let best: Body | null = null;
+    let bestDist = Infinity;
+    for (const body of this.bodies) {
+      if (!match(body) || fingerContact(point, body) === null) continue;
+      const dist = Math.hypot(point.x - (body.x + body.letter.width / 2), point.y - (body.y + body.letter.height / 2));
+      if (dist < bestDist) { best = body; bestDist = dist; }
+    }
+    return best;
+  }
+
+  private integrateBody(body: Body, index: number): void {
+    const gust = breeze(this.elapsed, index * 1.3);
+    if (body.letter.role === "heart") {
+      this.integrateHeart(body, gust);
+      return;
+    }
+    if (body.mode === "scattered") {
+      body.vx += (-body.vx * 2.4 + gust.x * this.wind * 0.45) * STEP;
+      body.vy += (-body.vy * 2.4 + gust.y * this.wind * 0.45) * STEP;
+      body.spin += (-body.angle * 1.4 - body.spin * 2.6 + gust.x * this.wind * 0.015) * STEP;
+      body.angle = Math.max(-0.28, Math.min(0.28, body.angle + body.spin * STEP));
+      this.limitSpeed(body, 220);
+      body.x += body.vx * STEP;
+      body.y += body.vy * STEP;
+      return;
+    }
+    const dx = body.letter.x - body.x;
+    const dy = body.letter.y - body.y;
+    if (body.mode === "returning") {
+      body.vx += (dx * 5.5 - body.vx * 3.8) * STEP;
+      body.vy += (dy * 5.5 - body.vy * 3.8) * STEP;
+      body.spin += (-body.angle * 7 - body.spin * 3.5) * STEP;
+      body.angle = Math.max(-0.28, Math.min(0.28, body.angle + body.spin * STEP));
+      this.limitSpeed(body, 220);
+      body.x += body.vx * STEP;
+      body.y += body.vy * STEP;
+      if (Math.hypot(dx, dy) < 3 && Math.hypot(body.vx, body.vy) < 12 && Math.abs(body.angle) < 0.03) {
+        body.mode = "home";
+      }
+      return;
+    }
+    const spring = 0.8 + 6 * (Math.hypot(dx, dy) / 65) ** 4;
+    body.vx += (dx * spring - body.vx * 1.8 + gust.x * this.wind) * STEP;
+    body.vy += (dy * spring - body.vy * 1.8 + gust.y * this.wind) * STEP;
+    body.spin += (-body.angle * 5 - body.spin * 2.8 + gust.x * this.wind * 0.025) * STEP;
+    body.angle = Math.max(-0.12, Math.min(0.12, body.angle + body.spin * STEP));
+    this.limitSpeed(body, 140);
+    body.x += body.vx * STEP;
+    body.y += body.vy * STEP;
+  }
+
+  private integrateHeart(heart: Body, gust: Point): void {
+    if (this.heart.mode === "carried") {
+      const targetX = this.heart.paw.x + Math.sin(this.elapsed * 0.9) * 14 - heart.letter.width / 2;
+      const targetY = Math.max(10, this.heart.paw.y - 195 - heart.letter.height * 0.93);
+      heart.vx += ((targetX - heart.x) * 12 - heart.vx * 4.5 + gust.x * this.wind * 0.5) * STEP;
+      heart.vy += ((targetY - heart.y) * 12 - heart.vy * 4.5 + gust.y * this.wind * 0.5) * STEP;
+      const lean = Math.max(-0.18, Math.min(0.18, -heart.vx * 0.0008));
+      heart.spin += ((lean - heart.angle) * 6 - heart.spin * 3.2) * STEP;
+      heart.angle = Math.max(-0.18, Math.min(0.18, heart.angle + heart.spin * STEP));
+      this.limitSpeed(heart, 260);
+      heart.x += heart.vx * STEP;
+      heart.y += heart.vy * STEP;
+      return;
+    }
+    if (this.heart.mode === "acquiring") {
+      heart.vx += (-heart.vx * 4 + gust.x * this.wind * 0.3) * STEP;
+      heart.vy += (-heart.vy * 4 + gust.y * this.wind * 0.3) * STEP;
+      heart.spin += (-heart.angle * 5 - heart.spin * 3) * STEP;
+      heart.angle = Math.max(-0.12, Math.min(0.12, heart.angle + heart.spin * STEP));
+      heart.x += heart.vx * STEP;
+      heart.y += heart.vy * STEP;
+      return;
+    }
+    if (this.heart.mode === "returning") {
+      const dx = heart.letter.x - heart.x, dy = heart.letter.y - heart.y;
+      heart.vx += (dx * 4.2 - heart.vx * 3.2 + gust.x * this.wind * 0.3) * STEP;
+      heart.vy += (dy * 4.2 - heart.vy * 3.2 + gust.y * this.wind * 0.3) * STEP;
+      heart.spin += (-heart.angle * 6 - heart.spin * 3.2) * STEP;
+      heart.angle = Math.max(-0.18, Math.min(0.18, heart.angle + heart.spin * STEP));
+      this.limitSpeed(heart, 240);
+      heart.x += heart.vx * STEP;
+      heart.y += heart.vy * STEP;
+      if (Math.hypot(dx, dy) < 8 && Math.hypot(heart.vx, heart.vy) < 16) this.heart = { mode: "free" };
+      return;
+    }
+    const driftX = Math.sin(this.elapsed * 0.35) * 42 * this.wind;
+    const driftY = Math.sin(this.elapsed * 0.55) * 8 * this.wind;
+    const dx = heart.letter.x + driftX - heart.x;
+    const dy = heart.letter.y + driftY - heart.y;
+    const spring = 0.8 + 6 * (Math.hypot(dx, dy) / 65) ** 4;
+    heart.vx += (dx * spring - heart.vx * 1.8 + gust.x * this.wind) * STEP;
+    heart.vy += (dy * spring - heart.vy * 1.8 + gust.y * this.wind) * STEP;
+    heart.spin += (-heart.angle * 5 - heart.spin * 2.8 + gust.x * this.wind * 0.025) * STEP;
+    heart.angle = Math.max(-0.12, Math.min(0.12, heart.angle + heart.spin * STEP));
+    this.limitSpeed(heart, 140);
+    heart.x += heart.vx * STEP;
+    heart.y += heart.vy * STEP;
+  }
+
+  private clampBody(body: Body): void {
+    const box = bounds(body);
+    const margin = body.mode === "scattered" ? SCATTER_MARGIN : 0;
+    body.x += Math.max(0, margin - box.x) - Math.max(0, box.x + box.width - (this.manifest.stageWidth - margin));
+    body.y += Math.max(0, margin - box.y) - Math.max(0, box.y + box.height - (this.manifest.stageHeight - margin));
+  }
+
   private push(point: Point, strength: number, motion: Point = { x: 0, y: 0 }): void {
     for (const body of this.bodies) {
+      if (body.letter.role === "heart" && this.heartHeld()) continue;
+      if (body.mode === "returning") continue;
       const contact = fingerContact(point, body);
       if (contact === null) continue;
       const impulse = Math.min(70, contact.depth) * strength;
@@ -148,12 +325,12 @@ export class BalloonWorld {
       const rx = point.x - body.x - body.letter.width / 2, ry = point.y - body.y - body.letter.height / 2;
       const torque = (rx * (contact.y + motion.y * 0.8) - ry * (contact.x + motion.x * 0.8)) * impulse;
       body.spin = Math.max(-0.6, Math.min(0.6, body.spin + torque * 6 / (body.letter.width ** 2 + body.letter.height ** 2)));
-      this.limitSpeed(body);
+      this.limitSpeed(body, 140);
     }
   }
 
-  private limitSpeed(body: Body): void {
-    const scale = Math.min(1, 140 / Math.max(1, Math.hypot(body.vx, body.vy)));
+  private limitSpeed(body: Body, max: number): void {
+    const scale = Math.min(1, max / Math.max(1, Math.hypot(body.vx, body.vy)));
     body.vx *= scale; body.vy *= scale;
   }
 
@@ -164,24 +341,44 @@ export class BalloonWorld {
         const contact = letterContact(a, b);
         if (contact === null || contact.depth < 1e-6) continue;
         resolved = true;
-        const { x, y, depth } = contact;
-        a.x -= x * depth / 2; a.y -= y * depth / 2;
-        b.x += x * depth / 2; b.y += y * depth / 2;
-        // When home lies through another letter, slide the pair around contact.
-        // Opposing tangents preserve momentum and stop once the path is clear.
-        const homeClosing = (a.letter.x - a.x - b.letter.x + b.x) * x
-          + (a.letter.y - a.y - b.letter.y + b.y) * y;
-        const slide = Math.max(0, Math.min(240, homeClosing * 8)) * STEP;
-        a.vx -= y * slide; a.vy += x * slide;
-        b.vx += y * slide; b.vy -= x * slide;
-        const closing = (b.vx - a.vx) * x + (b.vy - a.vy) * y;
-        if (closing < 0) {
-          const impulse = -closing * 0.65;
-          a.vx -= impulse * x; a.vy -= impulse * y;
-          b.vx += impulse * x; b.vy += impulse * y;
-        }
+        this.resolvePair(a, b, contact);
       }
       if (!resolved) break;
+    }
+  }
+
+  private resolvePair(a: Body, b: Body, contact: Contact): void {
+    const { x, y, depth } = contact;
+    const carriedA = a.letter.role === "heart" && this.heart.mode === "carried";
+    const carriedB = b.letter.role === "heart" && this.heart.mode === "carried";
+    if (carriedA || carriedB) {
+      const heart = carriedA ? a : b;
+      const other = carriedA ? b : a;
+      const sign = carriedA ? 1 : -1;
+      if (other.mode === "home") other.mode = "scattered";
+      heart.x -= sign * x * depth * 0.15; heart.y -= sign * y * depth * 0.15;
+      other.x += sign * x * depth * 0.85; other.y += sign * y * depth * 0.85;
+      const kick = Math.max(85, Math.hypot(heart.vx, heart.vy) * 0.75);
+      other.vx += sign * x * kick + heart.vx * 0.35;
+      other.vy += sign * y * kick + heart.vy * 0.25 + (other.y < heart.y ? -28 : 28);
+      other.spin = Math.max(-0.6, Math.min(0.6, other.spin + sign * (x * 0.18 - y * 0.12)));
+      this.limitSpeed(other, 220);
+      return;
+    }
+    a.x -= x * depth / 2; a.y -= y * depth / 2;
+    b.x += x * depth / 2; b.y += y * depth / 2;
+    if (a.mode !== "scattered" && b.mode !== "scattered") {
+      const homeClosing = (a.letter.x - a.x - b.letter.x + b.x) * x
+        + (a.letter.y - a.y - b.letter.y + b.y) * y;
+      const slide = Math.max(0, Math.min(240, homeClosing * 8)) * STEP;
+      a.vx -= y * slide; a.vy += x * slide;
+      b.vx += y * slide; b.vy -= x * slide;
+    }
+    const closing = (b.vx - a.vx) * x + (b.vy - a.vy) * y;
+    if (closing < 0) {
+      const impulse = -closing * 0.65;
+      a.vx -= impulse * x; a.vy -= impulse * y;
+      b.vx += impulse * x; b.vy += impulse * y;
     }
   }
 }
