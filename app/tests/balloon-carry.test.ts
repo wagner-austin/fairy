@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { BalloonString } from "../src/balloons/string.js";
+import { clearingLayout } from "../src/balloons/layout.js";
+import { balloonManifest } from "../src/balloons/manifest.js";
+import { BalloonString, STRING_REST_LENGTH } from "../src/balloons/string.js";
 import { BalloonWorld } from "../src/balloons/physics.js";
 import { bearBox, pawStagePoint } from "../src/bear/layout.js";
 import { Clip } from "../src/bear/manifest.js";
@@ -40,6 +43,7 @@ it("drifts the free heart laterally with modest amplitude and handles heartless 
   const heartless = new BalloonWorld(fixture([block("01_H", 200)]));
   expect(heartless.rope).toBeNull();
   expect(heartless.heartBody()).toBeNull();
+  expect(heartless.heartKnotPoint()).toBeNull();
   expect(heartless.canAcquire(200, 450)).toBe(false);
   heartless.beginAcquire();
   heartless.attachHeart({ x: 200, y: 450 });
@@ -234,4 +238,46 @@ it("projects bear frame boxes and carry paw anchors into stage coordinates", () 
   expect(pawStagePoint(1000, manifest, { clip: Clip.Idle, picture: 0, travel: 0 })).toBeNull();
   const paw = pawStagePoint(1000, manifest, { clip: Clip.GrabRight, picture: 5, travel: 0 });
   expect(paw).toEqual({ x: box.x + anchor.u * box.width, y: box.y + anchor.v * box.height });
+});
+
+it("attaches the cord to the visible heart collider tip and pulls the buoyant heart through taut string tension", () => {
+  const realManifest = clearingLayout(balloonManifest.parse(
+    JSON.parse(readFileSync(new URL("../../assets/balloons/sprites.json", import.meta.url), "utf8")),
+  ));
+  const world = new BalloonWorld(realManifest, 0);
+  const heart = world.heartBody();
+  const knot0 = world.heartKnotPoint();
+  const ropeHead0 = world.rope?.points()[0];
+  if (heart === null || knot0 === null || ropeHead0 === undefined) throw new Error("Missing real heart");
+  // Cord head matches visible bottom tip of 16_HEART (opaque foil ends ~0.890, never floating at 0.93).
+  expect(ropeHead0).toEqual(knot0);
+  const fracY = (knot0.y - heart.y) / heart.letter.height;
+  expect(fracY).toBeGreaterThan(0.86);
+  expect(fracY).toBeLessThan(0.892);
+
+  // Start with slack cord: buoyancy lifts the heart upward without rigid teleportation until taut.
+  const startY = heart.y;
+  world.beginAcquire();
+  world.attachHeart({ x: knot0.x, y: knot0.y + STRING_REST_LENGTH - 55 });
+  stepWorld(world, 0.15);
+  expect(heart.y).toBeLessThan(startY - 3);
+
+  // Pull the paw left: inextensible taut string pulls the heart left and tilts it trailing behind (+angle in Canvas2D).
+  const targetPaw = { x: knot0.x - 240, y: knot0.y + STRING_REST_LENGTH - 15 };
+  world.updateCarriedPaw(targetPaw);
+  stepWorld(world, 0.5);
+  const knotLeft = world.heartKnotPoint();
+  const ropeLeft = world.rope?.points()[0];
+  if (knotLeft === null || ropeLeft === undefined) throw new Error("Missing carried knot");
+  expect(heart.vx).toBeLessThan(-40);
+  expect(heart.angle).toBeGreaterThan(0.02);
+  expect(ropeLeft).toEqual(knotLeft);
+  expect(Math.hypot(knotLeft.x - targetPaw.x, knotLeft.y - targetPaw.y)).toBeLessThanOrEqual(STRING_REST_LENGTH + 2);
+
+  // When the paw stays still, the inverted buoyant pendulum settles smoothly overhead above the paw.
+  stepWorld(world, 3.0);
+  const knotSettled = world.heartKnotPoint();
+  if (knotSettled === null) throw new Error("Missing settled knot");
+  expect(Math.abs(knotSettled.x - targetPaw.x)).toBeLessThan(18);
+  expect(knotSettled.y).toBeLessThan(targetPaw.y - STRING_REST_LENGTH * 0.9);
 });
