@@ -120,6 +120,18 @@ it("uses real playback time for curiosity and alternates rest, greetings and sho
   expect(director.x).toBeLessThanOrEqual(GROUND.right);
 });
 
+it("never replaces a requested sit with an outing while its pictures are still loading", () => {
+  let arrived = false;
+  const director = new Director(MANIFEST, GROUND, clip => arrived || clip !== Clip.SitDown, () => .5);
+  director.sit();
+  for (let i = 0; i < 240; i++) director.step(1 / 3);
+  expect(director.waits).toBe(true);
+  expect(director.x).toBe(GROUND.start);
+  arrived = true;
+  director.step(1 / 3);
+  expect(director.shot.clip).toBe(Clip.SitDown);
+});
+
 it("stands at his start facing the viewer, and breathes", () => {
   const director = new Director(MANIFEST, GROUND, ALL);
   expect([director.x, director.facing, director.posture, director.shot]).toEqual([500, Facing.Front, Posture.Standing, { clip: Clip.Idle, picture: 0, travel: 0 }]);
