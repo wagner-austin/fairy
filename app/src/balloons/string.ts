@@ -258,15 +258,14 @@ export class BalloonString {
       for (const { a, b, lockA } of this.dangleLinks) {
         const dx = b.x - a.x;
         const dy = b.y - a.y;
-        const distance = Math.hypot(dx, dy);
-        if (distance <= TAIL_SEG_LEN) continue;
+        const distance = Math.max(1e-6, Math.hypot(dx, dy));
         const diff = (distance - TAIL_SEG_LEN) / distance;
         const weightA = lockA ? 0 : 0.5;
         const weightB = lockA ? 1 : 0.5;
         a.x += dx * diff * weightA;
         a.y += dy * diff * weightA;
         b.x -= dx * diff * weightB;
-        b.y -= dy * diff * weightB;
+        b.y = Math.max(a.y + TAIL_SEG_LEN * 0.35, b.y - dy * diff * weightB);
       }
     }
   }
@@ -320,12 +319,18 @@ function sampleMainSpline(spline: Spline): SampledPath {
 function sampleTail(start: Point, dangle: readonly Point[]): SampledPath {
   const raw: Point[] = [start];
   let prev = start;
-  for (const pt of dangle) {
-    for (let step = 1; step <= 3; step++) {
-      const t = step / 3;
-      raw.push({ x: prev.x + (pt.x - prev.x) * t, y: prev.y + (pt.y - prev.y) * t });
+  for (const [index, pt] of dangle.entries()) {
+    const next = dangle[index + 1];
+    const target = next === undefined ? pt : { x: (pt.x + next.x) / 2, y: (pt.y + next.y) / 2 };
+    for (let step = 1; step <= 4; step++) {
+      const t = step / 4;
+      const u = 1 - t;
+      raw.push({
+        x: u * u * prev.x + 2 * u * t * pt.x + t * t * target.x,
+        y: u * u * prev.y + 2 * u * t * pt.y + t * t * target.y,
+      });
     }
-    prev = pt;
+    prev = target;
   }
   return toSamples(start, raw);
 }
