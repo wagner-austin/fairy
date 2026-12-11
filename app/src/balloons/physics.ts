@@ -126,6 +126,20 @@ export class BalloonWorld {
 
   heartBody(): Body | null { return this.tethered?.heart ?? null; }
 
+  /** Live stage state for diagnostics and browser verification. */
+  status(): Readonly<Record<string, string>> {
+    const loose = this.bodies.find(body => body.letter.role === "letter" && body.mode === "scattered");
+    const heart = this.tethered?.heart;
+    return {
+      heart: this.heart.mode,
+      scattered: String(this.scatteredCount),
+      heartX: heart === undefined ? "" : String(Math.round(heart.x + heart.letter.width / 2)),
+      heartY: heart === undefined ? "" : String(Math.round(heart.y + heart.letter.height / 2)),
+      looseX: loose === undefined ? "" : String(Math.round(loose.x + loose.letter.width / 2)),
+      looseY: loose === undefined ? "" : String(Math.round(loose.y + loose.letter.height / 2)),
+    };
+  }
+
   hit(point: Point): boolean { return this.bodies.some(body => fingerContact(point, body) !== null); }
 
   /** Handle an initial tap: release carried heart, restore one scattered letter, or push home foil. */
