@@ -119,7 +119,7 @@ def main() -> None:
         try:
             resize_letters([], invalid)
         except ValueError as error:
-            assert "positive and finite" in str(error)
+            assert error.args == ("letter-height-ratio must be positive and finite",)
         else:
             raise AssertionError(f"Invalid ratio accepted: {invalid}")
     print(
