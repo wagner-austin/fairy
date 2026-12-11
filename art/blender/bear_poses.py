@@ -16,8 +16,8 @@ SIT_DROP = 0.235  # pelvis drop in H units so the seated bear rests on z=0
 
 REST_ARM_L = (0.385, -0.069, -0.920)
 REST_ARM_R = (-0.385, -0.069, -0.920)
-CARRY_ARM_R = (-0.340, -0.923, -0.180)
-GRAB_REACH_R = (-0.280, -0.959, -0.020)
+CARRY_ARM_R = (-0.370, -0.520, -0.770)
+GRAB_REACH_R = (-0.330, -0.720, -0.610)
 SIT_ARM_L = (0.48, -0.48, -0.74)
 SIT_ARM_R = (-0.48, -0.48, -0.74)
 SIT_LEG_L = (0.44, -0.89, 0.08)
@@ -408,10 +408,12 @@ def grab_pose(rig: bpy.types.Object, t: float) -> None:
 
 
 def carry_walk_pose(rig: bpy.types.Object, t: float) -> None:
-    """Foot-planted walk identical to walk_pose with right arm steadily holding the string."""
+    """Foot-planted walk identical to walk_pose with natural low-arm carry bob and stride swing."""
     walk_pose(rig, t)
-    bob = 0.04 * math.sin(2.0 * math.pi * t)
-    aim(rig, "arm_R", (CARRY_ARM_R[0], CARRY_ARM_R[1], CARRY_ARM_R[2] + bob))
+    s = math.sin(2.0 * math.pi * t)
+    step_bob = 0.11 * (s * s)
+    stride_y = -0.085 * s
+    aim(rig, "arm_R", (CARRY_ARM_R[0], CARRY_ARM_R[1] + stride_y, CARRY_ARM_R[2] + step_bob))
 
 
 def _carry_turn_pose(
@@ -419,8 +421,13 @@ def _carry_turn_pose(
 ) -> None:
     _walking_turn_pose(rig, t, start_yaw, end_yaw, mirror=mirror)
     phase = t + 0.5 if mirror else t
-    pelvis_yaw = start_yaw + (end_yaw - start_yaw) * t - 3.0 * math.sin(2.0 * math.pi * phase)
-    aim(rig, "arm_R", _rotate_z(CARRY_ARM_R, pelvis_yaw))
+    s = math.sin(2.0 * math.pi * phase)
+    front_ramp = _ease(t / 0.12) if abs(start_yaw) < 1.0 else (1.0 - _ease((t - 0.88) / 0.12))
+    pelvis_yaw = start_yaw + (end_yaw - start_yaw) * t - 3.0 * s
+    step_bob = 0.10 * (s * s) * front_ramp
+    stride_y = -0.075 * s * front_ramp
+    local_arm = (CARRY_ARM_R[0], CARRY_ARM_R[1] + stride_y, CARRY_ARM_R[2] + step_bob)
+    aim(rig, "arm_R", _rotate_z(local_arm, pelvis_yaw))
 
 
 def carry_turn_right_pose(rig: bpy.types.Object, t: float) -> None:
@@ -444,10 +451,10 @@ def carry_stop_left_pose(rig: bpy.types.Object, t: float) -> None:
 
 
 def carry_idle_pose(rig: bpy.types.Object, t: float) -> None:
-    """Calm standing breathing while holding the balloon string out in front."""
+    """Calm standing breathing while holding the balloon string at a relaxed low angle."""
     idle_pose(rig, t)
     b = 0.5 - 0.5 * math.cos(2.0 * math.pi * t)
-    aim(rig, "arm_R", (CARRY_ARM_R[0], CARRY_ARM_R[1], CARRY_ARM_R[2] + 0.015 * b))
+    aim(rig, "arm_R", (CARRY_ARM_R[0], CARRY_ARM_R[1], CARRY_ARM_R[2] + 0.040 * b))
 
 
 def carry_release_pose(rig: bpy.types.Object, t: float) -> None:

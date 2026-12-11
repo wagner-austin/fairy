@@ -286,9 +286,9 @@ def _pose_sprite_frame(
 
 
 def _project_paw(rig: bpy.types.Object, cam: bpy.types.Object) -> list[float]:
-    """Project the right-paw grip center into normalized top-down frame coordinates [u, v]."""
+    """Project the right-paw grip center near the paw tip into normalized [u, v]."""
     arm = rig.pose.bones["arm_R"]
-    paw_world = rig.matrix_world @ arm.head.lerp(arm.tail, 0.88)
+    paw_world = rig.matrix_world @ arm.head.lerp(arm.tail, 0.98)
     co = world_to_camera_view(bpy.context.scene, cam, paw_world)
     return [round(float(co.x), 5), round(float(1.0 - co.y), 5)]
 
