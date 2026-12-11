@@ -38,6 +38,60 @@ function run(clip: Clip, pictures: readonly number[]): string[] {
 
 const upTo = (count: number): number[] => Array.from({ length: count }, (_, index) => index);
 
+it("answers standing pokes with a wave, head turn, walk or sit and completes each action", () => {
+  for (const [choice, expected] of [[0, Clip.Wave], [0.3, Clip.Look], [0.6, Clip.TurnLeft], [0.9, Clip.SitDown]] as const) {
+    const director = new Director(MANIFEST, GROUND, ALL, () => choice);
+    director.poke();
+    director.step();
+    expect(director.shot.clip).toBe(expected);
+    if (expected === Clip.Wave || expected === Clip.Look) {
+      director.walkTo(800);
+      expect(play(director, MANIFEST.frames[expected] - 1)).toEqual(run(expected, upTo(MANIFEST.frames[expected]).slice(1)));
+      expect(play(director, 1)).toEqual(["turnR 0"]);
+    }
+  }
+  const right = new Director(MANIFEST, { ...GROUND, start: 200 }, ALL, () => .6);
+  right.poke();
+  expect(play(right, 2)).toEqual(["turnR 0", "walkR 1"]);
+});
+
+it("answers seated pokes with head, toes, standing or a complete stand before walking", () => {
+  for (const [choice, expected] of [[0, Clip.SitLookLeft], [0.3, Clip.SitFeet], [0.6, Clip.StandUp], [0.9, Clip.StandUp]] as const) {
+    let random = choice;
+    const director = new Director(MANIFEST, GROUND, ALL, () => random);
+    director.sit(); play(director, 12);
+    director.poke();
+    expect(play(director, MANIFEST.frames[expected])).toEqual(run(expected, upTo(MANIFEST.frames[expected])));
+    expect(director.posture).toBe(choice < .5 ? Posture.Sitting : Posture.Standing);
+    if (choice === .9) expect(play(director, 2)).toEqual(["turnL 0", "walkL 1"]);
+    if (choice === 0) {
+      // Choose a head response, then look right independently.
+      let calls = 0;
+      const right = new Director(MANIFEST, GROUND, ALL, () => calls++ === 0 ? 0 : .8);
+      right.sit(); play(right, 12); right.poke();
+      expect(play(right, 1)).toEqual(["sitLookR 0"]);
+      random = .9;
+      director.poke();
+      expect(play(director, 12 + 2)).toEqual([...run(Clip.StandUp, upTo(12)), "turnL 0", "walkL 1"]);
+    }
+  }
+});
+
+it("waits calmly for a requested head or toe clip and then plays it without another poke", () => {
+  for (const seated of [false, true]) {
+    const waiting = seated ? Clip.SitFeet : Clip.Look;
+    let ready = false;
+    const director = new Director(MANIFEST, GROUND, clip => ready || clip !== waiting, () => .3);
+    if (seated) { director.sit(); play(director, 12); }
+    director.poke();
+    expect(play(director, 3)).toEqual(run(seated ? Clip.SitIdle : Clip.Idle, [0, 1, 2]));
+    expect(director.waits).toBe(true);
+    ready = true;
+    expect(play(director, MANIFEST.frames[waiting])).toEqual(run(waiting, upTo(MANIFEST.frames[waiting])));
+    expect(director.waits).toBe(false);
+  }
+});
+
 it("stands at his start facing the viewer, and breathes", () => {
   const director = new Director(MANIFEST, GROUND, ALL);
   expect([director.x, director.facing, director.posture, director.shot]).toEqual([500, Facing.Front, Posture.Standing, { clip: Clip.Idle, picture: 0, travel: 0 }]);
