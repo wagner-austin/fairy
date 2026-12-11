@@ -85,6 +85,13 @@ visual quality. The source and implementation contract are in [BALLOONS.md](BALL
   Standing taps choose a greeting, head look, walk or sit; seated taps choose a
   head look, toe movement, stand or stand then walk. Current actions finish
   smoothly, and a subtle bear squish accompanies touch while foil stays rigid.
+- `ec9ebb30`: replace whole-bear compression with a local plush dent at the
+  touched point; enlarge the gold letters into two straight, left-aligned rows
+  farther left. The latest ruling removes the second-row indent. Place the
+  three-times-larger plum heart at their right, spanning both rows. Add gentle
+  balloon drift and sparse wind-blown leaves, then verify and publish.
+- `cd060f25`: add a little geometric crinkle to the plum heart using the existing
+  foil pipeline; preserve all gold letter art. One session owns app and art.
 - Evidence: `assets/balloons/`, the archived source in `assets/balloon-sources/`,
   Blender integration verification, and green `fairy/art` + `fairy/app` fleet
   checks at the published revision. A visual review against the reference is

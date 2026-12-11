@@ -247,6 +247,16 @@ blender -b assets/balloons/birthday-with-heart.blend -t 8 \
 Rebuilding replaces the heart entry without duplicating it. The heart's final
 render uses the RTX 3090 Ti with OptiX and 128 samples.
 
+The `cd060f25` refinement adds six short tapered geometric creases near the
+heart's shoulders, side seams and lower point. The crown remains inflated and
+smooth; the silhouette, collider manifest and gold letter PNGs remain unchanged.
+All three refreshed OptiX views completed in 28.34 seconds. Native verification
+again passed sealed topology, unfolded faces, the 26.948-degree contour bound,
+0.999840 alpha IoU and deterministic heart/letter contact below 2 mm penetration.
+The clearing places this sprite at three times its previous displayed linear
+size, beside two larger left-aligned rows; the art manifest retains its original
+photo-space coordinates for the standalone diagnostic scene.
+
 ## Board ownership and remaining acceptance
 
 Goal Room `fairy-companion`, existing plan `docs/PLAN.md`:
