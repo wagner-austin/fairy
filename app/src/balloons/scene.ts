@@ -54,10 +54,15 @@ export class BalloonScene {
     const ctx = this.context;
     ctx.setTransform(this.canvas.width / stageWidth, 0, 0, this.canvas.height / stageHeight, 0, 0);
     ctx.clearRect(0, 0, stageWidth, stageHeight);
-    for (const body of this.world.bodies) {
-      const image = this.art.images.get(body.letter.id);
-      if (image === undefined) throw new Error(`BALLOON_IMAGE: ${body.letter.id}`);
-      ctx.drawImage(image, body.x, body.y, body.letter.width, body.letter.height);
-    }
+    drawBalloons(ctx, this.art, this.world);
+  }
+}
+
+/** Draw the same rigid sprites in either the standalone preview or clearing. */
+export function drawBalloons(ctx: CanvasRenderingContext2D, art: BalloonArt, world: BalloonWorld): void {
+  for (const body of world.bodies) {
+    const image = art.images.get(body.letter.id);
+    if (image === undefined) throw new Error(`BALLOON_IMAGE: ${body.letter.id}`);
+    ctx.drawImage(image, body.x, body.y, body.letter.width, body.letter.height);
   }
 }
