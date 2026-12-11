@@ -1,5 +1,5 @@
 {
-  "silhouette_iou_vs_source_trace": 0.9994360291548406,
+  "silhouette_iou_vs_source_trace": 0.9994421592727228,
   "criterion": "> 0.985",
   "reference_pixels": 1200,
   "scope": "Rendered silhouette versus automated source trace, not manual ground truth"
