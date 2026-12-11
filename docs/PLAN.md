@@ -42,6 +42,11 @@ visual quality. The source and implementation contract are in [BALLOONS.md](BALL
   deterministic physics tests and a motion proof. Current implementation is a
   rigid inflated-envelope approximation with idealized attachment points;
   flexible strings and local foil deformation remain unimplemented.
+- `86ca47db`: the operator clarified visual matching with adjustable size,
+  starting around 60% of the bear's height. Set nominal median letter height
+  from `bear_mesh.H`, preserve relative photo proportions, and rebuild models
+  and physics. Acceptance: measured default 0.60 and alternate 0.80 ratios,
+  geometry/contact/silhouette checks, refreshed motion and both fleet checks.
 - Evidence: `assets/balloons/`, the archived source in `assets/balloon-sources/`,
   Blender integration verification, and green `fairy/art` + `fairy/app` fleet
   checks at the published revision. A visual review against the reference is

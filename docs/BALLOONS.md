@@ -1,6 +1,8 @@
 # Gold foil birthday letters
 
-These are **review models, not a certified 1:1 physical reconstruction**. The
+These models target **visual correspondence with adjustable bear-relative size**.
+The operator clarified that a letter should start around 60% of the bear's height;
+matching the photographed product's real physical size is not required. The
 operator's reference is the 1200 × 1200 gold HAPPY BIRTHDAY photograph retrieved
 read-only from S23 Downloads on 2026-12-11 UTC. The original AVIF and a full-size
 PNG decode are archived in `assets/balloon-sources/`; `source.json` records the
@@ -29,13 +31,23 @@ rendering, **not agreement with an independently hand-annotated silhouette**.
 It also says nothing about matching every crease, material property or reflection.
 The original photo's lighting and hidden surfaces are not recoverable exactly.
 
-The default scale is **0.002 metres per reference pixel**, an explicitly
-uncalibrated working scale. The source supplies no ruler, product dimensions,
-side view or back view. `scale_calibrated=false` and `depth_measured=false` are
-stored on every Blender letter and in `geometry-report.json`. Final life-size
-acceptance needs a known letter height or identified product dimensions; hidden
-geometry needs additional views or measurements. Visual acceptance against the
-bear's quality remains a review criterion, not something an IoU proves.
+The default nominal letter height is **0.60 × `bear_mesh.H` = 0.276 scene metres**.
+The nominal height is the median of the thirteen smoothed local vertical extents,
+before animated rotation. One uniform scale preserves all photographed aspect
+ratios, individual size differences and relative positions. The bear height comes
+directly from the existing bear mesh module; it is not a second height constant.
+
+Set `--letter-height-ratio 0.80`, for example, for a nominal height of 80% of the
+bear. The ratio must be positive and finite. Rebuilding recomputes geometry,
+collision proxies, panel mass, gas volume and motion at that size; it also scales
+studio distances, light sizes and powers to preserve the photographic lighting.
+The derived metres-per-pixel and measured nominal height are saved in
+`geometry-report.json`, and the ratio is stored on the scene and each letter.
+
+This is a scene-size choice, not a measurement of the photographed product.
+`scale_calibrated=false` and `depth_measured=false` retain that distinction.
+Hidden geometry remains inferred. Visual acceptance against the bear's quality
+remains a review criterion, not something an IoU proves.
 
 ## Motion model
 
@@ -61,8 +73,7 @@ collision test deliberately makes contact and checks <2 mm penetration and no
 tunneling. Repeating that test must reproduce all sampled positions exactly on
 the same runtime. It is not a claim of cross-platform bitwise determinism.
 
-`physics-report.json` records the measured motion bounds. The first six-second
-run had maximum travel 0.0539 m and maximum speed 0.0645 m/s at the assumed scale.
+`physics-report.json` records the measured motion bounds at the selected size.
 These are model outputs, not measurements of real balloons.
 
 ## Rebuild and verify
@@ -75,19 +86,23 @@ Pass that directory explicitly; do not change Blender's system installation.
 ```bash
 blender -b -t 4 --python art/blender/balloon_studio.py -- \
   --out assets/balloons --device OPTIX --res 1200 --samples 128 \
+  --letter-height-ratio 0.60 \
   --physics-libs /absolute/path/to/physics-libs --frames 72 \
   --export-letters --render-motion
 
 blender -b assets/balloons/happy-birthday.blend -t 4 \
   --python art/blender/balloon_verify.py -- \
   --physics-libs /absolute/path/to/physics-libs \
-  --reference assets/balloon-sources/happy-birthday.png --out assets/balloons
+  --reference assets/balloon-sources/happy-birthday.png --out assets/balloons \
+  --expected-height-ratio 0.60
 
 ffmpeg -framerate 12 -i assets/balloons/motion/frame_%04d.png \
   -c:v libx264 -crf 18 -pix_fmt yuv420p assets/balloons/motion.mp4
 ```
 
-`balloon_verify.py` checks all thirteen Euler characteristics, the explicit
+`balloon_verify.py` checks the actual smoothed median height against the expected
+bear ratio (within 1 µm), rejects invalid size ratios, and checks all thirteen
+Euler characteristics, the explicit
 calibration flags, drag sign and quadratic scaling, actual Bullet integration of
 air and helium buoyancy, deliberate letter contact, deterministic repetition, and
 rendered silhouette correspondence. The regular `fairy/art` and `fairy/app`
@@ -109,10 +124,12 @@ Goal Room `fairy-companion`, existing plan `docs/PLAN.md`:
 - `d4b45c91`: physics and animation. The delivered model is the bounded rigid
   envelope approximation above, with tested force integration, suspension and
   contact. Flexible strings and deformable foil are outside that approximation.
+- `86ca47db`: adjustable bear-relative size, refreshed models and motion, and
+  real Blender verification at ratios 0.60 and 0.80. The published assets use 0.60.
 
-Exact physical size and hidden construction remain unverified. The manager's
-acceptance interpretation is a visual match to the photo, not physical metrology;
-the operator has not supplied product dimensions or additional views.
+The operator's latest clarification is visual matching with adjustable size,
+starting around 60% of the bear's height. It supersedes the earlier request for
+real product dimensions. Hidden construction remains unverified.
 
 The models are standalone studio assets. They are not yet placed into the bear's
 Canvas scene or deployed to the Pi.
