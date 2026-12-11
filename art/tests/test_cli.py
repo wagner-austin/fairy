@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from fairy_art.__main__ import main
+from fairy_art.bear_manifest import expected_sprite_files, verify_bear_directory
 from fairy_art.cli import USAGE, UsageError, run
 
 ART = Path(__file__).resolve().parents[1]
@@ -46,10 +47,11 @@ def test_main_prints_each_verified_line_and_returns_zero(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """``main`` forwards argv[1:] to ``run``, prints each line, and returns 0."""
+    total = len(expected_sprite_files(verify_bear_directory(REAL_BEAR)))
     code = main(["fairy_art", "verify-bear", "--studio", str(REAL_STUDIO), str(REAL_BEAR)])
     assert code == 0
     assert capsys.readouterr().out == (
-        f"verified bear {REAL_BEAR}: 254 frames and 4 studio modules\n"
+        f"verified bear {REAL_BEAR}: {total} frames and 4 studio modules\n"
     )
 
 

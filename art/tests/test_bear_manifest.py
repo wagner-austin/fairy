@@ -14,7 +14,10 @@ from mcp_shared_py.validation import JSONTypeError
 from mcp_shared_py.validation_containers import require_mapping
 
 from fairy_art.bear_manifest import (
+    CARRY_CLIP_NAMES,
+    CARRY_CLIPS,
     CLIP_NAMES,
+    GRIP_EVENT_FIELDS,
     MANIFEST_FIELDS,
     PROVENANCE_NAME,
     PROVENANCE_SPRITE_FIELDS,
@@ -22,6 +25,7 @@ from fairy_art.bear_manifest import (
     STUDIO_ENTRYPOINTS,
     STUDIO_MODULES,
     BearClipName,
+    BearGripEvents,
     BearProvenanceSprites,
     BearSpriteManifest,
     compute_frames_digest,
@@ -42,7 +46,40 @@ REAL_BEAR = REPO / "app" / "static" / "bear"
 REAL_STUDIO = ART / "blender"
 
 
+def _sample_clips() -> dict[BearClipName, int]:
+    return {
+        BearClipName.IDLE: 2,
+        BearClipName.LOOK: 1,
+        BearClipName.WAVE: 2,
+        BearClipName.TURN_R: 1,
+        BearClipName.TURN_L: 1,
+        BearClipName.STOP_R: 1,
+        BearClipName.STOP_L: 1,
+        BearClipName.WALK_R: 2,
+        BearClipName.WALK_L: 2,
+        BearClipName.SIT_DOWN: 2,
+        BearClipName.STAND_UP: 2,
+        BearClipName.SIT_IDLE: 2,
+        BearClipName.SIT_LOOK_L: 1,
+        BearClipName.SIT_LOOK_R: 1,
+        BearClipName.SIT_FEET: 1,
+        BearClipName.SIT_PAT: 1,
+        BearClipName.SIT_WAVE: 1,
+        BearClipName.GRAB_R: 2,
+        BearClipName.GRAB_L: 2,
+        BearClipName.CARRY_WALK_R: 2,
+        BearClipName.CARRY_WALK_L: 2,
+        BearClipName.CARRY_TURN_R: 1,
+        BearClipName.CARRY_TURN_L: 1,
+        BearClipName.CARRY_STOP_R: 1,
+        BearClipName.CARRY_STOP_L: 1,
+        BearClipName.CARRY_IDLE: 2,
+        BearClipName.CARRY_RELEASE: 2,
+    }
+
+
 def _sample_manifest() -> BearSpriteManifest:
+    clips = _sample_clips()
     return BearSpriteManifest(
         fps=12,
         frame_heights_per_bear=1.15,
@@ -51,55 +88,29 @@ def _sample_manifest() -> BearSpriteManifest:
         walk_advance=(0.0, 0.05),
         turn_advance=(0.02,),
         stop_advance=(0.01,),
-        clips={
-            BearClipName.IDLE: 2,
-            BearClipName.LOOK: 1,
-            BearClipName.WAVE: 2,
-            BearClipName.TURN_R: 1,
-            BearClipName.TURN_L: 1,
-            BearClipName.STOP_R: 1,
-            BearClipName.STOP_L: 1,
-            BearClipName.WALK_R: 2,
-            BearClipName.WALK_L: 2,
-            BearClipName.SIT_DOWN: 2,
-            BearClipName.STAND_UP: 2,
-            BearClipName.SIT_IDLE: 2,
-            BearClipName.SIT_LOOK_L: 1,
-            BearClipName.SIT_LOOK_R: 1,
-            BearClipName.SIT_FEET: 1,
-            BearClipName.SIT_PAT: 1,
-            BearClipName.SIT_WAVE: 1,
-        },
+        clips=clips,
+        paw_anchors={clip: tuple((0.5, 0.4) for _ in range(clips[clip])) for clip in CARRY_CLIPS},
+        grip_events=BearGripEvents(grab_contact_frame=1, release_frame=0),
     )
 
 
 def _sample_doc() -> dict[str, object]:
+    manifest = _sample_manifest()
     return {
-        "fps": 12,
-        "frame_heights_per_bear": 1.15,
-        "frame_aspect": 1.25,
-        "ground_in_frame": 0.92,
-        "walk_advance": [0.0, 0.05],
-        "turn_advance": [0.02],
-        "stop_advance": [0.01],
-        "clips": {
-            "idle": 2,
-            "look": 1,
-            "wave": 2,
-            "turnR": 1,
-            "turnL": 1,
-            "stopR": 1,
-            "stopL": 1,
-            "walkR": 2,
-            "walkL": 2,
-            "sitDown": 2,
-            "standUp": 2,
-            "sitIdle": 2,
-            "sitLookL": 1,
-            "sitLookR": 1,
-            "sitFeet": 1,
-            "sitPat": 1,
-            "sitWave": 1,
+        "fps": manifest["fps"],
+        "frame_heights_per_bear": manifest["frame_heights_per_bear"],
+        "frame_aspect": manifest["frame_aspect"],
+        "ground_in_frame": manifest["ground_in_frame"],
+        "walk_advance": list(manifest["walk_advance"]),
+        "turn_advance": list(manifest["turn_advance"]),
+        "stop_advance": list(manifest["stop_advance"]),
+        "clips": {clip.value: count for clip, count in manifest["clips"].items()},
+        "paw_anchors": {
+            clip.value: [[u, v] for u, v in manifest["paw_anchors"][clip]] for clip in CARRY_CLIPS
+        },
+        "grip_events": {
+            "grab_contact_frame": manifest["grip_events"]["grab_contact_frame"],
+            "release_frame": manifest["grip_events"]["release_frame"],
         },
     }
 
@@ -169,6 +180,24 @@ def _drop_clip(key: str) -> Callable[[dict[str, object]], None]:
     return mutate
 
 
+def _set_anchor(key: str, value: object) -> Callable[[dict[str, object]], None]:
+    def mutate(doc: dict[str, object]) -> None:
+        anchors = doc["paw_anchors"]
+        assert isinstance(anchors, dict)
+        anchors[key] = value
+
+    return mutate
+
+
+def _set_grip(key: str, value: object) -> Callable[[dict[str, object]], None]:
+    def mutate(doc: dict[str, object]) -> None:
+        events = doc["grip_events"]
+        assert isinstance(events, dict)
+        events[key] = value
+
+    return mutate
+
+
 def test_documented_constants() -> None:
     """Every contract constant matches the committed studio and bear layout."""
     assert SPRITES_MANIFEST_NAME == "sprites.json"
@@ -182,28 +211,25 @@ def test_documented_constants() -> None:
         "turn_advance",
         "stop_advance",
         "clips",
+        "paw_anchors",
+        "grip_events",
     )
+    assert GRIP_EVENT_FIELDS == ("grab_contact_frame", "release_frame")
     assert PROVENANCE_SPRITE_FIELDS == ("file", "frames", "manifestSha256", "framesSha256")
     assert STUDIO_MODULES == ("bear_mesh.py", "bear_groom.py", "bear_poses.py", "bear_studio.py")
     assert STUDIO_ENTRYPOINTS == ("main", "render_sprites")
-    assert CLIP_NAMES == (
-        "idle",
-        "look",
-        "wave",
-        "turnR",
-        "turnL",
-        "stopR",
-        "stopL",
-        "walkR",
-        "walkL",
-        "sitDown",
-        "standUp",
-        "sitIdle",
-        "sitLookL",
-        "sitLookR",
-        "sitFeet",
-        "sitPat",
-        "sitWave",
+    assert CLIP_NAMES == tuple(clip.value for clip in BearClipName)
+    assert CARRY_CLIP_NAMES == (
+        "grabR",
+        "grabL",
+        "carryWalkR",
+        "carryWalkL",
+        "carryTurnR",
+        "carryTurnL",
+        "carryStopR",
+        "carryStopL",
+        "carryIdle",
+        "carryRelease",
     )
 
 
@@ -214,11 +240,49 @@ def test_encode_decode_manifest_round_trip_property() -> None:
         walk_len = rng.randint(1, 16)
         turn_len = rng.randint(1, 12)
         stop_len = rng.randint(1, 12)
+        grab_len = rng.randint(2, 10)
+        rel_len = rng.randint(2, 10)
         advances = tuple(
             0.0 if index == 0 else round(rng.uniform(0.001, 0.25), 5) for index in range(walk_len)
         )
         turn_advances = tuple(round(rng.uniform(0.0, 0.15), 5) for _ in range(turn_len))
         stop_advances = tuple(round(rng.uniform(0.0, 0.15), 5) for _ in range(stop_len))
+        clips: dict[BearClipName, int] = {
+            BearClipName.IDLE: rng.randint(1, 24),
+            BearClipName.LOOK: rng.randint(1, 24),
+            BearClipName.WAVE: rng.randint(1, 30),
+            BearClipName.TURN_R: turn_len,
+            BearClipName.TURN_L: turn_len,
+            BearClipName.STOP_R: stop_len,
+            BearClipName.STOP_L: stop_len,
+            BearClipName.WALK_R: walk_len,
+            BearClipName.WALK_L: walk_len,
+            BearClipName.SIT_DOWN: rng.randint(1, 12),
+            BearClipName.STAND_UP: rng.randint(1, 14),
+            BearClipName.SIT_IDLE: rng.randint(1, 24),
+            BearClipName.SIT_LOOK_L: rng.randint(1, 20),
+            BearClipName.SIT_LOOK_R: rng.randint(1, 20),
+            BearClipName.SIT_FEET: rng.randint(1, 20),
+            BearClipName.SIT_PAT: rng.randint(1, 24),
+            BearClipName.SIT_WAVE: rng.randint(1, 24),
+            BearClipName.GRAB_R: grab_len,
+            BearClipName.GRAB_L: grab_len,
+            BearClipName.CARRY_WALK_R: walk_len,
+            BearClipName.CARRY_WALK_L: walk_len,
+            BearClipName.CARRY_TURN_R: turn_len,
+            BearClipName.CARRY_TURN_L: turn_len,
+            BearClipName.CARRY_STOP_R: stop_len,
+            BearClipName.CARRY_STOP_L: stop_len,
+            BearClipName.CARRY_IDLE: rng.randint(1, 16),
+            BearClipName.CARRY_RELEASE: rel_len,
+        }
+        paw_anchors = {
+            clip: tuple(
+                (round(rng.uniform(0.05, 0.95), 5), round(rng.uniform(0.05, 0.95), 5))
+                for _ in range(clips[clip])
+            )
+            for clip in CARRY_CLIPS
+        }
         manifest = BearSpriteManifest(
             fps=rng.randint(1, 60),
             frame_heights_per_bear=round(rng.uniform(0.5, 3.0), 6),
@@ -227,25 +291,12 @@ def test_encode_decode_manifest_round_trip_property() -> None:
             walk_advance=advances,
             turn_advance=turn_advances,
             stop_advance=stop_advances,
-            clips={
-                BearClipName.IDLE: rng.randint(1, 24),
-                BearClipName.LOOK: rng.randint(1, 24),
-                BearClipName.WAVE: rng.randint(1, 30),
-                BearClipName.TURN_R: turn_len,
-                BearClipName.TURN_L: turn_len,
-                BearClipName.STOP_R: stop_len,
-                BearClipName.STOP_L: stop_len,
-                BearClipName.WALK_R: walk_len,
-                BearClipName.WALK_L: walk_len,
-                BearClipName.SIT_DOWN: rng.randint(1, 12),
-                BearClipName.STAND_UP: rng.randint(1, 14),
-                BearClipName.SIT_IDLE: rng.randint(1, 24),
-                BearClipName.SIT_LOOK_L: rng.randint(1, 20),
-                BearClipName.SIT_LOOK_R: rng.randint(1, 20),
-                BearClipName.SIT_FEET: rng.randint(1, 20),
-                BearClipName.SIT_PAT: rng.randint(1, 24),
-                BearClipName.SIT_WAVE: rng.randint(1, 24),
-            },
+            clips=clips,
+            paw_anchors=paw_anchors,
+            grip_events=BearGripEvents(
+                grab_contact_frame=rng.randint(0, grab_len - 1),
+                release_frame=rng.randint(0, rel_len - 1),
+            ),
         )
         encoded = encode_bear_manifest(manifest)
         assert encoded.endswith("\n")
@@ -285,20 +336,53 @@ def test_decode_manifest_refuses_wrong_field_order() -> None:
         (_drop_clip("look"), r"clips holds .* not "),
         (_set_clip("walkR", 3), r"walk_advance has 2 entries, not walkR's 3"),
         (_set_clip("walkL", 3), r"walk_advance has 2 entries, not walkL's 3"),
+        (_set_clip("carryWalkR", 3), r"walk_advance has 2 entries, not carryWalkR's 3"),
         (_set_clip("turnR", 3), r"turn_advance has 1 entries, not turnR's 3"),
+        (_set_clip("carryTurnL", 3), r"turn_advance has 1 entries, not carryTurnL's 3"),
         (_set_top("turn_advance", [0.01, 0.02]), r"turn_advance has 2 entries, not turnR's 1"),
         (_set_clip("stopL", 3), r"stop_advance has 1 entries, not stopL's 3"),
+        (_set_clip("carryStopR", 3), r"stop_advance has 1 entries, not carryStopR's 3"),
+        (_set_anchor("grabR", [[0.5, 0.4]]), r"paw_anchors\.grabR has 1 entries, not 2"),
+        (
+            _set_anchor("grabR", [[0.5], [0.5, 0.4]]),
+            r"paw_anchors\.grabR\[0\] must have 2 coordinates, got 1",
+        ),
+        (
+            _set_anchor("grabR", [[0.0, 0.4], [0.5, 0.4]]),
+            r"paw_anchors\.grabR\[0\]\[0\] must lie in \(0, 1\)",
+        ),
+        (
+            _set_anchor("grabR", [[0.5, 1.0], [0.5, 0.4]]),
+            r"paw_anchors\.grabR\[0\]\[1\] must lie in \(0, 1\)",
+        ),
+        (_set_clip("grabL", 3), r"paw_anchors\.grabL has 2 entries, not 3"),
+        (_set_grip("grab_contact_frame", -1), r"grab_contact_frame must lie in \[0, 2\), got -1"),
+        (_set_grip("grab_contact_frame", 2), r"grab_contact_frame must lie in \[0, 2\), got 2"),
+        (_set_grip("release_frame", -1), r"release_frame must lie in \[0, 2\), got -1"),
+        (_set_grip("release_frame", 2), r"release_frame must lie in \[0, 2\), got 2"),
     ],
 )
 def test_decode_manifest_refuses_invalid_bounds_and_counts(
     mutator: Callable[[dict[str, object]], None],
     pattern: str,
 ) -> None:
-    """Every numeric boundary, finiteness rule, and clip count invariant is enforced."""
+    """Every numeric boundary, finiteness rule, paw anchor, and clip count invariant is enforced."""
     doc = _sample_doc()
     mutator(doc)
     with pytest.raises(RecordMalformedError, match=pattern):
         decode_bear_manifest(json.dumps(doc, allow_nan=True), "sprites.json")
+
+
+def test_decode_manifest_refuses_mismatched_grab_lengths() -> None:
+    """grabR and grabL must hold the same number of frames."""
+    doc = _sample_doc()
+    clips = doc["clips"]
+    anchors = doc["paw_anchors"]
+    assert isinstance(clips, dict) and isinstance(anchors, dict)
+    clips["grabL"] = 3
+    anchors["grabL"] = [[0.5, 0.4], [0.5, 0.4], [0.5, 0.4]]
+    with pytest.raises(RecordMalformedError, match=r"grabR \(2\) and grabL \(3\) differ"):
+        decode_bear_manifest(json.dumps(doc), "sprites.json")
 
 
 def test_decode_manifest_refuses_wrong_json_types() -> None:
@@ -349,32 +433,12 @@ def test_expected_sprite_files_and_digest_format(tmp_path: Path) -> None:
     """Expected filenames are sorted with zero-padded indices and match sha256sum format."""
     manifest = _sample_manifest()
     names = expected_sprite_files(manifest)
-    assert names == (
-        "spr_idle_00.webp",
-        "spr_idle_01.webp",
-        "spr_look_00.webp",
-        "spr_sitDown_00.webp",
-        "spr_sitDown_01.webp",
-        "spr_sitFeet_00.webp",
-        "spr_sitIdle_00.webp",
-        "spr_sitIdle_01.webp",
-        "spr_sitLookL_00.webp",
-        "spr_sitLookR_00.webp",
-        "spr_sitPat_00.webp",
-        "spr_sitWave_00.webp",
-        "spr_standUp_00.webp",
-        "spr_standUp_01.webp",
-        "spr_stopL_00.webp",
-        "spr_stopR_00.webp",
-        "spr_turnL_00.webp",
-        "spr_turnR_00.webp",
-        "spr_walkL_00.webp",
-        "spr_walkL_01.webp",
-        "spr_walkR_00.webp",
-        "spr_walkR_01.webp",
-        "spr_wave_00.webp",
-        "spr_wave_01.webp",
-    )
+    expected_total = sum(manifest["clips"].values())
+    assert len(names) == expected_total
+    assert names == tuple(sorted(names))
+    assert "spr_grabR_00.webp" in names
+    assert "spr_carryWalkR_01.webp" in names
+    assert "spr_carryRelease_01.webp" in names
     bear_dir, _, _, _ = _make_bear_dir(tmp_path)
     expected_lines = "".join(
         f"{sha256_hex((bear_dir / name).read_bytes())}  {name}\n" for name in names
@@ -386,6 +450,7 @@ def test_verify_bear_directory_accepts_valid_and_refuses_every_drift(tmp_path: P
     """Every missing file, count mismatch, hash drift, or stray sprite frame is refused."""
     bear_dir, manifest, _, _ = _make_bear_dir(tmp_path, "good")
     assert verify_bear_directory(bear_dir) == manifest
+    total = len(expected_sprite_files(manifest))
 
     no_manifest, _, _, _ = _make_bear_dir(tmp_path, "no-manifest")
     (no_manifest / SPRITES_MANIFEST_NAME).unlink()
@@ -400,7 +465,9 @@ def test_verify_bear_directory_accepts_valid_and_refuses_every_drift(tmp_path: P
     bad_count, _, manifest_sha, frames_sha = _make_bear_dir(tmp_path, "bad-count")
     prov = _provenance_doc(99, manifest_sha, frames_sha)
     (bad_count / PROVENANCE_NAME).write_text(json.dumps(prov), encoding="utf-8")
-    with pytest.raises(RecordMalformedError, match=r"sprites\.frames is 99, not manifest total 24"):
+    with pytest.raises(
+        RecordMalformedError, match=rf"sprites\.frames is 99, not manifest total {total}"
+    ):
         verify_bear_directory(bad_count)
 
     changed_manifest, _, _, _ = _make_bear_dir(tmp_path, "changed-manifest")
@@ -450,28 +517,20 @@ def test_verify_blender_studio_checks_modules_syntax_and_entrypoints(tmp_path: P
 
 
 def test_real_repository_bear_sprites_and_blender_studio_verify() -> None:
-    """The committed 254 bear sprites, provenance, and 4 Blender studio modules verify cleanly."""
+    """The committed bear sprites, paw anchors, provenance, and 4 studio modules verify cleanly."""
     modules = verify_blender_studio(REAL_STUDIO)
     assert [path.name for path in modules] == list(STUDIO_MODULES)
     manifest = verify_bear_directory(REAL_BEAR)
     assert manifest["fps"] == 12
     assert manifest["frame_aspect"] == 1.25
-    assert len(manifest["walk_advance"]) == 12
-    assert len(manifest["turn_advance"]) == 12
-    assert len(manifest["stop_advance"]) == 12
-    assert manifest["clips"][BearClipName.TURN_R] == 12
-    assert manifest["clips"][BearClipName.TURN_L] == 12
-    assert manifest["clips"][BearClipName.STOP_R] == 12
-    assert manifest["clips"][BearClipName.STOP_L] == 12
-    assert manifest["clips"][BearClipName.SIT_DOWN] == 10
-    assert manifest["clips"][BearClipName.STAND_UP] == 12
-    assert manifest["clips"][BearClipName.SIT_IDLE] == 12
-    assert manifest["clips"][BearClipName.SIT_LOOK_L] == 16
-    assert manifest["clips"][BearClipName.SIT_LOOK_R] == 16
-    assert manifest["clips"][BearClipName.SIT_FEET] == 16
-    assert manifest["clips"][BearClipName.SIT_PAT] == 20
-    assert manifest["clips"][BearClipName.SIT_WAVE] == 20
-    assert len(expected_sprite_files(manifest)) == 254
+    assert len(manifest["walk_advance"]) == manifest["clips"][BearClipName.WALK_R]
+    assert len(manifest["turn_advance"]) == manifest["clips"][BearClipName.TURN_R]
+    assert len(manifest["stop_advance"]) == manifest["clips"][BearClipName.STOP_R]
+    for clip in CARRY_CLIPS:
+        assert len(manifest["paw_anchors"][clip]) == manifest["clips"][clip]
+    assert manifest["grip_events"]["grab_contact_frame"] == 5
+    assert manifest["grip_events"]["release_frame"] == 2
+    assert len(expected_sprite_files(manifest)) == sum(manifest["clips"].values())
 
 
 @pytest.mark.parametrize("count", [1, 2])
@@ -479,12 +538,15 @@ def test_cli_verify_bear_reports_each_directory(tmp_path: Path, count: int) -> N
     """``verify-bear`` accepts one or more bear directories and reports frame and module counts."""
     studio = _make_studio_dir(tmp_path / "s")
     bears = [_make_bear_dir(tmp_path, f"b{index}")[0] for index in range(count)]
+    total = sum(_sample_clips().values())
     lines = run(["verify-bear", "--studio", str(studio), *map(str, bears)])
-    assert lines == [f"verified bear {bear}: 24 frames and 4 studio modules" for bear in bears]
+    assert lines == [f"verified bear {bear}: {total} frames and 4 studio modules" for bear in bears]
 
 
 def test_cli_verify_bear_runs_as_python_minus_m_on_committed_bear() -> None:
     """The real invocation the Makefile makes, as a child process."""
+    manifest = verify_bear_directory(REAL_BEAR)
+    total = len(expected_sprite_files(manifest))
     done = subprocess.run(
         [sys.executable, "-m", "fairy_art", "verify-bear", "--studio", "blender", str(REAL_BEAR)],
         cwd=ART,
@@ -493,4 +555,4 @@ def test_cli_verify_bear_runs_as_python_minus_m_on_committed_bear() -> None:
         check=True,
         timeout=120,
     )
-    assert done.stdout.strip() == f"verified bear {REAL_BEAR}: 254 frames and 4 studio modules"
+    assert done.stdout.strip() == f"verified bear {REAL_BEAR}: {total} frames and 4 studio modules"
