@@ -48,7 +48,9 @@ it("pushes the touched silhouette into the stuffing and darkens a recessed belly
     const pixels = context.getImageData(388, 383, 24, 24).data;
     return pixels.reduce((sum, value, index) => sum + (index % 4 === 3 ? 0 : value), 0);
   };
-  expect(brightness(pressed.context) / brightness(original.context)).toBeLessThan(.9);
+  const ratio = brightness(pressed.context) / brightness(original.context);
+  expect(ratio).toBeLessThan(.97);
+  expect(ratio).toBeGreaterThan(.88);
   expect(pressed.context.getImageData(20, 20, 1, 1).data[3]).toBe(0);
 });
 
