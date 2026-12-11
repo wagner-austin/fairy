@@ -101,9 +101,13 @@ it("runs heart free -> acquiring -> carried -> returning -> free with recapture 
   expect(world.canAcquire(750, 380)).toBe(false);
   stepWorld(world, 2.5);
   expect(world.heartState).toBe("free");
-  expect(world.canAcquire(heart.x + 50, 380)).toBe(false); // still inside 4s cooldown
+  const tailDuringCooldown = world.rope?.points().at(-1);
+  if (tailDuringCooldown === undefined) throw new Error("Missing rope tail");
+  expect(world.canAcquire(tailDuringCooldown.x, tailDuringCooldown.y)).toBe(false); // still inside 4s cooldown
   stepWorld(world, 2.0);
-  expect(world.canAcquire(heart.x + 50, 380)).toBe(true);
+  const tailAfterCooldown = world.rope?.points().at(-1);
+  if (tailAfterCooldown === undefined) throw new Error("Missing rope tail");
+  expect(world.canAcquire(tailAfterCooldown.x, tailAfterCooldown.y)).toBe(true);
   expect(world.status().heartX).not.toBe("");
 });
 
