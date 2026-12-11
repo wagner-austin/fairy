@@ -1,0 +1,63 @@
+import { fitStage } from "../stage.js";
+import { balloonManifest } from "./manifest.js";
+import type { BalloonManifest } from "./manifest.js";
+import { BalloonWorld } from "./physics.js";
+
+export interface BalloonArt {
+  readonly manifest: BalloonManifest;
+  readonly images: ReadonlyMap<string, HTMLImageElement>;
+}
+
+/** Decode only the studio's manifest and its explicitly named PNG sprites. */
+export async function loadBalloons(base: string): Promise<BalloonArt> {
+  const response = await fetch(`${base}/sprites.json`);
+  if (!response.ok) throw new Error(`BALLOON_MANIFEST: HTTP ${String(response.status)}`);
+  const manifest = balloonManifest.parse(await response.json());
+  const images = new Map<string, HTMLImageElement>();
+  await Promise.all(manifest.letters.map(async letter => {
+    const image = new Image();
+    image.src = `${base}/${letter.image}`;
+    await image.decode();
+    if (image.naturalWidth !== Math.round(letter.width * manifest.pixelRatio) ||
+      image.naturalHeight !== Math.round(letter.height * manifest.pixelRatio)) throw new Error(`BALLOON_SIZE: ${letter.id}`);
+    images.set(letter.id, image);
+  }));
+  return { manifest, images };
+}
+
+export class BalloonScene {
+  readonly world: BalloonWorld;
+  private readonly context: CanvasRenderingContext2D;
+
+  constructor(readonly canvas: HTMLCanvasElement, readonly art: BalloonArt) {
+    const context = canvas.getContext("2d");
+    if (context === null) throw new Error("BALLOON_CANVAS: Canvas2D is unavailable");
+    this.context = context;
+    this.world = new BalloonWorld(art.manifest);
+    for (const letter of art.manifest.letters) {
+      if (!art.images.has(letter.id)) throw new Error(`BALLOON_IMAGE: ${letter.id}`);
+    }
+  }
+
+  resize(width: number, height: number, pixelRatio: number): void {
+    const { stageWidth, stageHeight } = this.art.manifest;
+    const fit = fitStage(width, height, stageWidth, stageHeight);
+    this.canvas.style.width = `${String(fit.width)}px`;
+    this.canvas.style.height = `${String(fit.height)}px`;
+    const backing = Math.min(2, pixelRatio);
+    this.canvas.width = Math.round(fit.width * backing);
+    this.canvas.height = Math.round(fit.height * backing);
+  }
+
+  draw(): void {
+    const { stageWidth, stageHeight } = this.art.manifest;
+    const ctx = this.context;
+    ctx.setTransform(this.canvas.width / stageWidth, 0, 0, this.canvas.height / stageHeight, 0, 0);
+    ctx.clearRect(0, 0, stageWidth, stageHeight);
+    for (const body of this.world.bodies) {
+      const image = this.art.images.get(body.letter.id);
+      if (image === undefined) throw new Error(`BALLOON_IMAGE: ${body.letter.id}`);
+      ctx.drawImage(image, body.x, body.y, body.letter.width, body.letter.height);
+    }
+  }
+}
