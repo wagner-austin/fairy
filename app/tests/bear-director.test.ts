@@ -132,6 +132,17 @@ it("never replaces a requested sit with an outing while its pictures are still l
   expect(director.shot.clip).toBe(Clip.SitDown);
 });
 
+it("keeps resting when the next outing lacks a walking clip and explores once it arrives", () => {
+  let arrived = false;
+  const director = new Director(MANIFEST, GROUND, clip => arrived || clip !== Clip.WalkLeft, () => .5);
+  for (let i = 0; i < 240; i++) director.step(1 / 3);
+  expect(director.x).toBe(GROUND.start);
+  expect(director.waits).toBe(false);
+  arrived = true;
+  for (let i = 0; i < 100; i++) director.step(1 / 12);
+  expect(director.x).toBeLessThan(GROUND.start);
+});
+
 it("stands at his start facing the viewer, and breathes", () => {
   const director = new Director(MANIFEST, GROUND, ALL);
   expect([director.x, director.facing, director.posture, director.shot]).toEqual([500, Facing.Front, Posture.Standing, { clip: Clip.Idle, picture: 0, travel: 0 }]);
