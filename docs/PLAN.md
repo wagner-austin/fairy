@@ -92,6 +92,12 @@ visual quality. The source and implementation contract are in [BALLOONS.md](BALL
   balloon drift and sparse wind-blown leaves, then verify and publish.
 - `cd060f25`: add a little geometric crinkle to the plum heart using the existing
   foil pipeline; preserve all gold letter art. One session owns app and art.
+- `1d968bd8`: correct the local poke so the plush visibly depresses inward;
+  give foil sprites slight rigid rotation with wind and touch, keeping contacts
+  aligned with the rotated silhouettes and preserving the accepted layout.
+- `43c7f059`: use elapsed time for behavior decisions independently of slow
+  breathing playback; add quiet head turns, greetings and occasional short walks
+  between seated rests, while preserving responsive posture-aware touches.
 - Evidence: `assets/balloons/`, the archived source in `assets/balloon-sources/`,
   Blender integration verification, and green `fairy/art` + `fairy/app` fleet
   checks at the published revision. A visual review against the reference is
