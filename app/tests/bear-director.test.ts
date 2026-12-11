@@ -635,6 +635,13 @@ it("grabs the balloon while walking, carries through turns and idle without sitt
   expect(afterPoke.some(entry => entry.startsWith("carryTurnL ") || entry.startsWith("carryWalkL "))).toBe(true);
   expect(director.x).toBeLessThan(beforePoke);
   expect(director.posture).toBe(Posture.Standing);
+  // Poking while carrying on the left half walks back right.
+  director.walkTo(200);
+  play(director, 60);
+  const leftX = director.x;
+  director.poke();
+  play(director, 24);
+  expect(director.x).toBeGreaterThan(leftX);
 
   // Stop at front, then release plays carryRelease cleanly.
   play(director, 40);

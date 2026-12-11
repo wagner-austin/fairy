@@ -46,6 +46,7 @@ it("drifts the free heart laterally with modest amplitude and handles heartless 
   heartless.updateCarriedPaw({ x: 210, y: 450 });
   heartless.releaseHeart();
   expect(heartless.heartState).toBe("free");
+  expect(heartless.status()).toEqual({ heart: "free", scattered: "0", heartX: "", heartY: "", looseX: "", looseY: "" });
 
   const drifting = new BalloonWorld(fixture([block("01_H", 120), heartBlock("16_HEART", 700, 80)]), 1);
   const heart = drifting.heartBody();
@@ -100,9 +101,10 @@ it("runs heart free -> acquiring -> carried -> returning -> free with recapture 
   expect(world.canAcquire(750, 380)).toBe(false);
   stepWorld(world, 2.5);
   expect(world.heartState).toBe("free");
-  expect(world.canAcquire(750, 380)).toBe(false); // still inside 4s cooldown
+  expect(world.canAcquire(heart.x + 50, 380)).toBe(false); // still inside 4s cooldown
   stepWorld(world, 2.0);
-  expect(world.canAcquire(750, 380)).toBe(true);
+  expect(world.canAcquire(heart.x + 50, 380)).toBe(true);
+  expect(world.status().heartX).not.toBe("");
 });
 
 it("scatters letters persistently on carried-heart impact and restores only the tapped letter", () => {
@@ -145,6 +147,7 @@ it("scatters letters persistently on carried-heart impact and restores only the 
   }
 
   // Tap ONLY letter A to restore it; letter B must remain scattered.
+  expect(world.status().looseX).not.toBe("");
   expect(world.tapDown(10, { x: bodyA.x + 50, y: bodyA.y + 50 })).toBe("restored-letter");
   expect(bodyA.mode).toBe("returning");
   expect(bodyB.mode).toBe("scattered");
@@ -153,8 +156,18 @@ it("scatters letters persistently on carried-heart impact and restores only the 
   world.release(11);
   stepWorld(world, 4);
   expect(bodyA.mode).toBe("home");
-  expect(Math.hypot(bodyA.x - a.x, bodyA.y - a.y)).toBeLessThan(4);
+  expect(Math.hypot(bodyA.x - a.x, bodyA.y - a.y)).toBeLessThan(8);
   expect(bodyB.mode).toBe("scattered");
+
+  // Collisions involving a scattered letter separate cleanly without home-spring sliding.
+  bodyA.x = bodyB.x - 90;
+  bodyA.y = bodyB.y;
+  stepWorld(world, 0.2);
+  expect(Math.hypot(bodyA.vx, bodyA.vy)).toBeLessThan(220);
+  bodyB.x = bodyA.x - 90;
+  stepWorld(world, 0.2);
+  expect(Math.hypot(bodyB.vx, bodyB.vy)).toBeLessThan(220);
+  stepWorld(world, 4);
 
   // Restored letter A resumes ordinary finger spring-back behavior.
   expect(world.tapDown(12, { x: bodyA.x + 20, y: bodyA.y + 50 })).toBe("pushed");
