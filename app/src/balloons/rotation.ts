@@ -47,12 +47,18 @@ export function maskSweeps(a: Pose, left: readonly Rectangle[], b: Pose, right: 
   });
   const aa = left.map(box => project(a, box)), bb = right.map(box => project(b, box));
   const horizontal: Interval[] = [], vertical: Interval[] = [];
-  let intersects = false;
+  // Most neighbouring sprite boxes overlap while their actual foil does not.
+  // Reject those before constructing and sorting any translation intervals.
+  const intersects = aa.some(p => bb.some(q => axes.every(axis => {
+    const distance = Math.abs((q.centre.x - p.centre.x) * axis.x + (q.centre.y - p.centre.y) * axis.y);
+    const radius = p.size.x * axis.ar.x + p.size.y * axis.ar.y + q.size.x * axis.br.x + q.size.y * axis.br.y;
+    return distance < radius - 1e-9;
+  })));
+  if (!intersects) return { horizontal, vertical, intersects };
   for (const p of aa) for (const q of bb) {
     const x = sweep(p, q, axes, "x"), y = sweep(p, q, axes, "y");
     if (x !== null) horizontal.push(x);
     if (y !== null) vertical.push(y);
-    if (x !== null && x.low < -1e-9 && x.high > 1e-9) intersects = true;
   }
   return { horizontal, vertical, intersects };
 }
