@@ -1,0 +1,12 @@
+Blender 5.0.1 / Bullet 3.2.7 on sedona; actual scene verification output.
+Published assets use ratio 0.60; ratio 0.80 is the alternate-size smoke.
+
+Default build and balloon_verify.py --expected-height-ratio 0.60:
+Measured median letter height: 0.276000 m (0.600 bear)
+Rendered silhouette/source-trace intersection over union: 0.999436
+BALLOON VERIFY PASSED: actual bear-relative height; 13 letter topologies; drag; air and helium integration; real letter contact; deterministic repeat; rendered silhouette
+
+Build --letter-height-ratio 0.80 and verify --expected-height-ratio 0.80:
+Measured median letter height: 0.368000 m (0.800 bear)
+Rendered silhouette/source-trace intersection over union: 0.999467
+BALLOON VERIFY PASSED: actual bear-relative height; 13 letter topologies; drag; air and helium integration; real letter contact; deterministic repeat; rendered silhouette

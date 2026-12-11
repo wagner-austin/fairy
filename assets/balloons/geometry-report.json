@@ -4,7 +4,11 @@
     1200,
     1200
   ],
-  "metres_per_pixel": 0.002,
+  "metres_per_pixel": 0.0016283802048121232,
+  "bear_height_m": 0.46,
+  "letter_height_ratio": 0.6,
+  "nominal_letter_height_m": 0.2759999632835388,
+  "size_basis": "Median evaluated local height; uniform photo-preserving scale",
   "scale_calibrated": false,
   "depth_measured": false,
   "note": "Frontal photo trace; unobserved depth and back construction inferred.",
