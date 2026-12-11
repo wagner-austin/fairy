@@ -29,6 +29,28 @@ Model B 8 GB, NixOS aarch64, Waveshare 10.4HP-CAPQLED 1600×720 20:9 touchscreen
 
 ## Future work
 
+### Active birthday balloon work
+
+Goal Room `fairy-companion` also carries the operator's 2026-12-11 request for
+exact gold foil HAPPY BIRTHDAY letter models and balloon physics at the bear's
+visual quality. The source and implementation contract are in [BALLOONS.md](BALLOONS.md).
+
+- `fab0f120`: thirteen individual reference-traced models, foil seams/materials,
+  Cycles comparison renders, and silhouette/topology verification. Exact
+  physical scale and hidden geometry remain unmeasured; no 1:1 certification.
+- `d4b45c91`: gravity, gas buoyancy, drag, suspension and contact behavior,
+  deterministic physics tests and a motion proof. Current implementation is a
+  rigid inflated-envelope approximation with idealized attachment points;
+  flexible strings and local foil deformation remain unimplemented.
+- Evidence: `assets/balloons/`, the archived source in `assets/balloon-sources/`,
+  Blender integration verification, and green `fairy/art` + `fairy/app` fleet
+  checks at the published revision. A visual review against the reference is
+  required in addition to numerical silhouette correspondence.
+- No runtime cutover: these are separately reviewable studio assets. The existing
+  bear scene remains the deployed companion while final asset acceptance is open.
+
+### Companion roadmap
+
 1. **Finer face-fur grooming**: Refine muzzle and eye-area fur density/length against reference plush photos.
 2. **Outfits & sleeping**: Add removable outfits and a night/sleeping clip set.
 3. **Cognition adapter**: Wire `docs/cognition-research/architecture.md` (needs, routines, memory,
