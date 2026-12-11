@@ -101,6 +101,7 @@ export async function loadArt(arrived: (got: number, all: number) => void, folde
 export class Scene {
   balloons: ClearingBalloons | null = null;
   private readonly context: CanvasRenderingContext2D;
+  private readonly plushLayer: CanvasRenderingContext2D;
   private scale = 1;
   private readonly plush = new Plush();
 
@@ -118,9 +119,10 @@ export class Scene {
    * @throws Error `FAIRY_BEAR_CANVAS` when the canvas gives no two-dimensional context.
    */
   constructor(readonly canvas: HTMLCanvasElement, private readonly art: Art, private readonly director: Director) {
-    const context = canvas.getContext("2d");
-    if (context === null) throw new Error("FAIRY_BEAR_CANVAS: A two-dimensional canvas is required.");
-    this.context = context;
+    this.context = canvasContext(canvas);
+    this.plushLayer = canvasContext(document.createElement("canvas"));
+    this.plushLayer.canvas.width = 144;
+    this.plushLayer.canvas.height = 144;
     this.resize(1);
   }
 
@@ -162,7 +164,13 @@ export class Scene {
     const press = this.plush.sample(seconds);
     if (press === null) c.drawImage(frame, left, top, width, height);
     else drawPlush(c, frame, { x: left, y: top, width, height },
-      { x: press.point.x + this.director.x, y: press.point.y }, press.pressure);
+      { x: press.point.x + this.director.x, y: press.point.y }, press.pressure, this.plushLayer);
     for (const cutout of FRONT) drawCutout(c, props[cutout.prop], cutout, seconds);
   }
+}
+
+function canvasContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+  const context = canvas.getContext("2d");
+  if (context === null) throw new Error("FAIRY_BEAR_CANVAS: A two-dimensional canvas is required.");
+  return context;
 }

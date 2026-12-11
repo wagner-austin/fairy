@@ -149,7 +149,7 @@ export async function startBear(doc: Document, random: () => number = Math.rando
     elapsed += delta;
     owed += delta;
     for (let step = frameStepMs(art.manifest.fps, director.shot.clip); owed >= step; owed -= step, step = frameStepMs(art.manifest.fps, director.shot.clip)) {
-      director.step();
+      director.step(step / 1000);
     }
     show(elapsed / 1000);
     request = requestAnimationFrame(animate);

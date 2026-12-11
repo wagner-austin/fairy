@@ -11,8 +11,8 @@
  * stops with his legs together, and each walk picture carries the distance the
  * studio measured for it, so his planted foot stays where it is on the ground.
  *
- * Left alone while standing he looks round every few seconds and eventually
- * sits down on the clearing floor. A tap can also ask him to sit or stand
+ * Left alone he alternates looks and greetings, rests seated with small fidgets,
+ * and occasionally gets up for a short outing. A tap can ask him to sit or stand
  * directly; tapping the ground or greeting him while seated stands him back up
  * first.
  */
@@ -79,6 +79,9 @@ export class Director {
   private reaction: Clip | null = null;
   private wantsSit = false;
   private ticks = 0;
+  private seconds = 0;
+  private exploreAt = 38;
+  private lastStandingAction = Clip.Idle;
   private lookAt: number;
   private sitAt: number;
   private sitFidgetAt = 0;
@@ -100,8 +103,8 @@ export class Director {
    */
   constructor(private readonly manifest: Manifest, private readonly ground: Ground, private readonly has: (clip: Clip) => boolean, private readonly random: () => number = Math.random) {
     this.at = ground.start;
-    this.lookAt = FIRST_LOOK * manifest.fps;
-    this.sitAt = FIRST_SIT * manifest.fps;
+    this.lookAt = FIRST_LOOK;
+    this.sitAt = FIRST_SIT;
     let half = 0;
     for (let picture = 0; picture < manifest.frames.walkR / 2; picture += 1) half += walkAdvance(manifest, picture) * ground.bearHeight;
     this.reach = half / 2;
@@ -126,6 +129,7 @@ export class Director {
 
   /** He was tapped: he waves right where he sits if seated and able, or stands and turns to wave. */
   greet(): void {
+    this.exploreAt = this.seconds + 30;
     this.reaction = null;
     this.greeting = true;
     this.target = null;
@@ -141,6 +145,7 @@ export class Director {
    */
   walkTo(x: number): void {
     if (!Number.isFinite(x)) throw new Error("FAIRY_BEAR_TARGET: A place to walk to must be a finite number.");
+    this.exploreAt = this.seconds + 30;
     this.reaction = null;
     this.greeting = false;
     this.target = Math.min(this.ground.right, Math.max(this.ground.left, x));
@@ -150,6 +155,7 @@ export class Director {
 
   /** Ask him to sit down on the ground where he is. */
   sit(): void {
+    this.exploreAt = this.seconds + 24;
     this.reaction = null;
     this.wantsSit = true;
     this.target = null;
@@ -159,6 +165,7 @@ export class Director {
 
   /** Ask him to stand back up where he is. */
   stand(): void {
+    this.exploreAt = this.seconds + 24;
     this.reaction = null;
     this.wantsSit = false;
     this.greeting = false;
@@ -176,6 +183,7 @@ export class Director {
 
   /** Answer a poke according to his posture, keeping the current action whole. */
   poke(): void {
+    this.exploreAt = this.seconds + 24;
     const choice = Math.floor(this.nextRandom() * 4);
     const seated = this.seated === Posture.Sitting;
     this.greeting = false;
@@ -196,12 +204,14 @@ export class Director {
   }
 
   /**
-   * Show the next picture: one stop-motion tick.
+   * Show the next picture after the previous picture's actual playback duration.
+   * Omitting seconds advances one nominal studio frame; the page supplies its
+   * per-clip duration so slow breathing never stretches behavior deadlines.
    *
    * @throws Error `FAIRY_BEAR_PLAN` when the manifest gives his next action no pictures.
    * @throws Error `FAIRY_BEAR_RANDOM` when the random source leaves [0, 1).
    */
-  step(): void {
+  step(seconds = 1 / this.manifest.fps): void {
     // The pictures a kept tap waited for are here: the idle he filled the wait with gives way.
     if (this.waits && this.wanting.every(this.has)) this.queue = [];
     if (this.queue.length === 0) this.plan();
@@ -210,6 +220,7 @@ export class Director {
     this.showing = next;
     this.at += next.travel;
     this.ticks += 1;
+    this.seconds += seconds;
   }
 
   private giveWay(): void {
@@ -232,7 +243,7 @@ export class Director {
   }
 
   private sample(least: number, most: number): number {
-    return Math.round((least + (most - least) * this.nextRandom()) * this.manifest.fps);
+    return least + (most - least) * this.nextRandom();
   }
 
   private sampleTicks(least: number, most: number): number {
@@ -243,6 +254,7 @@ export class Director {
   private plan(): void {
     this.yielding = false;
     this.wanting = [];
+    this.explore();
     if (this.seated === Posture.Sitting) {
       if (this.greeting && this.has(Clip.SitWave)) {
         this.greeting = false;
@@ -263,7 +275,7 @@ export class Director {
       this.wantsSit = false;
       this.queue = this.pictures(Clip.StandUp);
       this.seated = Posture.Standing;
-      this.sitAt = this.ticks + this.sample(SIT_GAP.least, SIT_GAP.most);
+      this.sitAt = this.seconds + this.sample(SIT_GAP.least, SIT_GAP.most);
       return;
     }
     const sameWay = this.target !== null && ((this.stands === Facing.Right && this.target > this.at) || (this.stands === Facing.Left && this.target < this.at));
@@ -287,9 +299,10 @@ export class Director {
     } else if (this.greeting) {
       this.greeting = false;
       this.queue = this.pictures(Clip.Wave);
-      this.lookAt = Math.max(this.lookAt, this.ticks + FIRST_LOOK * this.manifest.fps);
-      this.sitAt = Math.max(this.sitAt, this.ticks + FIRST_SIT * this.manifest.fps);
+      this.lookAt = Math.max(this.lookAt, this.seconds + FIRST_LOOK);
+      this.sitAt = Math.max(this.sitAt, this.seconds + FIRST_SIT);
     } else if (goal !== null) {
+      this.exploreAt = Math.max(this.exploreAt, this.seconds + 38);
       const direction = goal > this.at ? Facing.Right : Facing.Left;
       const steps = this.manifest.frames.walkR;
       const sign = direction === Facing.Right ? 1 : -1;
@@ -303,9 +316,9 @@ export class Director {
         }
         this.stride = (this.stride + steps / 2) % steps;
       }
-      this.lookAt = Math.max(this.lookAt, this.ticks + FIRST_LOOK * this.manifest.fps);
-      this.sitAt = Math.max(this.sitAt, this.ticks + FIRST_SIT * this.manifest.fps);
-    } else if (this.wantsSit || (this.ticks >= this.sitAt && SIT_CLIPS.every(this.has))) {
+      this.lookAt = Math.max(this.lookAt, this.seconds + FIRST_LOOK);
+      this.sitAt = Math.max(this.sitAt, this.seconds + FIRST_SIT);
+    } else if (this.wantsSit || (this.seconds + 1e-9 >= this.sitAt && SIT_CLIPS.every(this.has))) {
       this.wantsSit = true;
       this.seated = Posture.Sitting;
       this.lastSitFidget = null;
@@ -326,7 +339,7 @@ export class Director {
     }
     this.queue = this.pictures(clip);
     this.reaction = null;
-    this.lookAt = this.ticks + FIRST_LOOK * this.manifest.fps;
+    this.lookAt = this.seconds + FIRST_LOOK;
     this.sitFidgetAt = this.ticks + this.manifest.frames[clip] + SIT_FIDGET_GAP.least;
   }
 
@@ -347,8 +360,23 @@ export class Director {
   /** One standing idle where he stands, or a two-way look round when one is due and its pictures are here. Either gives way to a tap. */
   private breathe(): void {
     this.yielding = true;
-    const looks = this.ticks >= this.lookAt && this.has(Clip.Look);
-    this.queue = this.pictures(looks ? Clip.Look : Clip.Idle);
-    if (looks) this.lookAt = this.ticks + this.sample(LOOK_GAP.least, LOOK_GAP.most);
+    const looks = this.seconds + 1e-9 >= this.lookAt && this.has(Clip.Look);
+    const clip = looks ? !this.waits && this.lastStandingAction === Clip.Look && this.has(Clip.Wave) ? Clip.Wave : Clip.Look : Clip.Idle;
+    this.yielding = clip !== Clip.Wave;
+    this.queue = this.pictures(clip);
+    if (looks) {
+      this.lastStandingAction = clip;
+      this.lookAt = this.seconds + this.manifest.frames[clip] / this.manifest.fps + this.sample(LOOK_GAP.least, LOOK_GAP.most);
+    }
+  }
+
+  /** A short outing after a long rest; explicit touches and unfinished actions win. */
+  private explore(): void {
+    if (this.seconds < this.exploreAt || this.target !== null || this.greeting || this.reaction !== null) return;
+    const direction = this.at < (this.ground.left + this.ground.right) / 2 ? Facing.Right : Facing.Left;
+    if (![TURN[direction], WALK[direction], STOP[direction], Clip.StandUp].every(this.has)) return;
+    const sign = direction === Facing.Right ? 1 : -1;
+    this.walkTo(this.at + sign * this.ground.bearHeight * (0.5 + this.nextRandom() * 0.6));
+    this.exploreAt = this.seconds + this.sample(38, 55);
   }
 }
