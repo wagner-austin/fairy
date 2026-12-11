@@ -58,6 +58,11 @@ visual quality. The source and implementation contract are in [BALLOONS.md](BALL
   does not establish visual acceptance.
   The later color correction requires darker gold with both dark and white
   reflection bands. Final rendering moves to Demure's RTX 3090 Ti via OptiX.
+- `fb8b3b1f`: the operator liked the revised finish but requested less surface
+  deformation and wrinkling. Reduce geometric relief to 65% of the reviewed
+  draft while retaining its inflated crown, material and lighting. Regenerate
+  native models, sprites and previews on the RTX 3090 Ti, preserve the touch
+  manifest, verify geometry/contact and fleet checks, then refresh S23.
 - `ba713a98`: deliver touch interaction in a private S23 scene. Taps and swipes
   push individual letters, a finger between neighbours separates them, contact
   transfers motion, and damped motion returns them to their original layout.

@@ -30,6 +30,11 @@ width. Fine gathered folds now interrupt that uniform reflection, fading toward
 the taut panel centre. Shallow surface unevenness adds small variations to the
 highlights without visible dents or elastic stretching.
 
+After the operator liked the revised finish but found the wrinkles slightly
+too strong, geometric surface relief was reduced to 65% of that reviewed draft.
+One `SURFACE_RELIEF` multiplier scales gathered folds, broad unevenness and
+photo-guided crease relief together; the inflation crown and material stay fixed.
+
 Inflation is inferred with a Poisson membrane profile. The crown multiplier is
 2.10 rather than the original 1.50, giving a fuller envelope without changing
 the photo-traced frontal shapes. Direct reads of the exported GLB vertex buffers
