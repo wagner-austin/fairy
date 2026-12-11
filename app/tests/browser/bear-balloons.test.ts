@@ -8,7 +8,7 @@ import { ClearingBalloons } from "../../src/balloons/clearing.js";
 const frame = (): Promise<void> => new Promise(resolve => requestAnimationFrame(() => resolve()));
 function markup(): HTMLCanvasElement {
   document.body.style.margin = "0";
-  document.body.innerHTML = '<img src="/bear/poster.webp"><canvas style="width:800px;height:360px;position:absolute;left:0;top:0"></canvas><output></output><progress></progress><button data-action="sit" hidden>Sit</button><p role="alert" hidden></p>';
+  document.body.innerHTML = '<img src="/bear/poster.webp"><canvas style="width:800px;height:360px;position:absolute;left:0;top:0"></canvas><progress></progress><p role="alert" hidden></p>';
   const canvas = document.querySelector("canvas");
   if (!canvas) throw new Error("Missing canvas");
   return canvas;
@@ -17,7 +17,8 @@ afterEach(async () => { await commands.releaseRequests(); });
 
 it("shares the clearing with interactive foil while bear controls still work", async () => {
   const canvas = markup();
-  const bear = await startBear(document);
+  let choice = 0;
+  const bear = await startBear(document, () => choice);
   const art = await loadBalloons("/balloons");
   bear.addBalloons(art);
   try {
@@ -38,7 +39,8 @@ it("shares the clearing with interactive foil while bear controls still work", a
     document.dispatchEvent(new Event("visibilitychange"));
     await commands.touchTap(310, 265);
     await expect.poll(() => canvas.dataset.clip).toBe("wave");
-    document.querySelector("button")?.click();
+    choice = 0.9;
+    await commands.touchTap(310, 265);
     await expect.poll(() => canvas.dataset.posture, { timeout: 6000 }).toBe("sitting");
   } finally { bear.dispose(); }
 }, 30000);
