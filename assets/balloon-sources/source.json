@@ -1,0 +1,27 @@
+{
+  "reference": {
+    "device": "S23",
+    "original_path": "/sdcard/Download/GUEST_5ac7dcb0-2ea0-4d83-9904-233afea4ced7.avif",
+    "archived_file": "happy-birthday.avif",
+    "sha256": "18b15a4975db67694a8dccda340db45df63cd28df7e489ef90272e15555849e9",
+    "dimensions": [1200, 1200],
+    "decoded_file": "happy-birthday.png",
+    "conversion": "FFmpeg AVIF decode to PNG at original dimensions; no rescaling",
+    "authorization": "Operator requested these balloon models from the S23 photo on 2026-12-11 UTC"
+  },
+  "environment": {
+    "file": "studio_small_03_1k.hdr",
+    "sha256": "30933d55e45f0795daf49f3cbefbe0e5ebcb821ee04fb0a2818c02ffc3938817",
+    "source": "https://polyhaven.com/a/studio_small_03",
+    "download": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_03_1k.hdr",
+    "author": "Greg Zaal",
+    "license": "CC0"
+  },
+  "measurements": {
+    "physical_scale": "unknown",
+    "depth": "unknown",
+    "back_construction": "not photographed",
+    "film_thickness": "unknown",
+    "gas": "unknown; air assumed for suspended banner"
+  }
+}
