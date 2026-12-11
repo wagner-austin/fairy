@@ -69,3 +69,26 @@ it("rejects missing page elements, unavailable contexts and incomplete art", asy
 it("surfaces real missing-network manifest errors", async () => {
   await expect(loadBalloons("/missing-balloon-manifest")).rejects.toThrow("BALLOON_MANIFEST");
 });
+
+it("loads every canonical sprite and rejects mismatched PNG dimensions", async () => {
+  const loaded = await loadBalloons("/balloons");
+  expect(loaded.images.size).toBe(loaded.manifest.letters.length);
+  document.body.innerHTML = '<canvas style="touch-action:none"></canvas><output></output>';
+  const running = await startBalloons(document, window);
+  try {
+    const before = running.scene.world.bodies.map(body => ({ x: body.x, y: body.y }));
+    const box = running.scene.canvas.getBoundingClientRect();
+    await commands.pointerSwipe(box.left + box.width * 0.15, box.top + box.height * 0.38,
+      box.left + box.width * 0.85, box.top + box.height * 0.38);
+    expect(running.scene.world.bodies.some((body, index) => {
+      const prior = before[index];
+      return prior !== undefined && Math.hypot(body.x - prior.x, body.y - prior.y) > 5;
+    })).toBe(true);
+    window.dispatchEvent(new Event("pagehide"));
+  } finally { running.dispose(); }
+  for (const axis of ["width", "height"] satisfies readonly ("width" | "height")[]) {
+    await commands.wrongBalloonSize(axis);
+    await expect(loadBalloons("/balloons")).rejects.toThrow("BALLOON_SIZE");
+    await commands.releaseRequests();
+  }
+});
