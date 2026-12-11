@@ -10,6 +10,7 @@ import json
 import math
 import sys
 from pathlib import Path
+from statistics import median
 
 import bpy
 import numpy as np
@@ -27,7 +28,9 @@ def contact_trial(libraries: Path, masks: list[NDArray[np.bool_]]) -> list[tuple
     bullet.setPhysicsEngineParameter(numSolverIterations=100, deterministicOverlappingPairs=1)
     bodies: list[int] = []
     for index, name, x, speed in ((0, "01_H", -0.25, 0.3), (2, "03_P", 0.25, -0.3)):
-        shape = collision_shape(masks[index], bpy.data.objects[name], 0.002)
+        shape = collision_shape(
+            masks[index], bpy.data.objects[name], bpy.context.scene["metres_per_pixel"]
+        )
         body = bullet.createMultiBody(
             baseMass=0.005, baseCollisionShapeIndex=shape, basePosition=(x, 0, 0)
         )
@@ -94,12 +97,34 @@ def main() -> None:
     parser.add_argument("--physics-libs", type=Path, required=True)
     parser.add_argument("--reference", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--expected-height-ratio", type=float, default=0.60)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     sys.path.insert(0, str(args.physics_libs))
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import pybullet as bullet
     from balloon_physics import AIR_DENSITY, GRAVITY, Envelope, drag
     from balloon_reference import LETTERS, trace
+    from balloon_scale import resize_letters
+    from bear_mesh import H
+
+    heights = []
+    graph = bpy.context.evaluated_depsgraph_get()
+    for letter in LETTERS:
+        evaluated = bpy.data.objects[letter.name].evaluated_get(graph)
+        z = [vertex.co.z for vertex in evaluated.data.vertices]
+        heights.append(max(z) - min(z))
+    measured_height = median(heights)
+    assert math.isclose(measured_height, args.expected_height_ratio * H, abs_tol=1e-6)
+    for invalid in (0.0, -0.6, math.nan, math.inf):
+        try:
+            resize_letters([], invalid)
+        except ValueError as error:
+            assert "positive and finite" in str(error)
+        else:
+            raise AssertionError(f"Invalid ratio accepted: {invalid}")
+    print(
+        f"Measured median letter height: {measured_height:.6f} m ({measured_height / H:.3f} bear)"
+    )
 
     for letter in LETTERS:
         obj = bpy.data.objects.get(letter.name)
@@ -141,7 +166,8 @@ def main() -> None:
     assert contact_trial(args.physics_libs, masks) == contact_trial(args.physics_libs, masks)
     silhouette_check(args.reference, args.out)
     print(
-        "BALLOON VERIFY PASSED: 13 letter topologies; drag; air and helium integration; "
+        "BALLOON VERIFY PASSED: actual bear-relative height; 13 letter topologies; "
+        "drag; air and helium integration; "
         "real letter contact; deterministic repeat; rendered silhouette"
     )
 

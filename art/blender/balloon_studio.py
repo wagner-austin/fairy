@@ -11,6 +11,7 @@ import json
 import math
 import sys
 from pathlib import Path
+from statistics import median
 
 import bmesh
 import bpy
@@ -34,7 +35,10 @@ def light(
 def studio(
     resolution: int, samples: int, device: str, metres_per_pixel: float, environment: Path
 ) -> None:
+    from balloon_scale import TRACE_METRES_PER_PIXEL
+
     scene = bpy.context.scene
+    existing = set(scene.objects)
     scene.render.engine = "CYCLES"
     scene.cycles.samples = samples
     scene.cycles.use_denoising = True
@@ -106,6 +110,16 @@ def studio(
     camera_data.type = "ORTHO"
     camera_data.ortho_scale = 1200 * metres_per_pixel
     scene.camera = camera
+    # Keep the same photographic lighting when the entire banner is resized.
+    factor = metres_per_pixel / TRACE_METRES_PER_PIXEL
+    for obj in set(scene.objects) - existing:
+        obj.location *= factor
+        if obj.type == "LIGHT":
+            obj.data.energy *= factor * factor
+            obj.data.size *= factor
+            obj.data.size_y *= factor
+        elif obj.type == "MESH":
+            obj.scale *= factor
 
 
 def inspect_mesh(obj: bpy.types.Object) -> dict[str, str | int | bool]:
@@ -130,6 +144,8 @@ def main() -> None:
     sys.path.insert(0, str(here))
     from balloon_mesh import build_letter, foil_material
     from balloon_reference import LETTERS, crease_guides, trace
+    from balloon_scale import TRACE_METRES_PER_PIXEL, letter_height, resize_letters
+    from bear_mesh import H
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True, type=Path)
@@ -141,7 +157,12 @@ def main() -> None:
     parser.add_argument("--res", type=int, default=1200)
     parser.add_argument("--samples", type=int, default=128)
     parser.add_argument("--device", choices=("CPU", "CUDA", "OPTIX"), default="OPTIX")
-    parser.add_argument("--metres-per-pixel", type=float, default=0.002)
+    parser.add_argument(
+        "--letter-height-ratio",
+        type=float,
+        default=0.60,
+        help="Median letter height divided by bear height (default: 0.60)",
+    )
     parser.add_argument("--physics-libs", type=Path)
     parser.add_argument(
         "--environment",
@@ -154,8 +175,8 @@ def main() -> None:
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     if not (64 <= args.res <= 4096 and 1 <= args.samples <= 4096 and 2 <= args.frames <= 720):
         parser.error("Require resolution 64..4096, samples 1..4096, frames 2..720")
-    if not math.isfinite(args.metres_per_pixel) or args.metres_per_pixel <= 0:
-        parser.error("metres-per-pixel must be positive and finite")
+    if not math.isfinite(args.letter_height_ratio) or args.letter_height_ratio <= 0:
+        parser.error("letter-height-ratio must be positive and finite")
     args.out.mkdir(parents=True, exist_ok=True)
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
@@ -163,26 +184,33 @@ def main() -> None:
     creases = crease_guides(args.reference)
     body, weld = foil_material("Gold metallized film", 0.13), foil_material("Heat weld", 0.23)
     objects = [
-        build_letter(letter, mask, args.metres_per_pixel, body, weld, guide)
+        build_letter(letter, mask, TRACE_METRES_PER_PIXEL, body, weld, guide)
         for letter, mask, guide in zip(LETTERS, masks, creases, strict=True)
     ]
+    metres_per_pixel = resize_letters(objects, args.letter_height_ratio)
     report = {
         "reference_sha256": hashlib.sha256(args.reference.read_bytes()).hexdigest(),
         "reference_dimensions": [1200, 1200],
-        "metres_per_pixel": args.metres_per_pixel,
+        "metres_per_pixel": metres_per_pixel,
+        "bear_height_m": H,
+        "letter_height_ratio": args.letter_height_ratio,
+        "nominal_letter_height_m": median(letter_height(obj) for obj in objects),
+        "size_basis": "Median evaluated local height; uniform photo-preserving scale",
         "scale_calibrated": False,
         "depth_measured": False,
         "note": "Frontal photo trace; unobserved depth and back construction inferred.",
         "letters": [inspect_mesh(obj) for obj in objects],
     }
-    studio(args.res, args.samples, args.device, args.metres_per_pixel, args.environment)
+    studio(args.res, args.samples, args.device, metres_per_pixel, args.environment)
     if args.physics_libs is not None:
         sys.path.insert(0, str(args.physics_libs.resolve()))
         from balloon_physics import bake
 
-        physics = bake(objects, masks, args.metres_per_pixel, args.frames)
+        physics = bake(objects, masks, metres_per_pixel, args.frames)
         (args.out / "physics-report.json").write_text(json.dumps(physics, indent=2) + "\n")
     bpy.context.scene["scale_calibrated"] = False
+    bpy.context.scene["metres_per_pixel"] = metres_per_pixel
+    bpy.context.scene["letter_height_ratio"] = args.letter_height_ratio
     bpy.context.scene["reference"] = str(args.reference.name)
     bpy.ops.wm.save_as_mainfile(filepath=str(args.out / "happy-birthday.blend"), compress=True)
     if args.export_letters:
