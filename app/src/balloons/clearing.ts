@@ -1,5 +1,6 @@
 import { BalloonWorld } from "./physics.js";
 import { drawBalloons } from "./scene.js";
+import { clearingLayout } from "./layout.js";
 import type { BalloonArt } from "./scene.js";
 
 interface Point { readonly x: number; readonly y: number }
@@ -8,25 +9,18 @@ interface Point { readonly x: number; readonly y: number }
 export class ClearingBalloons {
   readonly world: BalloonWorld;
   private readonly fingers = new Set<number>();
-  private readonly scale = 0.46;
-  private readonly left = 524;
-  private readonly top = -25;
 
   constructor(private readonly art: BalloonArt) {
-    this.world = new BalloonWorld(art.manifest);
+    this.world = new BalloonWorld(clearingLayout(art.manifest), 1);
   }
 
   draw(context: CanvasRenderingContext2D): void {
-    context.save();
-    context.translate(this.left, this.top);
-    context.scale(this.scale, this.scale);
     drawBalloons(context, this.art, this.world);
-    context.restore();
   }
 
   /** Capture only an actual balloon or its immediate finger-width neighborhood. */
   touch(id: number, stage: Point, begin: boolean): boolean {
-    const point = { x: (stage.x - this.left) / this.scale, y: (stage.y - this.top) / this.scale };
+    const point = stage;
     if (begin) {
       const hit = this.world.bodies.some(body => body.letter.colliders.some(box => {
         const dx = Math.max(body.x + box.x - point.x, 0, point.x - body.x - box.x - box.width);

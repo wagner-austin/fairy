@@ -1,4 +1,5 @@
 import type { BalloonManifest, Letter, Rectangle } from "./manifest.js";
+import { breeze } from "../breeze.js";
 
 export interface Point { readonly x: number; readonly y: number }
 export interface Body {
@@ -92,9 +93,10 @@ function fingerContact(point: Point, body: Body): Contact | null {
 export class BalloonWorld {
   readonly bodies: readonly Body[];
   private owed = 0;
+  private elapsed = 0;
   private readonly fingers = new Map<number, Point>();
 
-  constructor(readonly manifest: BalloonManifest) {
+  constructor(readonly manifest: BalloonManifest, private readonly wind = 0) {
     this.bodies = manifest.letters.map(letter => ({ letter, x: letter.x, y: letter.y, vx: 0, vy: 0 }));
   }
 
@@ -118,15 +120,17 @@ export class BalloonWorld {
     this.owed += Math.min(Math.max(seconds, 0), 0.1);
     while (this.owed + 1e-12 >= STEP) {
       this.owed -= STEP;
+      this.elapsed += STEP;
       for (const point of this.fingers.values()) this.push(point, STEP * 3.6);
-      for (const body of this.bodies) {
+      for (const [index, body] of this.bodies.entries()) {
         const dx = body.letter.x - body.x;
         const dy = body.letter.y - body.y;
         // A progressively stronger tether permits drifting but resists swapping
         // slots in the suspended banner. It never snaps a body to a position.
         const spring = 0.8 + 6 * (Math.hypot(dx, dy) / 65) ** 4;
-        body.vx += (dx * spring - body.vx * 1.8) * STEP;
-        body.vy += (dy * spring - body.vy * 1.8) * STEP;
+        const gust = breeze(this.elapsed, index * 1.3);
+        body.vx += (dx * spring - body.vx * 1.8 + gust.x * this.wind) * STEP;
+        body.vy += (dy * spring - body.vy * 1.8 + gust.y * this.wind) * STEP;
         this.limitSpeed(body);
         body.x += body.vx * STEP;
         body.y += body.vy * STEP;
