@@ -1,0 +1,117 @@
+{
+  "reference_sha256": "91c78766e5fed1c01f07a4a8280c5b545bec2e87cc120fb0e4585a64f2a1b73c",
+  "reference_dimensions": [
+    1200,
+    1200
+  ],
+  "metres_per_pixel": 0.002,
+  "scale_calibrated": false,
+  "depth_measured": false,
+  "note": "Frontal photo trace; unobserved depth and back construction inferred.",
+  "letters": [
+    {
+      "name": "01_H",
+      "vertices": 32418,
+      "faces": 32416,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false
+    },
+    {
+      "name": "02_A",
+      "vertices": 26822,
+      "faces": 26822,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false
+    },
+    {
+      "name": "03_P",
+      "vertices": 25686,
+      "faces": 25686,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false
+    },
+    {
+      "name": "04_P",
+      "vertices": 25454,
+      "faces": 25454,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false
+    },
+    {
+      "name": "05_Y",
+      "vertices": 21254,
+      "faces": 21252,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false
+    },
+    {
+      "name": "06_B",
+      "vertices": 27768,
+      "faces": 27770,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false
+    },
+    {
+      "name": "07_I",
+      "vertices": 20628,
+      "faces": 20626,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false
+    },
+    {
+      "name": "08_R",
+      "vertices": 28690,
+      "faces": 28690,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false
+    },
+    {
+      "name": "09_T",
+      "vertices": 22926,
+      "faces": 22924,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false
+    },
+    {
+      "name": "10_H",
+      "vertices": 30540,
+      "faces": 30538,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false
+    },
+    {
+      "name": "11_D",
+      "vertices": 27362,
+      "faces": 27362,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false
+    },
+    {
+      "name": "12_A",
+      "vertices": 25858,
+      "faces": 25858,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false
+    },
+    {
+      "name": "13_Y",
+      "vertices": 20606,
+      "faces": 20604,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false
+    }
+  ]
+}
