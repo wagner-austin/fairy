@@ -50,6 +50,7 @@ it("drifts the free heart laterally with modest amplitude and handles heartless 
   heartless.updateCarriedPaw({ x: 210, y: 450 });
   heartless.releaseHeart();
   expect(heartless.tapDown(1, { x: 10, y: 10 })).toBe("none");
+  expect(heartless.brushRope({ x: 0, y: 0 }, { x: 20, y: 0 })).toBe(false);
   expect(heartless.heartState).toBe("free");
   expect(heartless.status()).toEqual({ heart: "free", scattered: "0", heartX: "", heartY: "", looseX: "", looseY: "" });
 
@@ -352,4 +353,47 @@ it("lets users grab and pull the free rope to tug the heart, guides acquiring, a
   expect(world.tapDown(11, returnNode)).toBe("pushed");
   expect(world.heartState).toBe("free");
   world.releaseAll();
+});
+
+it("preserves real underdamped pendulum swing, swipe whip waves, mid-segment grabs, and free rope-to-heart coupling", () => {
+  const realManifest = clearingLayout(balloonManifest.parse(
+    JSON.parse(readFileSync(new URL("../../assets/balloons/sprites.json", import.meta.url), "utf8")),
+  ));
+  const world = new BalloonWorld(realManifest, 0);
+  const rope = world.rope;
+  const heart = world.heartBody();
+  if (rope === null || heart === null) throw new Error("Missing real heart rope");
+  stepWorld(world, 0.3);
+
+  // Tiny zero-length brush is a safe no-op; sweeping right across the rope whips it sideways and rocks the heart.
+  const mid = rope.points()[6];
+  const next = rope.points()[7];
+  if (mid === undefined || next === undefined) throw new Error("Missing mid rope nodes");
+  expect(world.brushRope(mid, mid)).toBe(false);
+  expect(world.brushRope({ x: mid.x - 45, y: mid.y }, { x: mid.x + 45, y: mid.y })).toBe(true);
+  let maxRight = -Infinity;
+  let maxLeft = Infinity;
+  let maxAngle = 0;
+  for (let i = 0; i < 300; i++) {
+    world.advance(1 / 120);
+    const pts = rope.points();
+    const head = pts[0];
+    const tip = pts[ROPE_SEGMENTS];
+    if (head === undefined || tip === undefined) throw new Error("Missing rope endpoints");
+    const relX = tip.x - head.x;
+    maxRight = Math.max(maxRight, relX);
+    maxLeft = Math.min(maxLeft, relX);
+    maxAngle = Math.max(maxAngle, Math.abs(heart.angle));
+  }
+  // Underdamped pendulum: whipping right swings past vertical into negative relX instead of dying in syrup.
+  expect(maxRight).toBeGreaterThan(22);
+  expect(maxLeft).toBeLessThan(-8);
+  expect(maxAngle).toBeGreaterThan(0.005);
+
+  // Mid-segment tap between two rope nodes grabs cleanly.
+  const a = rope.points()[4];
+  const b = rope.points()[5];
+  if (a === undefined || b === undefined) throw new Error("Missing segment endpoints");
+  expect(world.tapDown(21, { x: (a.x + b.x) / 2 + 12, y: (a.y + b.y) / 2 })).toBe("pushed");
+  world.release(21);
 });
