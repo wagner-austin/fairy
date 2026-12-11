@@ -13,6 +13,7 @@ import { Clip, decodeManifest } from "./manifest.js";
 import { drawCutout, drawLeaves, drawMotes } from "./scenery.js";
 import { Plush, drawPlush } from "./plush.js";
 import type { StagePoint } from "./layout.js";
+import { Facing } from "./director.js";
 import type { Director } from "./director.js";
 import type { Manifest } from "./manifest.js";
 import type { ClearingBalloons } from "../balloons/clearing.js";
@@ -161,13 +162,18 @@ export class Scene {
     drawMotes(c, seconds);
     for (const cutout of BEHIND) drawCutout(c, props[cutout.prop], cutout, seconds);
     drawLeaves(c, seconds);
-    this.balloons?.draw(c, "all");
+    const balloons = this.balloons;
+    const heartInFront = this.director.facing !== Facing.Right;
+    if (balloons !== null) {
+      balloons.draw(c, "letters");
+      if (!heartInFront) balloons.draw(c, "heart");
+    }
     const box = bearBox(this.director.x, manifest, this.scale);
     const press = this.plush.sample(seconds);
     if (press === null) c.drawImage(frame, box.x, box.y, box.width, box.height);
     else drawPlush(c, frame, box,
       { x: press.point.x + this.director.x, y: press.point.y }, press.pressure, this.plushLayer);
-    this.balloons?.draw(c, this.director.facing === "front" ? "paw-front" : "paw");
+    if (balloons !== null && heartInFront) balloons.draw(c, "heart");
     for (const cutout of FRONT) drawCutout(c, props[cutout.prop], cutout, seconds);
   }
 }
