@@ -122,6 +122,10 @@ export async function startBear(doc: Document, random: () => number = Math.rando
       else world.updateCarriedPaw(paw);
       return;
     }
+    if (paw !== null && world.heartState === "acquiring") {
+      world.guideAcquiringPaw(paw);
+      return;
+    }
     if (BARE_WALK_CLIPS.has(director.shot.clip) && world.canAcquire(director.x, GROUND_Y - BEAR_HEIGHT * 0.52) && director.grabBalloon()) {
       world.beginAcquire();
     }
