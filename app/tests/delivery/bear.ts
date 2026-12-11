@@ -161,6 +161,7 @@ async function check(): Promise<void> {
   // The touchscreen itself, and the S23 on its side: 824 x 384 CSS pixels at 3.75 device pixels each.
   for (const screen of [{ name: "panel", width: 1600, height: 720, density: 1, canvas: 1600 }, { name: "phone", width: 824, height: 384, density: 3.75, canvas: 3090 }]) {
     const page = await browser.newPage({ viewport: { width: screen.width, height: screen.height }, deviceScaleFactor: screen.density, hasTouch: true });
+    await page.addInitScript(() => { Math.random = (): number => Number(document.documentElement.dataset.testRandom ?? "0"); });
     const errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
     const shoot = async (name: string): Promise<void> => { await page.screenshot({ path: `.check-results/bear/${screen.name}-${name}.png` }); photographs += 1; };
@@ -179,12 +180,12 @@ async function check(): Promise<void> {
     assert.deepEqual([...requested].filter(path => path.startsWith("/bear")).sort(), ["/bear.html", "/bear.js", "/bear/poster.webp"]);
 
     // The poster arrives, and nothing else of his art has: it alone already shows him standing in the
-    // clearing, warm brown fur where his belly is, and the page says it is waking him.
+    // clearing, warm brown fur where his belly is, with no instructional overlay.
     release();
     hold(/^\/bear\/(?!poster\.webp$)/);
     const [red, green, blue] = await posterBelly(page);
     assert(red !== undefined && green !== undefined && blue !== undefined && red > green && green > blue && red - blue > 40, `the poster's belly is ${String([red, green, blue])}`);
-    assert.equal(await page.locator("output").textContent(), "Waking the bear…");
+    assert.equal(await page.locator("output,button,.turn").count(), 0);
     assert.equal(await page.locator("canvas").evaluate(canvas => canvas.dataset.clip), undefined);
     await shoot("first-paint");
 
@@ -201,24 +202,20 @@ async function check(): Promise<void> {
     assert(box !== null);
     assert.deepEqual([box.width, box.height].map(side => Math.round(side * 10) / 10), [Math.round(16000 * fit) / 10, Math.round(7200 * fit) / 10]);
     assert.equal(await page.locator("canvas").evaluate(canvas => canvas instanceof HTMLCanvasElement ? canvas.width : 0), screen.canvas);
-    assert.equal(await page.locator(".turn").isVisible(), false);
-    assert.equal(await page.locator("output").textContent(), "Tap the bear to say hello. Tap the ground and he walks there.");
+    assert.equal(await page.locator("output,button,.turn").count(), 0);
     assert.deepEqual(await state(page), { clip: "idle", facing: "front", x: 620 });
     await shoot("standing");
 
-    // A touch on his belly before his wave has arrived: he breathes on, and the page says why in words.
+    // A touch on his belly before his wave has arrived: he breathes while it loads.
     await touch(page, 620, 530);
     for (let frame = 0; frame < 20; frame += 1) await page.clock.fastForward(100);
     assert.deepEqual(await state(page), { clip: "idle", facing: "front", x: 620 });
-    assert.equal(await page.locator("output").isVisible(), true);
-    assert.equal(await page.locator("output").textContent(), "His pictures for that are still arriving: 20 of 258.");
     await shoot("kept-touch");
 
     // The wave arrives: he waves, whole, where he stands, with no second touch, and the words go.
     release();
     await page.waitForFunction(() => Number(document.querySelector("progress")?.value) >= 44);
     await until(page, now => now.clip === "wave", 5);
-    assert.equal(await page.locator("output").isVisible(), false);
     for (let frame = 0; frame < 9; frame += 1) await page.clock.fastForward(100);
     assert.deepEqual(await state(page), { clip: "wave", facing: "front", x: 620 });
     await shoot("waving");
@@ -233,10 +230,12 @@ async function check(): Promise<void> {
     await told("whole");
     assert.deepEqual(reported(), [["opened", 0, 0, ""], ["poster", 0, 0, ""], ["awake", 20, 258, ""], ["whole", 258, 258, ""]]);
 
-    // Press the Sit button: he sits down on the clearing floor and enters sitIdle.
-    await page.locator("button[data-action=sit]").tap();
+    // A bear poke chooses sitting, with no button on the clearing.
+    await page.evaluate(() => { document.documentElement.dataset.testRandom = "0.9"; });
+    await touch(page, 620, 530);
     await until(page, now => now.clip === "sitIdle", 20);
     await shoot("sitting");
+    await page.evaluate(() => { document.documentElement.dataset.testRandom = "0"; });
 
     // A touch on the ground by the rock: he stands back up (12 frames), curves into his walk (12 frames at 1.4x), walks, and curves back to front under it.
     await touch(page, 1150, 695);
@@ -290,14 +289,14 @@ async function check(): Promise<void> {
   }
   lost = "";
 
-  // The phone held upright: the whole stage across the page's width, and a line asking for it to be turned.
+  // The phone held upright: the whole stage across its width, without an orientation hint.
   const upright = await browser.newPage({ viewport: { width: 412, height: 850 }, deviceScaleFactor: 3.75, hasTouch: true });
   await upright.goto(url);
   await upright.waitForFunction(() => document.querySelector("canvas")?.dataset.clip !== undefined);
   const box = await upright.locator("canvas").boundingBox();
   assert(box !== null);
   assert.deepEqual([box.x, Math.round(box.width * 10) / 10, Math.round(box.height * 10) / 10], [0, 412, 185.4]);
-  assert.equal(await upright.locator(".turn").isVisible(), true);
+  assert.equal(await upright.locator("output,button,.turn").count(), 0);
   await upright.screenshot({ path: ".check-results/bear/upright.png" });
   photographs += 1;
   await upright.close();
