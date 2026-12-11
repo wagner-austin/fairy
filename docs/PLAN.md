@@ -78,14 +78,20 @@ visual quality. The source and implementation contract are in [BALLOONS.md](BALL
   inflation and subtle creases, with verified native geometry and a transparent
   sprite appended to the unchanged thirteen-letter layout.
 - `b805be71`: place the interactive gold letters and plum heart into the existing
-  bear clearing at bear.austinwagner.org, preserving bear behavior and the site's
-  authentication. A standalone balloon page is only a diagnostic preview.
+  bear clearing at bear.austinwagner.org, publicly without sign-in per the later
+  operator ruling. Serve only compiled runtime assets; keep the Fairy repository
+  private and Moonstone unchanged. A standalone balloon page is only a diagnostic preview.
+- `7bfa586e` completed: remove the introductory text, rotation hint and Sit button.
+  Standing taps choose a greeting, head look, walk or sit; seated taps choose a
+  head look, toe movement, stand or stand then walk. Current actions finish
+  smoothly, and a subtle bear squish accompanies touch while foil stays rigid.
 - Evidence: `assets/balloons/`, the archived source in `assets/balloon-sources/`,
   Blender integration verification, and green `fairy/art` + `fairy/app` fleet
   checks at the published revision. A visual review against the reference is
   required in addition to numerical silhouette correspondence.
-- No runtime cutover: these are separately reviewable studio assets. The existing
-  bear scene remains the deployed companion while final asset acceptance is open.
+- The hosted birthday build combines the accepted sprites with the existing bear
+  clearing. Moonstone keeps its separate deployment; public hosting verification
+  is tracked by `b805be71`.
 
 ### Companion roadmap
 
