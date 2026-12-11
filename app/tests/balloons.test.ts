@@ -31,9 +31,12 @@ it("separates a pair around a finger and returns within a pixel without stretchi
   world.pointer(7, { x: 310, y: 250 });
   const [left, right] = world.bodies;
   if (!left || !right) throw new Error("Missing fixture bodies");
+  expect([left.x, right.x]).toEqual([200, 320]);
+  world.advance(0.1);
   expect(left.x).toBeLessThan(200);
   expect(right.x).toBeGreaterThan(320);
-  world.advance(0.1);
+  expect(200 - left.x).toBeLessThan(4);
+  expect(right.x - 320).toBeLessThan(4);
   world.release(7);
   for (let i = 0; i < 1200; i++) world.advance(1 / 120);
   expect(Math.abs(left.x - 200)).toBeLessThan(1);
@@ -55,6 +58,14 @@ it("passes contact momentum and handles separating bodies without adding energy"
   world.advance(1 / 120);
   expect(a.vx).toBeLessThan(0);
   expect(b.vx).toBeGreaterThan(0);
+  const vertical = new BalloonWorld(fixture([block("01_H", 200), block("02_A", 200, 305)]));
+  const [top, bottom] = vertical.bodies;
+  if (!top || !bottom) throw new Error("Missing vertical bodies");
+  top.vy = 180;
+  for (let i = 0; i < 10; i++) vertical.advance(1 / 120);
+  expect(bottom.vy).toBeGreaterThan(50);
+  expect(bottom.y).toBeGreaterThan(305);
+  expect(top.y + 100).toBeLessThanOrEqual(bottom.y + 0.01);
 });
 
 it("keeps holes empty, sweeps fast fingers, and releases all touches on suspension", () => {
@@ -68,8 +79,12 @@ it("keeps holes empty, sweeps fast fingers, and releases all touches on suspensi
   single.pointer(1, { x: 700, y: 250 });
   const body = single.bodies[0];
   if (!body) throw new Error("Missing body");
-  expect(body.x).toBeGreaterThan(500);
+  expect(body.x).toBe(400);
+  expect(Math.hypot(body.vx, body.vy)).toBeGreaterThan(10);
   single.releaseAll();
+  for (let i = 0; i < 60; i++) single.advance(1 / 120);
+  expect(Math.hypot(body.x - 400, body.y - 200)).toBeGreaterThan(5);
+  expect(Math.hypot(body.x - 400, body.y - 200)).toBeLessThan(60);
   for (let i = 0; i < 1500; i++) single.advance(1 / 120);
   expect(body.x).toBeCloseTo(400, 0);
 });
@@ -81,7 +96,10 @@ it("resolves a centre tap in every direction and respects stage walls", () => {
     world.pointer(1, point);
     const body = world.bodies[0];
     if (!body) throw new Error("Missing body");
+    expect([body.x, body.y]).toEqual([200, 200]);
+    world.advance(0.1);
     expect(Math.hypot(body.x - 200, body.y - 200)).toBeGreaterThan(0);
+    expect(Math.hypot(body.x - 200, body.y - 200)).toBeLessThan(6);
     body.x = -500; body.y = 2000;
     world.releaseAll();
     world.advance(10);
@@ -113,22 +131,21 @@ it("computes signed separation for overlapping axes and equal centres", () => {
   expect(rectangleContact(a, { ...a, y: 100 })).toBeNull();
 });
 
-it("resolves repeated compound contacts without filling gaps between mask strips", () => {
-  const letter = { ...block("01_H", 200), colliders: [
-    { x: 0, y: 0, width: 100, height: 40 },
-    { x: 0, y: 60, width: 100, height: 40 },
-    { x: 0, y: 10, width: 10, height: 5 },
-  ] };
-  const world = new BalloonWorld(fixture([letter, block("02_A", 290)]));
-  world.advance(1 / 120);
-  world.pointer(1, { x: 250, y: 250 });
-  world.pointer(2, { x: 250, y: 205 });
-  world.releaseAll();
-  for (let i = 0; i < 120; i++) world.advance(1 / 120);
-  for (const body of world.bodies) {
-    expect(Number.isFinite(body.x)).toBe(true);
-    expect(Number.isFinite(body.vy)).toBe(true);
+it("pushes the silhouette identically regardless of internal mask-strip boundaries", () => {
+  const letter = block("01_H", 200);
+  const solid = new BalloonWorld(fixture([letter]));
+  const strips = new BalloonWorld(fixture([{ ...letter,
+    colliders: Array.from({ length: 5 }, (_, row) => ({ x: 0, y: row * 20, width: 100, height: 20 })),
+  }]));
+  for (const world of [solid, strips]) {
+    world.pointer(1, { x: 225, y: 250 });
+    expect(world.bodies[0]?.vx).toBeGreaterThan(0);
+    expect(world.bodies[0]?.vy).toBe(0);
+    world.releaseAll();
+    for (let i = 0; i < 120; i++) world.advance(1 / 120);
   }
+  expect(strips.bodies.map(({ x, y, vx, vy }) => ({ x, y, vx, vy })))
+    .toEqual(solid.bodies.map(({ x, y, vx, vy }) => ({ x, y, vx, vy })));
 });
 
 it("returns every authored letter after full-row and vertical swipes without strip interlocking", () => {
@@ -143,7 +160,41 @@ it("returns every authored letter after full-row and vertical swipes without str
     world.advance(0.1);
     expect(world.bodies.map(b => [b.x, b.y])).toEqual(manifest.letters.map(l => [l.x, l.y]));
     world.pointer(1, from); world.pointer(1, to); world.release(1);
-    expect(world.bodies.some(b => Math.hypot(b.x - b.letter.x, b.y - b.letter.y) > 50)).toBe(true);
+    expect(world.bodies.map(b => [b.x, b.y])).toEqual(manifest.letters.map(l => [l.x, l.y]));
+    for (let i = 0; i < 60; i++) world.advance(1 / 120);
+    expect(world.bodies.some(b => Math.hypot(b.x - b.letter.x, b.y - b.letter.y) > 5)).toBe(true);
+    expect(world.bodies.every(b => Math.hypot(b.x - b.letter.x, b.y - b.letter.y) < 80)).toBe(true);
+    for (let i = 0; i < 2400; i++) world.advance(1 / 120);
+    for (const body of world.bodies) {
+      expect(Math.hypot(body.x - body.letter.x, body.y - body.letter.y), body.letter.id).toBeLessThan(1);
+      expect(Math.hypot(body.vx, body.vy), body.letter.id).toBeLessThan(1);
+    }
+  }
+}, 15000);
+
+it("keeps P/P and D/A pushes continuous, bounded and free to settle", () => {
+  const manifest = balloonManifest.parse(JSON.parse(readFileSync(new URL("../../assets/balloons/sprites.json", import.meta.url), "utf8")));
+  for (const point of [{ x: 676, y: 480 }, { x: 872, y: 660 }]) {
+    const world = new BalloonWorld(manifest);
+    let peak = 0;
+    for (let stroke = 0; stroke < 4; stroke++) {
+      for (let step = 0; step < 120; step++) {
+        const before = world.bodies.map(b => ({ x: b.x, y: b.y }));
+        world.pointer(1, { x: point.x + Math.sin(step / 120 * Math.PI * 2) * 50, y: point.y });
+        expect(world.bodies.map(b => ({ x: b.x, y: b.y }))).toEqual(before);
+        world.advance(1 / 120);
+        for (const [index, body] of world.bodies.entries()) {
+          const prior = before[index];
+          if (!prior) throw new Error("Missing prior position");
+          expect(Math.hypot(body.x - prior.x, body.y - prior.y)).toBeLessThan(3);
+          const distance = Math.hypot(body.x - body.letter.x, body.y - body.letter.y);
+          expect(distance).toBeLessThan(100);
+          peak = Math.max(peak, distance);
+        }
+      }
+      world.release(1);
+    }
+    expect(peak).toBeGreaterThan(10);
     for (let i = 0; i < 2400; i++) world.advance(1 / 120);
     for (const body of world.bodies) {
       expect(Math.hypot(body.x - body.letter.x, body.y - body.letter.y), body.letter.id).toBeLessThan(1);
