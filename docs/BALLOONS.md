@@ -24,12 +24,16 @@ front and back panels joined at a thin welded edge. The broad flat perimeter
 flange and contrasting front-face weld band were removed after operator review.
 The seal now occupies only the side faces joining the two panels, below 1 mm
 at the default size. Outline smoothing leaves depth unchanged so it does not
-spread the join into a thick rim. Fine perimeter ripples are reduced.
+spread the join into a thick rim. The wider band visible in the earlier preview
+was partly reflection from the curved panel edge, rather than physical seal
+width. Fine gathered folds now interrupt that uniform reflection, fading toward
+the taut panel centre. Shallow surface unevenness adds small variations to the
+highlights without visible dents or elastic stretching.
 
 Inflation is inferred with a Poisson membrane profile. The crown multiplier is
 2.10 rather than the original 1.50, giving a fuller envelope without changing
 the photo-traced frontal shapes. Direct reads of the exported GLB vertex buffers
-measure median depth increasing from 0.06144 to 0.08744 scene metres, while median
+measure median depth increasing from 0.06144 to 0.08758 scene metres, while median
 height remains 0.27600 metres. Fine crease relief is guided by high-frequency
 reference shading; it is an artistic inference, not measured surface depth.
 
@@ -39,6 +43,21 @@ cards and a narrow frontal softbox. Khronos PBR Neutral tone mapping preserves
 the saturated yellow while rolling off bright highlights. A neutral-gray sweep
 keeps the contact shadows visible. This is a visual approximation to the photo,
 not a measured material or recovered lighting setup.
+
+The latest lighting uses stronger studio fill and gentler softboxes. A warm
+camera-hidden reflection card replaces the pale backdrop in glossy rays, keeping
+the curved perimeter amber rather than creating a uniform pale halo. This is
+explicit studio art direction; no dark outline is painted into the letter.
+
+`balloon_sprites.py` renders each letter independently with a transparent
+background at twice the 1200-square photo-stage density. `sprites.json` records
+the padded top-left position, logical dimensions and local contact rectangles;
+`sprites/` holds the RGBA PNGs. The native Bullet model and manifest share one
+eight-pixel row-strip proxy writer. Each delivered PNG is checked for its exact
+pixel dimensions, transparent outer padding and alpha/source-trace IoU above
+0.985. `sprites-verification.json` records all thirteen measured values. This
+supplies the bear-style Canvas presentation without flattening the whole banner
+into one untouchable picture.
 
 The source-trace versus rendered-silhouette intersection over union measured
 **0.999442** in the revised 0.60-ratio verification pass. The test threshold is
@@ -114,6 +133,10 @@ blender -b assets/balloons/happy-birthday.blend -t 4 \
 
 ffmpeg -framerate 12 -i assets/balloons/motion/frame_%04d.png \
   -c:v libx264 -crf 18 -pix_fmt yuv420p assets/balloons/motion.mp4
+
+blender -b assets/balloons/happy-birthday.blend -t 4 \
+  --python art/blender/balloon_sprites.py -- \
+  --reference assets/balloon-sources/happy-birthday.png --out assets/balloons
 ```
 
 `balloon_verify.py` checks the actual smoothed median height against the expected
@@ -151,6 +174,9 @@ Goal Room `fairy-companion`, existing plan `docs/PLAN.md`:
   final operator visual acceptance remains open.
   The refined models pass the real Blender/Bullet smoke at both 0.60 and 0.80;
   `size-verification.txt` records the measured results.
+- `ba713a98`: live touch interaction: finger pushes, separation between neighbours,
+  letter contact and slow damped return to the original arrangement. The existing
+  movie is a rendered motion proof, not an interactive implementation.
 
 The operator's latest clarification is visual matching with adjustable size,
 starting around 60% of the bear's height. It supersedes the earlier request for

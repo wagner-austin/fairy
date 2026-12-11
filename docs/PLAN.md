@@ -53,6 +53,15 @@ visual quality. The source and implementation contract are in [BALLOONS.md](BALL
   1 mm at the default size, compare new front and angled renders with the
   source, regenerate full-resolution motion and verify geometry/physics and
   both fleet checks before publishing and refreshing the private phone preview.
+  Further S23 review asks for a barely visible reflected rim, fine gathered
+  creases and shallow surface irregularity; numerical weld thickness alone
+  does not establish visual acceptance.
+- `ba713a98`: deliver touch interaction in a private S23 scene. Taps and swipes
+  push individual letters, a finger between neighbours separates them, contact
+  transfers motion, and damped motion returns them to their original layout.
+  Reuse the bear app infrastructure where suitable; verify contact, return and
+  real browser pointer handling before delivery. Coordinate final art consumption
+  with `52fefc24`; preserve the inflated foil appearance without rubber stretching.
 - Evidence: `assets/balloons/`, the archived source in `assets/balloon-sources/`,
   Blender integration verification, and green `fairy/art` + `fairy/app` fleet
   checks at the published revision. A visual review against the reference is
