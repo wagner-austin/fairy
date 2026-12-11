@@ -38,7 +38,7 @@ photo-guided crease relief together; the inflation crown and material stay fixed
 Inflation is inferred with a Poisson membrane profile. The crown multiplier is
 2.10 rather than the original 1.50, giving a fuller envelope without changing
 the photo-traced frontal shapes. Direct reads of the exported GLB vertex buffers
-measure median depth increasing from 0.06144 to 0.08758 scene metres, while median
+measure median depth increasing from 0.06144 to 0.08747 scene metres, while median
 height remains 0.27600 metres. Fine crease relief is guided by high-frequency
 reference shading; it is an artistic inference, not measured surface depth.
 
