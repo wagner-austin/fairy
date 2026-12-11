@@ -17,10 +17,10 @@ export interface Spline {
 }
 
 const SEGMENTS = 10;
-const REST_LENGTH = 225;
+const REST_LENGTH = 240;
 const SEG_LEN = REST_LENGTH / SEGMENTS;
-const GRAVITY = 240;
-const DAMPING = 0.92;
+const GRAVITY = 520;
+const DAMPING = 0.91;
 const ITERATIONS = 8;
 
 /** Multi-node Verlet rope with slack, gravity, low-frequency breeze sway, and optional paw pin. */
@@ -82,11 +82,11 @@ export class BalloonString {
       node.px = node.x;
       node.py = node.y;
       const gust = breeze(elapsed, index * 0.45);
-      const wave = Math.sin(elapsed * 1.2 + index * 0.55) * 34;
-      const curl = Math.sin(index / SEGMENTS * Math.PI * 1.35) * 26;
-      const ax = (gust.x * 18 + wave + curl) * swayScale;
+      const wave = Math.sin(elapsed * 1.3 + index * 0.6) * 58;
+      const curl = Math.sin(index / SEGMENTS * Math.PI * 1.45) * 92;
+      const ax = (gust.x * 26 + wave + curl) * swayScale;
       node.x += vx + ax * dt2;
-      node.y += vy + (GRAVITY + gust.y * 8) * dt2;
+      node.y += vy + (GRAVITY + gust.y * 12) * dt2;
     }
     for (let pass = 0; pass < ITERATIONS; pass++) {
       this.head.x = top.x;
@@ -130,12 +130,12 @@ export function drawString(ctx: CanvasRenderingContext2D, rope: BalloonString): 
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   trace();
-  ctx.strokeStyle = "rgba(74, 52, 28, 0.42)";
-  ctx.lineWidth = 3.4;
+  ctx.strokeStyle = "rgba(54, 34, 48, 0.58)";
+  ctx.lineWidth = 4.2;
   ctx.stroke();
   trace();
-  ctx.strokeStyle = "rgba(246, 232, 198, 0.94)";
-  ctx.lineWidth = 1.7;
+  ctx.strokeStyle = "rgba(255, 248, 224, 0.96)";
+  ctx.lineWidth = 2.1;
   ctx.stroke();
   ctx.restore();
 }

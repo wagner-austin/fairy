@@ -275,12 +275,12 @@ export class BalloonWorld {
     if (this.heart.mode === "carried") {
       const targetX = this.heart.paw.x + Math.sin(this.elapsed * 0.9) * 14 - heart.letter.width / 2;
       const targetY = Math.max(10, this.heart.paw.y - 195 - heart.letter.height * 0.93);
-      heart.vx += ((targetX - heart.x) * 12 - heart.vx * 4.5 + gust.x * this.wind * 0.5) * STEP;
-      heart.vy += ((targetY - heart.y) * 12 - heart.vy * 4.5 + gust.y * this.wind * 0.5) * STEP;
+      heart.vx += ((targetX - heart.x) * 18 - heart.vx * 5.2 + gust.x * this.wind * 0.5) * STEP;
+      heart.vy += ((targetY - heart.y) * 18 - heart.vy * 5.2 + gust.y * this.wind * 0.5) * STEP;
       const lean = Math.max(-0.18, Math.min(0.18, -heart.vx * 0.0008));
       heart.spin += ((lean - heart.angle) * 6 - heart.spin * 3.2) * STEP;
       heart.angle = Math.max(-0.18, Math.min(0.18, heart.angle + heart.spin * STEP));
-      this.limitSpeed(heart, 260);
+      this.limitSpeed(heart, 320);
       heart.x += heart.vx * STEP;
       heart.y += heart.vy * STEP;
       return;
