@@ -1,21 +1,37 @@
 import type { BalloonManifest, Letter } from "./manifest.js";
 
-/** Two left-aligned lines with a heart spanning their combined height. */
+const LEFT = 72;
+const ROW_TOP = 56;
+const ROW_STEP = 148;
+const LETTER_HEIGHT = 128;
+const LETTER_GAP = 7;
+const HEART_GAP = 28;
+const HEART_TOP = 33;
+const HEART_SCALE = 1.24;
+
+/** Left-aligned declared letter rows with any declared heart to their right. */
 export function clearingLayout(source: BalloonManifest): BalloonManifest {
   const letters: Letter[] = [];
-  const rows: readonly (readonly [number, number, number])[] = [[0, 5, 60], [5, 13, 218]];
-  for (const [start, end, top] of rows) {
-    let left = 110;
-    for (const letter of source.letters.slice(start, end)) {
-      const scale = 135 / letter.height;
-      letters.push(place(letter, left, top, scale));
-      left += letter.width * scale + 9;
+  const rowIndices = [...new Set(source.letters
+    .filter((item): item is Extract<Letter, { readonly role: "letter" }> => item.role === "letter")
+    .map(item => item.row))].sort((a, b) => a - b);
+  for (const [line, row] of rowIndices.entries()) {
+    let left = LEFT;
+    const top = ROW_TOP + line * ROW_STEP;
+    for (const item of source.letters) {
+      if (item.role !== "letter" || item.row !== row) continue;
+      const scale = LETTER_HEIGHT / item.height;
+      letters.push(place(item, left, top, scale));
+      left += item.width * scale + LETTER_GAP;
     }
   }
-  const heart = source.letters.find(letter => letter.id === "14_HEART");
-  if (heart !== undefined) {
-    const right = Math.max(...letters.map(letter => letter.x + letter.width));
-    letters.push(place(heart, right + 32, 48, 1.38));
+  const right = letters.reduce((max, item) => Math.max(max, item.x + item.width), LEFT);
+  let heartLeft = right + HEART_GAP;
+  for (const item of source.letters) {
+    if (item.role !== "heart") continue;
+    const placed = place(item, heartLeft, HEART_TOP, HEART_SCALE);
+    letters.push(placed);
+    heartLeft += placed.width + HEART_GAP;
   }
   return { ...source, stageWidth: 1600, stageHeight: 720, letters };
 }

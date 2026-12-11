@@ -3,12 +3,15 @@ import { z } from "zod";
 const positive = z.number().positive().finite();
 const coordinate = z.number().nonnegative().finite();
 const rectangle = z.object({ x: coordinate, y: coordinate, width: positive, height: positive }).strict().readonly();
-const letter = z.object({
+const sprite = {
   id: z.string().regex(/^\d{2}_[A-Z]+$/),
   image: z.string().regex(/^sprites\/\d{2}_[A-Z]+\.png$/),
   x: coordinate, y: coordinate, width: positive, height: positive,
   colliders: z.array(rectangle).min(1).max(2000).readonly(),
-}).strict().readonly().refine(value => value.colliders.every(box =>
+};
+const letterItem = z.object({ ...sprite, role: z.literal("letter"), row: z.number().int().nonnegative() }).strict().readonly();
+const heartItem = z.object({ ...sprite, role: z.literal("heart"), row: z.null() }).strict().readonly();
+const letter = z.discriminatedUnion("role", [letterItem, heartItem]).refine(value => value.colliders.every(box =>
   box.x + box.width <= value.width && box.y + box.height <= value.height), "Collider outside sprite");
 
 /** The studio owns this layout; coordinates are logical pixels, PNGs are 2x. */
