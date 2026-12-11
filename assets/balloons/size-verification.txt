@@ -4,7 +4,8 @@ Published assets use ratio 0.60; ratio 0.80 is the alternate-size smoke.
 
 Independent exported GLB vertex-buffer read across all 13 letters:
 Previous median height=0.2759999632835388 median depth=0.061437204480171204
-Refined median height=0.275999978 median depth=0.087576717
+Refined median height=0.275999978 median depth=0.087466963
+Geometric surface relief is 65% of the preceding reviewed draft.
 All refined body materials retain metallic factor 1 and roughness 0.075.
 
 Transparent Cycles sprite export:
