@@ -11,10 +11,14 @@ import json
 import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import bpy
 import numpy as np
 from numpy.typing import NDArray
+
+if TYPE_CHECKING:
+    from balloon_reference import Letter
 
 
 @dataclass(frozen=True)
@@ -54,13 +58,50 @@ def verify_sprite(filename: Path, mask: NDArray[np.bool_], padding: int) -> floa
     return iou
 
 
+def render_sprite(
+    letter: Letter, mask: NDArray[np.bool_], output: Path, padding: int = 6
+) -> tuple[Sprite, float]:
+    """Render one envelope in the loaded studio with shared crop/proxy rules."""
+    from balloon_reference import collision_rectangles
+
+    scene = bpy.context.scene
+    x0, y0, x1, y1 = letter.bounds
+    left, top, right, bottom = x0 - padding, y0 - padding, x1 + padding, y1 + padding
+    obj = bpy.data.objects[letter.name]
+    obj.visible_camera = True
+    # Blender truncates borders; stay inside each exact integer boundary.
+    scene.render.border_min_x = (left + 0.001) / 1200
+    scene.render.border_max_x = (right + 0.001) / 1200
+    scene.render.border_min_y = (1200 - bottom + 0.001) / 1200
+    scene.render.border_max_y = (1200 - top + 0.001) / 1200
+    filename = output / "sprites" / f"{letter.name}.png"
+    filename.parent.mkdir(parents=True, exist_ok=True)
+    scene.render.filepath = str(filename)
+    bpy.ops.render.render(write_still=True)
+    correspondence = verify_sprite(filename, mask, padding)
+    obj.visible_camera = False
+    colliders = [
+        SpriteRectangle(r.x + padding, r.y + padding, r.width, r.height)
+        for r in collision_rectangles(mask)
+    ]
+    return Sprite(
+        letter.name,
+        f"sprites/{letter.name}.png",
+        left,
+        top,
+        right - left,
+        bottom - top,
+        colliders,
+    ), correspondence
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--reference", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from balloon_reference import LETTERS, collision_rectangles, trace
+    from balloon_reference import LETTERS, trace
 
     scene = bpy.context.scene
     scene.frame_set(1)
@@ -76,43 +117,12 @@ def main() -> None:
     for obj in scene.objects:
         if obj.type == "MESH":
             obj.visible_camera = False
-    folder = args.out / "sprites"
-    folder.mkdir(parents=True, exist_ok=True)
     sprites: list[Sprite] = []
     correspondence: dict[str, float] = {}
-    padding = 6
     for letter, mask in zip(LETTERS, trace(args.reference), strict=True):
-        x0, y0, x1, y1 = letter.bounds
-        left, top = x0 - padding, y0 - padding
-        right, bottom = x1 + padding, y1 + padding
-        obj = bpy.data.objects[letter.name]
-        obj.visible_camera = True
-        # Blender truncates border coordinates to pixels. Stay just inside
-        # each exact integer boundary to avoid a floating-point extra column.
-        scene.render.border_min_x = (left + 0.001) / 1200
-        scene.render.border_max_x = (right + 0.001) / 1200
-        scene.render.border_min_y = (1200 - bottom + 0.001) / 1200
-        scene.render.border_max_y = (1200 - top + 0.001) / 1200
-        filename = folder / f"{letter.name}.png"
-        scene.render.filepath = str(filename)
-        bpy.ops.render.render(write_still=True)
-        correspondence[letter.name] = verify_sprite(filename, mask, padding)
-        obj.visible_camera = False
-        colliders = [
-            SpriteRectangle(r.x + padding, r.y + padding, r.width, r.height)
-            for r in collision_rectangles(mask)
-        ]
-        sprites.append(
-            Sprite(
-                letter.name,
-                f"sprites/{letter.name}.png",
-                left,
-                top,
-                right - left,
-                bottom - top,
-                colliders,
-            )
-        )
+        sprite, iou = render_sprite(letter, mask, args.out)
+        sprites.append(sprite)
+        correspondence[letter.name] = iou
     manifest = {
         "version": 1,
         "stageWidth": 1200,

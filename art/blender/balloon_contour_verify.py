@@ -9,7 +9,7 @@ from pathlib import Path
 
 import bpy
 import numpy as np
-from balloon_reference import LETTERS
+from balloon_reference import LETTERS, Letter
 
 
 @dataclass(frozen=True)
@@ -23,10 +23,12 @@ class ContourMeasurement:
     maximum_y_reference_pixels: float
 
 
-def verify_contours(output: Path) -> None:
+def verify_contours(
+    output: Path, letters: tuple[Letter, ...] = LETTERS, *, report_name: str = "contour-report.json"
+) -> None:
     graph = bpy.context.evaluated_depsgraph_get()
     measurements: list[ContourMeasurement] = []
-    for letter in LETTERS:
+    for letter in letters:
         obj = bpy.data.objects[letter.name]
         mesh = obj.evaluated_get(graph).data
         adjacency: dict[int, list[int]] = {}
@@ -78,7 +80,7 @@ def verify_contours(output: Path) -> None:
             )
             loop_number += 1
         assert loop_number == 1 + letter.holes, (letter.name, loop_number)
-    (output / "contour-report.json").write_text(
+    (output / report_name).write_text(
         json.dumps([asdict(item) for item in measurements], indent=2) + "\n"
     )
     # Raster steps create abrupt tangent jumps. This bound tests the evaluated

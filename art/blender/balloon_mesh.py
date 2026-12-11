@@ -11,13 +11,15 @@ from numpy.typing import NDArray
 SURFACE_RELIEF = 0.65
 
 
-def foil_material(name: str, roughness: float) -> bpy.types.Material:
+def foil_material(
+    name: str, roughness: float, color: tuple[float, float, float, float] = (0.95, 0.56, 0.008, 1)
+) -> bpy.types.Material:
     material = bpy.data.materials.new(name)
     material.use_nodes = True
     nodes = material.node_tree.nodes
     links = material.node_tree.links
     shader = nodes.get("Principled BSDF")
-    shader.inputs["Base Color"].default_value = (0.95, 0.56, 0.008, 1)
+    shader.inputs["Base Color"].default_value = color
     shader.inputs["Metallic"].default_value = 1
     shader.inputs["Roughness"].default_value = roughness
     shader.inputs["Coat Weight"].default_value = 0.03
@@ -132,7 +134,7 @@ def build_letter(
         polygon.material_index = material_index
     # Preserve the traced silhouette; smooth normals, not the measured outline.
     obj["reference_bounds_px"] = list(letter.bounds)
-    obj["reference_letter"] = letter.name[-1]
+    obj["reference_letter"] = letter.name.split("_", 1)[1]
     obj["scale_calibrated"] = False
     obj["depth_measured"] = False
     obj["construction"] = "two foil panels, perimeter weld, inferred inflated depth"

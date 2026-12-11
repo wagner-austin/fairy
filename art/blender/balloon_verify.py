@@ -17,7 +17,14 @@ import numpy as np
 from numpy.typing import NDArray
 
 
-def contact_trial(libraries: Path, masks: list[NDArray[np.bool_]]) -> list[tuple[float, ...]]:
+def contact_trial(
+    libraries: Path,
+    masks: list[NDArray[np.bool_]],
+    specimens: tuple[tuple[int, str, float, float], ...] = (
+        (0, "01_H", -0.25, 0.3),
+        (2, "03_P", 0.25, -0.3),
+    ),
+) -> list[tuple[float, ...]]:
     sys.path.insert(0, str(libraries))
     import pybullet as bullet
     from balloon_physics import collision_shape, configure_solver
@@ -26,7 +33,7 @@ def contact_trial(libraries: Path, masks: list[NDArray[np.bool_]]) -> list[tuple
     configure_solver()
     bullet.setGravity(0, 0, 0)
     bodies: list[int] = []
-    for index, name, x, speed in ((0, "01_H", -0.25, 0.3), (2, "03_P", 0.25, -0.3)):
+    for index, name, x, speed in specimens:
         shape = collision_shape(
             masks[index], bpy.data.objects[name], bpy.context.scene["metres_per_pixel"]
         )
