@@ -7,7 +7,9 @@
  * grasses in front, so he passes between them as he walks.
  */
 import { STAGE_HEIGHT, STAGE_WIDTH } from "../stage.js";
-import type { Ground } from "./director.js";
+import type { Ground, Shot } from "./director.js";
+import { pawAnchor } from "./manifest.js";
+import type { Manifest } from "./manifest.js";
 
 /** The line on the stage his feet stand on. */
 export const GROUND_Y = 672;
@@ -78,6 +80,27 @@ export function stagePoint(clientX: number, clientY: number, box: Box): StagePoi
  */
 export function touchesBear(point: StagePoint, bearX: number): boolean {
   return Math.abs(point.x - bearX) < BEAR_HEIGHT * 0.36 && point.y > GROUND_Y - BEAR_HEIGHT * 1.05 && point.y < GROUND_Y + 20;
+}
+
+/** Where the rendered bear frame sits on the stage. */
+export interface BearBox { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
+
+/** Stage rectangle for the bear sprite at a ground x and backing scale. */
+export function bearBox(bearX: number, manifest: Manifest, scale = 1): BearBox {
+  const height = BEAR_HEIGHT * manifest.frameHeightsPerBear;
+  const width = height * manifest.frameAspect;
+  // On a whole canvas pixel, so his fur is not smeared between two as he walks.
+  const x = Math.round((bearX - width / 2) * scale) / scale;
+  const y = GROUND_Y - manifest.groundInFrame * height;
+  return { x, y, width, height };
+}
+
+/** Stage coordinates of the bear's projected right-paw grip center for a carry shot, or null. */
+export function pawStagePoint(bearX: number, manifest: Manifest, shot: Shot, scale = 1): StagePoint | null {
+  const anchor = pawAnchor(manifest, shot.clip, shot.picture);
+  if (anchor === null) return null;
+  const box = bearBox(bearX, manifest, scale);
+  return { x: box.x + anchor.u * box.width, y: box.y + anchor.v * box.height };
 }
 
 /**

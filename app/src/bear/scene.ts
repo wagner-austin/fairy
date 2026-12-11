@@ -8,7 +8,7 @@
  * action after another.
  */
 import { STAGE_HEIGHT, STAGE_WIDTH } from "../stage.js";
-import { BEAR_HEIGHT, BEHIND, FRONT, GROUND_Y, Prop } from "./layout.js";
+import { BEHIND, FRONT, Prop, bearBox } from "./layout.js";
 import { Clip, decodeManifest } from "./manifest.js";
 import { drawCutout, drawLeaves, drawMotes } from "./scenery.js";
 import { Plush, drawPlush } from "./plush.js";
@@ -161,14 +161,10 @@ export class Scene {
     for (const cutout of BEHIND) drawCutout(c, props[cutout.prop], cutout, seconds);
     drawLeaves(c, seconds);
     this.balloons?.draw(c);
-    const height = BEAR_HEIGHT * manifest.frameHeightsPerBear;
-    const width = height * manifest.frameAspect;
-    // On a whole canvas pixel, so his fur is not smeared between two as he walks.
-    const left = Math.round((this.director.x - width / 2) * this.scale) / this.scale;
-    const top = GROUND_Y - manifest.groundInFrame * height;
+    const box = bearBox(this.director.x, manifest, this.scale);
     const press = this.plush.sample(seconds);
-    if (press === null) c.drawImage(frame, left, top, width, height);
-    else drawPlush(c, frame, { x: left, y: top, width, height },
+    if (press === null) c.drawImage(frame, box.x, box.y, box.width, box.height);
+    else drawPlush(c, frame, box,
       { x: press.point.x + this.director.x, y: press.point.y }, press.pressure, this.plushLayer);
     for (const cutout of FRONT) drawCutout(c, props[cutout.prop], cutout, seconds);
   }

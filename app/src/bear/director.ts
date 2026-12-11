@@ -16,7 +16,7 @@
  * directly; tapping the ground or greeting him while seated stands him back up
  * first.
  */
-import { Clip, walkAdvance } from "./manifest.js";
+import { CARRY_CLIPS, Clip, walkAdvance } from "./manifest.js";
 import type { Manifest } from "./manifest.js";
 
 /** Which way he stands. */
@@ -61,6 +61,10 @@ const SIT_FIDGET_GAP = { least: 12, most: 24 } as const;
 const TURN: Readonly<Record<Facing.Right | Facing.Left, Clip>> = { right: Clip.TurnRight, left: Clip.TurnLeft };
 const STOP: Readonly<Record<Facing.Right | Facing.Left, Clip>> = { right: Clip.StopRight, left: Clip.StopLeft };
 const WALK: Readonly<Record<Facing.Right | Facing.Left, Clip>> = { right: Clip.WalkRight, left: Clip.WalkLeft };
+const CARRY_TURN: Readonly<Record<Facing.Right | Facing.Left, Clip>> = { right: Clip.CarryTurnRight, left: Clip.CarryTurnLeft };
+const CARRY_STOP: Readonly<Record<Facing.Right | Facing.Left, Clip>> = { right: Clip.CarryStopRight, left: Clip.CarryStopLeft };
+const CARRY_WALK: Readonly<Record<Facing.Right | Facing.Left, Clip>> = { right: Clip.CarryWalkRight, left: Clip.CarryWalkLeft };
+const GRAB: Readonly<Record<Facing.Right | Facing.Left, Clip>> = { right: Clip.GrabRight, left: Clip.GrabLeft };
 const SIT_CLIPS: readonly Clip[] = [Clip.SitDown, Clip.StandUp, Clip.SitIdle];
 const SIT_FIDGETS: readonly Clip[] = [Clip.SitLookLeft, Clip.SitLookRight, Clip.SitFeet, Clip.SitPat, Clip.SitWave];
 
@@ -78,6 +82,9 @@ export class Director {
   private greeting = false;
   private reaction: Clip | null = null;
   private wantsSit = false;
+  private holding = false;
+  private grabActive = false;
+  private releaseQueued = false;
   private ticks = 0;
   private seconds = 0;
   private exploreAt = 38;
@@ -127,9 +134,48 @@ export class Director {
   /** Whether a tap is kept for pictures that have not arrived yet. */
   get waits(): boolean { return this.wanting.length > 0; }
 
+  /** Whether every grab and carry clip has arrived so he may catch a balloon string. */
+  get canCarry(): boolean { return CARRY_CLIPS.every(this.has); }
+
+  /** Whether he is currently holding the balloon string in his right paw. */
+  get carrying(): boolean { return this.holding; }
+
+  /** Whether he is currently reaching for the balloon string. */
+  get grabbing(): boolean { return this.grabActive; }
+
+  /** Pause a walking bear to reach for a dangling balloon string, resuming his route after grip. */
+  grabBalloon(): boolean {
+    if (this.seated !== Posture.Standing || this.holding || this.grabActive || this.stands === Facing.Front || !this.canCarry) return false;
+    this.exploreAt = this.seconds + 30;
+    this.reaction = null;
+    this.greeting = false;
+    this.wantsSit = false;
+    this.releaseQueued = false;
+    this.grabActive = true;
+    this.yielding = false;
+    this.stride = 0;
+    this.queue = this.pictures(GRAB[this.stands]);
+    return true;
+  }
+
+  /** Let go of a carried or acquiring balloon; plays a release gesture when facing front. */
+  releaseBalloon(): void {
+    if (!this.holding && !this.grabActive) return;
+    const wasHolding = this.holding;
+    this.holding = false;
+    this.grabActive = false;
+    if (wasHolding && this.stands === Facing.Front) {
+      this.releaseQueued = true;
+      this.giveWay();
+    }
+  }
+
   /** He was tapped: he waves right where he sits if seated and able, or stands and turns to wave. */
   greet(): void {
     this.exploreAt = this.seconds + 30;
+    this.holding = false;
+    this.grabActive = false;
+    this.releaseQueued = false;
     this.reaction = null;
     this.greeting = true;
     this.target = null;
@@ -156,6 +202,9 @@ export class Director {
   /** Ask him to sit down on the ground where he is. */
   sit(): void {
     this.exploreAt = this.seconds + 24;
+    this.holding = false;
+    this.grabActive = false;
+    this.releaseQueued = false;
     this.reaction = null;
     this.wantsSit = true;
     this.target = null;
@@ -184,6 +233,11 @@ export class Director {
   /** Answer a poke according to his posture, keeping the current action whole. */
   poke(): void {
     this.exploreAt = this.seconds + 24;
+    if (this.holding) {
+      const direction = this.at < (this.ground.left + this.ground.right) / 2 ? 1 : -1;
+      this.walkTo(this.at + direction * this.ground.bearHeight * (0.8 + this.nextRandom() * 0.8));
+      return;
+    }
     const choice = Math.floor(this.nextRandom() * 4);
     const seated = this.seated === Posture.Sitting;
     this.greeting = false;
@@ -218,6 +272,10 @@ export class Director {
     const next = this.queue.shift();
     if (next === undefined) throw new Error("FAIRY_BEAR_PLAN: The manifest gives his next action no pictures.");
     this.showing = next;
+    if (this.grabActive) {
+      if (next.picture === this.manifest.gripEvents.grabContactFrame) this.holding = true;
+      if (this.queue.length === 0) this.grabActive = false;
+    }
     this.at += next.travel;
     this.ticks += 1;
     this.seconds += seconds;
@@ -285,15 +343,22 @@ export class Director {
     const wanted = goal === null ? Facing.Front : goal > this.at ? Facing.Right : Facing.Left;
     if (this.stands !== Facing.Front && (this.greeting || this.wantsSit || wanted !== this.stands)) {
       const sign = this.stands === Facing.Right ? 1 : -1;
-      this.queue = this.turnShots(STOP[this.stands], this.manifest.stopAdvance, sign);
+      const stopClip = this.holding ? CARRY_STOP[this.stands] : STOP[this.stands];
+      this.queue = this.turnShots(stopClip, this.manifest.stopAdvance, sign);
       this.stands = Facing.Front;
       this.stride = 0;
       return;
     }
-    const needs = this.greeting ? [Clip.Wave] : wanted !== Facing.Front ? [TURN[wanted], WALK[wanted], STOP[wanted]] : this.wantsSit ? SIT_CLIPS : [];
+    const turnMap = this.holding ? CARRY_TURN : TURN;
+    const walkMap = this.holding ? CARRY_WALK : WALK;
+    const stopMap = this.holding ? CARRY_STOP : STOP;
+    const needs = this.greeting ? [Clip.Wave] : wanted !== Facing.Front ? [turnMap[wanted], walkMap[wanted], stopMap[wanted]] : this.wantsSit ? SIT_CLIPS : [];
     if (!needs.every(this.has)) {
       this.wanting = needs;
       this.breathe();
+    } else if (this.releaseQueued) {
+      this.releaseQueued = false;
+      this.queue = this.pictures(Clip.CarryRelease);
     } else if (this.reaction !== null) {
       this.answerPoke(this.reaction);
     } else if (this.greeting) {
@@ -307,18 +372,18 @@ export class Director {
       const steps = this.manifest.frames.walkR;
       const sign = direction === Facing.Right ? 1 : -1;
       const turning = this.stands === Facing.Front;
-      this.queue = turning ? this.turnShots(TURN[direction], this.manifest.turnAdvance, sign) : [];
+      this.queue = turning ? this.turnShots(turnMap[direction], this.manifest.turnAdvance, sign) : [];
       this.stands = direction;
       const afterTurn = this.at + (turning ? sign * this.turnDist : 0);
       if (!turning || Math.abs(goal - afterTurn) >= this.stopDist + this.reach) {
         for (let step = 1; step <= steps / 2; step += 1) {
-          this.queue.push({ clip: WALK[direction], picture: (this.stride + step) % steps, travel: sign * walkAdvance(this.manifest, (this.stride + step - 1) % steps) * this.ground.bearHeight });
+          this.queue.push({ clip: walkMap[direction], picture: (this.stride + step) % steps, travel: sign * walkAdvance(this.manifest, (this.stride + step - 1) % steps) * this.ground.bearHeight });
         }
         this.stride = (this.stride + steps / 2) % steps;
       }
       this.lookAt = Math.max(this.lookAt, this.seconds + FIRST_LOOK);
       this.sitAt = Math.max(this.sitAt, this.seconds + FIRST_SIT);
-    } else if (this.wantsSit || (this.seconds + 1e-9 >= this.sitAt && SIT_CLIPS.every(this.has))) {
+    } else if (this.wantsSit || (!this.holding && this.seconds + 1e-9 >= this.sitAt && SIT_CLIPS.every(this.has))) {
       this.wantsSit = true;
       this.seated = Posture.Sitting;
       this.lastSitFidget = null;
@@ -360,6 +425,10 @@ export class Director {
   /** One standing idle where he stands, or a two-way look round when one is due and its pictures are here. Either gives way to a tap. */
   private breathe(): void {
     this.yielding = true;
+    if (this.holding) {
+      this.queue = this.pictures(Clip.CarryIdle);
+      return;
+    }
     const looks = this.seconds + 1e-9 >= this.lookAt && this.has(Clip.Look);
     const clip = looks ? !this.waits && this.lastStandingAction === Clip.Look && this.has(Clip.Wave) ? Clip.Wave : Clip.Look : Clip.Idle;
     this.yielding = clip !== Clip.Wave;

@@ -9,7 +9,7 @@
  * idle have arrived; his other actions follow with a small loading bar.
  */
 import { Director } from "./director.js";
-import { GROUND, backingScale, stagePoint, touchesBear } from "./layout.js";
+import { BEAR_HEIGHT, GROUND, GROUND_Y, backingScale, pawStagePoint, stagePoint, touchesBear } from "./layout.js";
 import { Clip } from "./manifest.js";
 import { Scene, loadArt } from "./scene.js";
 import { ClearingBalloons } from "../balloons/clearing.js";
@@ -106,14 +106,35 @@ export async function startBear(doc: Document, random: () => number = Math.rando
     canvas.dataset.picture = String(director.shot.picture);
     canvas.dataset.facing = director.facing;
     canvas.dataset.posture = director.posture;
+    canvas.dataset.carrying = String(director.carrying);
     canvas.dataset.x = String(Math.round(director.x));
+    if (scene.balloons !== null) {
+      canvas.dataset.heart = scene.balloons.world.heartState;
+      canvas.dataset.scattered = String(scene.balloons.world.scatteredCount);
+    }
+  };
+  const syncCarry = (): void => {
+    const world = scene.balloons?.world;
+    if (world === undefined) return;
+    const paw = pawStagePoint(director.x, art.manifest, director.shot);
+    if (paw !== null && director.carrying) {
+      if (world.heartState === "acquiring") world.attachHeart(paw);
+      else world.updateCarriedPaw(paw);
+      return;
+    }
+    const walking = director.shot.clip === Clip.WalkRight || director.shot.clip === Clip.WalkLeft;
+    if (walking && world.canAcquire(director.x, GROUND_Y - BEAR_HEIGHT * 0.52) && director.grabBalloon()) {
+      world.beginAcquire();
+    }
   };
   fit();
   show(0);
   let plushPointer: number | null = null;
   const tap = (event: PointerEvent): void => {
     const point = stagePoint(event.clientX, event.clientY, canvas.getBoundingClientRect());
-    if (scene.balloons?.touch(event.pointerId, point, true)) {
+    const balloonHit = scene.balloons?.touch(event.pointerId, point, true) ?? "none";
+    if (balloonHit !== "none") {
+      if (balloonHit === "released-heart") director.releaseBalloon();
       canvas.setPointerCapture(event.pointerId);
       return;
     }
@@ -148,11 +169,13 @@ export async function startBear(doc: Document, random: () => number = Math.rando
   const animate = (now: number): void => {
     const delta = previous === null ? 0 : Math.min(now - previous, LONGEST_FRAME);
     previous = now;
+    syncCarry();
     scene.balloons?.world.advance(delta / 1000);
     elapsed += delta;
     owed += delta;
     for (let step = frameStepMs(art.manifest.fps, director.shot.clip); owed >= step; owed -= step, step = frameStepMs(art.manifest.fps, director.shot.clip)) {
       director.step(step / 1000);
+      syncCarry();
     }
     show(elapsed / 1000);
     request = requestAnimationFrame(animate);
