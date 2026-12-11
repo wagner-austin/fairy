@@ -253,8 +253,8 @@ export class Director {
   /** Decide his next action. Called only when every planned picture has been shown. */
   private plan(): void {
     this.yielding = false;
-    this.wanting = [];
     this.explore();
+    this.wanting = [];
     if (this.seated === Posture.Sitting) {
       if (this.greeting && this.has(Clip.SitWave)) {
         this.greeting = false;
@@ -372,7 +372,7 @@ export class Director {
 
   /** A short outing after a long rest; explicit touches and unfinished actions win. */
   private explore(): void {
-    if (this.seconds < this.exploreAt || this.target !== null || this.greeting || this.reaction !== null) return;
+    if (this.seconds < this.exploreAt || this.waits) return;
     const direction = this.at < (this.ground.left + this.ground.right) / 2 ? Facing.Right : Facing.Left;
     if (![TURN[direction], WALK[direction], STOP[direction], Clip.StandUp].every(this.has)) return;
     const sign = direction === Facing.Right ? 1 : -1;
