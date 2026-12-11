@@ -392,10 +392,6 @@ def main() -> None:
                 "colliders": source_entry["colliders"],
             }
         )
-    expected_pngs = {f"{slot.id}.png" for slot in GRADUATION_SLOTS}
-    for existing in list(dst_sprites.glob("*.png")):
-        if existing.name not in expected_pngs:
-            existing.unlink()
     placed = _layout_diagnostic_manifest(assembled)
     manifest = {
         "version": 1,
