@@ -89,6 +89,7 @@ it("keeps held touch momentum bounded and releases decoration contacts", async (
   const layer = new ClearingBalloons(art);
   expect(layer.touch(1, { x: 10, y: 700 }, true)).toBe("none");
   expect(layer.touch(1, { x: 10, y: 700 }, false)).toBe("none");
+  expect(layer.touch(1, { x: 30, y: 700 }, false)).toBe("none");
   expect(layer.touch(1, { x: 110, y: 100 }, true)).toBe("pushed");
   expect(layer.touch(1, { x: 120, y: 100 }, false)).toBe("pushed");
   layer.world.advance(.1);
