@@ -298,3 +298,29 @@ real product dimensions. Hidden construction remains unverified.
 The native models remain studio assets; the bear Canvas scene consumes their
 transparent rendered sprites. Website delivery is tracked separately from Pi
 deployment.
+
+## Graduation banner replacement (`e1887a65`)
+
+Operator ruling `adada82b` replaces the thirteen-letter `HAPPY BIRTHDAY` wording
+with fifteen unique gold foil letter instances spelling `HAPPY` (row 0) and
+`GRADUATION` (row 1) plus the approved plum heart (`16_HEART`).
+
+- **Reused photo-traced letters**: `01_H`..`05_Y` (`HAPPY`), `07_R` (from `08_R`),
+  `08_A` (from `12_A`), `09_D` (from `11_D`), `11_A` (from `02_A`, keeping the
+  two `A`s in `GRADUATION` visually distinct), `12_T` (from `09_T`), `13_I` (from
+  `07_I`), and `16_HEART` (from `14_HEART` with its six creases) are preserved
+  byte-for-byte from the approved Cycles sprites.
+- **Authored `G`, `U`, `O`, `N`**: `art/blender/balloon_graduation.py` builds
+  `06_G`, `10_U`, `14_O`, and `15_N` inside the approved `birthday-with-heart.blend`
+  studio on Demure's RTX 3090 Ti (OptiX, 128 samples, 2× sprite density), reusing
+  `balloon_mesh.build_letter`, the exact gold foil body/weld material, `SURFACE_RELIEF = 0.65`,
+  and closed-loop contour smoothing. Native verification (`balloon_graduation_verify.py`)
+  confirmed watertight manifold topology (`euler=2` for `G`/`U`/`N`, `euler=0` for `O`),
+  sub-millimetre side welds, zero folded faces, evaluated contour turns peaking at
+  24.239 degrees across all 5 loops, and alpha IoU >= 0.9996 on all four new sprites.
+- **Declared manifest and clearing layout**: `assets/balloons/sprites.json` declares
+  `role` (`"letter"` or `"heart"`) and `row` (`0`, `1`, or `null`) on every entry on
+  an 1800×1800 square diagnostic stage. `clearingLayout` reads those declared roles
+  and rows rather than hardcoded 5+8 slices or `"14_HEART"`, placing `HAPPY` and
+  `GRADUATION` left-aligned at `x = 72` (`height = 128`) and the plum heart to their
+  right at `scale = 1.24` (~10% smaller) and `y = 33` (15 stage pixels higher).

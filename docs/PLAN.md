@@ -106,6 +106,61 @@ visual quality. The source and implementation contract are in [BALLOONS.md](BALL
   clearing. Moonstone keeps its separate deployment; public hosting verification
   is tracked by `b805be71`.
 
+### Active graduation and interactive clearing wave
+
+Following operator ruling `adada82b` (2026-12-11), Goal Room `fairy-companion`
+carries a sequential four-task wave delivered by one dedicated implementer in
+`fairy` (`wagner-austin/fairy` remains PRIVATE, Moonstone deployment remains
+unchanged, and only compiled runtime assets are published to
+`bear.austinwagner.org`):
+
+1. **`e1887a65` — Replace birthday banner with HAPPY GRADUATION** (depends on
+   `1d968bd8`):
+   - *Acceptance*: Public bear scene reads `HAPPY` on row 1 and `GRADUATION` on
+     row 2, left-aligned with matched gold foil letters and a slightly smaller
+     (~10% smaller), slightly higher (~15 stage px) plum heart; new `G`/`U`/`O`/`N`
+     shapes, reused letters (`H`/`A`/`P`/`Y`/`R`/`D`/`T`/`I`), 15 unique letter
+     instances plus heart with declared roles/rows (removing hardcoded 5+8 and
+     `14_HEART` assumptions), smooth contours, mask colliders, and phone-aspect
+     layout pass visual and native verification alongside exact-tip `fairy/art`
+     and `fairy/app` fleet checks. Reference/provenance remain private.
+2. **`b67ae6de` — Render a short bear grab and balloon-carry poses** (depends on
+   `e1887a65`, preserves `1d968bd8`):
+   - *Acceptance*: Existing plush bear (`art/blender/bear_poses.py` rig and
+     studio; no new bear model) pauses, reaches with one arm to grab the string,
+     and carries it while walking with existing foot-planted motion and
+     consistent fur/Cycles render quality. Authored grab/carry transitions and
+     normalized per-frame projected paw/grip anchors stay aligned across both
+     walking directions, turns, stops, and smooth release (with explicit safe
+     posture handling avoiding seated clipping); native `verify-bear`, strict
+     manifest/provenance, progressive clip loading, and `fairy/art` +
+     `fairy/app` checks pass.
+3. **`cca4a7ea` — Carry the heart and scatter then restore foil letters**
+   (depends on `e1887a65` and `b67ae6de`, extends `1d968bd8`):
+   - *Acceptance*: Curved swaying dangling heart string with modest slow
+     left-to-right heart drift; walking bear crossing reachable string/grip
+     space pauses, grabs on authored contact, and carries the heart (`free ->
+     acquiring -> carried -> returning -> free`). Carried-heart collisions
+     untether and scatter letters persistently (`home -> scattered`, damped and
+     bounded inside stage with no invisible home spring or auto-restore timer).
+     Poking the carried heart releases it to float home (with cooldown/rearm);
+     tapping an individual scattered letter smoothly restores that letter
+     (`returning -> home`), after which ordinary finger-push spring-back
+     physics resume. Verified deterministically and in real browser runs at
+     1200×540 and 824×384 with measured cold-load delta.
+4. **`e7b00271` — Refresh the clearing with layered natural scenery** (depends
+   on `e1887a65`, `b67ae6de`, and `cca4a7ea`):
+   - *Acceptance*: Cohesive furniture-free layered natural woodland/glade scene
+     informed by `/home/corvis/PROJECTS/reels` (read-only reference: painted
+     plate plus separate distant/middle/near cutout elements with gentle
+     independent sway and unobtrusive motes; no furniture, window/TV motifs, or
+     UI text/buttons), keeping open walking ground, clear string/feet, and
+     readable graduation balloons. Visually reviewed at phone aspect ratios with
+     clean alpha edges and measured cold-load cost; final wave verification
+     confirms exact-tip `fairy/art` + `fairy/app` checks, compiled-only public
+     deployment at `bear.austinwagner.org`, PRIVATE source repo, and unchanged
+     Moonstone deployment.
+
 ### Companion roadmap
 
 1. **Finer face-fur grooming**: Refine muzzle and eye-area fur density/length against reference plush photos.
