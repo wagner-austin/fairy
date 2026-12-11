@@ -3,12 +3,13 @@ import { readFileSync } from "node:fs";
 import { balloonManifest } from "../src/balloons/manifest.js";
 import { BalloonWorld, rectangleContact } from "../src/balloons/physics.js";
 import { fitStage } from "../src/stage.js";
-import { block, fixture } from "./balloons-fixture.js";
+import { block, fixture, heartBlock } from "./balloons-fixture.js";
 
 it("accepts only bounded, unique, local sprite and collider declarations", () => {
   expect(balloonManifest.parse(fixture())).toEqual(fixture());
   const h = block("01_H", 200);
-  expect(balloonManifest.parse(fixture([{ ...h, id: "14_HEART", image: "sprites/14_HEART.png" }])).letters[0]?.id).toBe("14_HEART");
+  const heart = heartBlock("16_HEART", 200, 100);
+  expect(balloonManifest.parse(fixture([heart])).letters[0]).toEqual(heart);
   for (const value of [
     { ...fixture(), extra: true }, { ...fixture(), version: 2 },
     fixture([h, h]), fixture([{ ...h, image: "../secret.png" }]),
@@ -17,6 +18,10 @@ it("accepts only bounded, unique, local sprite and collider declarations", () =>
     fixture([{ ...h, colliders: [] }]),
     fixture([{ ...h, colliders: [{ x: 10, y: 0, width: 100, height: 100 }] }]),
     fixture([{ ...h, colliders: [{ x: 0, y: 10, width: 100, height: 100 }] }]),
+    { ...fixture(), letters: [{ ...h, row: null }] },
+    { ...fixture(), letters: [{ ...h, row: -1 }] },
+    { ...fixture(), letters: [{ ...heart, row: 0 }] },
+    { ...fixture(), letters: [{ ...h, role: "unknown" }] },
   ]) expect(balloonManifest.safeParse(value).success).toBe(false);
 });
 
@@ -151,10 +156,15 @@ it("pushes the silhouette identically regardless of internal mask-strip boundari
 
 it("returns every authored letter after full-row and vertical swipes without strip interlocking", () => {
   const manifest = balloonManifest.parse(JSON.parse(readFileSync(new URL("../../assets/balloons/sprites.json", import.meta.url), "utf8")));
+  const row0 = manifest.letters.filter(item => item.role === "letter" && item.row === 0);
+  const row1 = manifest.letters.filter(item => item.role === "letter" && item.row === 1);
+  const row0Y = (row0[0]?.y ?? 0) + (row0[0]?.height ?? 0) / 2;
+  const row1Y = (row1[0]?.y ?? 0) + (row1[0]?.height ?? 0) / 2;
+  const midX = manifest.stageWidth / 2;
   for (const [from, to] of [
-    [{ x: 100, y: 450 }, { x: 1100, y: 450 }],
-    [{ x: 1100, y: 700 }, { x: 100, y: 700 }],
-    [{ x: 600, y: 100 }, { x: 600, y: 1100 }],
+    [{ x: 60, y: row0Y }, { x: manifest.stageWidth - 60, y: row0Y }],
+    [{ x: manifest.stageWidth - 60, y: row1Y }, { x: 60, y: row1Y }],
+    [{ x: midX, y: 100 }, { x: midX, y: manifest.stageHeight - 100 }],
   ]) {
     if (!from || !to) throw new Error("Missing sweep endpoints");
     const world = new BalloonWorld(manifest);
@@ -173,9 +183,15 @@ it("returns every authored letter after full-row and vertical swipes without str
   }
 }, 15000);
 
-it("keeps P/P and D/A pushes continuous, bounded and free to settle", () => {
+it("keeps P/P and D/U pushes continuous, bounded and free to settle", () => {
   const manifest = balloonManifest.parse(JSON.parse(readFileSync(new URL("../../assets/balloons/sprites.json", import.meta.url), "utf8")));
-  for (const point of [{ x: 676, y: 480 }, { x: 872, y: 660 }]) {
+  const byId = new Map(manifest.letters.map(item => [item.id, item]));
+  const midpoint = (leftId: string, rightId: string): { x: number; y: number } => {
+    const left = byId.get(leftId), right = byId.get(rightId);
+    if (!left || !right) throw new Error(`Missing pair ${leftId}/${rightId}`);
+    return { x: (left.x + left.width + right.x) / 2, y: (left.y + left.height / 2 + right.y + right.height / 2) / 2 };
+  };
+  for (const point of [midpoint("03_P", "04_P"), midpoint("09_D", "10_U")]) {
     const world = new BalloonWorld(manifest);
     let peak = 0;
     for (let stroke = 0; stroke < 4; stroke++) {

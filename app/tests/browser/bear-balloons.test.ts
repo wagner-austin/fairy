@@ -25,10 +25,10 @@ it("shares the clearing with interactive foil while bear controls still work", a
     await bear.loaded;
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Missing context");
-    const banner = (): number[] => [...context.getImageData(100, 40, 1250, 330).data];
+    const banner = (): number[] => [...context.getImageData(60, 25, 1420, 340).data];
     const before = banner();
-    // H's left stroke in the larger, left-aligned banner.
-    await commands.pointerSwipe(65, 50, 120, 70);
+    // H's left stroke in the left-aligned graduation banner.
+    await commands.pointerSwipe(55, 50, 110, 70);
     await frame(); await frame();
     expect(canvas.dataset.x).toBe("620");
     expect(canvas.dataset.balloons).toBe("ready");
@@ -44,7 +44,7 @@ it("shares the clearing with interactive foil while bear controls still work", a
   } finally { bear.dispose(); }
 }, 30000);
 
-it("loads the birthday decoration through the real page boundary", async () => {
+it("loads the graduation decoration through the real page boundary", async () => {
   await commands.collectRequests("**/api/client-log");
   const canvas = markup();
   openBear(document, window, true);
@@ -58,7 +58,7 @@ it("keeps held touch momentum bounded and releases decoration contacts", async (
   const layer = new ClearingBalloons(art);
   expect(layer.touch(1, { x: 10, y: 700 }, true)).toBe(false);
   expect(layer.touch(1, { x: 10, y: 700 }, false)).toBe(false);
-  expect(layer.touch(1, { x: 130, y: 100 }, true)).toBe(true);
+  expect(layer.touch(1, { x: 110, y: 100 }, true)).toBe(true);
   layer.world.advance(.1);
   expect(layer.world.bodies.some(body => Math.hypot(body.vx, body.vy) > 1)).toBe(true);
   layer.release(1);

@@ -57,14 +57,14 @@ try {
     const initial = await pixels(page);
     assert(initial.some((value, index) => index % 4 === 3 && value === 255), "No opaque letters rendered");
     await page.screenshot({ path: `.check-results/balloons/${String(viewport.width)}-home.png` });
-    await page.touchscreen.tap(box.x + box.width * 0.26, box.y + box.height * 0.30);
+    await page.touchscreen.tap(box.x + box.width * 0.32, box.y + box.height * 0.32);
     assert.equal(await page.locator("output").isVisible(), false);
     await page.clock.runFor(500);
     const touched = await pixels(page);
     assert(touched.filter((value, index) => value !== initial[index]).length > 1000, "Touch did not move the rendered letters");
-    await page.mouse.move(box.x + box.width * 0.1, box.y + box.height * 0.38);
+    await page.mouse.move(box.x + box.width * 0.1, box.y + box.height * 0.49);
     await page.mouse.down();
-    await page.mouse.move(box.x + box.width * 0.9, box.y + box.height * 0.38, { steps: 12 });
+    await page.mouse.move(box.x + box.width * 0.9, box.y + box.height * 0.49, { steps: 12 });
     await page.mouse.up();
     await page.screenshot({ path: `.check-results/balloons/${String(viewport.width)}-swiped.png` });
     await page.clock.runFor(20000);

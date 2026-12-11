@@ -78,8 +78,8 @@ it("loads every canonical sprite and rejects mismatched PNG dimensions", async (
   try {
     const before = running.scene.world.bodies.map(body => ({ x: body.x, y: body.y }));
     const box = running.scene.canvas.getBoundingClientRect();
-    await commands.pointerSwipe(box.left + box.width * 0.15, box.top + box.height * 0.38,
-      box.left + box.width * 0.85, box.top + box.height * 0.38);
+    await commands.pointerSwipe(box.left + box.width * 0.15, box.top + box.height * 0.49,
+      box.left + box.width * 0.85, box.top + box.height * 0.49);
     expect(running.scene.world.bodies.some((body, index) => {
       const prior = before[index];
       return prior !== undefined && Math.hypot(body.x - prior.x, body.y - prior.y) > 5;
