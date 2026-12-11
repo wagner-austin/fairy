@@ -3,7 +3,7 @@ import { balloonManifest } from "./manifest.js";
 import type { BalloonManifest } from "./manifest.js";
 import { BalloonWorld } from "./physics.js";
 import type { Body } from "./physics.js";
-import { drawNeckTie, drawString } from "./rope-render.js";
+import { drawNeckTie, drawPawGrip, drawString } from "./rope-render.js";
 
 export interface BalloonArt {
   readonly manifest: BalloonManifest;
@@ -61,7 +61,7 @@ export class BalloonScene {
   }
 }
 
-export type BalloonLayer = "all" | "letters" | "heart";
+export type BalloonLayer = "all" | "paw" | "paw-front";
 
 function drawBody(ctx: CanvasRenderingContext2D, art: BalloonArt, body: Body): void {
   const image = art.images.get(body.letter.id);
@@ -73,7 +73,7 @@ function drawBody(ctx: CanvasRenderingContext2D, art: BalloonArt, body: Body): v
   ctx.restore();
 }
 
-/** Draw the same rigid sprites (plus optional heart string) in either preview or clearing. */
+/** Draw the same rigid sprites (plus optional heart string, neck tie, or on-hand paw grip) in preview or clearing. */
 export function drawBalloons(
   ctx: CanvasRenderingContext2D,
   art: BalloonArt,
@@ -81,11 +81,11 @@ export function drawBalloons(
   showString = false,
   layer: BalloonLayer = "all",
 ): void {
-  if (showString && layer !== "letters" && world.rope !== null) drawString(ctx, world.rope);
-  for (const body of world.bodies) {
-    if (layer === "letters" && body.letter.role === "heart") continue;
-    if (layer === "heart" && body.letter.role !== "heart") continue;
-    drawBody(ctx, art, body);
+  if (layer !== "all") {
+    if (showString && world.rope !== null) drawPawGrip(ctx, world.rope, layer === "paw-front");
+    return;
   }
-  if (showString && layer !== "letters" && world.rope !== null) drawNeckTie(ctx, world.rope);
+  if (showString && world.rope !== null) drawString(ctx, world.rope);
+  for (const body of world.bodies) drawBody(ctx, art, body);
+  if (showString && world.rope !== null) drawNeckTie(ctx, world.rope);
 }

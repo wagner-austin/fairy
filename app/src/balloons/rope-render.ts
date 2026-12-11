@@ -333,7 +333,7 @@ function drawStopperKnot(ctx: CanvasRenderingContext2D, end: Sample): void {
   ctx.fill();
 }
 
-/** Draw tangible 3D dual-strand braided natural cotton twine with shadow depth, paw clasp, and live dangling tail. */
+/** Draw the main braided cotton twine behind the bear (plus stopper knot when free). */
 export function drawString(ctx: CanvasRenderingContext2D, rope: BalloonString): void {
   const spline = rope.spline();
   const main = sampleMainSpline(spline);
@@ -342,13 +342,29 @@ export function drawString(ctx: CanvasRenderingContext2D, rope: BalloonString): 
   ctx.lineJoin = "round";
 
   drawRopeBody(ctx, main.samples);
-  if (spline.held) {
-    const tail = sampleTail(spline.tail, spline.dangle);
-    drawRopeBody(ctx, tail.samples);
-    drawPawClasp(ctx, main.last);
-    drawStopperKnot(ctx, tail.last);
-  } else {
-    drawStopperKnot(ctx, main.last);
+  if (!spline.held) drawStopperKnot(ctx, main.last);
+  ctx.restore();
+}
+
+/** Draw the paw clasp and live dangling tail on top of the bear's hand (plus front-arm rope when facing front). */
+export function drawPawGrip(ctx: CanvasRenderingContext2D, rope: BalloonString, includeFrontArm: boolean): void {
+  const spline = rope.spline();
+  if (!spline.held) return;
+  const main = sampleMainSpline(spline);
+  const tail = sampleTail(spline.tail, spline.dangle);
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  if (includeFrontArm) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, main.last.y - 64, 1600, 720);
+    ctx.clip();
+    drawRopeBody(ctx, main.samples);
+    ctx.restore();
   }
+  drawRopeBody(ctx, tail.samples);
+  drawPawClasp(ctx, main.last);
+  drawStopperKnot(ctx, tail.last);
   ctx.restore();
 }

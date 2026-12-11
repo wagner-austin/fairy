@@ -21,11 +21,11 @@ export interface Spline {
 }
 
 /** Single-source rest length and segment count of the heart balloon rope in stage pixels. */
-export const STRING_REST_LENGTH = 262;
+export const STRING_REST_LENGTH = 236;
 export const ROPE_SEGMENTS = 10;
 const SEG_LEN = STRING_REST_LENGTH / ROPE_SEGMENTS;
 const TAIL_SEGMENTS = 3;
-const TAIL_SEG_LEN = 11;
+const TAIL_SEG_LEN = 8.5;
 const GRAVITY = 880;
 const TAIL_GRAVITY = 1040;
 const DAMP_PAR = 0.9985;
