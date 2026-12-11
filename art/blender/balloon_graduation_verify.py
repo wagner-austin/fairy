@@ -63,8 +63,8 @@ def _verify_sprite_item(
     assert item["role"] == role
     assert item["row"] == row
     assert item["image"] == f"sprites/{slot_id}.png"
-    assert 0 <= item["x"] and item["x"] + item["width"] <= stage_size
-    assert 0 <= item["y"] and item["y"] + item["height"] <= stage_size
+    assert item["x"] >= 0 and item["x"] + item["width"] <= stage_size
+    assert item["y"] >= 0 and item["y"] + item["height"] <= stage_size
     assert item["colliders"]
     image = bpy.data.images.load(str(sprites_dir / f"{slot_id}.png"), check_existing=False)
     assert tuple(image.size) == (item["width"] * 2, item["height"] * 2), (
