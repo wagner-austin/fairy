@@ -22,6 +22,28 @@ class Letter:
     holes: int
 
 
+@dataclass(frozen=True)
+class CollisionRectangle:
+    x: int
+    y: int
+    width: int
+    height: int
+
+
+def collision_rectangles(mask: NDArray[np.bool_]) -> list[CollisionRectangle]:
+    """Shared eight-pixel row proxy for native Bullet and the touch scene."""
+    rectangles: list[CollisionRectangle] = []
+    for y in range(4, mask.shape[0], 8):
+        columns = np.nonzero(mask[y])[0]
+        if len(columns) == 0:
+            continue
+        runs = np.split(columns, np.where(np.diff(columns) > 1)[0] + 1)
+        for run in runs:
+            left, right = int(run[0]), int(run[-1]) + 1
+            rectangles.append(CollisionRectangle(left, y - 4, right - left, 8))
+    return rectangles
+
+
 LETTERS = (
     Letter("01_H", (250, 338, 413, 543), 0),
     Letter("02_A", (395, 386, 534, 565), 1),

@@ -15,6 +15,7 @@ import bmesh
 import bpy
 import numpy as np
 import pybullet as bullet
+from balloon_reference import collision_rectangles
 from numpy.typing import NDArray
 
 AIR_DENSITY = 1.204
@@ -70,15 +71,13 @@ def collision_shape(mask: NDArray[np.bool_], obj: bpy.types.Object, scale: float
     # Coarse collision proxy, with a conservative half-row overlap at ends.
     # It is separate from the full-resolution photographed render surface.
     depth = max(abs(vertex.co.y) for vertex in obj.data.vertices)
-    for y in range(4, h, 8):
-        columns = np.nonzero(mask[y])[0]
-        if len(columns) == 0:
-            continue
-        runs = np.split(columns, np.where(np.diff(columns) > 1)[0] + 1)
-        for run in runs:
-            left, right = int(run[0]), int(run[-1]) + 1
-            centers.append(((0.5 * (left + right) - w / 2) * scale, 0.0, (h / 2 - y) * scale))
-            half_extents.append(((right - left) * scale / 2, depth * 0.8, 4 * scale))
+    for rectangle in collision_rectangles(mask):
+        x = rectangle.x + rectangle.width / 2
+        y = rectangle.y + rectangle.height / 2
+        centers.append(((x - w / 2) * scale, 0.0, (h / 2 - y) * scale))
+        half_extents.append(
+            (rectangle.width * scale / 2, depth * 0.8, rectangle.height * scale / 2)
+        )
     return bullet.createCollisionShapeArray(
         shapeTypes=[bullet.GEOM_BOX] * len(centers),
         halfExtents=half_extents,

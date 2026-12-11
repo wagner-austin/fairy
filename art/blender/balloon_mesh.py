@@ -45,7 +45,7 @@ def build_letter(
     inflated = mask
     pressure = membrane(inflated)
     crown = np.sqrt(pressure) * 2.10
-    gy, gx = np.gradient(distance)
+    gy, gx = np.gradient(pressure)
     yy, xx = np.indices(mask.shape)
     norm = np.maximum(np.hypot(gx, gy), 0.1)
     # Pleats run into the envelope from its perimeter; they taper out before
@@ -53,11 +53,17 @@ def build_letter(
     edge_x = xx - distance * gx / norm
     edge_y = yy - distance * gy / norm
     phase = edge_x * 1.61 + edge_y * 1.37
-    wrinkles = 0.20 * np.sin(phase) * np.exp(-distance / 4.0)
-    wrinkles += 0.035 * np.sin(xx * 0.24 + yy * 0.17) * np.sin(yy * 0.29)
+    # Slightly irregular gathered folds interrupt the continuous reflected
+    # rim. Their relief dies away into the taut centre of each foil panel.
+    phase += 0.35 * np.sin(edge_x * 0.19 - edge_y * 0.13)
+    wrinkles = 0.35 * np.sin(phase) * np.exp(-distance / 9.0)
+    wrinkles *= np.minimum(distance / 2, 1)
+    # Shallow, broad unevenness changes reflections without looking dented
+    # or giving the inflated letter a rubbery deformation.
+    wrinkles += 0.06 * np.sin(xx * 0.24 + yy * 0.17) * np.sin(yy * 0.29)
     depth = np.where(inflated, np.maximum(0.25, crown + wrinkles), 0.18)
     crease_falloff = (0.25 + 0.75 * np.exp(-distance / 8)) * np.minimum(distance / 4, 1)
-    depth += np.where(inflated, crease_guide * crease_falloff, 0)
+    depth += np.where(inflated, 1.6 * crease_guide * crease_falloff, 0)
     # Average cell depths at grid corners. Using shared corners closes both
     # panels and all interior counters without a triangulated-font shortcut.
     corner = np.zeros((h + 1, w + 1))

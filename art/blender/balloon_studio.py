@@ -73,7 +73,7 @@ def studio(
     world.node_tree.links.new(
         ambient.outputs["Color"], world.node_tree.nodes["Background"].inputs["Color"]
     )
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.6
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 1.2
     scene.world = world
     wall_mat = bpy.data.materials.new("Matte white background")
     wall_mat.diffuse_color = (0.38, 0.40, 0.42, 1)
@@ -87,10 +87,28 @@ def studio(
     wall = bpy.context.object
     wall.name = "Backdrop"
     wall.data.materials.append(wall_mat)
-    light("Large window left", (-1.4, -2.1, 2.2), 180, 1.0, 2.5)
-    light("Narrow white strip right", (1.6, -1.5, 0.6), 110, 0.25, 2.8)
-    light("Ceiling softbox", (0, -0.5, 2.4), 90, 2.4, 0.35)
-    light("Front window", (-1.6, -3, 0.5), 100, 0.7, 3.0)
+    # A warm reflection card replaces the pale sweep in glossy rays, like
+    # the camera-hidden studio flags below. This removes the uniform halo
+    # without painting a dark border into the foil or its transparent sprites.
+    wall.visible_glossy = False
+    perimeter_mat = bpy.data.materials.new("Warm perimeter reflection")
+    perimeter_mat.use_nodes = True
+    perimeter_shader = perimeter_mat.node_tree.nodes["Principled BSDF"]
+    perimeter_shader.inputs["Base Color"].default_value = (0.22, 0.14, 0.045, 1)
+    perimeter_shader.inputs["Roughness"].default_value = 1
+    bpy.ops.mesh.primitive_plane_add(
+        size=200, location=(0, 0.073, 0), rotation=(1.5707963267948966, 0, 0)
+    )
+    perimeter_card = bpy.context.object
+    perimeter_card.name = "Perimeter reflection card"
+    perimeter_card.data.materials.append(perimeter_mat)
+    perimeter_card.visible_camera = False
+    perimeter_card.visible_shadow = False
+    perimeter_card.visible_diffuse = False
+    light("Large window left", (-1.4, -2.1, 2.2), 90, 1.0, 2.5)
+    light("Narrow white strip right", (1.6, -1.5, 0.6), 55, 0.25, 2.8)
+    light("Ceiling softbox", (0, -0.5, 2.4), 45, 2.4, 0.35)
+    light("Front window", (-1.6, -3, 0.5), 50, 0.7, 3.0)
     # Warm bounce cards keep the deep reflection bands amber rather than
     # black/olive, matching the photographed gold film.
     dark = bpy.data.materials.new("Warm amber bounce card")

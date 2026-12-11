@@ -97,6 +97,7 @@ def verify_studio_materials() -> None:
     for name, expected_color in (
         ("Matte white background", (0.38, 0.40, 0.42, 1)),
         ("Warm amber bounce card", (0.40, 0.22, 0.025, 1)),
+        ("Warm perimeter reflection", (0.22, 0.14, 0.045, 1)),
     ):
         shader = bpy.data.materials[name].node_tree.nodes["Principled BSDF"]
         actual_color = shader.inputs["Base Color"].default_value
