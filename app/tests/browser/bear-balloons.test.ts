@@ -85,11 +85,15 @@ it("picks up the dangling heart string, scatters letters while carrying, release
     // Walk left across the clearing (stage x ~240 -> client x 120) so the carried heart sweeps through the graduation letters.
     await commands.touchTap(120, 320);
     await expect.poll(() => Number(canvas.dataset.scattered ?? "0"), { timeout: 15000 }).toBeGreaterThan(0);
-    // Wait until the bear stops on the left, then tap the carried heart to release it.
+    // Wait until the bear stops on the left, then tap the live carried heart to release it.
     await expect.poll(() => canvas.dataset.facing, { timeout: 15000 }).toBe("front");
-    const heartClientX = (Number(canvas.dataset.x) - 92) * 800 / 1600;
-    await commands.touchTap(Math.max(40, Math.min(760, heartClientX)), 82);
+    await commands.touchTap(Number(canvas.dataset.heartX) * 0.5, Number(canvas.dataset.heartY) * 0.5);
     await expect.poll(() => canvas.dataset.carrying, { timeout: 8000 }).toBe("false");
     await expect.poll(() => canvas.dataset.heart, { timeout: 12000 }).toBe("free");
+    // Tap one scattered letter to restore only that letter.
+    const beforeScattered = Number(canvas.dataset.scattered ?? "0");
+    expect(beforeScattered).toBeGreaterThan(0);
+    await commands.touchTap(Number(canvas.dataset.looseX) * 0.5, Number(canvas.dataset.looseY) * 0.5);
+    await expect.poll(() => Number(canvas.dataset.scattered ?? "0"), { timeout: 8000 }).toBe(beforeScattered - 1);
   } finally { bear.dispose(); }
 }, 45000);
