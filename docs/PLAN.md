@@ -63,6 +63,11 @@ visual quality. The source and implementation contract are in [BALLOONS.md](BALL
   draft while retaining its inflated crown, material and lighting. Regenerate
   native models, sprites and previews on the RTX 3090 Ti, preserve the touch
   manifest, verify geometry/contact and fleet checks, then refresh S23.
+- `9974be38`: smooth the raster-derived outer contours and counters, especially
+  the P outlines, independently of foil creases. Round each closed boundary and
+  extend its planar displacement into the panel without changing inflation.
+  Verify evaluated contour turns, unfolded faces and correspondence with the
+  original trace; regenerate all assets and deliver before/after evidence.
 - `ba713a98`: deliver touch interaction in a private S23 scene. Taps and swipes
   push individual letters, a finger between neighbours separates them, contact
   transfers motion, and damped motion returns them to their original layout.

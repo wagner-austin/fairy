@@ -35,10 +35,20 @@ too strong, geometric surface relief was reduced to 65% of that reviewed draft.
 One `SURFACE_RELIEF` multiplier scales gathered folds, broad unevenness and
 photo-guided crease relief together; the inflation crown and material stay fixed.
 
+The later contour correction treats raster staircase artifacts separately from
+foil creases. Each closed outer boundary and counter receives 10 iterations of
+one-dimensional smoothing, with up to six additional passes for tighter local
+corners. Displacement is extended harmonically into nearby
+panel vertices. Only planar coordinates change; inflation and crease depths are
+preserved. The former all-vertex Smooth modifier is removed because it pulled
+rounded boundaries toward the interior pixel grid again. The original source
+trace and contact rectangles remain unchanged for independent correspondence
+checks and a stable touch-scene manifest.
+
 Inflation is inferred with a Poisson membrane profile. The crown multiplier is
 2.10 rather than the original 1.50, giving a fuller envelope without changing
 the photo-traced frontal shapes. Direct reads of the exported GLB vertex buffers
-measure median depth increasing from 0.06144 to 0.08747 scene metres, while median
+measure median depth increasing from 0.06144 to 0.08842 scene metres, while median
 height remains 0.27600 metres. Fine crease relief is guided by high-frequency
 reference shading; it is an artistic inference, not measured surface depth.
 
@@ -75,11 +85,20 @@ supplies the bear-style Canvas presentation without flattening the whole banner
 into one untouchable picture.
 
 The source-trace versus rendered-silhouette intersection over union measured
-**0.999442** in the revised 0.60-ratio verification pass. The test threshold is
+**0.989696** in the rounded-contour 0.60-ratio verification pass. The test threshold is
 0.985. This measures preservation of the automated trace through meshing and
 rendering, **not agreement with an independently hand-annotated silhouette**.
 It also says nothing about matching every crease, material property or reflection.
 The original photo's lighting and hidden surfaces are not recoverable exactly.
+
+The evaluated contour check measures all 21 closed boundaries, including holes.
+Its maximum consecutive-segment turn falls from 88.117 degrees in the preceding
+assets to 43.142 degrees; the largest turns are the small photographed attachment
+features. The two P outer boundaries measure 22.333 and 21.821 degrees, and their
+holes measure 20.123 and 19.985 degrees. `contour-report.json` records every loop;
+`contour-comparison.png` shows the same enlarged P crop before (left) and after
+(right). Every exported sprite still exceeds the original 0.985 alpha-overlap
+threshold, and the contact manifest is unchanged.
 
 The default nominal letter height is **0.60 × `bear_mesh.H` = 0.276 scene metres**.
 The nominal height is the median of the thirteen smoothed local vertical extents,
@@ -102,7 +121,9 @@ remains a review criterion, not something an IoU proves.
 ## Motion model
 
 `balloon_physics.py` uses Bullet 3.2.7 in DIRECT mode at 240 Hz, baking 72 frames
-at 12 fps. Each envelope keeps a rigid inflated shape, appropriate for a gentle
+at 12 fps, with two internal collision substeps per force update. Production
+and the deliberate contact test share the same solver setup. Each envelope
+keeps a rigid inflated shape, appropriate for a gentle
 banner-sway approximation without elastic letter stretching. It does **not**
 simulate local squeezing, panel flex, plastic crease formation, gas leakage or
 foil crumpling.
@@ -161,6 +182,9 @@ blender -b assets/balloons/happy-birthday.blend -t 4 \
 bear ratio (within 1 µm), rejects invalid size ratios, and checks all thirteen
 Euler characteristics, submillimetre side-only welds, actual rendered studio
 shader colors, the explicit calibration flags, drag sign and quadratic scaling,
+evaluated contour turns below 45 degrees between consecutive boundary segments
+(below 25 degrees on both P outlines and counters),
+closed counter loops and the absence of folded panel faces,
 actual Bullet integration of air and helium buoyancy, deliberate letter contact,
 deterministic repetition, and rendered silhouette correspondence. The regular `fairy/art` and `fairy/app`
 fleet checks remain required; the Blender/Bullet smoke is a separate explicit
@@ -193,8 +217,14 @@ Goal Room `fairy-companion`, existing plan `docs/PLAN.md`:
   The refined models pass the real Blender/Bullet smoke at both 0.60 and 0.80;
   `size-verification.txt` records the measured results.
 - `ba713a98`: live touch interaction: finger pushes, separation between neighbours,
-  letter contact and slow damped return to the original arrangement. The existing
-  movie is a rendered motion proof, not an interactive implementation.
+  letter contact and slow damped return to the original arrangement. The separate
+  `balloons.html` app uses rigid rendered sprites and inertial two-dimensional
+  contact; the movie remains a separate three-dimensional motion proof.
+- `fb8b3b1f`: reduce surface deformation and wrinkles to 65% of the reviewed draft,
+  retaining the approved puff, color and reflective lighting.
+- `9974be38`: smooth the outer and inner letter contours, preserve the softened
+  foil surface, verify closed loops and unfolded faces, and regenerate the
+  models, transparent sprites and matched still/motion previews.
 
 The operator's latest clarification is visual matching with adjustable size,
 starting around 60% of the bear's height. It supersedes the earlier request for
