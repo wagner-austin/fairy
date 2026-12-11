@@ -1,0 +1,211 @@
+import { expect, it } from "vitest";
+import { BalloonString } from "../src/balloons/string.js";
+import { BalloonWorld } from "../src/balloons/physics.js";
+import { bearBox, pawStagePoint } from "../src/bear/layout.js";
+import { Clip } from "../src/bear/manifest.js";
+import type { Manifest } from "../src/bear/manifest.js";
+import { block, fixture, heartBlock } from "./balloons-fixture.js";
+
+function stepWorld(world: BalloonWorld, seconds: number): void {
+  const steps = Math.round(seconds * 120);
+  for (let i = 0; i < steps; i++) world.advance(1 / 120);
+}
+
+it("models a curved swaying soft string that reaches bear grip space and pins cleanly to a held paw", () => {
+  const rope = new BalloonString({ x: 800, y: 260 });
+  for (let i = 0; i < 180; i++) rope.step(1 / 120, { x: 800, y: 260 }, i / 120, null);
+  const freePoints = rope.points();
+  expect(freePoints).toHaveLength(11);
+  const head = freePoints[0];
+  const tail = freePoints.at(-1);
+  if (head === undefined || tail === undefined) throw new Error("Missing endpoints");
+  expect(head).toEqual({ x: 800, y: 260 });
+  expect(tail.y).toBeGreaterThan(450);
+  // Soft rope deviates laterally from the straight vertical chord between head and tail.
+  const maxBend = Math.max(...freePoints.slice(1, -1).map(pt => Math.abs(pt.x - head.x)));
+  expect(maxBend).toBeGreaterThan(2);
+  expect(rope.reachableFrom(tail.x, tail.y)).toBe(true);
+  expect(rope.reachableFrom(100, 480)).toBe(false);
+  expect(rope.reachableFrom(tail.x, 100)).toBe(false);
+
+  const paw = { x: 740, y: 470 };
+  for (let i = 0; i < 60; i++) rope.step(1 / 120, { x: 760, y: 250 }, 2 + i / 120, paw);
+  const heldSpline = rope.spline();
+  expect(heldSpline.head).toEqual({ x: 760, y: 250 });
+  expect(heldSpline.tail).toEqual(paw);
+  expect(heldSpline.curves).toHaveLength(9);
+});
+
+it("drifts the free heart laterally with modest amplitude and handles heartless worlds safely", () => {
+  const heartless = new BalloonWorld(fixture([block("01_H", 200)]));
+  expect(heartless.rope).toBeNull();
+  expect(heartless.heartBody()).toBeNull();
+  expect(heartless.canAcquire(200, 450)).toBe(false);
+  heartless.beginAcquire();
+  heartless.attachHeart({ x: 200, y: 450 });
+  heartless.updateCarriedPaw({ x: 210, y: 450 });
+  heartless.releaseHeart();
+  expect(heartless.heartState).toBe("free");
+
+  const drifting = new BalloonWorld(fixture([block("01_H", 120), heartBlock("16_HEART", 700, 80)]), 1);
+  const heart = drifting.heartBody();
+  if (heart === null) throw new Error("Missing heart");
+  let minX = heart.x;
+  let maxX = heart.x;
+  for (let i = 0; i < 1800; i++) {
+    drifting.advance(1 / 120);
+    minX = Math.min(minX, heart.x);
+    maxX = Math.max(maxX, heart.x);
+  }
+  expect(maxX - minX).toBeGreaterThan(20);
+  expect(maxX - minX).toBeLessThan(130);
+});
+
+it("runs heart free -> acquiring -> carried -> returning -> free with recapture cooldown and poke release", () => {
+  const world = new BalloonWorld(fixture([block("01_H", 150, 120), heartBlock("16_HEART", 700, 100)]), 1);
+  const heart = world.heartBody();
+  if (heart === null) throw new Error("Missing heart");
+  stepWorld(world, 0.5);
+  expect(world.heartState).toBe("free");
+  expect(world.canAcquire(750, 380)).toBe(true);
+  expect(world.canAcquire(100, 380)).toBe(false);
+
+  // Acquiring state can be released by poking the heart before contact.
+  world.beginAcquire();
+  world.beginAcquire(); // idempotent while acquiring
+  expect(world.heartState).toBe("acquiring");
+  expect(world.canAcquire(750, 380)).toBe(false);
+  stepWorld(world, 0.2);
+  world.pointer(9, { x: heart.x + 50, y: heart.y + 50 }); // finger push ignores acquiring heart
+  world.release(9);
+  expect(world.tapDown(1, { x: heart.x + 50, y: heart.y + 50 })).toBe("released-heart");
+  expect(world.heartState).toBe("returning");
+  stepWorld(world, 4.5);
+  expect(world.heartState).toBe("free");
+  expect(world.canAcquire(750, 380)).toBe(true);
+
+  // Full acquire -> attach -> drag -> tap release -> cooldown prevents immediate recapture.
+  world.beginAcquire();
+  world.attachHeart({ x: 750, y: 390 });
+  expect(world.heartState).toBe("carried");
+  world.updateCarriedPaw({ x: 520, y: 390 });
+  stepWorld(world, 1.2);
+  expect(heart.x).toBeLessThan(560);
+  // Tapping empty space while carrying does not release the heart.
+  expect(world.tapDown(2, { x: 20, y: 1100 })).toBe("none");
+  expect(world.heartState).toBe("carried");
+  // Poking the carried heart releases it once and starts cooldown.
+  expect(world.tapDown(3, { x: heart.x + 50, y: heart.y + 50 })).toBe("released-heart");
+  expect(world.heartState).toBe("returning");
+  expect(world.canAcquire(750, 380)).toBe(false);
+  stepWorld(world, 2.5);
+  expect(world.heartState).toBe("free");
+  expect(world.canAcquire(750, 380)).toBe(false); // still inside 4s cooldown
+  stepWorld(world, 2.0);
+  expect(world.canAcquire(750, 380)).toBe(true);
+});
+
+it("scatters letters persistently on carried-heart impact and restores only the tapped letter", () => {
+  // Include heart both after (letterA, letterB) and before (heartFirst) to exercise both pair orderings and above/below kicks.
+  const a = block("01_H", 440, 120, 0);
+  const b = block("02_A", 440, 260, 1);
+  const heart = heartBlock("16_HEART", 700, 160);
+  const world = new BalloonWorld(fixture([a, b, heart]), 0);
+  const [bodyA, bodyB, bodyH] = world.bodies;
+  if (!bodyA || !bodyB || !bodyH) throw new Error("Missing bodies");
+
+  // Carry the heart directly through both letters (one above heart center, one below).
+  world.beginAcquire();
+  world.attachHeart({ x: 700, y: 440 });
+  for (let x = 700; x >= 340; x -= 12) {
+    world.updateCarriedPaw({ x, y: 465 });
+    stepWorld(world, 0.05);
+  }
+  expect(bodyA.mode).toBe("scattered");
+  expect(bodyB.mode).toBe("scattered");
+  expect(world.scatteredCount).toBe(2);
+
+  // Release the heart so letters rest undisturbed; they must stay displaced without any home spring or timer.
+  world.releaseHeart();
+  stepWorld(world, 5);
+  const settledA = { x: bodyA.x, y: bodyA.y };
+  const settledB = { x: bodyB.x, y: bodyB.y };
+  expect(Math.hypot(settledA.x - a.x, settledA.y - a.y)).toBeGreaterThan(20);
+  expect(Math.hypot(settledB.x - b.x, settledB.y - b.y)).toBeGreaterThan(20);
+  stepWorld(world, 30);
+  expect(bodyA.mode).toBe("scattered");
+  expect(bodyB.mode).toBe("scattered");
+  expect(Math.hypot(bodyA.x - settledA.x, bodyA.y - settledA.y)).toBeLessThan(2);
+  expect(Math.hypot(bodyB.x - settledB.x, bodyB.y - settledB.y)).toBeLessThan(2);
+  for (const body of [bodyA, bodyB]) {
+    expect(body.x).toBeGreaterThanOrEqual(11);
+    expect(body.y).toBeGreaterThanOrEqual(11);
+    expect(body.x + body.letter.width).toBeLessThanOrEqual(1200 - 11);
+    expect(body.y + body.letter.height).toBeLessThanOrEqual(1200 - 11);
+  }
+
+  // Tap ONLY letter A to restore it; letter B must remain scattered.
+  expect(world.tapDown(10, { x: bodyA.x + 50, y: bodyA.y + 50 })).toBe("restored-letter");
+  expect(bodyA.mode).toBe("returning");
+  expect(bodyB.mode).toBe("scattered");
+  // Finger push on a returning letter does not derail it.
+  world.pointer(11, { x: bodyA.x + 50, y: bodyA.y + 50 });
+  world.release(11);
+  stepWorld(world, 4);
+  expect(bodyA.mode).toBe("home");
+  expect(Math.hypot(bodyA.x - a.x, bodyA.y - a.y)).toBeLessThan(4);
+  expect(bodyB.mode).toBe("scattered");
+
+  // Restored letter A resumes ordinary finger spring-back behavior.
+  expect(world.tapDown(12, { x: bodyA.x + 20, y: bodyA.y + 50 })).toBe("pushed");
+  stepWorld(world, 0.25);
+  expect(Math.hypot(bodyA.x - a.x, bodyA.y - a.y)).toBeGreaterThan(2);
+  world.release(12);
+  stepWorld(world, 6);
+  expect(Math.hypot(bodyA.x - a.x, bodyA.y - a.y)).toBeLessThan(1.5);
+
+  // Also test heart listed before letter in manifest (carriedA branch) and nearest-scattered tie-break.
+  const reversed = new BalloonWorld(fixture([heartBlock("16_HEART", 500, 160), block("01_H", 540, 170), block("02_A", 590, 170)]), 0);
+  const [revH, revA, revB] = reversed.bodies;
+  if (!revH || !revA || !revB) throw new Error("Missing reversed bodies");
+  reversed.beginAcquire();
+  reversed.attachHeart({ x: 560, y: 455 });
+  stepWorld(reversed, 0.4);
+  expect(revA.mode).toBe("scattered");
+  revB.mode = "scattered";
+  revB.x = revA.x + 30;
+  revB.y = revA.y;
+  // Tapping closer to revB restores revB, not revA.
+  expect(reversed.tapDown(13, { x: revB.x + 80, y: revB.y + 50 })).toBe("restored-letter");
+  expect(revB.mode).toBe("returning");
+  expect(revA.mode).toBe("scattered");
+});
+
+it("projects bear frame boxes and carry paw anchors into stage coordinates", () => {
+  const anchor = { u: 0.65, v: 0.42 };
+  const manifest: Manifest = {
+    fps: 12, frameHeightsPerBear: 1.1417, frameAspect: 1.25, groundInFrame: 0.9389,
+    walkAdvance: Array.from({ length: 12 }, () => 0.04), turnAdvance: [0], stopAdvance: [0],
+    frames: {
+      idle: 16, look: 20, wave: 24, turnR: 1, turnL: 1, stopR: 1, stopL: 1, walkR: 12, walkL: 12,
+      sitDown: 10, standUp: 12, sitIdle: 12, sitLookL: 16, sitLookR: 16, sitFeet: 16, sitPat: 20, sitWave: 20,
+      grabR: 8, grabL: 8, carryWalkR: 12, carryWalkL: 12, carryTurnR: 1, carryTurnL: 1,
+      carryStopR: 1, carryStopL: 1, carryIdle: 12, carryRelease: 8,
+    },
+    pawAnchors: {
+      grabR: Array.from({ length: 8 }, () => anchor),
+      grabL: Array.from({ length: 8 }, () => anchor),
+      carryWalkR: Array.from({ length: 12 }, () => anchor),
+      carryWalkL: Array.from({ length: 12 }, () => anchor),
+      carryTurnR: [anchor], carryTurnL: [anchor], carryStopR: [anchor], carryStopL: [anchor],
+      carryIdle: Array.from({ length: 12 }, () => anchor),
+      carryRelease: Array.from({ length: 8 }, () => anchor),
+    },
+    gripEvents: { grabContactFrame: 5, releaseFrame: 2 },
+  };
+  const box = bearBox(1000, manifest, 1);
+  expect(box.width).toBeCloseTo(box.height * 1.25, 6);
+  expect(pawStagePoint(1000, manifest, { clip: Clip.Idle, picture: 0, travel: 0 })).toBeNull();
+  const paw = pawStagePoint(1000, manifest, { clip: Clip.GrabRight, picture: 5, travel: 0 });
+  expect(paw).toEqual({ x: box.x + anchor.u * box.width, y: box.y + anchor.v * box.height });
+});

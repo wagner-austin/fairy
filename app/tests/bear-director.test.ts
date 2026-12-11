@@ -590,3 +590,90 @@ it("refuses a place that is not a number, a random source out of range and a man
   // Twelve walk pictures with six distances: the manifest decoder refuses this, and so does he.
   expect(() => new Director({ ...MANIFEST, walkAdvance: ADVANCE.slice(0, 5) }, GROUND, ALL)).toThrow("FAIRY_BEAR_STRIDE: The walk holds no picture 5.");
 });
+
+it("grabs the balloon while walking, carries through turns and idle without sitting, and releases cleanly", () => {
+  // Refuses grab when facing front, seated, or missing carry clips.
+  const missing = new Director(MANIFEST, GROUND, clip => clip !== Clip.CarryIdle);
+  expect(missing.canCarry).toBe(false);
+  missing.walkTo(800);
+  play(missing, 2);
+  expect(missing.grabBalloon()).toBe(false);
+
+  const director = new Director(MANIFEST, GROUND, ALL, () => 0.9);
+  expect(director.canCarry).toBe(true);
+  expect(director.grabBalloon()).toBe(false); // facing front
+  director.releaseBalloon(); // no-op when not carrying or grabbing
+
+  // Walk right, pause to grab, attach at frame 5, then resume route in carryWalkR -> carryStopR -> carryIdle.
+  director.walkTo(700);
+  play(director, 2); // turnR 0, walkR 1
+  expect(director.grabBalloon()).toBe(true);
+  expect(director.grabBalloon()).toBe(false); // already grabbing
+  expect(director.grabbing).toBe(true);
+  expect(director.carrying).toBe(false);
+  play(director, 5); // grabR 0..4
+  expect(director.carrying).toBe(false);
+  director.step(); // grabR 5 (contact frame)
+  expect([director.shot.clip, director.shot.picture, director.carrying]).toEqual([Clip.GrabRight, 5, true]);
+  expect(director.grabBalloon()).toBe(false); // already carrying
+  play(director, 2); // grabR 6..7
+  expect([director.grabbing, director.carrying]).toEqual([false, true]);
+  const resume = play(director, 60);
+  expect(resume.some(entry => entry.startsWith("carryWalkR "))).toBe(true);
+  expect(resume.some(entry => entry.startsWith("carryStopR "))).toBe(true);
+  expect(resume.some(entry => entry.startsWith("carryIdle "))).toBe(true);
+
+  // Autonomous sit time passes while carrying without sitting; poking walks playfully instead of sitting.
+  for (let i = 0; i < 200; i++) {
+    director.step(1 / 3);
+    expect(director.posture).toBe(Posture.Standing);
+    expect(director.carrying).toBe(true);
+  }
+  const beforePoke = director.x;
+  director.poke();
+  const afterPoke = play(director, 24);
+  expect(afterPoke.some(entry => entry.startsWith("carryTurnL ") || entry.startsWith("carryWalkL "))).toBe(true);
+  expect(director.x).toBeLessThan(beforePoke);
+  expect(director.posture).toBe(Posture.Standing);
+
+  // Stop at front, then release plays carryRelease cleanly.
+  play(director, 40);
+  expect(director.facing).toBe(Facing.Front);
+  director.releaseBalloon();
+  expect(director.carrying).toBe(false);
+  expect(play(director, 8)).toEqual(run(Clip.CarryRelease, upTo(8)));
+
+  // Releasing mid-grab cancels before contact without attaching.
+  director.walkTo(200);
+  play(director, 2);
+  expect(director.grabBalloon()).toBe(true);
+  play(director, 3); // grabL 0..2
+  director.releaseBalloon();
+  play(director, 5); // grabL 3..7
+  expect([director.grabbing, director.carrying]).toEqual([false, false]);
+
+  // Releasing while walking drops carry immediately; explicit sit/greet also release safely first.
+  director.walkTo(800);
+  play(director, 2);
+  expect(director.grabBalloon()).toBe(true);
+  play(director, 8);
+  expect(director.carrying).toBe(true);
+  director.releaseBalloon();
+  expect(director.carrying).toBe(false);
+  director.walkTo(200);
+  play(director, 12);
+  expect(director.grabBalloon()).toBe(true);
+  play(director, 8);
+  expect(director.carrying).toBe(true);
+  director.sit();
+  expect(director.carrying).toBe(false);
+  play(director, 20);
+  expect(director.posture).toBe(Posture.Sitting);
+  expect(director.grabBalloon()).toBe(false); // seated
+  director.walkTo(800);
+  play(director, 14);
+  expect(director.grabBalloon()).toBe(true);
+  play(director, 8);
+  director.greet();
+  expect(director.carrying).toBe(false);
+});
