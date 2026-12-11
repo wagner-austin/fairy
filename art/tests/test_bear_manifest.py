@@ -218,7 +218,7 @@ def test_documented_constants() -> None:
     assert PROVENANCE_SPRITE_FIELDS == ("file", "frames", "manifestSha256", "framesSha256")
     assert STUDIO_MODULES == ("bear_mesh.py", "bear_groom.py", "bear_poses.py", "bear_studio.py")
     assert STUDIO_ENTRYPOINTS == ("main", "render_sprites")
-    assert CLIP_NAMES == tuple(clip.value for clip in BearClipName)
+    assert tuple(clip.value for clip in BearClipName) == CLIP_NAMES
     assert CARRY_CLIP_NAMES == (
         "grabR",
         "grabL",
