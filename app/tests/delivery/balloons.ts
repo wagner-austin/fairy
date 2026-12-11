@@ -59,6 +59,7 @@ try {
     await page.screenshot({ path: `.check-results/balloons/${String(viewport.width)}-home.png` });
     await page.touchscreen.tap(box.x + box.width * 0.26, box.y + box.height * 0.30);
     assert.equal(await page.locator("output").isVisible(), false);
+    await page.clock.runFor(500);
     const touched = await pixels(page);
     assert(touched.filter((value, index) => value !== initial[index]).length > 1000, "Touch did not move the rendered letters");
     await page.mouse.move(box.x + box.width * 0.1, box.y + box.height * 0.38);
