@@ -112,7 +112,7 @@ export class BalloonString {
   }
 
   /** Whether the dangling lower string passes within reach of the walking bear's grip space. */
-  reachableFrom(bearX: number, pawY: number, reachX = 52, reachY = 85): boolean {
+  reachableFrom(bearX: number, pawY: number, reachX = 76, reachY = 85): boolean {
     return this.lower.some(node => Math.abs(node.x - bearX) <= reachX && Math.abs(node.y - pawY) <= reachY);
   }
 }

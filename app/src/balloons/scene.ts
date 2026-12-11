@@ -10,14 +10,15 @@ export interface BalloonArt {
 }
 
 /** Decode only the studio's manifest and its explicitly named PNG sprites. */
-export async function loadBalloons(base: string): Promise<BalloonArt> {
+export async function loadBalloons(base: string, version = ""): Promise<BalloonArt> {
   const response = await fetch(`${base}/sprites.json`);
   if (!response.ok) throw new Error(`BALLOON_MANIFEST: HTTP ${String(response.status)}`);
   const manifest = balloonManifest.parse(await response.json());
+  const suffix = version === "" ? "" : `?v=${encodeURIComponent(version)}`;
   const images = new Map<string, HTMLImageElement>();
   await Promise.all(manifest.letters.map(async letter => {
     const image = new Image();
-    image.src = `${base}/${letter.image}`;
+    image.src = `${base}/${letter.image}${suffix}`;
     await image.decode();
     if (image.naturalWidth !== Math.round(letter.width * manifest.pixelRatio) ||
       image.naturalHeight !== Math.round(letter.height * manifest.pixelRatio)) throw new Error(`BALLOON_SIZE: ${letter.id}`);
