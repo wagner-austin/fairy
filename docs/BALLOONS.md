@@ -52,6 +52,13 @@ camera-hidden reflection card replaces the pale backdrop in glossy rays, keeping
 the curved perimeter amber rather than creating a uniform pale halo. This is
 explicit studio art direction; no dark outline is painted into the letter.
 
+The [Mylar shading research](https://github.com/wagner-austin/wiki/blob/d269e10f345f65b3b2cb71f1c97c3ef12f9c347b/tech/pages/blender-50-foil-reflection-contrast.md)
+archives Blender 5.0 documentation for the Principled shader, material surface
+response and world lighting. The practical inference is that dark reflected
+surroundings must accompany bright sources; changing yellow pigment or roughness
+alone cannot recreate the photographed contrast. Reddit search leads could not
+be read through the available access route and are not treated as evidence.
+
 `balloon_sprites.py` renders each letter independently with a transparent
 background at twice the 1200-square photo-stage density. `sprites.json` records
 the padded top-left position, logical dimensions and local contact rectangles;
