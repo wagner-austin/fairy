@@ -8,6 +8,26 @@ import { Scene, loadArt, picture } from "../../src/bear/scene.js";
 import { drawCutout } from "../../src/bear/scenery.js";
 import type { Art } from "../../src/bear/scene.js";
 
+it("dents a cheek or belly locally and restores the same sprite after release", async () => {
+  const art = await whole();
+  const touched = surface(), untouched = surface();
+  const scene = new Scene(touched.canvas, art, directs(art));
+  const baseline = new Scene(untouched.canvas, art, directs(art));
+  for (const point of [{ x: 590, y: 440 }, { x: 640, y: 560 }]) {
+    scene.poke(point, 1);
+    scene.draw(1.12); baseline.draw(1.12);
+    const a = touched.context.getImageData(0, 0, 1600, 720).data;
+    const b = untouched.context.getImageData(0, 0, 1600, 720).data;
+    expect(differing(a, b, (x, y) => Math.abs(x - point.x) < 72 && Math.abs(y - point.y) < 72)).toBeGreaterThan(500);
+    expect(differing(a, b, (x, y) => Math.abs(x - point.x) > 73 || Math.abs(y - point.y) > 73)).toBe(0);
+    scene.release(1.2);
+    scene.draw(2); baseline.draw(2);
+    const restored = touched.context.getImageData(0, 0, 1600, 720).data;
+    const original = untouched.context.getImageData(0, 0, 1600, 720).data;
+    expect(restored.every((value, index) => value === original[index])).toBe(true);
+  }
+});
+
 /** The clearing's art with every picture of him arrived. */
 async function whole(): Promise<Art> {
   const { art, rest } = await loadArt(() => undefined);

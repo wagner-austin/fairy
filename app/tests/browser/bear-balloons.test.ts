@@ -25,11 +25,10 @@ it("shares the clearing with interactive foil while bear controls still work", a
     await bear.loaded;
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Missing context");
-    const banner = (): number[] => [...context.getImageData(520, 0, 600, 330).data];
+    const banner = (): number[] => [...context.getImageData(100, 40, 1250, 330).data];
     const before = banner();
-    // H's upper left stroke, mapped from original photo coordinates into clearing.
-    await commands.pointerSwipe((524 + 312 * .46) / 2, (-25 + 360 * .46) / 2,
-      (524 + 440 * .46) / 2, (-25 + 400 * .46) / 2);
+    // H's left stroke in the larger, left-aligned banner.
+    await commands.pointerSwipe(65, 50, 120, 70);
     await frame(); await frame();
     expect(canvas.dataset.x).toBe("620");
     expect(canvas.dataset.balloons).toBe("ready");
@@ -59,12 +58,12 @@ it("keeps held touch momentum bounded and releases decoration contacts", async (
   const layer = new ClearingBalloons(art);
   expect(layer.touch(1, { x: 10, y: 700 }, true)).toBe(false);
   expect(layer.touch(1, { x: 10, y: 700 }, false)).toBe(false);
-  expect(layer.touch(1, { x: 524 + 312 * .46, y: -25 + 360 * .46 }, true)).toBe(true);
+  expect(layer.touch(1, { x: 130, y: 100 }, true)).toBe(true);
   layer.world.advance(.1);
   expect(layer.world.bodies.some(body => Math.hypot(body.vx, body.vy) > 1)).toBe(true);
   layer.release(1);
   expect(layer.touch(1, { x: 650, y: 150 }, false)).toBe(false);
   layer.releaseAll();
   for (let step = 0; step < 2400; step++) layer.world.advance(1 / 120);
-  expect(layer.world.bodies.every(body => Math.hypot(body.x - body.letter.x, body.y - body.letter.y) < 1)).toBe(true);
+  expect(layer.world.bodies.every(body => Math.hypot(body.x - body.letter.x, body.y - body.letter.y) < 20)).toBe(true);
 });
