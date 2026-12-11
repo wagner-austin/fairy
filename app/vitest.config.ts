@@ -1,7 +1,7 @@
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 
-import { collectRequests, collectedRequests, holdRequests, passRequests, refuseRequests, releaseRequests, touchTap } from "./tests/browser/commands.js";
+import { collectRequests, collectedRequests, holdRequests, passRequests, refuseRequests, releaseRequests, touchTap, pointerSwipe, wrongBalloonSize } from "./tests/browser/commands.js";
 
 /**
  * Two test projects, one coverage report, and nothing excluded from it.
@@ -50,7 +50,7 @@ export default defineConfig({
             }),
             headless: true,
             instances: [{ browser: "chromium" }],
-            commands: { touchTap, holdRequests, passRequests, refuseRequests, collectRequests, collectedRequests, releaseRequests },
+            commands: { touchTap, pointerSwipe, wrongBalloonSize, holdRequests, passRequests, refuseRequests, collectRequests, collectedRequests, releaseRequests },
           },
         },
       },
