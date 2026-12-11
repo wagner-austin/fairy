@@ -193,7 +193,7 @@ async function check(): Promise<void> {
     release();
     hold(/^\/bear\/spr_wave_/);
     await page.waitForFunction(() => document.querySelector("canvas")?.dataset.clip !== undefined);
-    assert.deepEqual(await arrived(page), [20, 258, true]);
+    assert.deepEqual(await arrived(page), [20, 366, true]);
     assert(served <= WAKING_BUDGET, `the page fetched ${String(served)} bytes before he woke`);
     waking = served;
     // The stage fills the screen's width or height, whole, and the canvas holds the pixels that screen shows it with.
@@ -225,10 +225,10 @@ async function check(): Promise<void> {
 
     // Every picture is here by now, and the bar has gone.
     await page.waitForFunction(() => document.querySelector("progress")?.hidden === true);
-    assert.deepEqual(await arrived(page), [258, 258, false]);
+    assert.deepEqual(await arrived(page), [366, 366, false]);
     // The page has told its origin each step of that, with how many of his pictures were here at each.
     await told("whole");
-    assert.deepEqual(reported(), [["opened", 0, 0, ""], ["poster", 0, 0, ""], ["awake", 20, 258, ""], ["whole", 258, 258, ""]]);
+    assert.deepEqual(reported(), [["opened", 0, 0, ""], ["poster", 0, 0, ""], ["awake", 20, 366, ""], ["whole", 366, 366, ""]]);
 
     // A bear poke chooses sitting, with no button on the clearing.
     await page.evaluate(() => { document.documentElement.dataset.testRandom = "0.9"; });

@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 
 import { Director } from "../../src/bear/director.js";
 import { BEHIND, FRONT, GROUND, Prop } from "../../src/bear/layout.js";
-import { Clip } from "../../src/bear/manifest.js";
+import { CARRY_CLIPS, Clip, pawAnchor } from "../../src/bear/manifest.js";
 import { Scene, loadArt, picture } from "../../src/bear/scene.js";
 import { drawCutout } from "../../src/bear/scenery.js";
 import type { Art } from "../../src/bear/scene.js";
@@ -117,20 +117,22 @@ it("loads every picture the manifest names, each the studio's shape", async () =
 it("hands him over with the scenery and his breathing alone, then brings his actions in the order the page needs them", async () => {
   const counts: (readonly [number, number])[] = [];
   const { art, rest } = await loadArt((got, all) => { counts.push([got, all]); });
-  // Enough to draw him standing and breathing: the plate, three cut-outs and sixteen pictures, of 258 in all.
+  // Enough to draw him standing and breathing: the plate, three cut-outs and sixteen pictures, of 366 in all.
+  const total = 4 + Object.values(art.manifest.frames).reduce((sum, count) => sum + count, 0);
   expect([...art.frames.keys()]).toEqual([Clip.Idle]);
-  expect(counts).toEqual(Array.from({ length: 20 }, (_, index) => [index + 1, 258]));
+  expect(counts).toEqual(Array.from({ length: 20 }, (_, index) => [index + 1, total]));
   new Scene(surface().canvas, art, directs(art)).draw(0);
   await rest;
-  // The wave first, then each way's turn, walk and stop together, sitting, seated fidgets, and his look round last.
+  // The wave first, then each way's turn, walk and stop together, sitting, seated fidgets, look round, and carry clips last.
   const order = [...art.frames.keys()];
   expect(order.slice(0, 2)).toEqual([Clip.Idle, Clip.Wave]);
   expect([...order.slice(2, 5)].sort()).toEqual([Clip.StopRight, Clip.TurnRight, Clip.WalkRight]);
   expect([...order.slice(5, 8)].sort()).toEqual([Clip.StopLeft, Clip.TurnLeft, Clip.WalkLeft]);
   expect([...order.slice(8, 11)].sort()).toEqual([Clip.SitDown, Clip.SitIdle, Clip.StandUp]);
   expect([...order.slice(11, 16)].sort()).toEqual([Clip.SitFeet, Clip.SitLookLeft, Clip.SitLookRight, Clip.SitPat, Clip.SitWave]);
-  expect(order.slice(16)).toEqual([Clip.Look]);
-  expect(counts).toEqual(Array.from({ length: 258 }, (_, index) => [index + 1, 258]));
+  expect(order[16]).toBe(Clip.Look);
+  expect([...order.slice(17)].sort()).toEqual([...CARRY_CLIPS].sort());
+  expect(counts).toEqual(Array.from({ length: total }, (_, index) => [index + 1, total]));
 });
 
 it("ends every picture of him in clear edges, with his feet on the manifest's ground line", async () => {
@@ -152,10 +154,14 @@ it("ends every picture of him in clear edges, with his feet on the manifest's gr
     for (let y = 0; y < 640; y += 1) for (let x = 200; x < 600; x += 1) if (column[(y * 800 + x) * 4 + 3] === 255) lowest = y;
     expect(lowest / 640, `${clip} ${String(index)} feet`).toBeGreaterThan(art.manifest.groundInFrame - 0.01);
     expect(lowest / 640, `${clip} ${String(index)} feet`).toBeLessThan(art.manifest.groundInFrame + 0.045);
+    const anchor = pawAnchor(art.manifest, clip, index);
+    if (anchor !== null) {
+      expect(alpha(Math.round(anchor.u * 800), Math.round(anchor.v * 640)), `${clip} ${String(index)} paw`).toBeGreaterThan(180);
+    }
     examined += 1;
   }
-  // 16 idle, 20 looking, 24 waving, 12+12 turning, 12+12 stopping, 12+12 walking, 10 sitDown, 12 standUp, 12 sitIdle, 16+16 sitLook, 16 sitFeet, 20 sitPat, 20 sitWave.
-  expect(examined).toBe(254);
+  const expectedTotal = Object.values(art.manifest.frames).reduce((sum, count) => sum + count, 0);
+  expect(examined).toBe(expectedTotal);
 }, 60000);
 
 it("draws him over the painted clearing, and changes nothing but him when his picture changes", async () => {

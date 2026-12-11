@@ -56,9 +56,9 @@ it("wakes him and keeps him answering touches when a later picture is lost, and 
   await poster.decode();
   const bear = await startBear(document, () => 0);
   await expect(bear.loaded).rejects.toThrow("FAIRY_BEAR_ART: /bear/spr_look_07.webp could not be loaded. Reload the page to fetch it again.");
-  // Everything before his look arrived, 258 - 20 = 238, and the bar stays to show some did not.
+  // Everything before his look arrived (238 pictures), and the bar stays to show the rest did not.
   expect(meter.value).toBeGreaterThanOrEqual(238);
-  expect(meter.value).toBeLessThan(258);
+  expect(meter.value).toBeLessThan(366);
   expect(meter.hidden).toBe(false);
   // He is no less awake for it: a real touch on his belly and he waves.
   await commands.touchTap(310, 265);

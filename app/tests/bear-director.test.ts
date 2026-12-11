@@ -17,7 +17,25 @@ const MANIFEST: Manifest = {
   walkAdvance: [...ADVANCE, ...ADVANCE],
   turnAdvance: [0],
   stopAdvance: [0],
-  frames: { idle: 16, look: 20, wave: 24, turnR: 1, turnL: 1, stopR: 1, stopL: 1, walkR: 12, walkL: 12, sitDown: 10, standUp: 12, sitIdle: 12, sitLookL: 16, sitLookR: 16, sitFeet: 16, sitPat: 20, sitWave: 20 },
+  frames: {
+    idle: 16, look: 20, wave: 24, turnR: 1, turnL: 1, stopR: 1, stopL: 1, walkR: 12, walkL: 12,
+    sitDown: 10, standUp: 12, sitIdle: 12, sitLookL: 16, sitLookR: 16, sitFeet: 16, sitPat: 20, sitWave: 20,
+    grabR: 8, grabL: 8, carryWalkR: 12, carryWalkL: 12, carryTurnR: 1, carryTurnL: 1,
+    carryStopR: 1, carryStopL: 1, carryIdle: 12, carryRelease: 8,
+  },
+  pawAnchors: {
+    grabR: Array.from({ length: 8 }, () => ({ u: 0.65, v: 0.45 })),
+    grabL: Array.from({ length: 8 }, () => ({ u: 0.35, v: 0.45 })),
+    carryWalkR: Array.from({ length: 12 }, () => ({ u: 0.7, v: 0.45 })),
+    carryWalkL: Array.from({ length: 12 }, () => ({ u: 0.3, v: 0.45 })),
+    carryTurnR: [{ u: 0.6, v: 0.45 }],
+    carryTurnL: [{ u: 0.4, v: 0.45 }],
+    carryStopR: [{ u: 0.4, v: 0.45 }],
+    carryStopL: [{ u: 0.4, v: 0.45 }],
+    carryIdle: Array.from({ length: 12 }, () => ({ u: 0.35, v: 0.45 })),
+    carryRelease: Array.from({ length: 8 }, () => ({ u: 0.35, v: 0.5 })),
+  },
+  gripEvents: { grabContactFrame: 5, releaseFrame: 2 },
 };
 // A bear 100 pixels tall, so a distance in bear heights reads as a percentage.
 const GROUND: Ground = { start: 500, left: 100, right: 900, bearHeight: 100 };

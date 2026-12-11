@@ -30,7 +30,7 @@ it("keeps early pokes until pictures arrive, answers taps by posture, walks and 
   const bear = await starting;
   try {
     expect([canvas.width, canvas.height, canvas.dataset.x]).toEqual([1600, 720, "620"]);
-    expect([meter.value, meter.max, meter.hidden]).toEqual([20, 258, false]);
+    expect([meter.value, meter.max, meter.hidden]).toEqual([20, 366, false]);
     await expect.poll(() => Number(canvas.dataset.picture), { timeout: 3000 }).toBeGreaterThan(2);
     await commands.touchTap(310, 265);
     await new Promise(resolve => { setTimeout(resolve, 500); });
@@ -38,7 +38,7 @@ it("keeps early pokes until pictures arrive, answers taps by posture, walks and 
     await commands.passRequests("**/bear/spr_wave_*");
     await expect.poll(() => canvas.dataset.clip).toBe("wave");
     await bear.loaded;
-    expect([meter.value, meter.max, meter.hidden]).toEqual([258, 258, true]);
+    expect([meter.value, meter.max, meter.hidden]).toEqual([366, 366, true]);
 
     choice = 0.9;
     await commands.touchTap(310, 265);
