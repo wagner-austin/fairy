@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { balloonManifest } from "../src/balloons/manifest.js";
 import { BalloonWorld, rectangleContact } from "../src/balloons/physics.js";
 import { fitStage } from "../src/stage.js";
@@ -111,3 +112,42 @@ it("computes signed separation for overlapping axes and equal centres", () => {
   expect(rectangleContact(a, { ...a, width: 20, x: 40, height: 200 })).toEqual({ x: 1, y: 0, depth: 60 });
   expect(rectangleContact(a, { ...a, y: 100 })).toBeNull();
 });
+
+it("resolves repeated compound contacts without filling gaps between mask strips", () => {
+  const letter = { ...block("01_H", 200), colliders: [
+    { x: 0, y: 0, width: 100, height: 40 },
+    { x: 0, y: 60, width: 100, height: 40 },
+    { x: 0, y: 10, width: 10, height: 5 },
+  ] };
+  const world = new BalloonWorld(fixture([letter, block("02_A", 290)]));
+  world.advance(1 / 120);
+  world.pointer(1, { x: 250, y: 250 });
+  world.pointer(2, { x: 250, y: 205 });
+  world.releaseAll();
+  for (let i = 0; i < 120; i++) world.advance(1 / 120);
+  for (const body of world.bodies) {
+    expect(Number.isFinite(body.x)).toBe(true);
+    expect(Number.isFinite(body.vy)).toBe(true);
+  }
+});
+
+it("returns every authored letter after full-row and vertical swipes without strip interlocking", () => {
+  const manifest = balloonManifest.parse(JSON.parse(readFileSync(new URL("../../assets/balloons/sprites.json", import.meta.url), "utf8")));
+  for (const [from, to] of [
+    [{ x: 100, y: 450 }, { x: 1100, y: 450 }],
+    [{ x: 1100, y: 700 }, { x: 100, y: 700 }],
+    [{ x: 600, y: 100 }, { x: 600, y: 1100 }],
+  ]) {
+    if (!from || !to) throw new Error("Missing sweep endpoints");
+    const world = new BalloonWorld(manifest);
+    world.advance(0.1);
+    expect(world.bodies.map(b => [b.x, b.y])).toEqual(manifest.letters.map(l => [l.x, l.y]));
+    world.pointer(1, from); world.pointer(1, to); world.release(1);
+    expect(world.bodies.some(b => Math.hypot(b.x - b.letter.x, b.y - b.letter.y) > 50)).toBe(true);
+    for (let i = 0; i < 2400; i++) world.advance(1 / 120);
+    for (const body of world.bodies) {
+      expect(Math.hypot(body.x - body.letter.x, body.y - body.letter.y), body.letter.id).toBeLessThan(1);
+      expect(Math.hypot(body.vx, body.vy), body.letter.id).toBeLessThan(1);
+    }
+  }
+}, 15000);
