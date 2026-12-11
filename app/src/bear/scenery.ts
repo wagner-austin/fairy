@@ -3,7 +3,7 @@ import type { Cutout } from "./layout.js";
 import { breeze } from "../breeze.js";
 
 /** The part of the stage the sun shafts cross, where dust shows. */
-const SHAFTS = { left: 560, top: 70, width: 580, height: 540 } as const;
+const SHAFTS = { left: 420, top: 60, width: 640, height: 520 } as const;
 
 interface Mote { readonly x: number; readonly y: number; readonly radius: number; readonly driftX: number; readonly driftY: number; readonly phase: number }
 
@@ -44,8 +44,8 @@ export function drawCutout(c: CanvasRenderingContext2D, picture: HTMLImageElemen
  */
 export function drawMotes(c: CanvasRenderingContext2D, seconds: number): void {
   c.save();
-  // Amber, like pollen: the shafts are painted nearly white, and a pale speck would not show on them.
-  c.fillStyle = "#d9962e";
+  // Warm golden pollen motes drifting softly through the sunlit glade shafts.
+  c.fillStyle = "#e6b33d";
   for (const mote of MOTES) {
     // Each drifts up and across and comes round again at the far edge.
     const x = SHAFTS.left + ((mote.x + mote.driftX * seconds) % SHAFTS.width + SHAFTS.width) % SHAFTS.width;
@@ -70,7 +70,7 @@ export function drawLeaves(c: CanvasRenderingContext2D, seconds: number): void {
     c.rotate(phase + seconds * 0.32);
     c.scale(0.35 + 0.65 * Math.abs(Math.sin(seconds * 0.5 + phase)), 1);
     c.globalAlpha = 0.45;
-    c.fillStyle = index % 2 === 0 ? "#777248" : "#9a7748";
+    c.fillStyle = index % 2 === 0 ? "#5c8d47" : "#8ca84c";
     c.beginPath();
     c.moveTo(-7, 0);
     c.quadraticCurveTo(0, -5, 7, 0);

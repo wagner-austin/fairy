@@ -2,9 +2,10 @@
  * Where everything in the bear's clearing sits, in stage pixels.
  *
  * The clearing is laid out once at the touchscreen's 1600 x 720 stage
- * (`../stage.ts`): the painted plate fills it, the bear stands on the ground
- * band along its foot, the mushroom and the rock stand behind him and the
- * grasses in front, so he passes between them as he walks.
+ * (`../stage.ts`): the painted woodland glade fills it, the bear stands on the
+ * open meadow band along its foot, the sunlit thicket and mossy boulder stand
+ * behind him and sparse woodland ferns frame the far edges in front, so he
+ * passes naturally between them as he walks.
  */
 import { STAGE_HEIGHT, STAGE_WIDTH } from "../stage.js";
 import type { Ground, Shot } from "./director.js";
@@ -20,8 +21,8 @@ export const BEAR_HEIGHT = 320;
 /** Where he starts and how far he walks either way. */
 export const GROUND: Ground = { start: 620, left: 170, right: 1430, bearHeight: BEAR_HEIGHT };
 
-/** The painted cut-outs, by the name of each picture file. */
-export enum Prop { Mushroom = "mushroom", Rock = "rock", Grasses = "grasses" }
+/** The painted woodland cut-outs, by the name of each picture file. */
+export enum Prop { Thicket = "thicket", MossRock = "mossrock", Ferns = "ferns" }
 
 /** One cut-out standing in the clearing. */
 export interface Cutout {
@@ -43,14 +44,15 @@ export interface Cutout {
 
 /** The cut-outs behind him, farthest first. */
 export const BEHIND: readonly Cutout[] = [
-  { prop: Prop.Mushroom, height: 540, pivotX: 0.68, pivotY: 0.99, x: 1300, y: 660, sway: 0.004, period: 12, mirrored: false },
-  { prop: Prop.Rock, height: 180, pivotX: 0.5, pivotY: 1, x: 1150, y: 668, sway: 0, period: 1, mirrored: false },
+  { prop: Prop.Thicket, height: 380, pivotX: 0.55, pivotY: 0.96, x: 1340, y: 650, sway: 0.005, period: 13, mirrored: false },
+  { prop: Prop.Thicket, height: 300, pivotX: 0.55, pivotY: 0.96, x: 220, y: 648, sway: 0.004, period: 15, mirrored: true },
+  { prop: Prop.MossRock, height: 180, pivotX: 0.5, pivotY: 0.95, x: 1170, y: 666, sway: 0, period: 1, mirrored: false },
 ];
 
-/** The cut-outs in front of him. */
+/** The cut-outs in front of him, framing the far corners so the meadow stays open. */
 export const FRONT: readonly Cutout[] = [
-  { prop: Prop.Grasses, height: 420, pivotX: 0.5, pivotY: 1, x: 120, y: 780, sway: 0.008, period: 6, mirrored: false },
-  { prop: Prop.Grasses, height: 360, pivotX: 0.5, pivotY: 1, x: 1500, y: 790, sway: 0.007, period: 7, mirrored: true },
+  { prop: Prop.Ferns, height: 360, pivotX: 0.45, pivotY: 0.96, x: 115, y: 738, sway: 0.009, period: 6.5, mirrored: false },
+  { prop: Prop.Ferns, height: 330, pivotX: 0.45, pivotY: 0.96, x: 1495, y: 742, sway: 0.008, period: 7.5, mirrored: true },
 ];
 
 /** A point on the stage. */

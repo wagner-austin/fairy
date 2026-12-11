@@ -96,11 +96,11 @@ export async function loadArt(arrived: (got: number, all: number) => void, folde
   const clip = async (name: Clip): Promise<void> => {
     frames.set(name, await Promise.all(Array.from({ length: manifest.frames[name] }, (_, index) => one(`spr_${name}_${String(index).padStart(2, "0")}`))));
   };
-  const [plate, mushroom, rock, grasses] = await Promise.all([one("clearing"), one(Prop.Mushroom), one(Prop.Rock), one(Prop.Grasses), clip(Clip.Idle)]);
+  const [plate, thicket, mossrock, ferns] = await Promise.all([one("clearing"), one(Prop.Thicket), one(Prop.MossRock), one(Prop.Ferns), clip(Clip.Idle)]);
   const later = async (): Promise<void> => {
     for (const group of LATER) await Promise.all(group.map(clip));
   };
-  return { art: { manifest, plate, props: { mushroom, rock, grasses }, frames }, rest: later() };
+  return { art: { manifest, plate, props: { thicket, mossrock, ferns }, frames }, rest: later() };
 }
 
 export class Scene {
