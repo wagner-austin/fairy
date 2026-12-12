@@ -7,6 +7,7 @@
  * or rejected later while he is drawn.
  */
 import { startBear } from "./entry.js";
+import { wireFullscreenToggle } from "./fullscreen.js";
 import { Happening, Reporter } from "./report.js";
 import { loadBalloons } from "../balloons/scene.js";
 import type { BalloonArt } from "../balloons/scene.js";
@@ -27,6 +28,7 @@ export function openBear(doc: Document, win: Window, birthday = false, assetVers
   const meter = doc.querySelector("progress");
   const alert = doc.querySelector("[role=alert]");
   if (poster === null || meter === null || alert === null) throw new Error("FAIRY_BEAR_MARKUP: A poster image, a progress bar and an alert line are required.");
+  wireFullscreenToggle(doc);
   const reporter = new Reporter(win, meter, win.crypto.randomUUID());
   const fail = (error: unknown): void => {
     const message = error instanceof Error ? error.message : String(error);
