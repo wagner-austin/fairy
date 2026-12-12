@@ -163,7 +163,7 @@ export class Scene {
     for (const cutout of BEHIND) drawCutout(c, props[cutout.prop], cutout, seconds);
     drawLeaves(c, seconds);
     const balloons = this.balloons;
-    const heartInFront = this.director.facing !== Facing.Right;
+    const heartInFront = this.director.facing !== Facing.Left;
     if (balloons !== null) {
       balloons.draw(c, "letters");
       if (!heartInFront) balloons.draw(c, "heart");
