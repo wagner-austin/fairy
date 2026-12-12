@@ -185,7 +185,8 @@ async function check(): Promise<void> {
     hold(/^\/bear\/(?!poster\.webp$)/);
     const [red, green, blue] = await posterBelly(page);
     assert(red !== undefined && green !== undefined && blue !== undefined && red > green && green > blue && red - blue > 40, `the poster's belly is ${String([red, green, blue])}`);
-    assert.equal(await page.locator("output,button,.turn").count(), 0);
+    assert.equal(await page.locator("output,.turn,button:not(#fs-toggle)").count(), 0);
+    assert.equal(await page.locator("#fs-toggle").count(), 1);
     assert.equal(await page.locator("canvas").evaluate(canvas => canvas.dataset.clip), undefined);
     await shoot("first-paint");
 
@@ -202,7 +203,8 @@ async function check(): Promise<void> {
     assert(box !== null);
     assert.deepEqual([box.width, box.height].map(side => Math.round(side * 10) / 10), [Math.round(16000 * fit) / 10, Math.round(7200 * fit) / 10]);
     assert.equal(await page.locator("canvas").evaluate(canvas => canvas instanceof HTMLCanvasElement ? canvas.width : 0), screen.canvas);
-    assert.equal(await page.locator("output,button,.turn").count(), 0);
+    assert.equal(await page.locator("output,.turn,button:not(#fs-toggle)").count(), 0);
+    assert.equal(await page.locator("#fs-toggle").count(), 1);
     assert.deepEqual(await state(page), { clip: "idle", facing: "front", x: 620 });
     await shoot("standing");
 
@@ -296,7 +298,8 @@ async function check(): Promise<void> {
   const box = await upright.locator("canvas").boundingBox();
   assert(box !== null);
   assert.deepEqual([box.x, Math.round(box.width * 10) / 10, Math.round(box.height * 10) / 10], [0, 412, 185.4]);
-  assert.equal(await upright.locator("output,button,.turn").count(), 0);
+  assert.equal(await upright.locator("output,.turn,button:not(#fs-toggle)").count(), 0);
+  assert.equal(await upright.locator("#fs-toggle").count(), 1);
   await upright.screenshot({ path: ".check-results/bear/upright.png" });
   photographs += 1;
   await upright.close();
