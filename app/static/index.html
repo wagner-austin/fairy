@@ -17,10 +17,14 @@
     progress::-webkit-progress-value { background:#fff2d6; }
     progress::-moz-progress-bar { background:#fff2d6; }
     .failed { position:absolute; left:8%; right:8%; top:12%; margin:0; padding:.7em 1em; border-radius:.6em; background:#1d1a12e6; color:#ffe9c2; text-align:center; font-size:max(16px,min(4.4vh,2.2vw)); overflow-wrap:anywhere; pointer-events:none; }
+    .chip { position:fixed; z-index:3; top:max(14px,env(safe-area-inset-top)); right:max(14px,env(safe-area-inset-right)); background:rgba(25,32,22,.8); color:#fff2d6; min-width:44px; min-height:44px; border:1px solid rgba(234,222,182,.22); padding:.5rem .8rem; border-radius:14px; font-size:1rem; line-height:1; display:grid; place-items:center; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+    .chip:focus-visible { outline:2px solid #f0d393; outline-offset:4px; }
+    #fs-toggle[hidden] { display:none; }
   </style>
 </head>
 <body>
   <main><img class="poster" src="/bear/poster.webp" width="2400" height="1080" alt="" fetchpriority="high"><canvas aria-label="A stuffed bear standing in a sunlit forest clearing"></canvas><progress aria-label="His pictures arriving"></progress><p class="failed" role="alert" hidden></p></main>
+  <button id="fs-toggle" class="chip" type="button" aria-label="Fullscreen"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 6V2h4M12 2h4v4M16 12v4h-4M6 16H2v-4"/></svg></button>
   <script type="module">
     import { openBear } from './bear.js';
     openBear(document, window);
