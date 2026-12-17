@@ -15,30 +15,32 @@ include $(MCPS)/scripts/make/shell.mk
 .PHONY: setup lint _lint-readonly test _test-unlocked check format
 
 # mcp-shared-py computes its contract hash at runtime; setup installs only.
+# uv sync --locked refuses a lock that no longer satisfies pyproject.toml
+# instead of rewriting it, so no verification target re-locks.
 setup:
-	poetry install --no-cache --with dev
+	uv sync --locked
 
 lint: setup _lint-readonly
 
 _lint-readonly:
-	poetry run python -m mcp_shared_py.guard src tests scripts blender
-	poetry run python scripts/guard.py
-	poetry run ruff check .
-	poetry run ruff format --check .
-	poetry run mypy src tests scripts
+	uv run --no-sync python -m mcp_shared_py.guard src tests scripts blender
+	uv run --no-sync python scripts/guard.py
+	uv run --no-sync ruff check .
+	uv run --no-sync ruff format --check .
+	uv run --no-sync mypy src tests scripts
 
 test: setup
 	$(PYTHON) $(MAKETOOLS_RUN) check-lock
 
 _test-unlocked:
-	poetry run pytest --cov-branch --cov-report=term-missing --cov=src --cov=scripts --cov-context=test --cov-fail-under=100 $(PYTEST_RESULTS)
-	poetry run python -m mcp_shared_py.mutation $(MAKETOOLS_RUN) record-span --suite-report $(PYTEST_REPORT)
+	uv run --no-sync pytest --cov-branch --cov-report=term-missing --cov=src --cov=scripts --cov-context=test --cov-fail-under=100 $(PYTEST_RESULTS)
+	uv run --no-sync python -m mcp_shared_py.mutation $(MAKETOOLS_RUN) record-span --suite-report $(PYTEST_REPORT)
 
 check: setup
 	$(PYTHON) $(MAKETOOLS_RUN) check-lock --beside-lint
-	poetry run python -m fairy_art verify-bear --studio blender ../app/static/bear
+	uv run --no-sync python -m fairy_art verify-bear --studio blender ../app/static/bear
 	@echo "=== ALL CHECKS PASSED ==="
 
 format: setup
-	poetry run ruff check --fix .
-	poetry run ruff format .
+	uv run --no-sync ruff check --fix .
+	uv run --no-sync ruff format .

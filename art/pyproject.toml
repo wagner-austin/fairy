@@ -1,31 +1,33 @@
-[build-system]
-requires = ["poetry-core>=1.3.0"]
-build-backend = "poetry.core.masonry.api"
-
 # Bear studio verification package: verifies the Blender Cycles bear studio
 # modules under art/blender/ and the rendered WebP frames, sprites.json, and
 # provenance.json shipped under app/static/bear/.
 # mcp-shared-py comes from the MCPs checkout beside this repository.
 
-[tool.poetry]
+[project]
 name = "fairy-art"
 version = "0.1.0"
 description = "Blender Cycles stuffed-bear studio and sprite manifest/provenance verification."
-authors = ["Austin Wagner"]
-packages = [{ include = "fairy_art", from = "src" }]
-include = ["src/fairy_art/py.typed"]
+authors = [{ name = "Austin Wagner" }]
+requires-python = ">=3.14,<3.15"
+dependencies = ["mcp-shared-py"]
 
-[tool.poetry.dependencies]
-python = ">=3.14,<3.15"
-mcp-shared-py = { path = "../../MCPs/mcp-shared-py", develop = true }
+# uv_build ships every file under src/fairy_art, py.typed included.
+[build-system]
+requires = ["uv_build>=0.13.17,<0.14"]
+build-backend = "uv_build"
 
-[tool.poetry.group.dev.dependencies]
-pytest = "^9.1.1"
-pytest-cov = "^7.1.0"
-pytest-xdist = "^3.8.0"
-mypy = "^2.3.1"
-ruff = "^0.16.6"
-cosmic-ray = "8.9.0"
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1,<10",
+    "pytest-cov>=7.1.0,<8",
+    "pytest-xdist>=3.8.0,<4",
+    "mypy>=2.3.1,<3",
+    "ruff>=0.16.6,<0.17",
+    "cosmic-ray==8.9.0",
+]
+
+[tool.uv.sources]
+mcp-shared-py = { path = "../../MCPs/mcp-shared-py", editable = true }
 
 [tool.mypy]
 python_version = "3.14"
