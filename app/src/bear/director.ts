@@ -257,6 +257,7 @@ export class Director {
   /** React to an app-focus move when enabled by cadence, keeping non-yielding actions whole. */
   notifyFocusChange(direction?: Facing.Left | Facing.Right): void {
     if (!this.timing.reactOnFocus || this.holding || this.grabActive) return;
+    this.exploreAt = this.seconds + this.timing.afterPostureExplore;
     this.greeting = false;
     this.target = null;
     this.wantsSit = this.seated === Posture.Sitting;
