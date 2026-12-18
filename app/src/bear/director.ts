@@ -46,17 +46,23 @@ export interface Ground {
   readonly bearHeight: number;
 }
 
-/** Seconds he stands before his first look round. */
-const FIRST_LOOK = 4;
-/** The shortest and the longest wait between later looks, in seconds. */
-const LOOK_GAP = { least: 5, most: 9 } as const;
-/** Seconds of idle standing before he sits down on the ground by himself. */
-const FIRST_SIT = 16;
-/** The shortest and the longest wait before sitting down again after standing up, in seconds. */
-const SIT_GAP = { least: 18, most: 28 } as const;
+/** Named activity cadence for autonomous behavior and focus-change reactions. */
+export type DirectorCadence = "calm" | "lively";
 
-/** Shortest and longest calm seated stillness pause between fidgets, in ticks (1–2 sitIdle cycles). */
-const SIT_FIDGET_GAP = { least: 12, most: 24 } as const;
+/** Optional declared tuning for the bear Director; defaults preserve fairy's calm cadence. */
+export interface DirectorOptions { readonly cadence?: DirectorCadence; }
+
+const CADENCE_PRESETS = {
+  calm: {
+    mode: "calm", firstLook: 4, lookGap: [5, 9], firstSit: 16, sitGap: [18, 28], sitFidgetGap: [12, 24],
+    firstExplore: 38, exploreGap: [38, 55], afterActionExplore: 30, afterPostureExplore: 24, afterGoalExplore: 38, reactOnFocus: false,
+  },
+  lively: {
+    mode: "lively", firstLook: 0.5, lookGap: [0.25, 1], firstSit: 9, sitGap: [8, 12], sitFidgetGap: [0, 3],
+    firstExplore: 12, exploreGap: [11, 16], afterActionExplore: 10, afterPostureExplore: 9, afterGoalExplore: 11, reactOnFocus: true,
+  },
+} as const;
+type CadenceSpec = (typeof CADENCE_PRESETS)[DirectorCadence];
 
 const TURN: Readonly<Record<Facing.Right | Facing.Left, Clip>> = { right: Clip.TurnRight, left: Clip.TurnLeft };
 const STOP: Readonly<Record<Facing.Right | Facing.Left, Clip>> = { right: Clip.StopRight, left: Clip.StopLeft };
@@ -88,12 +94,13 @@ export class Director {
   private stopFrom = 0;
   private ticks = 0;
   private seconds = 0;
-  private exploreAt = 38;
+  private exploreAt: number;
   private lastStandingAction = Clip.Idle;
   private lookAt: number;
   private sitAt: number;
   private sitFidgetAt = 0;
   private lastSitFidget: Clip | null = null;
+  private readonly timing: CadenceSpec;
   /** The clips a kept tap is waiting for; none when nothing he was asked is held up. */
   private wanting: readonly Clip[] = [];
   /** Closer to his target than this, another half cycle would carry him past it. */
@@ -108,17 +115,23 @@ export class Director {
    * @param ground - Where he stands and how far he may walk.
    * @param has - Whether every picture of a clip has arrived; his idle must have.
    * @param random - A source of numbers in [0, 1), for when he next looks round or sits.
+   * @param options - Declared activity cadence; omitted defaults to `"calm"`.
    */
-  constructor(private readonly manifest: Manifest, private readonly ground: Ground, private readonly has: (clip: Clip) => boolean, private readonly random: () => number = Math.random) {
+  constructor(private readonly manifest: Manifest, private readonly ground: Ground, private readonly has: (clip: Clip) => boolean, private readonly random: () => number = Math.random, options: DirectorOptions = {}) {
+    this.timing = CADENCE_PRESETS[options.cadence ?? "calm"];
     this.at = ground.start;
-    this.lookAt = FIRST_LOOK;
-    this.sitAt = FIRST_SIT;
+    this.lookAt = this.timing.firstLook;
+    this.sitAt = this.timing.firstSit;
+    this.exploreAt = this.timing.firstExplore;
     let half = 0;
     for (let picture = 0; picture < manifest.frames.walkR / 2; picture += 1) half += walkAdvance(manifest, picture) * ground.bearHeight;
     this.reach = half / 2;
     this.turnDist = manifest.turnAdvance.reduce((sum, step) => sum + step, 0) * ground.bearHeight;
     this.stopDist = manifest.stopAdvance.reduce((sum, step) => sum + step, 0) * ground.bearHeight;
   }
+
+  /** The declared activity cadence this Director runs under. */
+  get cadence(): DirectorCadence { return this.timing.mode; }
 
   /** Where he stands or sits along the ground, in stage pixels. */
   get x(): number { return this.at; }
@@ -157,7 +170,7 @@ export class Director {
     if (this.seated !== Posture.Standing || this.holding || this.grabActive || side === null || !this.canCarry) return false;
     this.stopFrom = this.stands === Facing.Front ? this.showing.picture + 1 : 0;
     this.stands = side;
-    this.exploreAt = this.seconds + 30;
+    this.exploreAt = this.seconds + this.timing.afterActionExplore;
     this.reaction = null;
     this.greeting = false;
     this.wantsSit = false;
@@ -183,7 +196,7 @@ export class Director {
 
   /** He was tapped: he waves right where he sits if seated and able, or stands and turns to wave. */
   greet(): void {
-    this.exploreAt = this.seconds + 30;
+    this.exploreAt = this.seconds + this.timing.afterActionExplore;
     this.holding = false;
     this.grabActive = false;
     this.releaseQueued = false;
@@ -202,7 +215,7 @@ export class Director {
    */
   walkTo(x: number): void {
     if (!Number.isFinite(x)) throw new Error("FAIRY_BEAR_TARGET: A place to walk to must be a finite number.");
-    this.exploreAt = this.seconds + 30;
+    this.exploreAt = this.seconds + this.timing.afterActionExplore;
     this.reaction = null;
     this.greeting = false;
     this.target = Math.min(this.ground.right, Math.max(this.ground.left, x));
@@ -212,7 +225,7 @@ export class Director {
 
   /** Ask him to sit down on the ground where he is. */
   sit(): void {
-    this.exploreAt = this.seconds + 24;
+    this.exploreAt = this.seconds + this.timing.afterPostureExplore;
     this.holding = false;
     this.grabActive = false;
     this.releaseQueued = false;
@@ -225,7 +238,7 @@ export class Director {
 
   /** Ask him to stand back up where he is. */
   stand(): void {
-    this.exploreAt = this.seconds + 24;
+    this.exploreAt = this.seconds + this.timing.afterPostureExplore;
     this.reaction = null;
     this.wantsSit = false;
     this.greeting = false;
@@ -241,9 +254,23 @@ export class Director {
     else this.sit();
   }
 
+  /** React to an app-focus move when enabled by cadence, keeping non-yielding actions whole. */
+  notifyFocusChange(direction?: Facing.Left | Facing.Right): void {
+    if (!this.timing.reactOnFocus || this.holding || this.grabActive) return;
+    this.greeting = false;
+    this.target = null;
+    this.wantsSit = this.seated === Posture.Sitting;
+    if (this.wantsSit) {
+      const side = direction ?? (this.nextRandom() < 0.5 ? Facing.Left : Facing.Right);
+      const lookClip = side === Facing.Left ? Clip.SitLookLeft : Clip.SitLookRight;
+      this.reaction = this.showing.clip === lookClip ? Clip.SitWave : lookClip;
+    } else this.reaction = this.lastStandingAction === Clip.Look ? Clip.Wave : Clip.Look;
+    this.giveWay();
+  }
+
   /** Answer a poke according to his posture, keeping the current action whole. */
   poke(): void {
-    this.exploreAt = this.seconds + 24;
+    this.exploreAt = this.seconds + this.timing.afterPostureExplore;
     if (this.holding) {
       const direction = this.at < (this.ground.left + this.ground.right) / 2 ? 1 : -1;
       this.walkTo(this.at + direction * this.ground.bearHeight * (0.8 + this.nextRandom() * 0.8));
@@ -311,11 +338,11 @@ export class Director {
     return random;
   }
 
-  private sample(least: number, most: number): number {
+  private sample([least, most]: readonly [number, number]): number {
     return least + (most - least) * this.nextRandom();
   }
 
-  private sampleTicks(least: number, most: number): number {
+  private sampleTicks([least, most]: readonly [number, number]): number {
     return Math.round(least + (most - least) * this.nextRandom());
   }
 
@@ -329,7 +356,7 @@ export class Director {
         this.greeting = false;
         this.queue = this.pictures(Clip.SitWave);
         this.lastSitFidget = Clip.SitWave;
-        this.sitFidgetAt = this.ticks + this.manifest.frames.sitWave + this.sampleTicks(SIT_FIDGET_GAP.least, SIT_FIDGET_GAP.most);
+        this.sitFidgetAt = this.ticks + this.manifest.frames.sitWave + this.sampleTicks(this.timing.sitFidgetGap);
         return;
       }
       if (this.wantsSit && !this.greeting) {
@@ -344,7 +371,7 @@ export class Director {
       this.wantsSit = false;
       this.queue = this.pictures(Clip.StandUp);
       this.seated = Posture.Standing;
-      this.sitAt = this.seconds + this.sample(SIT_GAP.least, SIT_GAP.most);
+      this.sitAt = this.seconds + this.sample(this.timing.sitGap);
       return;
     }
     const sameWay = this.target !== null && ((this.stands === Facing.Right && this.target > this.at) || (this.stands === Facing.Left && this.target < this.at));
@@ -380,11 +407,11 @@ export class Director {
     } else if (this.greeting) {
       this.greeting = false;
       this.queue = this.pictures(Clip.Wave);
-      this.lookAt = Math.max(this.lookAt, this.seconds + FIRST_LOOK);
-      this.sitAt = Math.max(this.sitAt, this.seconds + FIRST_SIT);
+      this.lookAt = Math.max(this.lookAt, this.seconds + this.timing.firstLook);
+      this.sitAt = Math.max(this.sitAt, this.seconds + this.timing.firstSit);
     } else if (goal !== null) {
       this.stopFrom = 0;
-      this.exploreAt = Math.max(this.exploreAt, this.seconds + 38);
+      this.exploreAt = Math.max(this.exploreAt, this.seconds + this.timing.afterGoalExplore);
       const direction = goal > this.at ? Facing.Right : Facing.Left;
       const steps = this.manifest.frames.walkR;
       const sign = direction === Facing.Right ? 1 : -1;
@@ -398,13 +425,13 @@ export class Director {
         }
         this.stride = (this.stride + steps / 2) % steps;
       }
-      this.lookAt = Math.max(this.lookAt, this.seconds + FIRST_LOOK);
-      this.sitAt = Math.max(this.sitAt, this.seconds + FIRST_SIT);
+      this.lookAt = Math.max(this.lookAt, this.seconds + this.timing.firstLook);
+      this.sitAt = Math.max(this.sitAt, this.seconds + this.timing.firstSit);
     } else if (this.wantsSit || (!this.holding && this.seconds + 1e-9 >= this.sitAt && SIT_CLIPS.every(this.has))) {
       this.wantsSit = true;
       this.seated = Posture.Sitting;
       this.lastSitFidget = null;
-      this.sitFidgetAt = this.ticks + this.manifest.frames.sitDown + SIT_FIDGET_GAP.least;
+      this.sitFidgetAt = this.ticks + this.manifest.frames.sitDown + this.timing.sitFidgetGap[0];
       this.queue = this.pictures(Clip.SitDown);
     } else {
       this.breathe();
@@ -421,8 +448,9 @@ export class Director {
     }
     this.queue = this.pictures(clip);
     this.reaction = null;
-    this.lookAt = this.seconds + FIRST_LOOK;
-    this.sitFidgetAt = this.ticks + this.manifest.frames[clip] + SIT_FIDGET_GAP.least;
+    if (clip === Clip.Look || clip === Clip.Wave) this.lastStandingAction = clip;
+    this.lookAt = this.seconds + this.timing.firstLook;
+    this.sitFidgetAt = this.ticks + this.manifest.frames[clip] + this.timing.sitFidgetGap[0];
   }
 
   /** Rest calmly in sitIdle, and after a randomized quiet pause play one independent seated fidget without back-to-back repeats. */
@@ -433,7 +461,7 @@ export class Director {
     if (picked !== undefined) {
       this.lastSitFidget = picked;
       this.queue = this.pictures(picked);
-      this.sitFidgetAt = this.ticks + this.manifest.frames[picked] + this.sampleTicks(SIT_FIDGET_GAP.least, SIT_FIDGET_GAP.most);
+      this.sitFidgetAt = this.ticks + this.manifest.frames[picked] + this.sampleTicks(this.timing.sitFidgetGap);
       return;
     }
     this.queue = this.pictures(Clip.SitIdle);
@@ -452,7 +480,7 @@ export class Director {
     this.queue = this.pictures(clip);
     if (looks) {
       this.lastStandingAction = clip;
-      this.lookAt = this.seconds + this.manifest.frames[clip] / this.manifest.fps + this.sample(LOOK_GAP.least, LOOK_GAP.most);
+      this.lookAt = this.seconds + this.manifest.frames[clip] / this.manifest.fps + this.sample(this.timing.lookGap);
     }
   }
 
@@ -463,6 +491,6 @@ export class Director {
     if (![TURN[direction], WALK[direction], STOP[direction], Clip.StandUp].every(this.has)) return;
     const sign = direction === Facing.Right ? 1 : -1;
     this.walkTo(this.at + sign * this.ground.bearHeight * (0.5 + this.nextRandom() * 0.6));
-    this.exploreAt = this.seconds + this.sample(38, 55);
+    this.exploreAt = this.seconds + this.sample(this.timing.exploreGap);
   }
 }
