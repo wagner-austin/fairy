@@ -191,10 +191,8 @@ def decode_balloon_manifest(text: str, source: str) -> BalloonSpriteManifest:
             f"letters has {len(raw_letters)} entries, not {len(EXPECTED_BANNER_SLOTS)}",
         )
     slots = tuple(
-        _decode_slot(raw_item, slot_id, role, row, index, source)
-        for index, (raw_item, (slot_id, role, row)) in enumerate(
-            zip(raw_letters, EXPECTED_BANNER_SLOTS, strict=True)
-        )
+        _decode_slot(raw_letters[index], slot_id, role, row, index, source)
+        for index, (slot_id, role, row) in enumerate(EXPECTED_BANNER_SLOTS)
     )
     return BalloonSpriteManifest(
         version=_require_exact_int(root["version"], EXPECTED_VERSION, "version", source),
@@ -276,7 +274,7 @@ def verify_birthday_isolation(studio_dir: Path, balloons_dir: Path) -> Path:
         text=True,
         check=False,
     )
-    if result.returncode in (0,) or BIRTHDAY_OVERWRITE_CODE not in result.stderr:
+    if not result.returncode or BIRTHDAY_OVERWRITE_CODE not in result.stderr:
         raise RecordMalformedError(
             str(script_path),
             f"did not refuse shipped banner directory {balloons_dir} with "
