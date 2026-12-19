@@ -4,6 +4,8 @@
     "target": "ES2022",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
+    "resolveJsonModule": true,
+    "preserveSymlinks": true,
     "strict": true,
     "noImplicitAny": true,
     "noUncheckedIndexedAccess": true,
