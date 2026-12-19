@@ -330,7 +330,7 @@ six-seam-fold heart.
   - non-overlapping layout;
   - a satin silver finish gate on each letter: median luminance in 115–165
     (refusing blown-out white chrome like `3c53798`'s 178.9–216.9), p95 ≥ 235,
-    contrast range p95 − p5 ≥ 140, and at most 5% of opaque pixels below
+    contrast range p95 − p5 ≥ 140, and at most 2% of opaque pixels below
     luminance 40.
 - **Rebuild and verify** (Demure RTX 3090 Ti, OptiX, 128 samples; about 24 s):
 
