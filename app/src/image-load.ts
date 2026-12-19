@@ -47,10 +47,10 @@ export async function loadImageWithRetry(
   for (let attempt = 0; ; attempt += 1) {
     try {
       return await loadImageOnce(url, priority);
-    } catch {
+    } catch (lastError) {
       const delay = IMAGE_RETRY_DELAYS_MS[attempt];
       if (delay === undefined) {
-        throw new Error(formatError(url));
+        throw new Error(formatError(url), { cause: lastError });
       }
       await waitMs(delay);
     }
