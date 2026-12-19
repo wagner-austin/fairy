@@ -288,7 +288,7 @@ async function waitForPageWhole(page: Page, url: string): Promise<string> {
       && canvas.dataset.balloons === "ready"
       && meter instanceof HTMLProgressElement
       && meter.hidden;
-  }, { timeout: 60_000 });
+  }, undefined, { timeout: 60_000 });
   return page.evaluate(() => [...document.querySelectorAll("script")].map(el => el.getAttribute("src") ?? el.textContent ?? "").join(" | "));
 }
 
@@ -300,7 +300,7 @@ async function waitForStationaryBear(page: Page): Promise<{ readonly x: number; 
       const clip = canvas.dataset.clip;
       const poke = Number(canvas.dataset.poke ?? "NaN");
       return (clip === "idle" || clip === "sitIdle") && poke === 0;
-    }, { timeout: 25_000 });
+    }, undefined, { timeout: 25_000 });
     const info = await page.locator("canvas").evaluate(canvas => ({
       x: Number(canvas.dataset.x ?? "NaN"),
       posture: canvas.dataset.posture ?? "",
@@ -419,9 +419,9 @@ async function runSinglePoke(page: Page, index: number): Promise<PokeResult> {
     requestAnimationFrame(tick);
   }), { stageX: target.x, stageY: target.y, cropHalf: CROP_HALF_PX, cropSize: CROP_SIZE_PX });
 
-  await page.waitForFunction(() => Reflect.get(window, "__loadLiveReady") === true, { timeout: 2000 });
+  await page.waitForFunction(() => Reflect.get(window, "__loadLiveReady") === true, undefined, { timeout: 2000 });
   await page.mouse.down();
-  await page.waitForFunction(() => Reflect.get(window, "__loadLivePressed") === true, { timeout: 2000 });
+  await page.waitForFunction(() => Reflect.get(window, "__loadLivePressed") === true, undefined, { timeout: 2000 });
   await page.waitForTimeout(20);
   await page.mouse.up();
   const captured = await capturePromise;
@@ -516,7 +516,7 @@ async function measureOneNavigation(
   const startedAt = performance.now();
   try {
     await navigate();
-    await page.waitForFunction(() => document.querySelector("canvas")?.dataset.clip !== undefined, { timeout: 60_000 });
+    await page.waitForFunction(() => document.querySelector("canvas")?.dataset.clip !== undefined, undefined, { timeout: 60_000 });
     const awakeMs = performance.now() - startedAt;
     await page.waitForFunction(() => {
       const canvas = document.querySelector("canvas");
@@ -525,7 +525,7 @@ async function measureOneNavigation(
         && canvas.dataset.balloons === "ready"
         && meter instanceof HTMLProgressElement
         && meter.hidden;
-    }, { timeout: 90_000 });
+    }, undefined, { timeout: 90_000 });
     const wholeMs = performance.now() - startedAt;
     const posterMs = await page.evaluate(() => {
       const entries = performance.getEntriesByType("resource").filter(
@@ -710,7 +710,7 @@ async function runEmulatedS23RafSuite(browser: Browser, url: string, seconds: nu
     const cdp = await context.newCDPSession(page);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: S23_CPU_THROTTLE });
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 });
-    await page.waitForFunction(() => document.querySelector("canvas")?.dataset.clip !== undefined, { timeout: 60_000 });
+    await page.waitForFunction(() => document.querySelector("canvas")?.dataset.clip !== undefined, undefined, { timeout: 60_000 });
     const decoding = await sampleRafWindow(page, DECODING_RAF_SECONDS * 1000, false);
     await page.waitForFunction(() => {
       const canvas = document.querySelector("canvas");
@@ -719,7 +719,7 @@ async function runEmulatedS23RafSuite(browser: Browser, url: string, seconds: nu
         && canvas.dataset.balloons === "ready"
         && meter instanceof HTMLProgressElement
         && meter.hidden;
-    }, { timeout: 60_000 });
+    }, undefined, { timeout: 60_000 });
 
     const idle = await sampleRafWindow(page, seconds * 1000, false);
     const poking = await sampleRafWindow(page, seconds * 1000, true);
