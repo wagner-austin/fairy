@@ -2,7 +2,7 @@ import { afterEach, expect, it } from "vitest";
 import { commands } from "vitest/browser";
 import { startBear } from "../../src/bear/entry.js";
 import { openBear } from "../../src/bear/page.js";
-import { Happening, decodeReport } from "../../src/bear/report.js";
+import { Happening, REPORT_PATH, decodeReport } from "../../src/bear/report.js";
 import { loadBalloons } from "../../src/balloons/scene.js";
 import { ClearingBalloons } from "../../src/balloons/clearing.js";
 
@@ -45,13 +45,15 @@ it("shares the clearing with interactive foil while bear controls still work", a
   } finally { bear.dispose(); }
 }, 30000);
 
-it("loads the Christmas banner decoration through the real page boundary with content-versioned sprites", async () => {
+it("loads the Christmas banner decoration through the real page boundary with content-versioned sprites and no beacons when sinkless", async () => {
   await commands.collectRequests("**/api/client-log");
   const canvas = markup();
-  openBear(document, window, true, "v1");
+  openBear(document, window, { birthday: true, assetVersion: "v1" });
   await expect.poll(() => canvas.dataset.balloons, { timeout: 15000 }).toBe("ready");
   expect(document.querySelector("[role=alert]")?.hasAttribute("hidden")).toBe(true);
   window.dispatchEvent(new PageTransitionEvent("pagehide"));
+  await new Promise(resolve => { setTimeout(resolve, 150); });
+  expect(await commands.collectedRequests()).toEqual([]);
 });
 
 it("starts balloon loading after waking and reports a balloon sprite failure exactly once without an unhandled rejection", async () => {
@@ -63,7 +65,7 @@ it("starts balloon loading after waking and reports a balloon sprite failure exa
   const win = document.querySelector("iframe")?.contentWindow;
   const alert = document.querySelector("[role=alert]");
   if (win === null || win === undefined || alert === null) throw new Error("Missing test frame or alert");
-  openBear(document, win, true, "vfail");
+  openBear(document, win, { birthday: true, assetVersion: "vfail", reportSink: REPORT_PATH });
   await new Promise(resolve => { setTimeout(resolve, 250); });
   const whileHeld = (await commands.collectedRequests()).map(decodeReport);
   expect(whileHeld.some(report => report.happening === Happening.Failed)).toBe(false);

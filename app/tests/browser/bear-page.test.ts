@@ -10,7 +10,7 @@ import { afterEach, expect, it } from "vitest";
 import { commands } from "vitest/browser";
 
 import { openBear } from "../../src/bear/page.js";
-import { Happening, Reporter, decodeReport } from "../../src/bear/report.js";
+import { Happening, REPORT_PATH, Reporter, decodeReport } from "../../src/bear/report.js";
 import type { Report } from "../../src/bear/report.js";
 
 interface Page { readonly win: Window; readonly poster: HTMLImageElement; readonly canvas: HTMLCanvasElement; readonly alert: Element }
@@ -68,7 +68,7 @@ it("reports a poster it could not load, and never that the poster is up", async 
   const { win, poster, canvas, alert } = page();
   // The poster has already failed when the script starts: finished, and no picture.
   await new Promise(resolve => { poster.addEventListener("error", resolve, { once: true }); });
-  openBear(document, win);
+  openBear(document, win, { reportSink: REPORT_PATH });
   const sent = await new Sent().until(Happening.Failed);
   expect(sent.map(report => [report.happening, report.message])).toEqual([
     [Happening.Opened, ""],
@@ -105,7 +105,7 @@ it("reports a picture of his breathing it could not load, and shows the same wor
   await commands.refuseRequests("**/bear/spr_idle_03.webp");
   const { win, canvas, alert } = page();
   // The poster is still on its way when the script starts, as on a slow connection: it is reported when it lands.
-  openBear(document, win);
+  openBear(document, win, { reportSink: REPORT_PATH });
   const sent = await new Sent().until(Happening.Failed);
   const failed = sent.find(report => report.happening === Happening.Failed);
   expect(failed?.message).toBe("FAIRY_BEAR_ART: /bear/spr_idle_03.webp could not be loaded. Reload the page to fetch it again.");
@@ -126,7 +126,7 @@ it("reports that he woke and then the picture of his look it could not load", as
   const { win, poster, canvas, alert } = page();
   // The poster is up before the script starts, as on a quick connection: it is reported at once, after the opening.
   await poster.decode();
-  openBear(document, win);
+  openBear(document, win, { reportSink: REPORT_PATH });
   const sent = await new Sent().until(Happening.Failed);
   expect(sent.map(report => report.happening)).toEqual([Happening.Opened, Happening.Poster, Happening.Awake, Happening.Failed]);
   const [, , awake, failed] = sent;
@@ -143,7 +143,7 @@ it("reports that he woke and then the picture of his look it could not load", as
 it("reports the page opening, its poster, his waking, all his art, every later error, and the page being left", async () => {
   await commands.collectRequests("**/api/client-log");
   const { win, canvas, alert } = page();
-  openBear(document, win);
+  openBear(document, win, { reportSink: REPORT_PATH });
   const records = new Sent();
   const sent = await records.until(Happening.Whole);
   expect(sent.map(report => report.happening)).toEqual([Happening.Opened, Happening.Poster, Happening.Awake, Happening.Whole]);
@@ -181,4 +181,27 @@ it("reports the page opening, its poster, his waking, all his art, every later e
   const stopped = { ...canvas.dataset };
   await new Promise(resolve => { setTimeout(resolve, 400); });
   expect({ ...canvas.dataset }).toEqual(stopped);
+}, 60000);
+
+it("sends zero beacons when opened without a reportSink while still surfacing errors in the alert", async () => {
+  await commands.collectRequests("**/api/client-log");
+  // Drain any pagehide beacon from the previous test's frame before opening the sinkless page.
+  const { win, canvas, alert } = page();
+  await new Promise(resolve => { setTimeout(resolve, 150); });
+  await commands.collectedRequests();
+  openBear(document, win);
+  const meter = document.querySelector("progress");
+  if (!(meter instanceof HTMLProgressElement)) throw new Error("Missing progress meter");
+  await expect.poll(() => canvas.dataset.clip !== undefined && meter.hidden, { timeout: 30000 }).toBe(true);
+  win.dispatchEvent(new ErrorEvent("error", { error: new Error("FAIRY_TEST: sinkless error"), message: "ignored" }));
+  expect([alert.textContent, alert.hasAttribute("hidden")]).toEqual(["FAIRY_TEST: sinkless error", false]);
+  win.dispatchEvent(new PageTransitionEvent("pagehide"));
+  await new Promise(resolve => { setTimeout(resolve, 250); });
+  // Broken-invariant check: dropping reportSink yields 0 beacons, which fails moonstone's sink expectation.
+  const beacons = await commands.collectedRequests();
+  expect(beacons).toEqual([]);
+  const hasMoonstoneLifecycle = beacons
+    .map(decodeReport)
+    .some(report => report.happening === Happening.Opened || report.happening === Happening.Whole);
+  expect(hasMoonstoneLifecycle).toBe(false);
 }, 60000);
