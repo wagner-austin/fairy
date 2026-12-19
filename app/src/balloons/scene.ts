@@ -4,22 +4,29 @@ import type { BalloonManifest } from "./manifest.js";
 import { BalloonWorld } from "./physics.js";
 import type { Body } from "./physics.js";
 import { drawNeckTie, drawString } from "./rope-render.js";
+import rawBalloonManifest from "../../static/balloons/sprites.json" with { type: "json" };
+
+/** Validated studio balloon manifest bundled at build time (zero runtime JSON fetch). */
+export const BALLOON_MANIFEST: BalloonManifest = balloonManifest.parse(rawBalloonManifest);
 
 export interface BalloonArt {
   readonly manifest: BalloonManifest;
   readonly images: ReadonlyMap<string, HTMLImageElement>;
 }
 
-/** Decode only the studio's manifest and its explicitly named PNG sprites. */
-export async function loadBalloons(base: string, version = ""): Promise<BalloonArt> {
-  const response = await fetch(`${base}/sprites.json`);
-  if (!response.ok) throw new Error(`BALLOON_MANIFEST: HTTP ${String(response.status)}`);
-  const manifest = balloonManifest.parse(await response.json());
+/** Decode only the studio's bundled manifest and its explicitly named PNG sprites. */
+export async function loadBalloons(base: string, version = "", manifest: BalloonManifest = BALLOON_MANIFEST): Promise<BalloonArt> {
   const suffix = version === "" ? "" : `?v=${encodeURIComponent(version)}`;
   const images = new Map<string, HTMLImageElement>();
   await Promise.all(manifest.letters.map(async letter => {
+    const url = `${base}/${letter.image}${suffix}`;
     const image = new Image();
-    image.src = `${base}/${letter.image}${suffix}`;
+    image.fetchPriority = "low";
+    await new Promise<void>((resolve, reject) => {
+      image.onload = (): void => { resolve(); };
+      image.onerror = (): void => { reject(new Error(`BALLOON_SPRITE: ${url} could not be loaded.`)); };
+      image.src = url;
+    });
     await image.decode();
     if (image.naturalWidth !== Math.round(letter.width * manifest.pixelRatio) ||
       image.naturalHeight !== Math.round(letter.height * manifest.pixelRatio)) throw new Error(`BALLOON_SIZE: ${letter.id}`);
