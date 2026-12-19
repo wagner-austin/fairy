@@ -1,0 +1,47 @@
+[
+  {
+    "letter": "01_M",
+    "loop": 0,
+    "segments": 970,
+    "maximum_turn_degrees": 29.529325239427525,
+    "absolute_turn_degrees": 1474.8515035918253,
+    "maximum_x_reference_pixels": 630.8284436725138,
+    "maximum_y_reference_pixels": 567.846701226745
+  },
+  {
+    "letter": "02_E",
+    "loop": 0,
+    "segments": 894,
+    "maximum_turn_degrees": 10.97946289833331,
+    "absolute_turn_degrees": 1197.1353400046069,
+    "maximum_x_reference_pixels": 580.3775398203893,
+    "maximum_y_reference_pixels": 517.3775416296087
+  },
+  {
+    "letter": "06_C",
+    "loop": 0,
+    "segments": 766,
+    "maximum_turn_degrees": 5.714619478598691,
+    "absolute_turn_degrees": 1166.2737268149272,
+    "maximum_x_reference_pixels": 650.8105328630767,
+    "maximum_y_reference_pixels": 513.0741104335075
+  },
+  {
+    "letter": "10_S",
+    "loop": 0,
+    "segments": 912,
+    "maximum_turn_degrees": 11.573643185943496,
+    "absolute_turn_degrees": 1501.9326438365865,
+    "maximum_x_reference_pixels": 616.2345354156073,
+    "maximum_y_reference_pixels": 517.7654646124367
+  },
+  {
+    "letter": "15_HEART",
+    "loop": 0,
+    "segments": 780,
+    "maximum_turn_degrees": 26.94848470092206,
+    "absolute_turn_degrees": 910.8650082948193,
+    "maximum_x_reference_pixels": 600.0,
+    "maximum_y_reference_pixels": 292.1893748080039
+  }
+]

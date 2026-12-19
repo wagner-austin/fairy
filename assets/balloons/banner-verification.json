@@ -1,0 +1,194 @@
+{
+  "manifest": {
+    "row0": "MERRY",
+    "row1": "CHRISTMAS",
+    "sprite_count": 15,
+    "stage_size": 1800
+  },
+  "silver_color_linear_rgba": [
+    0.9,
+    0.91,
+    0.94,
+    1.0
+  ],
+  "ice_blue_color_linear_rgba": [
+    0.38,
+    0.78,
+    0.99,
+    1.0
+  ],
+  "slots": [
+    {
+      "name": "01_M",
+      "vertices": 34368,
+      "faces": 34366,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false,
+      "euler": 2,
+      "height_m": 0.2699395716190338,
+      "depth_m": 0.08823108673095703
+    },
+    {
+      "name": "02_E",
+      "vertices": 30800,
+      "faces": 30798,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false,
+      "euler": 2,
+      "height_m": 0.276450514793396,
+      "depth_m": 0.0853538066148758
+    },
+    {
+      "name": "03_R",
+      "vertices": 28690,
+      "faces": 28690,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false,
+      "euler": 0,
+      "height_m": 0.2848152220249176,
+      "depth_m": 0.08841662853956223
+    },
+    {
+      "name": "04_R",
+      "vertices": 28690,
+      "faces": 28690,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false,
+      "euler": 0,
+      "height_m": 0.2848152220249176,
+      "depth_m": 0.08841662853956223
+    },
+    {
+      "name": "05_Y",
+      "vertices": 21254,
+      "faces": 21252,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false,
+      "euler": 2,
+      "height_m": 0.2833729386329651,
+      "depth_m": 0.08861449360847473
+    },
+    {
+      "name": "06_C",
+      "vertices": 23092,
+      "faces": 23090,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false,
+      "euler": 2,
+      "height_m": 0.27324584126472473,
+      "depth_m": 0.08078723400831223
+    },
+    {
+      "name": "07_H",
+      "vertices": 32418,
+      "faces": 32416,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false,
+      "euler": 2,
+      "height_m": 0.3185680955648422,
+      "depth_m": 0.08943066000938416
+    },
+    {
+      "name": "08_R",
+      "vertices": 28690,
+      "faces": 28690,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false,
+      "euler": 0,
+      "height_m": 0.2848152220249176,
+      "depth_m": 0.08841662853956223
+    },
+    {
+      "name": "09_I",
+      "vertices": 20628,
+      "faces": 20626,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false,
+      "euler": 2,
+      "height_m": 0.26983824372291565,
+      "depth_m": 0.08937441557645798
+    },
+    {
+      "name": "10_S",
+      "vertices": 26938,
+      "faces": 26936,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false,
+      "euler": 2,
+      "height_m": 0.27324599027633667,
+      "depth_m": 0.07975948601961136
+    },
+    {
+      "name": "11_T",
+      "vertices": 22926,
+      "faces": 22924,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false,
+      "euler": 2,
+      "height_m": 0.27205824851989746,
+      "depth_m": 0.08916223049163818
+    },
+    {
+      "name": "12_M",
+      "vertices": 34368,
+      "faces": 34366,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false,
+      "euler": 2,
+      "height_m": 0.2699395716190338,
+      "depth_m": 0.08823108673095703
+    },
+    {
+      "name": "13_A",
+      "vertices": 26822,
+      "faces": 26822,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false,
+      "euler": 0,
+      "height_m": 0.26995307207107544,
+      "depth_m": 0.08695174008607864
+    },
+    {
+      "name": "14_S",
+      "vertices": 26938,
+      "faces": 26936,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false,
+      "euler": 2,
+      "height_m": 0.27324599027633667,
+      "depth_m": 0.07975948601961136
+    },
+    {
+      "name": "15_HEART",
+      "vertices": 50826,
+      "faces": 50824,
+      "nonmanifold_edges": 0,
+      "scale_calibrated": false,
+      "depth_measured": false,
+      "euler": 2,
+      "height_m": 0.2949540317058563,
+      "depth_m": 0.0915791317820549
+    }
+  ],
+  "alpha_iou": {
+    "01_M": 0.9986831078654376,
+    "02_E": 0.9993983957219251,
+    "06_C": 1.0,
+    "10_S": 0.9995389580451821,
+    "15_HEART": 0.9998401534526854
+  }
+}
