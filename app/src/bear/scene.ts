@@ -197,12 +197,17 @@ export async function loadArt(
     }
   };
   for (let slot = 0; slot < LOAD_CONCURRENCY; slot += 1) void worker();
-  const [plate, resolvedProps] = await Promise.all([
-    platePromise,
-    Promise.all(propPromises.map(async ([prop, promise]): Promise<readonly [Prop, HTMLImageElement]> => [prop, await promise])),
-    wakeIdle,
-  ]);
-  return { art: { manifest, theme, plate, props: new Map(resolvedProps), frames }, rest };
+  try {
+    const [plate, resolvedProps] = await Promise.all([
+      platePromise,
+      Promise.all(propPromises.map(async ([prop, promise]): Promise<readonly [Prop, HTMLImageElement]> => [prop, await promise])),
+      wakeIdle,
+    ]);
+    return { art: { manifest, theme, plate, props: new Map(resolvedProps), frames }, rest };
+  } catch (error) {
+    tasks.length = 0;
+    throw error;
+  }
 }
 
 function requireProp(props: ReadonlyMap<Prop, HTMLImageElement>, prop: Prop): HTMLImageElement {
