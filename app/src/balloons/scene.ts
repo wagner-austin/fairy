@@ -1,4 +1,5 @@
 import { fitStage } from "../stage.js";
+import { loadImageWithRetry } from "../image-load.js";
 import { balloonManifest } from "./manifest.js";
 import type { BalloonManifest } from "./manifest.js";
 import { BalloonWorld } from "./physics.js";
@@ -27,14 +28,11 @@ export async function loadBalloons(base: string, version = "", manifest: Balloon
       const letter = pending.shift();
       if (letter === undefined) return;
       const url = `${base}/${letter.image}${suffix}`;
-      const image = new Image();
-      image.fetchPriority = "low";
-      await new Promise<void>((resolve, reject) => {
-        image.onload = (): void => { resolve(); };
-        image.onerror = (): void => { reject(new Error(`BALLOON_SPRITE: ${url} could not be loaded.`)); };
-        image.src = url;
-      });
-      await image.decode();
+      const image = await loadImageWithRetry(
+        url,
+        "low",
+        failedUrl => `BALLOON_SPRITE: ${failedUrl} could not be loaded.`,
+      );
       if (image.naturalWidth !== Math.round(letter.width * manifest.pixelRatio) ||
         image.naturalHeight !== Math.round(letter.height * manifest.pixelRatio)) throw new Error(`BALLOON_SIZE: ${letter.id}`);
       images.set(letter.id, image);
