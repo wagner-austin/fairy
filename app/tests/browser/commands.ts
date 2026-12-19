@@ -17,8 +17,6 @@
 // frame; importing it brings that into the context's type.
 import type {} from "@vitest/browser-playwright";
 import type { BrowserCommand, BrowserCommandContext } from "vitest/node";
-import { readFile } from "node:fs/promises";
-import { balloonManifest } from "../../src/balloons/manifest.js";
 
 /**
  * A point in the tester iframe, as page coordinates.
@@ -52,15 +50,6 @@ export const pointerSwipe: BrowserCommand<[x: number, y: number, toX: number, to
   await context.page.mouse.down();
   await context.page.mouse.move(to.x, to.y, { steps: 8 });
   await context.page.mouse.up();
-};
-
-/** Serve a malformed copy of the real studio manifest through HTTP. */
-export const wrongBalloonSize: BrowserCommand<[axis: "width" | "height"]> = async (context, axis) => {
-  const parsed = balloonManifest.parse(JSON.parse(await readFile(new URL("../../../assets/balloons/sprites.json", import.meta.url), "utf8")));
-  const body = JSON.stringify({ ...parsed, letters: parsed.letters.map(letter => ({ ...letter, [axis]: letter[axis] + 1 })) });
-  const pattern = "**/balloons/sprites.json";
-  refusals.push(pattern);
-  await context.page.route(pattern, route => route.fulfill({ status: 200, contentType: "application/json", body }));
 };
 
 /** The requests one glob is keeping from the network: whether they now pass, and those still waiting to. */
@@ -143,7 +132,6 @@ declare module "vitest/browser" {
   interface BrowserCommands {
     touchTap: (x: number, y: number) => Promise<void>;
     pointerSwipe: (x: number, y: number, toX: number, toY: number) => Promise<void>;
-    wrongBalloonSize: (axis: "width" | "height") => Promise<void>;
     holdRequests: (pattern: string) => Promise<void>;
     passRequests: (pattern: string) => Promise<void>;
     refuseRequests: (pattern: string) => Promise<void>;

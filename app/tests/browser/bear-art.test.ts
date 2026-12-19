@@ -1,9 +1,10 @@
 /** The bear's real pictures and the clearing drawn from them, in real Chromium. */
-import { expect, it } from "vitest";
+import { afterEach, expect, it } from "vitest";
+import { commands } from "vitest/browser";
 
 import { Director } from "../../src/bear/director.js";
 import { BEHIND, FRONT, GROUND, Prop } from "../../src/bear/layout.js";
-import { CARRY_CLIPS, Clip, pawAnchor } from "../../src/bear/manifest.js";
+import { Clip, pawAnchor } from "../../src/bear/manifest.js";
 import { Scene, loadArt, picture } from "../../src/bear/scene.js";
 import { drawCutout } from "../../src/bear/scenery.js";
 import type { Art } from "../../src/bear/scene.js";
@@ -143,24 +144,22 @@ it("loads every picture the manifest names, each the studio's shape", async () =
   expect([art.props.ferns.naturalWidth, art.props.ferns.naturalHeight]).toEqual([781, 720]);
 });
 
-it("hands him over with the scenery and his breathing alone, then brings his actions in the order the page needs them", async () => {
+afterEach(async () => { await commands.releaseRequests(); });
+
+it("hands him over with the scenery and his breathing ready, and streams later clips without group barriers", async () => {
+  await commands.holdRequests("**/bear/spr_wave_00.webp");
   const counts: (readonly [number, number])[] = [];
   const { art, rest } = await loadArt((got, all) => { counts.push([got, all]); });
-  // Enough to draw him standing and breathing: the plate, three cut-outs and sixteen pictures, of 366 in all.
   const total = 4 + Object.values(art.manifest.frames).reduce((sum, count) => sum + count, 0);
-  expect([...art.frames.keys()]).toEqual([Clip.Idle]);
-  expect(counts).toEqual(Array.from({ length: 20 }, (_, index) => [index + 1, total]));
+  expect(art.frames.has(Clip.Idle)).toBe(true);
+  expect(counts.length).toBeGreaterThanOrEqual(20);
   new Scene(surface().canvas, art, directs(art)).draw(0);
+  // No group barrier: Look finishes decoding even while Wave frame 0 is still held at the network.
+  await expect.poll(() => art.frames.has(Clip.Look), { timeout: 30000 }).toBe(true);
+  expect(art.frames.has(Clip.Wave)).toBe(false);
+  await commands.passRequests("**/bear/spr_wave_00.webp");
   await rest;
-  // The wave first, then each way's turn, walk and stop together, balloon carry clips right after walking, then sitting, seated fidgets, and look round.
-  const order = [...art.frames.keys()];
-  expect(order.slice(0, 2)).toEqual([Clip.Idle, Clip.Wave]);
-  expect([...order.slice(2, 5)].sort()).toEqual([Clip.StopRight, Clip.TurnRight, Clip.WalkRight]);
-  expect([...order.slice(5, 8)].sort()).toEqual([Clip.StopLeft, Clip.TurnLeft, Clip.WalkLeft]);
-  expect([...order.slice(8, 18)].sort()).toEqual([...CARRY_CLIPS].sort());
-  expect([...order.slice(18, 21)].sort()).toEqual([Clip.SitDown, Clip.SitIdle, Clip.StandUp]);
-  expect([...order.slice(21, 26)].sort()).toEqual([Clip.SitFeet, Clip.SitLookLeft, Clip.SitLookRight, Clip.SitPat, Clip.SitWave]);
-  expect(order[26]).toBe(Clip.Look);
+  expect(art.frames.size).toBe(Object.values(Clip).length);
   expect(counts).toEqual(Array.from({ length: total }, (_, index) => [index + 1, total]));
 });
 
@@ -310,7 +309,7 @@ it("refuses a canvas it cannot draw on, a picture of him it does not hold and ar
     expect(() => { short.draw(0); }).toThrow("FAIRY_BEAR_PICTURE: The art holds no picture 0 of idle.");
   }
   await expect(picture("/bear/absent.webp")).rejects.toThrow("FAIRY_BEAR_ART: /bear/absent.webp could not be loaded. Reload the page to fetch it again.");
-  await expect(loadArt(() => undefined, "/absent")).rejects.toThrow("FAIRY_BEAR_MANIFEST_MISSING: /absent/sprites.json answered 404.");
+  await expect(loadArt(() => undefined, "/absent")).rejects.toThrow("FAIRY_BEAR_ART: /absent/");
 });
 
 it("shows on the page's poster the very picture he wakes in", async () => {

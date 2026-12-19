@@ -70,9 +70,9 @@ it("reports a poster it could not load, and never that the poster is up", async 
   await new Promise(resolve => { poster.addEventListener("error", resolve, { once: true }); });
   openBear(document, win);
   const sent = await new Sent().until(Happening.Failed);
-  expect(sent.map(report => [report.happening, report.arrived, report.pictures, report.message])).toEqual([
-    [Happening.Opened, 0, 0, ""],
-    [Happening.Failed, 0, 0, "FAIRY_BEAR_ART: /bear/poster.webp could not be loaded. Reload the page to fetch it again."],
+  expect(sent.map(report => [report.happening, report.message])).toEqual([
+    [Happening.Opened, ""],
+    [Happening.Failed, "FAIRY_BEAR_ART: /bear/poster.webp could not be loaded. Reload the page to fetch it again."],
   ]);
   expect(canvas.dataset.clip).toBeUndefined();
   expect([alert.textContent, alert.hasAttribute("hidden")]).toEqual([sent[1]?.message, false]);
@@ -109,9 +109,12 @@ it("reports a picture of his breathing it could not load, and shows the same wor
   const sent = await new Sent().until(Happening.Failed);
   const failed = sent.find(report => report.happening === Happening.Failed);
   expect(failed?.message).toBe("FAIRY_BEAR_ART: /bear/spr_idle_03.webp could not be loaded. Reload the page to fetch it again.");
-  // He never woke, and the record says how far the waking got: short of the twenty pictures he needs, of the 88 or of a count not yet known.
-  expect(sent.map(report => report.happening)).toEqual([Happening.Opened, Happening.Poster, Happening.Failed]);
-  expect(failed?.arrived).toBeLessThan(20);
+  // He never woke; because art now starts in parallel with the poster, Failed may arrive before or after Poster.
+  const happenings = sent.map(report => report.happening);
+  expect(happenings[0]).toBe(Happening.Opened);
+  expect(happenings).toContain(Happening.Failed);
+  expect(happenings).not.toContain(Happening.Awake);
+  expect(failed?.arrived).toBeLessThan(366);
   expect([0, 366]).toContain(failed?.pictures);
   expect(canvas.dataset.clip).toBeUndefined();
   expect([alert.textContent, alert.hasAttribute("hidden")]).toEqual([failed?.message, false]);
@@ -127,10 +130,9 @@ it("reports that he woke and then the picture of his look it could not load", as
   const sent = await new Sent().until(Happening.Failed);
   expect(sent.map(report => report.happening)).toEqual([Happening.Opened, Happening.Poster, Happening.Awake, Happening.Failed]);
   const [, , awake, failed] = sent;
-  expect([awake?.arrived, awake?.pictures, awake?.message]).toEqual([20, 366, ""]);
+  expect(awake?.arrived).toBeGreaterThanOrEqual(20);
+  expect([awake?.pictures, awake?.message]).toEqual([366, ""]);
   expect(failed?.message).toBe("FAIRY_BEAR_ART: /bear/spr_look_07.webp could not be loaded. Reload the page to fetch it again.");
-  // Everything before his look had arrived: 346 pictures, short of 366 in all.
-  expect(failed?.arrived).toBeGreaterThanOrEqual(346);
   expect(failed?.arrived).toBeLessThan(366);
   expect([alert.textContent, alert.hasAttribute("hidden")]).toEqual([failed?.message, false]);
   // He is awake all the same.
@@ -147,8 +149,10 @@ it("reports the page opening, its poster, his waking, all his art, every later e
   expect(sent.map(report => report.happening)).toEqual([Happening.Opened, Happening.Poster, Happening.Awake, Happening.Whole]);
   // One opening of the page: the browser's own random name for it, on every record.
   expect(sent[0]?.visit).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-  // How many of his 366 pictures were here each time; before the manifest there is no count to give.
-  expect(sent.map(report => [report.arrived, report.pictures])).toEqual([[0, 0], [0, 0], [20, 366], [366, 366]]);
+  // How many of his 366 pictures were here each time; before the first decode arrives there is no count to give.
+  expect(sent[0]?.arrived).toBe(0);
+  expect(sent[2]?.arrived).toBeGreaterThanOrEqual(20);
+  expect([sent[2]?.pictures, sent[3]?.arrived, sent[3]?.pictures]).toEqual([366, 366, 366]);
   // The clock runs on from the opening, in whole milliseconds.
   const times = sent.map(report => report.sinceOpen);
   expect(times).toEqual([...times].sort((a, b) => a - b));

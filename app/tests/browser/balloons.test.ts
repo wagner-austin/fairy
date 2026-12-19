@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { commands } from "vitest/browser";
 import { startBalloons } from "../../src/balloons/entry.js";
-import { BalloonScene, drawBalloons, loadBalloons } from "../../src/balloons/scene.js";
+import { BALLOON_MANIFEST, BalloonScene, drawBalloons, loadBalloons } from "../../src/balloons/scene.js";
 import type { BalloonArt } from "../../src/balloons/scene.js";
 import { fixture } from "../balloons-fixture.js";
 
@@ -66,8 +66,8 @@ it("rejects missing page elements, unavailable contexts and incomplete art", asy
   expect(() => scene.draw()).toThrow("BALLOON_IMAGE");
 });
 
-it("surfaces real missing-network manifest errors", async () => {
-  await expect(loadBalloons("/missing-balloon-manifest")).rejects.toThrow("BALLOON_MANIFEST");
+it("surfaces real missing-network sprite errors", async () => {
+  await expect(loadBalloons("/missing-balloon-sprites")).rejects.toThrow("BALLOON_SPRITE");
 });
 
 it("loads every canonical sprite and rejects mismatched PNG dimensions", async () => {
@@ -87,9 +87,11 @@ it("loads every canonical sprite and rejects mismatched PNG dimensions", async (
     window.dispatchEvent(new Event("pagehide"));
   } finally { running.dispose(); }
   for (const axis of ["width", "height"] satisfies readonly ("width" | "height")[]) {
-    await commands.wrongBalloonSize(axis);
-    await expect(loadBalloons("/balloons")).rejects.toThrow("BALLOON_SIZE");
-    await commands.releaseRequests();
+    const mismatched = {
+      ...BALLOON_MANIFEST,
+      letters: BALLOON_MANIFEST.letters.map(letter => ({ ...letter, [axis]: letter[axis] + 1 })),
+    };
+    await expect(loadBalloons("/balloons", "", mismatched)).rejects.toThrow("BALLOON_SIZE");
   }
 });
 

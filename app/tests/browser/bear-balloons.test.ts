@@ -57,7 +57,7 @@ it("loads the graduation decoration through the real page boundary with content-
 it("reports a parallel balloon load failure exactly once after waking without an unhandled rejection", async () => {
   await commands.collectRequests("**/api/client-log");
   await commands.holdRequests("**/bear/poster.webp?v=vfail");
-  await commands.refuseRequests("**/balloons/sprites.json");
+  await commands.refuseRequests("**/balloons/sprites/01_H.png?v=vfail");
   document.body.style.margin = "0";
   document.body.innerHTML = "<img src=\"/bear/poster.webp?v=vfail\" style=\"position:absolute;width:800px;height:360px\"><canvas style=\"position:relative;display:block;width:800px;height:360px\"></canvas><progress></progress><p role=\"alert\" hidden></p><iframe style=\"border:0;width:320px;height:200px\"></iframe>";
   const win = document.querySelector("iframe")?.contentWindow;
@@ -79,7 +79,7 @@ it("reports a parallel balloon load failure exactly once after waking without an
   const mine = collected.filter(report => report.visit === visit);
   const failures = mine.filter(report => report.happening === Happening.Failed);
   expect(failures).toHaveLength(1);
-  expect(failures[0]?.message).toContain("BALLOON_MANIFEST");
+  expect(failures[0]?.message).toContain("BALLOON_SPRITE");
   expect(alert.hasAttribute("hidden")).toBe(false);
   win.dispatchEvent(new PageTransitionEvent("pagehide"));
 });

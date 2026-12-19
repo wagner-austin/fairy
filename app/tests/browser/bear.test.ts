@@ -24,13 +24,16 @@ it("keeps early pokes until pictures arrive, answers taps by posture, walks and 
   if (!canvas || !meter) throw new Error("Missing canvas or meter");
   let choice = 0;
   const starting = startBear(document, () => choice);
-  await new Promise(resolve => { setTimeout(resolve, 300); });
-  expect(performance.getEntriesByType("resource").map(entry => new URL(entry.name).pathname).filter(path => path.startsWith("/bear/"))).toEqual([]);
+  // No poster gate: bear art begins fetching immediately while poster.webp is still held, and never fetches sprites.json.
+  await expect.poll(() => performance.getEntriesByType("resource").map(entry => new URL(entry.name).pathname).includes("/bear/clearing.webp"), { timeout: 5000 }).toBe(true);
+  expect(performance.getEntriesByType("resource").map(entry => new URL(entry.name).pathname)).not.toContain("/bear/sprites.json");
   await commands.passRequests("**/bear/poster.webp");
   const bear = await starting;
   try {
     expect([canvas.width, canvas.height, canvas.dataset.x]).toEqual([1600, 720, "620"]);
-    expect([meter.value, meter.max, meter.hidden]).toEqual([20, 366, false]);
+    expect(meter.max).toBe(366);
+    expect(meter.value).toBeGreaterThanOrEqual(20);
+    expect(meter.hidden).toBe(false);
     await expect.poll(() => Number(canvas.dataset.picture), { timeout: 3000 }).toBeGreaterThan(2);
     await commands.touchTap(310, 265);
     await new Promise(resolve => { setTimeout(resolve, 500); });
