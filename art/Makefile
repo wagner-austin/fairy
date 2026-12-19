@@ -39,6 +39,7 @@ _test-unlocked:
 check: setup
 	$(PYTHON) $(MAKETOOLS_RUN) check-lock --beside-lint
 	uv run --no-sync python -m fairy_art verify-bear --studio blender ../app/static/bear
+	uv run --no-sync python -m fairy_art verify-winter ../app/static/winter
 	@echo "=== ALL CHECKS PASSED ==="
 
 format: setup
