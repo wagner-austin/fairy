@@ -33,7 +33,7 @@ test: setup
 	$(PYTHON) $(MAKETOOLS_RUN) check-lock
 
 _test-unlocked:
-	uv run --no-sync pytest --cov-branch --cov-report=term-missing --cov=src --cov=scripts --cov-context=test --cov-fail-under=100 $(PYTEST_RESULTS)
+	COVERAGE_CORE=ctrace uv run --no-sync pytest --cov-branch --cov-report=term-missing --cov=src --cov=scripts --cov-context=test --cov-fail-under=100 $(PYTEST_RESULTS)
 	uv run --no-sync python -m mcp_shared_py.mutation $(MAKETOOLS_RUN) record-span --suite-report $(PYTEST_REPORT)
 
 check: setup
