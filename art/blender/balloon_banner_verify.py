@@ -25,7 +25,9 @@ LETTER_MAX_MEDIAN_LUMINANCE = 165.0
 LETTER_MIN_P95_LUMINANCE = 235.0
 LETTER_MIN_CONTRAST_RANGE = 140.0
 LETTER_BLACK_LUMINANCE = 40.0
-LETTER_MAX_BLACK_FRACTION = 0.05
+# Measured max across all 14 letters is 0.01258 (13_A inner counter shadow);
+# 0.02 (~1.6x) gives margin for render noise while blocking any charcoal rim.
+LETTER_MAX_BLACK_FRACTION = 0.02
 
 
 def _count_alpha_components(alpha: NDArray[np.float32], threshold: float) -> int:
