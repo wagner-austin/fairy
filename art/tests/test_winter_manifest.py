@@ -133,10 +133,11 @@ def test_read_image_dimensions_parses_webp_and_jpeg_variants() -> None:
     )
     # 24-bit values > 65535 kill 2-byte slice mutations on VP8X.
     assert read_image_dimensions(_make_vp8x(70001, 66003), "b.webp") == (70001, 66003)
-    # Upper version/alpha bits + extra bytes kill bitmask/length mutations on VP8L.
+    # Even dimensions (width-1, height-1 odd) + upper version/alpha bits + trailing byte kill
+    # bitmask, bitwise-add, and slice mutations on VP8L.
     assert read_image_dimensions(
-        _make_vp8l(1921, 1081, high_bits=0xF << 28) + b"\x99", "c.webp"
-    ) == (1921, 1081)
+        _make_vp8l(1920, 1080, high_bits=0xF << 28) + b"\x99", "c.webp"
+    ) == (1920, 1080)
     assert read_image_dimensions(_make_jpeg(1344, 756, marker=0xC0), "d0.jpg") == (1344, 756)
     assert read_image_dimensions(_make_jpeg(1344, 756, marker=0xC2), "d2.jpg") == (1344, 756)
     # Exact 7-byte SOF segment kills len(segment) >= 7 -> > 7.
