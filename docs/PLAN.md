@@ -43,8 +43,16 @@ filed in room `corvis-tv`. Status lives on the board (`task_goal_plan`).
 
 Serving path: bear.austinwagner.org, then cloudflared (MCPs `cloudflared/config.yml`),
 then the `bear-files` nginx on demure (MCPs `bear-files/nginx.conf`) over
-`app/dist-hosted`. `make build-hosted` stamps the page with a sprite token
-(`?v=0d967e4757b2` live) and a bundle token (`bear.js?v=4520c52939d7`).
+`app/dist-hosted`. `make build-hosted` runs `app/src/hosted/stamp.ts` to stamp
+`bear.html`, `index.html`, and `balloons.html` with 12-hex SHA-256 asset and
+bundle tokens (`?v=...`) and emit the three active sentinel files under
+`dist-hosted/versions/` (`assets-<ver>`, `bear-js-<ver>`, `balloons-js-<ver>`).
+`bear-files` nginx validates every non-empty `?v=` against `/srv/bear/versions/`
+and returns HTTP 404 (`private, no-cache` / `Cloudflare-CDN-Cache-Control: no-store`)
+for stale or unknown versions while serving active versioned assets with browser
+`public, max-age=31536000, immutable` and edge-only `Cloudflare-CDN-Cache-Control: max-age=300`
+so retired versions expire at the edge without a hand purge. (At the 02:10Z baseline
+below, the live page carried `?v=0d967e4757b2` and `bear.js?v=4520c52939d7`.)
 
 Headers, `curl -sI <url>` twice each at 02:10:03Z and 02:12:25Z:
 
