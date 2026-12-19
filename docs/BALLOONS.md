@@ -203,25 +203,24 @@ CC0 [Studio Small 03](https://polyhaven.com/a/studio_small_03) environment.
 Christmas banner (`art/blender/balloon_banner.py`) through the same path as
 every letter. `art/blender/balloon_heart.py` holds only its data: the designed
 (never photo-traced) silhouette `heart_mask()` within `HEART_BOUNDS`, the body
-colour linear RGBA `(0.62, 0.90, 1.0, 1.0)` (pale frosty ice blue), and the
-`HEART_CREASES` table. It shares the letters' foil shader, 0.075 body roughness,
-metallic factor 1, clear film coat, micro-bump, inflation profile and thin edge
-weld. Its sprite is 464 × 444 px with padded logical bounds `(484, 94, 232, 222)`;
-the heart is about 0.295 scene metres tall at the default letter scale.
+colour linear RGBA `(0.34, 0.77, 1.0, 1.0)` (clean light metallic ice blue), and
+the original six seam folds `HEART_CREASES` from `1b3c347`. It uses the foil
+shader at 0.095 body roughness (0.125 weld), metallic factor 0.83, clear film coat,
+micro-bump, inflation profile and thin edge weld. Its sprite is 464 × 444 px
+with padded logical bounds `(484, 94, 232, 222)`; the heart is about 0.295 scene
+metres tall at the default letter scale.
 
-The heart is lit only by the studio rig, with no diffusion scrim (`718ac52e`).
-An earlier camera-hidden front scrim lit its dome evenly, which flattened the
-foil into a pastel matte. Instead, a camera-hidden front softbox gives the broad
-dome a bright reflection that falls off across its curvature. `HEART_CREASES`
-adds six long folds at the shoulders and lower seam, thirteen short sharp
-crinkles running in from the weld, and faint folds across the dome. These creases
-break that reflection into near-white glints and crease shading, as crinkled
-Mylar does. A smooth sinusoidal crinkle field was tried and rejected because it
-read as a hammered, quilted lattice.
+The heart is lit only by the four side and top softboxes of the studio rig, with
+no diffusion scrim and no head-on Front softbox (`dfec9697`). Keeping only the
+six tapered seam folds leaves the central dome smooth and taut so glossy
+highlights wrap the curved flanks like the original `1b3c347` plum heart, while
+the dark neutral perimeter card removes the flat pastel rim.
 
 `balloon_heart_verify.py` checks the delivered heart in `merry-christmas.blend`:
 
-- sealed-manifold topology, the shader parameters and the side-only weld;
+- exact six seam folds (`len(HEART_CREASES) == 6`) and no `Front softbox`;
+- sealed-manifold topology, the shader parameters (`0.095` / `0.125` roughness,
+  `0.83` metallic, `ICE_BLUE`) and the side-only weld;
 - the smooth contour (`heart-contour-report.json`, maximum turn 26.948°);
 - alpha IoU 0.999840 against the designed mask, and the manifest entry above the
   letters with in-bounds colliders;
@@ -230,13 +229,17 @@ read as a hammered, quilted lattice.
 
 Its foil-finish gate reads the opaque pixels of `15_HEART.png` and requires:
 
-- the ice-blue hue order B > G > R;
-- a median Rec. 709 luminance of at least 170;
-- a p5–p95 luminance range of at least 110, so the heart is specular and not matte;
-- 5–45% of pixels above luminance 240, so highlights are visible but not blown out.
+- the ice-blue hue order B > G > R with B − R ≥ 75 (clean light ice blue, not
+  washed-out pastel or dusty grey);
+- a median Rec. 709 luminance in 145–205, p95 ≥ 220, and p5–p95 range ≥ 65;
+- at most 12% of pixels above luminance 240;
+- a smooth central dome ellipse (std ≤ 8 and p95 ≤ 210), refusing both a white
+  centre blob and zebra creases across the dome.
 
-The scrim-lit heart shipped at `596547cf` fails this gate: its p5–p95 range was
-137–218, a flat matte. `heart-verification.json` records the measured finish.
+The blown-out, zebra-creased heart shipped at `3c53798` fails this gate
+(B − R = 39.9, median 211.7, 27.7% > 240, centre std 32.1 / p95 248.5), as does
+the scrim-lit matte heart from `596547cf` (p5–p95 range 81).
+`heart-verification.json` records the measured finish.
 
 ## Board ownership and remaining acceptance
 
@@ -280,46 +283,56 @@ The native models remain studio assets; the bear Canvas scene consumes their
 transparent rendered sprites. Website delivery is tracked separately from Pi
 deployment.
 
-## Silver Christmas banner (`ef95e9f8`, `718ac52e`)
+## Silver Christmas banner (`ef95e9f8`, `718ac52e`, `dfec9697`)
 
 Operator rulings `68cd95c6` and `fb10d8c2` replace the gold graduation banner and
 plum heart with fourteen silver foil letter instances spelling `MERRY` (row 0) and
 `CHRISTMAS` (row 1) plus the ice-blue foil heart (`15_HEART`). The graduation
 phrase, slot table, scripts, and assets are removed cleanly with no second banner
-path left. The operator's 2026-12-19 rulings on `ef95e9f8` ("ya uniform style")
-then made every letter one style.
+path left. Subsequent rulings on `ef95e9f8` ("ya uniform style") and `dfec9697`
+("christmad has a lot of space beywene theletters and rhe letters look a little
+thin anf rhe balloon looms terrible stoll ? the letters have too mufh sheen on
+them") converged on tight-cropped chunky satin silver letters and the smooth
+six-seam-fold heart.
 
 - **One procedural build path**: `art/blender/balloon_banner.py` builds the ten
   distinct letters (`M E R Y C H I S T A`) and the heart through
   `slot_shape()` → `balloon_mesh.build_letter`. Repeated letters copy the first
   occurrence's mesh and sprite. Every letter is an SDF cushion from
-  `art/blender/balloon_banner_masks.py`: a union of rounded capsule strokes of
-  radius 17.5–20 px on a 184 px canvas, blended by the same 4–5 px smooth minimum,
-  upright on one baseline, with four tapered perimeter creases each. No letter
+  `art/blender/balloon_banner_masks.py`: chunky rounded capsule strokes
+  (diameter ~30–33% of the 168–170 px mask height, tight R and A counters)
+  blended by a 4–5 px smooth minimum, upright on one baseline, with four tapered
+  perimeter creases each, then tight-cropped to exact mask bounds so sprites
+  carry only one uniform small pad (`LETTER_PADDING = 4` logical px;
+  `HEART_PADDING = 6` keeps `15_HEART`'s original `1b3c347` framing). No letter
   is traced from the photograph. The input scene supplies only the studio, and
   its own balloons are deleted before the build. GLBs go to
   `assets/balloons/banner/<slot>.glb`, apart from the birthday studio's
   same-named GLBs.
-- **Cool studio rig**: `_configure_cool_studio` recolours the reflection cards
-  and rebuilds the declared `COOL_SOFTBOXES` rig (all cool-white and hidden from
-  the camera), with the environment at `WORLD_STRENGTH = 1.8`:
-  - the bounce flags are mid grey `(0.10, 0.105, 0.115)` instead of near-black,
-    so the foil keeps its dark reflection bands without pitch-black streaks;
-  - the perimeter card is grey-blue `(0.20, 0.215, 0.24)`;
-  - the front softbox lights the heart's dome.
+- **Satin silver & cool studio rig**: `_configure_cool_studio` recolours the
+  reflection cards and rebuilds the four side/top softboxes in `COOL_SOFTBOXES`
+  (no head-on `Front softbox`), with the environment at `WORLD_STRENGTH = 1.15`:
+  - silver letters use `SILVER = (0.78, 0.785, 0.795, 1.0)` with satin Mylar
+    roughness `0.18` (weld `0.22`);
+  - the bounce flags are mid-dark neutral grey `(0.10, 0.104, 0.110)` and the
+    perimeter card is mid-silver `(0.11, 0.115, 0.122)` so crimped edges stay
+    slightly darker than the foil face with no charcoal outline and no pastel rim.
 - **Native verification** (`art/blender/balloon_banner_verify.py` on
   `merry-christmas.blend`) checks:
-  - the exact rig, and that no mesh is present beyond the studio cards and the
-    15 balloons;
-  - watertight topology, the silver Principled BSDF and the side-only welds;
-  - evaluated contour turns below 45° on all 12 letter loops (maximum 29.529°);
+  - the exact four-softbox rig (refusing any `Front softbox`), and that no mesh
+    is present beyond the studio cards and the 15 balloons;
+  - watertight topology, the satin silver Principled BSDF (`0.18` / `0.22`
+    roughness) and side-only welds;
+  - tight-cropped masks touching all four edges, evaluated contour turns below
+    45° on all 12 letter loops (maximum 29.600°);
   - alpha IoU > 0.985 for all 14 letter sprites, and one 4-connected alpha
     component on all 15 PNGs;
   - non-overlapping layout;
-  - a silver gleam gate on each letter: median luminance ≥ 130, p95 ≥ 240, and at
-    most 0.05% of opaque pixels below luminance 40. Every letter shipped at
-    `596547cf` failed the black-pixel limit, at 0.3–3.8%.
-- **Rebuild and verify** (Demure RTX 3090 Ti, OptiX, 128 samples; about 25 s):
+  - a satin silver finish gate on each letter: median luminance in 115–165
+    (refusing blown-out white chrome like `3c53798`'s 178.9–216.9), p95 ≥ 235,
+    contrast range p95 − p5 ≥ 140, and at most 5% of opaque pixels below
+    luminance 40.
+- **Rebuild and verify** (Demure RTX 3090 Ti, OptiX, 128 samples; about 24 s):
 
   ```bash
   blender -b assets/balloons/happy-birthday.blend -t 8 \
@@ -334,7 +347,7 @@ then made every letter one style.
   ```
 - **Declared manifest and clearing layout**: `assets/balloons/sprites.json` declares
   `role` (`"letter"` or `"heart"`) and `row` (`0`, `1`, or `null`) on all 15 entries
-  on an 1800×1800 square diagnostic stage. `clearingLayout` places `MERRY` and
-  `CHRISTMAS` left-aligned at `x = 72` (`height = 128`) and the ice-blue heart to
-  their right at `scale = 1.24` and `y = 33`. `corvis-tv` keeps `birthday=false`
-  and shows no balloons.
+  on an 1800×1800 square diagnostic stage (`row_gaps = 4`). `clearingLayout`
+  places `MERRY` and `CHRISTMAS` left-aligned at `x = 72` (`height = 128`,
+  `LETTER_GAP = 2`) and the ice-blue heart to their right at `scale = 1.24` and
+  `y = 33`. `corvis-tv` keeps `birthday=false` and shows no balloons.
