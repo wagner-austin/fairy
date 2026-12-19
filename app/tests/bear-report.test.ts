@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
-import { Happening, REPORT_PATH, UNREPORTED, connectionOf, decodeReport, encodeReport } from "../src/bear/report.js";
+import { Happening, UNREPORTED, connectionOf, decodeReport, encodeReport } from "../src/bear/report.js";
 import type { Report } from "../src/bear/report.js";
 
 // A record as the S23 on its side would send it when he wakes, typed in by hand.
@@ -71,7 +71,7 @@ it("reads the connection a browser reports, and says so when it reports none", (
 });
 
 it("wires the reportSink only in moonstone markup and strips it in build-hosted", () => {
-  const sinkCall = `openBear(document, window, { reportSink: '${REPORT_PATH}' });`;
+  const sinkCall = "openBear(document, window, { reportSink: '/api/client-log' });";
   for (const pagePath of ["static/bear.html", "static/index.html"]) {
     const html = readFileSync(pagePath, "utf8");
     expect(html, pagePath).toContain(sinkCall);
