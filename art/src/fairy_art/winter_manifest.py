@@ -109,26 +109,26 @@ def _webp_dimensions(data: bytes, source: str) -> tuple[int, int]:
     if chunk in (b"VP8 ",):
         frame = data[23:30]
         if len(frame) in (7,) and frame[:3] in (b"\x9d\x01\x2a",):
-            width = int.from_bytes(frame[3:5], "little") & 0x3FFF
-            height = int.from_bytes(frame[5:7], "little") & 0x3FFF
+            width = frame[3] | ((frame[4] & 0x3F) << 8)
+            height = frame[5] | ((frame[6] & 0x3F) << 8)
             return width, height
     elif chunk in (b"VP8X",):
         canvas = data[24:30]
         if len(canvas) in (6,):
             width = int.from_bytes(canvas[:3], "little") + 1
-            height = int.from_bytes(canvas[3:6], "little") + 1
+            height = int.from_bytes(canvas[3:], "little") + 1
             return width, height
     elif chunk in (b"VP8L",):
         body = data[20:25]
         if len(body) in (5,) and body[:1] in (b"\x2f",):
-            bits = int.from_bytes(body[1:5], "little")
+            bits = int.from_bytes(body[1:], "little")
             return (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
     raise RecordMalformedError(source, "has an unsupported or truncated WebP header")
 
 
 def _jpeg_dimensions(data: bytes, source: str) -> tuple[int, int]:
     pos = 2
-    while pos < len(data):
+    while data[pos:]:
         if data[pos : pos + 1] not in (b"\xff",):
             raise RecordMalformedError(source, "has a malformed JPEG marker stream")
         while data[pos : pos + 1] in (b"\xff",):
