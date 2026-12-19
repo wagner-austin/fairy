@@ -1,4 +1,4 @@
-"""The command line: ``verify-bear``, ``verify-winter``, refusals, and ``python -m fairy_art``."""
+"""The command line: ``verify-bear``, ``verify-winter``, ``verify-balloons``, and ``__main__``."""
 
 from __future__ import annotations
 
@@ -11,19 +11,22 @@ import pytest
 from fairy_art.__main__ import main
 from fairy_art.bear_manifest import expected_sprite_files, verify_bear_directory
 from fairy_art.cli import USAGE, UsageError, run
+from fairy_art.errors import AnimationFileMissingError
 from fairy_art.winter_manifest import verify_winter_directory
 
 ART = Path(__file__).resolve().parents[1]
 REAL_BEAR = ART.parent / "app" / "static" / "bear"
 REAL_WINTER = ART.parent / "app" / "static" / "winter"
+REAL_BALLOONS = ART.parent / "assets" / "balloons"
 REAL_STUDIO = ART / "blender"
 
 
 def test_usage_constant_matches_cli_commands() -> None:
-    """USAGE documents both verify-bear and verify-winter invocations printed in refusals."""
+    """USAGE documents verify-bear, verify-winter, and verify-balloons invocations."""
     assert USAGE == (
         "python -m fairy_art verify-bear --studio <studio directory> <bear directory>... | "
-        "verify-winter <winter directory>..."
+        "verify-winter <winter directory>... | "
+        "verify-balloons --studio <studio directory> <balloons directory>..."
     )
 
 
@@ -37,6 +40,10 @@ def test_usage_constant_matches_cli_commands() -> None:
         (["verify-bear", "--studio", "blender"], "verify-bear takes --studio"),
         (["verify-bear", "--wrong", "blender", "bear"], "verify-bear takes --studio"),
         (["verify-winter"], "verify-winter takes at least one winter directory"),
+        (["verify-balloons"], "verify-balloons takes --studio"),
+        (["verify-balloons", "--studio"], "verify-balloons takes --studio"),
+        (["verify-balloons", "--studio", "blender"], "verify-balloons takes --studio"),
+        (["verify-balloons", "--wrong", "blender", "balloons"], "verify-balloons takes --studio"),
     ],
 )
 def test_bad_arguments_raise_usage_error(argv: list[str], message: str) -> None:
@@ -49,6 +56,7 @@ def test_bad_arguments_raise_usage_error(argv: list[str], message: str) -> None:
 
 def test_main_prints_each_verified_line_and_returns_zero(
     capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
 ) -> None:
     """``main`` forwards argv[1:] to ``run``, prints each line, and returns 0."""
     total = len(expected_sprite_files(verify_bear_directory(REAL_BEAR)))
@@ -66,6 +74,17 @@ def test_main_prints_each_verified_line_and_returns_zero(
         f"verified winter {REAL_WINTER}: master {master['width']}x{master['height']} "
         "and 4 derived assets\n"
     )
+
+    balloons_code = main(
+        ["fairy_art", "verify-balloons", "--studio", str(REAL_STUDIO), str(REAL_BALLOONS)]
+    )
+    assert balloons_code == 0
+    assert capsys.readouterr().out == (
+        f"verified balloons {REAL_BALLOONS}: 15 banner slots isolated\n"
+    )
+
+    with pytest.raises(AnimationFileMissingError, match=r"balloon_sprites\.py is not present"):
+        run(["verify-balloons", "--studio", str(tmp_path), str(REAL_BALLOONS)])
 
 
 def test_module_entrypoint_executes_under_main_guard() -> None:
