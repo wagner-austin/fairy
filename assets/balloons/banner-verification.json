@@ -3,7 +3,29 @@
     "row0": "MERRY",
     "row1": "CHRISTMAS",
     "sprite_count": 15,
-    "stage_size": 1800
+    "stage_size": 1800,
+    "alpha_components": {
+      "01_M": 1,
+      "02_E": 1,
+      "03_R": 1,
+      "04_R": 1,
+      "05_Y": 1,
+      "06_C": 1,
+      "07_H": 1,
+      "08_R": 1,
+      "09_I": 1,
+      "10_S": 1,
+      "11_T": 1,
+      "12_M": 1,
+      "13_A": 1,
+      "14_S": 1,
+      "15_HEART": 1
+    },
+    "heart_opaque_mean_srgb_255": [
+      166.48,
+      208.24,
+      223.56
+    ]
   },
   "silver_color_linear_rgba": [
     0.9,
@@ -12,9 +34,9 @@
     1.0
   ],
   "ice_blue_color_linear_rgba": [
-    0.38,
-    0.78,
-    0.99,
+    0.62,
+    0.9,
+    1.0,
     1.0
   ],
   "slots": [
