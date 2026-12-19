@@ -1,4 +1,4 @@
-"""Add an original plum foil heart to the approved, unchanged letter studio."""
+"""Add an original ice-blue foil heart to the approved, unchanged letter studio."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import bpy
 import numpy as np
 from numpy.typing import NDArray
 
-PLUM = (0.24, 0.025, 0.16, 1.0)
+ICE_BLUE = (0.38, 0.78, 0.99, 1.0)
 HEART_BOUNDS = (490, 100, 710, 310)
 
 
@@ -68,8 +68,8 @@ def main() -> None:
     scene.cycles.samples = 128
     letter = Letter("14_HEART", HEART_BOUNDS, 0)
     mask = heart_mask()
-    body = foil_material("Plum metallized film", 0.075, PLUM)
-    weld = foil_material("Plum heat weld", 0.10, PLUM)
+    body = foil_material("Ice blue metallized film", 0.075, ICE_BLUE)
+    weld = foil_material("Ice blue heat weld", 0.10, ICE_BLUE)
     heart = build_letter(
         letter, mask, scene["metres_per_pixel"], body, weld, heart_creases(mask.shape)
     )

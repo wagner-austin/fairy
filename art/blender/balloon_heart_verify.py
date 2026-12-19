@@ -14,7 +14,7 @@ import bpy
 def main() -> None:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from balloon_contour_verify import verify_contours
-    from balloon_heart import HEART_BOUNDS, PLUM, heart_mask
+    from balloon_heart import HEART_BOUNDS, ICE_BLUE, heart_mask
     from balloon_reference import Letter, trace
     from balloon_sprites import verify_sprite
     from balloon_studio import inspect_mesh
@@ -35,7 +35,7 @@ def main() -> None:
         shader = material.node_tree.nodes["Principled BSDF"]
         assert all(
             math.isclose(a, b, abs_tol=1e-6)
-            for a, b in zip(shader.inputs["Base Color"].default_value, PLUM, strict=True)
+            for a, b in zip(shader.inputs["Base Color"].default_value, ICE_BLUE, strict=True)
         )
         assert shader.inputs["Metallic"].default_value == 1
         assert math.isclose(shader.inputs["Roughness"].default_value, roughness, abs_tol=1e-6)
@@ -71,7 +71,7 @@ def main() -> None:
     report = {
         **mesh_report,
         "alpha_iou_vs_original_heart_mask": iou,
-        "body_color_linear_rgba": PLUM,
+        "body_color_linear_rgba": ICE_BLUE,
         "bounds_reference_pixels": HEART_BOUNDS,
         "height_m": max(v.co.z for v in mesh.vertices) - min(v.co.z for v in mesh.vertices),
         "depth_m": max(v.co.y for v in mesh.vertices) - min(v.co.y for v in mesh.vertices),

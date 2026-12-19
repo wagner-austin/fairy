@@ -1,4 +1,4 @@
-"""Verify the HAPPY GRADUATION meshes, contours, sprites and manifest."""
+"""Verify the silver MERRY CHRISTMAS + ice-blue heart meshes, shaders, contours, and manifest."""
 
 from __future__ import annotations
 
@@ -10,25 +10,53 @@ from pathlib import Path
 
 import bpy
 
-GOLD = (0.95, 0.56, 0.008, 1.0)
+
+def _verify_cool_studio() -> None:
+    from balloon_banner import COOL_FLAG, COOL_LIGHT, COOL_PERIMETER, STUDIO_MATTE_BG
+
+    for name, expected_color in (
+        ("Matte white background", STUDIO_MATTE_BG),
+        ("Warm perimeter reflection", COOL_PERIMETER),
+        ("Warm amber bounce card", COOL_FLAG),
+    ):
+        shader = bpy.data.materials[name].node_tree.nodes["Principled BSDF"]
+        actual_color = shader.inputs["Base Color"].default_value
+        assert all(
+            math.isclose(a, b, abs_tol=1e-6)
+            for a, b in zip(actual_color, expected_color, strict=True)
+        ), f"Studio material mismatch: {name}"
+    lights = [obj for obj in bpy.context.scene.objects if obj.type == "LIGHT"]
+    assert lights, "No studio lights present"
+    for light_obj in lights:
+        assert all(
+            math.isclose(a, b, abs_tol=1e-6)
+            for a, b in zip(light_obj.data.color, COOL_LIGHT, strict=True)
+        ), f"Studio light color mismatch: {light_obj.name}"
 
 
-def _verify_new_letter_mesh(letter_id: str, holes: int) -> dict[str, str | int | bool | float]:
+def _verify_foil_object(
+    obj_id: str,
+    holes: int,
+    expected_color: tuple[float, float, float, float],
+    *,
+    require_authored: bool,
+) -> dict[str, str | int | bool | float]:
     from balloon_studio import inspect_mesh
 
-    obj = bpy.data.objects[letter_id]
+    obj = bpy.data.objects[obj_id]
     mesh = obj.data
     report = inspect_mesh(obj)
     euler = len(mesh.vertices) - len(mesh.edges) + len(mesh.polygons)
     expected_euler = 2 - 2 * holes
-    assert euler == expected_euler, (letter_id, euler, expected_euler)
-    assert obj["photo_traced"] is False
+    assert euler == expected_euler, (obj_id, euler, expected_euler)
+    if require_authored:
+        assert obj["photo_traced"] is False
     for material, roughness in zip(mesh.materials, (0.075, 0.10), strict=True):
         shader = material.node_tree.nodes["Principled BSDF"]
         assert all(
             math.isclose(a, b, abs_tol=1e-6)
-            for a, b in zip(shader.inputs["Base Color"].default_value, GOLD, strict=True)
-        )
+            for a, b in zip(shader.inputs["Base Color"].default_value, expected_color, strict=True)
+        ), (obj_id, tuple(shader.inputs["Base Color"].default_value), expected_color)
         assert shader.inputs["Metallic"].default_value == 1
         assert math.isclose(shader.inputs["Roughness"].default_value, roughness, abs_tol=1e-6)
         assert math.isclose(shader.inputs["Coat Weight"].default_value, 0.03, abs_tol=1e-6)
@@ -78,7 +106,7 @@ def _verify_sprite_item(
 
 
 def _verify_manifest(out_dir: Path) -> dict[str, object]:
-    from balloon_graduation import GRADUATION_SLOTS, STAGE_SIZE
+    from balloon_banner import BANNER_SLOTS, STAGE_SIZE
 
     manifest = json.loads((out_dir / "sprites.json").read_text())
     assert manifest["version"] == 1
@@ -86,19 +114,19 @@ def _verify_manifest(out_dir: Path) -> dict[str, object]:
     assert manifest["stageHeight"] == STAGE_SIZE
     assert manifest["pixelRatio"] == 2
     items = manifest["letters"]
-    assert len(items) == len(GRADUATION_SLOTS) == 16
-    assert [item["id"] for item in items] == [slot.id for slot in GRADUATION_SLOTS]
+    assert len(items) == len(BANNER_SLOTS) == 15
+    assert [item["id"] for item in items] == [slot.id for slot in BANNER_SLOTS]
     sprites_dir = out_dir / "sprites"
     actual_pngs = sorted(p.name for p in sprites_dir.glob("*.png"))
-    expected_pngs = sorted(f"{slot.id}.png" for slot in GRADUATION_SLOTS)
+    expected_pngs = sorted(f"{slot.id}.png" for slot in BANNER_SLOTS)
     assert actual_pngs == expected_pngs, (actual_pngs, expected_pngs)
-    for slot, item in zip(GRADUATION_SLOTS, items, strict=True):
+    for slot, item in zip(BANNER_SLOTS, items, strict=True):
         _verify_sprite_item(slot.id, slot.role, slot.row, item, sprites_dir, STAGE_SIZE)
     _assert_non_overlapping(items)
     row0 = "".join(item["id"].split("_", 1)[1] for item in items if item["row"] == 0)
     row1 = "".join(item["id"].split("_", 1)[1] for item in items if item["row"] == 1)
-    assert row0 == "HAPPY", row0
-    assert row1 == "GRADUATION", row1
+    assert row0 == "MERRY", row0
+    assert row1 == "CHRISTMAS", row1
     return {
         "row0": row0,
         "row1": row1,
@@ -109,39 +137,57 @@ def _verify_manifest(out_dir: Path) -> dict[str, object]:
 
 def main() -> None:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from balloon_contour_verify import verify_contours
-    from balloon_graduation import (
-        GRADUATION_SLOTS,
-        NEW_LETTER_IDS,
+    from balloon_banner import (
+        BANNER_SLOTS,
+        NEW_LETTER_CANONICAL_IDS,
         PADDING,
-        STUDIO_CENTER_BOUNDS,
+        SILVER,
+        new_letter_bounds,
         new_letter_mask,
     )
+    from balloon_contour_verify import verify_contours
+    from balloon_heart import HEART_BOUNDS, ICE_BLUE, heart_mask
     from balloon_reference import Letter
     from balloon_sprites import verify_sprite
-    from balloon_verify import verify_studio_materials
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
-    verify_studio_materials()
-    new_slots = tuple(slot for slot in GRADUATION_SLOTS if slot.id in NEW_LETTER_IDS)
-    new_letters = tuple(Letter(slot.id, STUDIO_CENTER_BOUNDS, slot.holes) for slot in new_slots)
-    verify_contours(args.out, new_letters, report_name="graduation-contour-report.json")
+    _verify_cool_studio()
+    new_slots = tuple(slot for slot in BANNER_SLOTS if slot.id in NEW_LETTER_CANONICAL_IDS)
+    contour_letters = (
+        *(Letter(slot.id, new_letter_bounds(slot.letter_char), slot.holes) for slot in new_slots),
+        Letter("15_HEART", HEART_BOUNDS, 0),
+    )
+    verify_contours(args.out, contour_letters, report_name="banner-contour-report.json")
     mesh_reports: list[dict[str, str | int | bool | float]] = []
+    for slot in BANNER_SLOTS:
+        color = ICE_BLUE if slot.role == "heart" else SILVER
+        mesh_reports.append(
+            _verify_foil_object(
+                slot.id,
+                slot.holes,
+                color,
+                require_authored=(slot.source_id is None or slot.role == "heart"),
+            )
+        )
     alpha_ious: dict[str, float] = {}
     for slot in new_slots:
-        mesh_reports.append(_verify_new_letter_mesh(slot.id, slot.holes))
-        mask = new_letter_mask(slot.id)
+        mask = new_letter_mask(slot.letter_char)
         alpha_ious[slot.id] = verify_sprite(args.out / "sprites" / f"{slot.id}.png", mask, PADDING)
+    alpha_ious["15_HEART"] = verify_sprite(
+        args.out / "sprites" / "15_HEART.png", heart_mask(), PADDING
+    )
     manifest_summary = _verify_manifest(args.out)
     report = {
         "manifest": manifest_summary,
-        "new_letters": mesh_reports,
-        "new_letter_alpha_iou": alpha_ious,
+        "silver_color_linear_rgba": SILVER,
+        "ice_blue_color_linear_rgba": ICE_BLUE,
+        "slots": mesh_reports,
+        "alpha_iou": alpha_ious,
     }
-    (args.out / "graduation-verification.json").write_text(json.dumps(report, indent=2) + "\n")
-    print("GRADUATION VERIFY PASSED: meshes, gold shader, contours, alpha, manifest")
+    (args.out / "banner-verification.json").write_text(json.dumps(report, indent=2) + "\n")
+    print("BANNER VERIFY PASSED: meshes, silver/ice-blue shaders, contours, alpha, manifest")
 
 
 if __name__ == "__main__":
