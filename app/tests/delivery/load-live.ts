@@ -132,6 +132,8 @@ interface LoadRunResult {
   readonly networkRequests: number;
   readonly wireBytes: number;
   readonly manifestRequests: number;
+  readonly beaconRequests: number;
+  readonly notFoundResponses: number;
   readonly posterMs: number;
   readonly awakeMs: number;
   readonly wholeMs: number;
@@ -502,12 +504,18 @@ async function measureOneNavigation(
   let requests = 0;
   let wireBytes = 0;
   let manifestRequests = 0;
+  let beaconRequests = 0;
+  let notFoundResponses = 0;
   const pageErrors: string[] = [];
   const onError = (error: Error): void => { pageErrors.push(error.message); };
   page.on("pageerror", onError);
   cdp.on("Network.requestWillBeSent", event => {
     requests += 1;
     if (event.request.url.includes("sprites.json")) manifestRequests += 1;
+    if (event.request.url.includes("/api/client-log")) beaconRequests += 1;
+  });
+  cdp.on("Network.responseReceived", event => {
+    if (event.response.status === 404) notFoundResponses += 1;
   });
   cdp.on("Network.requestServedFromCache", event => { cachedIds.add(event.requestId); });
   cdp.on("Network.loadingFinished", event => { wireBytes += event.encodedDataLength; });
@@ -536,7 +544,7 @@ async function measureOneNavigation(
       return last === undefined ? Number.NaN : last.responseEnd;
     });
     const networkRequests = requests - cachedIds.size;
-    return { condition, runIndex, instant, requests, networkRequests, wireBytes, manifestRequests, posterMs, awakeMs, wholeMs, pageErrors };
+    return { condition, runIndex, instant, requests, networkRequests, wireBytes, manifestRequests, beaconRequests, notFoundResponses, posterMs, awakeMs, wholeMs, pageErrors };
   } finally {
     page.off("pageerror", onError);
     await cdp.detach();
@@ -608,7 +616,7 @@ async function runLoadSuite(url: string, runs: number): Promise<void> {
 
   for (const group of [coldRuns, returningRuns, reloadRuns, cold20Runs]) {
     for (const r of group) {
-      console.log(`MEASURED ${r.instant} [${r.condition} #${String(r.runIndex)}]: reqs=${String(r.requests)} (net=${String(r.networkRequests)}), manifestReqs=${String(r.manifestRequests)}, wireBytes=${String(r.wireBytes)}, poster=${r.posterMs.toFixed(1)} ms, awake=${r.awakeMs.toFixed(1)} ms, whole=${r.wholeMs.toFixed(1)} ms, errors=${String(r.pageErrors.length)}`);
+      console.log(`MEASURED ${r.instant} [${r.condition} #${String(r.runIndex)}]: reqs=${String(r.requests)} (net=${String(r.networkRequests)}), manifestReqs=${String(r.manifestRequests)}, beaconReqs=${String(r.beaconRequests)}, http404=${String(r.notFoundResponses)}, wireBytes=${String(r.wireBytes)}, poster=${r.posterMs.toFixed(1)} ms, awake=${r.awakeMs.toFixed(1)} ms, whole=${r.wholeMs.toFixed(1)} ms, errors=${String(r.pageErrors.length)}`);
     }
   }
 
@@ -623,6 +631,8 @@ async function runLoadSuite(url: string, runs: number): Promise<void> {
   const medColdBytes = percentile(coldRuns.map(r => r.wireBytes), 0.5);
   const allRuns = [...coldRuns, ...returningRuns, ...reloadRuns, ...cold20Runs];
   const totalManifestReqs = allRuns.reduce((sum, r) => sum + r.manifestRequests, 0);
+  const totalBeaconReqs = allRuns.reduce((sum, r) => sum + r.beaconRequests, 0);
+  const totalNotFound = allRuns.reduce((sum, r) => sum + r.notFoundResponses, 0);
   const totalErrors = allRuns.reduce((sum, r) => sum + r.pageErrors.length, 0);
 
   console.log(`LOAD SUMMARY (median of ${String(runs)} runs each):`);
@@ -630,10 +640,12 @@ async function runLoadSuite(url: string, runs: number): Promise<void> {
   console.log(`  returning: whole=${medRetWhole.toFixed(1)} ms (<= ${String(LOAD_TARGETS.returningWholeMs)})`);
   console.log(`  reload: whole=${medReloadWhole.toFixed(1)} ms (<= ${String(LOAD_TARGETS.reloadWholeMs)})`);
   console.log(`  cold-20mbps: whole=${medSlowWhole.toFixed(1)} ms (<= ${String(LOAD_TARGETS.cold20WholeMs)}), awake=${medSlowAwake.toFixed(1)} ms (<= ${String(LOAD_TARGETS.cold20AwakeMs)}), poster=${medSlowPoster.toFixed(1)} ms (<= ${String(LOAD_TARGETS.cold20PosterMs)})`);
-  console.log(`  manifestRequests=${String(totalManifestReqs)}, pageErrors=${String(totalErrors)}`);
+  console.log(`  manifestRequests=${String(totalManifestReqs)}, beaconRequests=${String(totalBeaconReqs)}, notFoundResponses=${String(totalNotFound)}, pageErrors=${String(totalErrors)}`);
 
   assert.equal(totalErrors, 0, "LOAD_LIVE_LOAD_ERRORS: One or more load runs reported page errors.");
   assert.equal(totalManifestReqs, 0, `LOAD_LIVE_MANIFEST_FETCHED: Expected 0 sprites.json fetches, saw ${String(totalManifestReqs)}.`);
+  assert.equal(totalBeaconReqs, 0, `LOAD_LIVE_BEACONS_SENT: Expected 0 /api/client-log requests, saw ${String(totalBeaconReqs)}.`);
+  assert.equal(totalNotFound, 0, `LOAD_LIVE_HTTP_404: Expected 0 HTTP 404 responses, saw ${String(totalNotFound)}.`);
   assert(medRetWhole <= LOAD_TARGETS.returningWholeMs, `returning median ${medRetWhole.toFixed(1)} ms > ${String(LOAD_TARGETS.returningWholeMs)} ms`);
   assert(medColdWhole <= LOAD_TARGETS.coldWholeMs, `cold median ${medColdWhole.toFixed(1)} ms > ${String(LOAD_TARGETS.coldWholeMs)} ms`);
   assert(medReloadWhole <= LOAD_TARGETS.reloadWholeMs, `reload median ${medReloadWhole.toFixed(1)} ms > ${String(LOAD_TARGETS.reloadWholeMs)} ms`);
