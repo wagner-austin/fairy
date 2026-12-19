@@ -6,13 +6,10 @@
  * whether it was slow or broken. So the page sends one short record when it
  * opens, when its poster is up, when he wakes, when all his art is here, when
  * it is left, and for every error, each with how long the page had been open
- * and how many of his pictures had arrived. The records go to the page's own
- * origin at `/api/client-log`, the path the corvis stack's pages already
- * report to, where the server keeps each as a line.
+ * and how many of his pictures had arrived. When the page markup supplies a
+ * sink path (for example `/api/client-log` on moonstone), the records go there
+ * as one JSON line each.
  */
-
-/** Where the page's own origin takes a record. */
-export const REPORT_PATH = "/api/client-log";
 
 /** What a browser that does not report its connection is recorded as. */
 export const UNREPORTED = "unreported";
@@ -116,7 +113,7 @@ export class Reporter {
     private readonly win: Window,
     private readonly meter: HTMLProgressElement,
     private readonly visit: string,
-    private readonly sink = REPORT_PATH,
+    private readonly sink: string,
   ) {}
 
   /**
