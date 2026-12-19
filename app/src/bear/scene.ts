@@ -8,7 +8,7 @@
  * action after another.
  */
 import { STAGE_HEIGHT, STAGE_WIDTH } from "../stage.js";
-import { IMAGE_RETRY_DELAYS_MS, loadImageWithRetry } from "../image-load.js";
+import { loadImageWithRetry } from "../image-load.js";
 import type { ImagePriority } from "../image-load.js";
 import { bearBox } from "./layout.js";
 import type { Prop, StagePoint } from "./layout.js";
@@ -28,9 +28,6 @@ export const BEAR_MANIFEST: Manifest = decodeManifest(rawBearManifest);
 
 /** Priority hint applied to each queued picture request. */
 export type PicturePriority = ImagePriority;
-
-/** Backoff delays in milliseconds used by `picture` before rejecting `FAIRY_BEAR_ART`. */
-export const PICTURE_RETRY_DELAYS_MS: readonly number[] = IMAGE_RETRY_DELAYS_MS;
 
 /** Function loading and decoding one picture URL with a fetch priority hint. */
 export type PictureLoader = (url: string, priority: PicturePriority) => Promise<HTMLImageElement>;
