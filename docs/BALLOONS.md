@@ -197,14 +197,15 @@ The [Bullet quickstart](https://github.com/bulletphysics/bullet3/blob/master/doc
 documents the force, constraint and collision APIs. Reflections use Greg Zaal's
 CC0 [Studio Small 03](https://polyhaven.com/a/studio_small_03) environment.
 
-## Plum heart addition
+## Ice-blue heart addition
 
-`14_HEART` is an original plum-purple heart, rendered in the approved letter
-studio. It shares the foil shader, 0.075 body roughness, metallic factor 1,
-clear film coat, micro-bump, inflation profile, thin edge weld and softened
-perimeter creases. Only its body color changes to linear RGBA
-`(0.24, 0.025, 0.16, 1)`. Its silhouette is designed rather than photo-traced;
-the broad centre remains taut, without inventing photo-derived crease depths.
+`14_HEART` (placed as `15_HEART` in the Christmas banner manifest) is an original
+ice-blue foil heart, rendered in the cool-neutral letter studio. It shares the
+foil shader, 0.075 body roughness, metallic factor 1, clear film coat, micro-bump,
+inflation profile, thin edge weld and six softened perimeter creases. Its body
+color is linear RGBA `(0.38, 0.78, 0.99, 1.0)`. Its silhouette is designed rather
+than photo-traced; the broad centre remains taut, without inventing photo-derived
+crease depths.
 
 The original thirteen meshes, sprites and manifest entries remain unchanged.
 The appended heart entry uses `sprites/14_HEART.png`, padded logical bounds
@@ -299,28 +300,32 @@ The native models remain studio assets; the bear Canvas scene consumes their
 transparent rendered sprites. Website delivery is tracked separately from Pi
 deployment.
 
-## Graduation banner replacement (`e1887a65`)
+## Silver Christmas banner (`ef95e9f8`)
 
-Operator ruling `adada82b` replaces the thirteen-letter `HAPPY BIRTHDAY` wording
-with fifteen unique gold foil letter instances spelling `HAPPY` (row 0) and
-`GRADUATION` (row 1) plus the approved plum heart (`16_HEART`).
+Operator rulings `68cd95c6` and `fb10d8c2` replace the gold graduation banner and
+plum heart with fourteen silver foil letter instances spelling `MERRY` (row 0) and
+`CHRISTMAS` (row 1) plus the ice-blue foil heart (`15_HEART`). The graduation
+phrase, slot table, scripts, and assets are removed cleanly with no second banner
+path left.
 
-- **Reused photo-traced letters**: `01_H`..`05_Y` (`HAPPY`), `07_R` (from `08_R`),
-  `08_A` (from `12_A`), `09_D` (from `11_D`), `11_A` (from `02_A`, keeping the
-  two `A`s in `GRADUATION` visually distinct), `12_T` (from `09_T`), `13_I` (from
-  `07_I`), and `16_HEART` (from `14_HEART` with its six creases) are preserved
-  byte-for-byte from the approved Cycles sprites.
-- **Authored `G`, `U`, `O`, `N`**: `art/blender/balloon_graduation.py` builds
-  `06_G`, `10_U`, `14_O`, and `15_N` inside the approved `birthday-with-heart.blend`
-  studio on Demure's RTX 3090 Ti (OptiX, 128 samples, 2× sprite density), reusing
-  `balloon_mesh.build_letter`, the exact gold foil body/weld material, `SURFACE_RELIEF = 0.65`,
-  and closed-loop contour smoothing. Native verification (`balloon_graduation_verify.py`)
-  confirmed watertight manifold topology (`euler=2` for `G`/`U`/`N`, `euler=0` for `O`),
-  sub-millimetre side welds, zero folded faces, evaluated contour turns peaking at
-  24.239 degrees across all 5 loops, and alpha IoU >= 0.9996 on all four new sprites.
+- **Re-rendered photo-traced letters**: `03_R`/`04_R`/`08_R` (from `08_R`),
+  `05_Y` (from `05_Y`), `07_H` (from `01_H`), `09_I` (from `07_I`),
+  `11_T` (from `09_T`), `13_A` (from `02_A`), and `15_HEART` (from `14_HEART`
+  with its six creases) are re-rendered in Blender 5.0.1 Cycles OptiX inside the
+  cool-neutral studio with the silver foil letter shader `(0.90, 0.91, 0.94, 1.0)`
+  and ice-blue heart shader `(0.38, 0.78, 0.99, 1.0)`.
+- **Authored `M`, `E`, `C`, `S`**: `art/blender/balloon_banner.py` builds `01_M`
+  (and `12_M`), `02_E`, `06_C`, and `10_S` (and `14_S`) on Demure's RTX 3090 Ti
+  (OptiX, 128 samples, 2× sprite density), reusing `balloon_mesh.build_letter`,
+  `SURFACE_RELIEF = 0.65`, closed-loop contour smoothing, and sub-millimetre
+  side-only welds. Native verification (`art/blender/balloon_banner_verify.py`)
+  checks watertight manifold topology, exact silver/ice-blue Principled BSDF
+  parameters, cool-neutral studio reflection cards, evaluated contour turns below
+  45 degrees across all new letter and heart loops, alpha IoU > 0.985, and
+  non-overlapping manifest layout.
 - **Declared manifest and clearing layout**: `assets/balloons/sprites.json` declares
-  `role` (`"letter"` or `"heart"`) and `row` (`0`, `1`, or `null`) on every entry on
-  an 1800×1800 square diagnostic stage. `clearingLayout` reads those declared roles
-  and rows rather than hardcoded 5+8 slices or `"14_HEART"`, placing `HAPPY` and
-  `GRADUATION` left-aligned at `x = 72` (`height = 128`) and the plum heart to their
-  right at `scale = 1.24` (~10% smaller) and `y = 33` (15 stage pixels higher).
+  `role` (`"letter"` or `"heart"`) and `row` (`0`, `1`, or `null`) on all 15 entries
+  on an 1800×1800 square diagnostic stage. `clearingLayout` places `MERRY` and
+  `CHRISTMAS` left-aligned at `x = 72` (`height = 128`) and the ice-blue heart to
+  their right at `scale = 1.24` and `y = 33`. `corvis-tv` keeps `birthday=false`
+  and shows no balloons.
