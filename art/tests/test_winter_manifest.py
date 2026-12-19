@@ -15,6 +15,7 @@ from fairy_art.winter_manifest import (
     WINTER_PROVENANCE_NAME,
     decode_winter_provenance,
     read_image_dimensions,
+    require_positive_int,
     verify_winter_directory,
 )
 
@@ -22,14 +23,14 @@ ART = Path(__file__).resolve().parents[1]
 REAL_WINTER = ART.parent / "app" / "static" / "winter"
 
 
-def _make_vp8(width: int, height: int) -> bytes:
+def _make_vp8(width: int, height: int, *, flags: int = 0) -> bytes:
     header = bytearray(30)
     header[0:4] = b"RIFF"
     header[8:12] = b"WEBP"
     header[12:16] = b"VP8 "
     header[23:26] = b"\x9d\x01\x2a"
-    header[26:28] = width.to_bytes(2, "little")
-    header[28:30] = height.to_bytes(2, "little")
+    header[26:28] = (width | flags).to_bytes(2, "little")
+    header[28:30] = (height | flags).to_bytes(2, "little")
     return bytes(header)
 
 
@@ -43,13 +44,13 @@ def _make_vp8x(width: int, height: int) -> bytes:
     return bytes(header)
 
 
-def _make_vp8l(width: int, height: int) -> bytes:
+def _make_vp8l(width: int, height: int, *, high_bits: int = 0) -> bytes:
     header = bytearray(25)
     header[0:4] = b"RIFF"
     header[8:12] = b"WEBP"
     header[12:16] = b"VP8L"
     header[20] = 0x2F
-    bits = (width - 1) | ((height - 1) << 14)
+    bits = (width - 1) | ((height - 1) << 14) | high_bits
     header[21:25] = bits.to_bytes(4, "little")
     return bytes(header)
 
@@ -115,12 +116,41 @@ def test_real_shipped_winter_directory_verifies() -> None:
     assert (prov["poster"]["width"], prov["poster"]["height"]) == (2400, 1080)
 
 
+def test_require_positive_int_checks_boundary() -> None:
+    """1 is the smallest accepted positive integer; 0 and negatives are refused."""
+    assert require_positive_int(1, "w", "src") == 1
+    for bad in (0, -1):
+        with pytest.raises(RecordMalformedError, match="must be positive"):
+            require_positive_int(bad, "w", "src")
+
+
 def test_read_image_dimensions_parses_webp_and_jpeg_variants() -> None:
-    """Header parser handles VP8, VP8X, VP8L, and JPEG SOF0/SOF2 frames."""
-    assert read_image_dimensions(_make_vp8(3200, 1440), "a.webp") == (3200, 1440)
-    assert read_image_dimensions(_make_vp8x(2400, 1080), "b.webp") == (2400, 1080)
-    assert read_image_dimensions(_make_vp8l(1920, 1080), "c.webp") == (1920, 1080)
-    assert read_image_dimensions(_make_jpeg(1344, 756, marker=0xC2), "d.jpg") == (1344, 756)
+    """Header parser handles VP8, VP8X, VP8L, and baseline/progressive JPEG frames."""
+    # Odd dimensions + upper scale bits kill bitmask/modulo/slice mutations on VP8.
+    assert read_image_dimensions(_make_vp8(3201, 1441, flags=0xC000) + b"\x77", "a.webp") == (
+        3201,
+        1441,
+    )
+    # 24-bit values > 65535 kill 2-byte slice mutations on VP8X.
+    assert read_image_dimensions(_make_vp8x(70001, 66003), "b.webp") == (70001, 66003)
+    # Upper version/alpha bits + extra bytes kill bitmask/length mutations on VP8L.
+    assert read_image_dimensions(
+        _make_vp8l(1921, 1081, high_bits=0xF << 28) + b"\x99", "c.webp"
+    ) == (1921, 1081)
+    assert read_image_dimensions(_make_jpeg(1344, 756, marker=0xC0), "d0.jpg") == (1344, 756)
+    assert read_image_dimensions(_make_jpeg(1344, 756, marker=0xC2), "d2.jpg") == (1344, 756)
+    # Exact 7-byte SOF segment kills len(segment) >= 7 -> > 7.
+    exact_sof = (
+        b"\xff\xd8\xff\xc0"
+        + (7).to_bytes(2, "big")
+        + bytes([8])
+        + (756).to_bytes(2, "big")
+        + (1344).to_bytes(2, "big")
+    )
+    assert read_image_dimensions(exact_sof, "exact.jpg") == (1344, 756)
+    # Minimal 2-byte non-SOF segment (seg_len == 2) skipped before real SOF kills seg_len <= 2.
+    min_seg_then_sof = b"\xff\xd8\xff\xe1\x00\x02" + exact_sof[2:]
+    assert read_image_dimensions(min_seg_then_sof, "minseg.jpg") == (1344, 756)
 
 
 @pytest.mark.parametrize(
@@ -128,18 +158,21 @@ def test_read_image_dimensions_parses_webp_and_jpeg_variants() -> None:
     [
         (b"", "neither a JPEG nor a WebP"),
         (b"RIFF\x00\x00\x00\x00AVI     ", "neither a JPEG nor a WebP"),
-        (b"RIFF\x00\x00\x00\x00WEBPVP8 ", "unsupported or truncated WebP"),
-        (b"RIFF\x00\x00\x00\x00WEBPVP8X" + b"\x00" * 4, "unsupported or truncated WebP"),
-        (b"RIFF\x00\x00\x00\x00WEBPVP8L" + b"\x00" * 10, "unsupported or truncated WebP"),
+        (b"RIFF\x00\x00\x00\x00WEBPVP8 " + b"\x00" * 13, "unsupported or truncated WebP"),
+        (b"RIFF\x00\x00\x00\x00WEBPVP8 " + b"\x00" * 14, "unsupported or truncated WebP"),
+        (b"RIFF\x00\x00\x00\x00WEBPVP8X" + b"\x00" * 13, "unsupported or truncated WebP"),
+        (b"RIFF\x00\x00\x00\x00WEBPVP8L" + b"\x00" * 8, "unsupported or truncated WebP"),
+        (b"RIFF\x00\x00\x00\x00WEBPVP8L" + b"\x00" * 9, "unsupported or truncated WebP"),
         (b"RIFF\x00\x00\x00\x00WEBPVP8Z" + b"\x00" * 20, "unsupported or truncated WebP"),
         (b"\xff\xd8\x00\x00", "malformed JPEG marker stream"),
         (b"\xff\xd8\xff\xff", "no JPEG SOF frame header"),
-        (b"\xff\xd8\xff\xc0\x00\x04", "no JPEG SOF frame header"),
-        (b"\xff\xd8\xff\xd9", "no JPEG SOF frame header"),
-        (b"\xff\xd8\xff\xda\x00\x04\x00\x00", "no JPEG SOF frame header"),
+        (b"\xff\xd8\xff\xc0\x00\x06\x08\x01\x02\x03", "no JPEG SOF frame header"),
+        (b"\xff\xd8\xff\xc0\x00\x07\x08\x01\x02", "no JPEG SOF frame header"),
+        (b"\xff\xd8\xff\xd9\xff\xc0\x00\x07\x08\x02\xf4\x05\x40", "no JPEG SOF frame header"),
+        (b"\xff\xd8\xff\xda\x00\x04\x00\x00\xff\xc0\x00\x07\x08\x02\xf4\x05\x40", "no JPEG SOF"),
         (b"\xff\xd8\xff\xe0\x00", "no JPEG SOF frame header"),
         (b"\xff\xd8\xff\xe0\x00\x01\x00", "no JPEG SOF frame header"),
-        (b"\xff\xd8\xff\xe0\x00\x02", "no JPEG SOF frame header"),
+        (b"\xff\xd8\xff\xe0\x00\x05\x00\x00", "no JPEG SOF frame header"),
     ],
 )
 def test_read_image_dimensions_rejects_malformed_headers(payload: bytes, match: str) -> None:
@@ -152,15 +185,11 @@ def test_decode_winter_provenance_rejects_invalid_records(tmp_path: Path) -> Non
     """Schema, positive-size, aspect-ratio, filename, and expected-dimension errors fail loud."""
     base = _build_fixture_dir(tmp_path / "base")
 
-    bad_aspect = _copy_doc(base)
-    bad_aspect["master"]["width"] = 1000
-    with pytest.raises(RecordMalformedError, match="not 16:9"):
-        decode_winter_provenance(json.dumps(bad_aspect), "provenance.json")
-
-    bad_zero = _copy_doc(base)
-    bad_zero["master"]["width"] = 0
-    with pytest.raises(RecordMalformedError, match="must be positive"):
-        decode_winter_provenance(json.dumps(bad_zero), "provenance.json")
+    for bad_w in (1000, 2000):
+        bad_aspect = _copy_doc(base)
+        bad_aspect["master"]["width"] = bad_w
+        with pytest.raises(RecordMalformedError, match="not 16:9"):
+            decode_winter_provenance(json.dumps(bad_aspect), "provenance.json")
 
     bad_file = _copy_doc(base)
     bad_file["clearing"]["file"] = "wrong.webp"
@@ -203,7 +232,6 @@ def test_verify_winter_directory_catches_missing_tampered_resized_and_extra_file
     bad_plate = _make_vp8(1600, 720)
     (wrong_dim / "winter-clearing.webp").write_bytes(bad_plate)
     clearing_doc = doc["clearing"]
-    assert isinstance(clearing_doc, dict)
     clearing_doc["sha256"] = sha256_hex(bad_plate)
     (wrong_dim / WINTER_PROVENANCE_NAME).write_text(json.dumps(doc), encoding="utf-8")
     with pytest.raises(RecordMalformedError, match="dimensions are 1600x720, not 3200x1440"):
@@ -212,5 +240,5 @@ def test_verify_winter_directory_catches_missing_tampered_resized_and_extra_file
     extra = tmp_path / "extra"
     shutil.copytree(good, extra)
     (extra / "stray.txt").write_text("oops", encoding="utf-8")
-    with pytest.raises(RecordMalformedError, match=r"unexpected winter files: \['stray.txt'\]"):
+    with pytest.raises(RecordMalformedError, match=r"unexpected winter files: \['stray\.txt'\]"):
         verify_winter_directory(extra)
