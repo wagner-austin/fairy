@@ -8,11 +8,13 @@
  * action after another.
  */
 import { STAGE_HEIGHT, STAGE_WIDTH } from "../stage.js";
-import { BEHIND, FRONT, Prop, bearBox } from "./layout.js";
+import { bearBox } from "./layout.js";
+import type { Prop, StagePoint } from "./layout.js";
 import { Clip, decodeManifest } from "./manifest.js";
-import { drawCutout, drawLeaves, drawMotes } from "./scenery.js";
+import { drawCutout } from "./scenery.js";
 import { PLUSH_PATCH, Plush, drawPlush } from "./plush.js";
-import type { StagePoint } from "./layout.js";
+import { DEFAULT_THEMES, DEFAULT_THEME_ID, resolvePlateFolder, themeProps } from "./themes.js";
+import type { ThemeRegistry, ThemeSpec, ThemeWeather } from "./themes.js";
 import { Facing } from "./director.js";
 import type { Director } from "./director.js";
 import type { Manifest } from "./manifest.js";
@@ -28,17 +30,29 @@ export type PicturePriority = "high" | "low";
 /** Function loading and decoding one picture URL with a fetch priority hint. */
 export type PictureLoader = (url: string, priority: PicturePriority) => Promise<HTMLImageElement>;
 
+/** Theme options accepted by `loadArt`. */
+export interface LoadArtOptions {
+  /** Registered theme id (defaults to `"woodland"`). */
+  readonly theme?: string | undefined;
+  /** Optional override for the plate's URL folder (e.g. `"/bear"` on hosted mirror). */
+  readonly plateFolder?: string | undefined;
+  /** Theme registry to resolve against (defaults to `DEFAULT_THEMES`). */
+  readonly themes?: ThemeRegistry | undefined;
+}
+
 /** One picture in the single priority load queue. */
 export type QueuedPicture =
-  | { readonly kind: "scenery"; readonly name: "clearing" | Prop; readonly priority: "high" }
-  | { readonly kind: "frame"; readonly name: string; readonly clip: Clip; readonly frameIndex: number; readonly priority: PicturePriority };
+  | { readonly kind: "plate"; readonly name: string; readonly folder: string; readonly priority: "high" }
+  | { readonly kind: "prop"; readonly name: Prop; readonly folder: string; readonly priority: "high" }
+  | { readonly kind: "frame"; readonly name: string; readonly folder: string; readonly clip: Clip; readonly frameIndex: number; readonly priority: PicturePriority };
 
 /** Everything the clearing is drawn from. */
 export interface Art {
   readonly manifest: Manifest;
+  readonly theme: ThemeSpec;
   /** The painted clearing, the stage's own shape. */
   readonly plate: HTMLImageElement;
-  readonly props: Readonly<Record<Prop, HTMLImageElement>>;
+  readonly props: ReadonlyMap<Prop, HTMLImageElement>;
   /** His rendered pictures, clip by clip. A clip is here once every picture of it has arrived. */
   readonly frames: ReadonlyMap<Clip, readonly HTMLImageElement[]>;
 }
@@ -64,25 +78,29 @@ export const LATER_CLIPS: readonly Clip[] = [
   Clip.Look,
 ];
 
-function clipFrames(manifest: Manifest, clip: Clip, priority: PicturePriority): readonly QueuedPicture[] {
+function clipFrames(manifest: Manifest, clip: Clip, folder: string, priority: PicturePriority): readonly QueuedPicture[] {
   return Array.from({ length: manifest.frames[clip] }, (_, frameIndex): QueuedPicture => ({
     kind: "frame",
     name: `spr_${clip}_${String(frameIndex).padStart(2, "0")}`,
+    folder,
     clip,
     frameIndex,
     priority,
   }));
 }
 
-/** Build the single priority queue: wake scenery and idle (`high`), then `LATER_CLIPS` (`low`). */
-export function buildLoadQueue(manifest: Manifest): readonly QueuedPicture[] {
+/** Build the single priority queue: theme plate, theme cut-out props, and idle (`high`), then `LATER_CLIPS` (`low`). */
+export function buildLoadQueue(
+  manifest: Manifest,
+  theme: ThemeSpec = DEFAULT_THEMES.get(DEFAULT_THEME_ID),
+  folder = "/bear",
+  plateFolder?: string | undefined,
+): readonly QueuedPicture[] {
   return [
-    { kind: "scenery", name: "clearing", priority: "high" },
-    { kind: "scenery", name: Prop.Thicket, priority: "high" },
-    { kind: "scenery", name: Prop.MossRock, priority: "high" },
-    { kind: "scenery", name: Prop.Ferns, priority: "high" },
-    ...clipFrames(manifest, Clip.Idle, "high"),
-    ...LATER_CLIPS.flatMap(clip => clipFrames(manifest, clip, "low")),
+    { kind: "plate", name: theme.plate, folder: resolvePlateFolder(theme, folder, plateFolder), priority: "high" },
+    ...themeProps(theme).map((prop): QueuedPicture => ({ kind: "prop", name: prop, folder, priority: "high" })),
+    ...clipFrames(manifest, Clip.Idle, folder, "high"),
+    ...LATER_CLIPS.flatMap(clip => clipFrames(manifest, clip, folder, "low")),
   ];
 }
 
@@ -139,28 +157,31 @@ export async function loadArt(
   version = "",
   manifest: Manifest = BEAR_MANIFEST,
   loadPicture: PictureLoader = picture,
+  options: LoadArtOptions = {},
 ): Promise<Arriving> {
-  const queue = buildLoadQueue(manifest);
+  const registry = options.themes ?? DEFAULT_THEMES;
+  const theme = registry.get(options.theme ?? DEFAULT_THEME_ID);
+  const queue = buildLoadQueue(manifest, theme, folder, options.plateFolder);
   const all = queue.length;
   const suffix = version === "" ? "" : `?v=${encodeURIComponent(version)}`;
   const frames = new Map<Clip, readonly HTMLImageElement[]>();
   const buckets = emptyClipBuckets();
   const tasks: (() => Promise<void>)[] = [];
   let got = 0;
-  const enqueue = (name: string, priority: PicturePriority): Promise<HTMLImageElement> =>
+  const enqueue = (itemFolder: string, name: string, priority: PicturePriority): Promise<HTMLImageElement> =>
     new Promise<HTMLImageElement>((resolve, reject) => {
-      tasks.push(() => loadPicture(`${folder}/${name}.webp${suffix}`, priority).then(image => {
+      tasks.push(() => loadPicture(`${itemFolder}/${name}.webp${suffix}`, priority).then(image => {
         got += 1;
         arrived(got, all);
         resolve(image);
       }, reject));
     });
-  const platePromise = enqueue("clearing", "high");
-  const thicketPromise = enqueue(Prop.Thicket, "high");
-  const mossrockPromise = enqueue(Prop.MossRock, "high");
-  const fernsPromise = enqueue(Prop.Ferns, "high");
+  const plateFolder = resolvePlateFolder(theme, folder, options.plateFolder);
+  const platePromise = enqueue(plateFolder, theme.plate, "high");
+  const propPromises: (readonly [Prop, Promise<HTMLImageElement>])[] = [];
   for (const item of queue) {
-    if (item.kind === "frame") buckets[item.clip].push(enqueue(item.name, item.priority));
+    if (item.kind === "prop") propPromises.push([item.name, enqueue(item.folder, item.name, item.priority)]);
+    else if (item.kind === "frame") buckets[item.clip].push(enqueue(item.folder, item.name, item.priority));
   }
   const completeClip = (clip: Clip): Promise<void> =>
     Promise.all(buckets[clip]).then(images => { frames.set(clip, images); });
@@ -175,10 +196,18 @@ export async function loadArt(
     }
   };
   for (let slot = 0; slot < LOAD_CONCURRENCY; slot += 1) void worker();
-  const [plate, thicket, mossrock, ferns] = await Promise.all([
-    platePromise, thicketPromise, mossrockPromise, fernsPromise, wakeIdle,
+  const [plate, resolvedProps] = await Promise.all([
+    platePromise,
+    Promise.all(propPromises.map(async ([prop, promise]): Promise<readonly [Prop, HTMLImageElement]> => [prop, await promise])),
+    wakeIdle,
   ]);
-  return { art: { manifest, plate, props: { thicket, mossrock, ferns }, frames }, rest };
+  return { art: { manifest, theme, plate, props: new Map(resolvedProps), frames }, rest };
+}
+
+function requireProp(props: ReadonlyMap<Prop, HTMLImageElement>, prop: Prop): HTMLImageElement {
+  const image = props.get(prop);
+  if (image === undefined) throw new Error(`FAIRY_BEAR_PROP: The art holds no cut-out "${prop}".`);
+  return image;
 }
 
 export class Scene {
@@ -187,6 +216,7 @@ export class Scene {
   readonly plushCanvas: HTMLCanvasElement;
   private readonly context: CanvasRenderingContext2D;
   private readonly plushLayer: CanvasRenderingContext2D;
+  private readonly weather: ThemeWeather;
   private scale = 1;
   private readonly plush = new Plush();
   private pressure = 0;
@@ -213,6 +243,7 @@ export class Scene {
     this.plushCanvas.width = PLUSH_PATCH;
     this.plushCanvas.height = PLUSH_PATCH;
     this.plushLayer = canvasContext(this.plushCanvas);
+    this.weather = art.theme.createWeather();
     this.resize(1);
   }
 
@@ -235,16 +266,16 @@ export class Scene {
    */
   draw(seconds: number): void {
     const c = this.context;
-    const { manifest, plate, props, frames } = this.art;
+    const { manifest, theme, plate, props, frames } = this.art;
     const shot = this.director.shot;
     const frame = frames.get(shot.clip)?.[shot.picture];
     if (frame === undefined) throw new Error(`FAIRY_BEAR_PICTURE: The art holds no picture ${String(shot.picture)} of ${shot.clip}.`);
     c.setTransform(this.scale, 0, 0, this.scale, 0, 0);
     c.imageSmoothingQuality = "high";
     c.drawImage(plate, 0, 0, STAGE_WIDTH, STAGE_HEIGHT);
-    drawMotes(c, seconds);
-    for (const cutout of BEHIND) drawCutout(c, props[cutout.prop], cutout, seconds);
-    drawLeaves(c, seconds);
+    this.weather.drawBack(c, seconds);
+    for (const cutout of theme.cutouts.behind) drawCutout(c, requireProp(props, cutout.prop), cutout, seconds);
+    this.weather.drawMid(c, seconds);
     const balloons = this.balloons;
     const heartInFront = this.director.facing !== Facing.Left;
     if (balloons !== null) {
@@ -258,7 +289,8 @@ export class Scene {
     else drawPlush(c, frame, box,
       { x: press.point.x + this.director.x, y: press.point.y }, press.pressure, this.plushLayer);
     if (balloons !== null && heartInFront) balloons.draw(c, "heart");
-    for (const cutout of FRONT) drawCutout(c, props[cutout.prop], cutout, seconds);
+    for (const cutout of theme.cutouts.front) drawCutout(c, requireProp(props, cutout.prop), cutout, seconds);
+    this.weather.drawFront(c, seconds);
   }
 }
 

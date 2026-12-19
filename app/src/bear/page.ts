@@ -19,6 +19,10 @@ export interface OpenBearOptions {
   readonly assetVersion?: string;
   /** Origin path for client-log beacons; omit on sinkless origins so no Reporter is constructed. */
   readonly reportSink?: string;
+  /** Registered clearing theme id (defaults to `"woodland"`). */
+  readonly theme?: string;
+  /** Optional override for the theme plate's URL folder (e.g. `"/bear"` on hosted mirror). */
+  readonly plateFolder?: string;
 }
 
 /**
@@ -51,7 +55,7 @@ export function openBear(doc: Document, win: Window, options: OpenBearOptions = 
   tell(Happening.Opened);
   if (poster.complete && poster.naturalWidth > 0) tell(Happening.Poster);
   else poster.addEventListener("load", () => { tell(Happening.Poster); }, { once: true });
-  startBear(doc, Math.random, assetVersion).then(bear => {
+  startBear(doc, Math.random, assetVersion, { theme: options.theme, plateFolder: options.plateFolder }).then(bear => {
     tell(Happening.Awake);
     win.addEventListener("pagehide", bear.dispose, { once: true });
     const balloons = birthday

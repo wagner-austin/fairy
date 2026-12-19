@@ -12,6 +12,7 @@ import { Director } from "./director.js";
 import { BEAR_HEIGHT, GROUND, GROUND_Y, backingScale, pawStagePoint, stagePoint, touchesBear } from "./layout.js";
 import { Clip } from "./manifest.js";
 import { Scene, loadArt } from "./scene.js";
+import type { LoadArtOptions } from "./scene.js";
 import { ClearingBalloons } from "../balloons/clearing.js";
 import type { BalloonArt } from "../balloons/scene.js";
 
@@ -89,7 +90,12 @@ async function posted(poster: HTMLImageElement): Promise<void> {
  * @returns The running page, once he is awake.
  * @throws Error `FAIRY_BEAR_MARKUP` when a required element is missing, and whatever loading the poster, the scenery and his idle throws.
  */
-export async function startBear(doc: Document, random: () => number = Math.random, assetVersion = ""): Promise<Bear> {
+export async function startBear(
+  doc: Document,
+  random: () => number = Math.random,
+  assetVersion = "",
+  options: LoadArtOptions = {},
+): Promise<Bear> {
   const poster = doc.querySelector("img");
   const canvas = doc.querySelector("canvas");
   const meter = doc.querySelector("progress");
@@ -98,7 +104,7 @@ export async function startBear(doc: Document, random: () => number = Math.rando
     meter.max = all;
     meter.value = got;
     meter.hidden = got === all;
-  }, "/bear", assetVersion);
+  }, "/bear", assetVersion, undefined, undefined, options);
   arrivingPromise.catch(() => undefined);
   const [arriving] = await Promise.all([arrivingPromise, posted(poster)]);
   const { art, rest } = arriving;
@@ -107,6 +113,7 @@ export async function startBear(doc: Document, random: () => number = Math.rando
   const fit = (): void => { scene.resize(backingScale(canvas.getBoundingClientRect().height, window.devicePixelRatio)); };
   const show = (seconds: number): void => {
     scene.draw(seconds);
+    canvas.dataset.theme = art.theme.id;
     canvas.dataset.clip = director.shot.clip;
     canvas.dataset.picture = String(director.shot.picture);
     canvas.dataset.facing = director.facing;
