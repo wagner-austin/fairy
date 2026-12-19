@@ -147,7 +147,10 @@ Decoded, the 362 frames hold 362 x 800 x 640 x 4 bytes, 741 MB.
   the hosted page's four beacons per visit answer 404. The hosted build is made
   without a report sink; moonstone keeps its own. This is a separate task.
 
-Targets, each the median of 3 runs of the committed harness against the live site:
+Targets, each the median of 5 runs per condition of the committed live-load harness
+`app/tests/delivery/load-live.ts` against the live site. The harness is the successor
+of the planner's scripts, takes the URL as an argument and never runs in `make check`,
+because it reads the network:
 
 | Run | Today | Target |
 |---|---|---|
@@ -189,22 +192,28 @@ It draws no summer cut-outs; a snow-dusted set can be added as a later task.
 The radius becomes one exported constant, and the patch, mesh cell, clip square
 and the scene's layer size all derive from it. Today `144` is written in both files.
 
+The bar, measured live by the same harness as the median of 5 pokes: full press
+within 40 ms of pointerdown, rest within 120 ms of pointerup, and radius,
+displacement and shadow each at most 50% of today's, posted beside today's values.
+
 #### Tasks
 
-Ids, owners and waits are on the board (`task_goal_plan`). Every task ends in a
-live receipt on bear.austinwagner.org. Frame rate is measured on the operator's
-S23 in Chrome over adb CDP, as a median of at least 55 fps over 60 s idle and
-over 60 s of pokes and walks.
+Filed unclaimed on 2026-12-19. Goal Room `fairy-bear-site` is goal `f3e11dee`,
+with criteria `bear-site-edge-cached`, `bear-site-loads-fast` and `bear-poke-quick`.
+Live status is on the board (`task_goal_plan`). Every task ends in a live receipt on
+bear.austinwagner.org. Frame rate is measured on the operator's S23 in Chrome over
+adb CDP, as a median of at least 55 fps over 60 s idle and over 60 s of pokes and walks.
 
 | Task | Room | Scope | Waits on |
 |---|---|---|---|
-| F1 Versioned bundles cache at the edge | `fairy-bear-site` | MCPs `bear-files` | none |
-| F2 Quick, subtle poke | `fairy-bear-site` | fairy `app` | none |
-| F3 One priority pipeline, manifests in the bundle, no poster gate | `fairy-bear-site` | fairy `app` | F2 (same files) |
-| F4 Hosted build sends no beacons to an origin without a sink | `fairy-bear-site` | fairy `app` | F3 (same files) |
-| W1 Fairy-owned winter clearing and snow, on the bear site with balloons | `corvis-tv` | fairy `app`, `art` | F3 |
-| W2 Snow settles on the bear and melts | `corvis-tv` | fairy `app`, `art` | W1 |
-| W3 corvis-tv lifts the winter scene from fairy and deletes its copies | `corvis-tv` | corvis-tv | W2 |
+| F1 `d7e2fea7` Versioned bundles cache at the edge | `fairy-bear-site` | MCPs (`bear-files/nginx.conf`) | none |
+| F2 `e94b7bab` Quick, subtle poke | `fairy-bear-site` | fairy `app` | none |
+| F3 `3992a403` One priority pipeline, manifests in the bundle, no poster gate | `fairy-bear-site` | fairy `app` | F2 (same files) |
+| F4 `c95dab46` Hosted build sends no beacons to an origin without a sink | `fairy-bear-site` | fairy `app` | F3 (same files) |
+| W1 `e67fdbf8` Fairy-owned winter clearing and snow, on the bear site with balloons | `corvis-tv` | fairy `app`, `art` | F3 |
+| W2 `83e33ef5` Snow settles on the bear and melts | `corvis-tv` | fairy `app`, `art` | W1 |
+| W3 `10bbaf6f` corvis-tv lifts the winter scene from fairy and deletes its copies | `corvis-tv` | corvis-tv | W2, `60a6518f` |
+| W4 `b65f001d` corvis-tv lifts fairy's cadence, bear box and loader | `corvis-tv` | corvis-tv, fairy `app` | W3, F3 |
 
 ### Active birthday balloon work
 
