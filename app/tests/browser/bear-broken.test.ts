@@ -10,6 +10,7 @@ import { afterEach, expect, it } from "vitest";
 import { commands } from "vitest/browser";
 
 import { startBear } from "../../src/bear/entry.js";
+import { IMAGE_RETRY_DELAYS_MS } from "../../src/image-load.js";
 
 interface Page { readonly poster: HTMLImageElement; readonly canvas: HTMLCanvasElement; readonly meter: HTMLProgressElement }
 
@@ -39,13 +40,17 @@ it("does not go on to his art without the poster, and names it", async () => {
 it("does not wake him without every picture of his breathing, and names the one it could not load", async () => {
   await commands.refuseRequests("**/bear/spr_idle_03.webp");
   const { canvas, meter } = page();
-  await expect(startBear(document)).rejects.toThrow("FAIRY_BEAR_ART: /bear/spr_idle_03.webp could not be loaded. Reload the page to fetch it again.");
+  const caught = await startBear(document).catch((error: unknown) => error);
+  expect(caught).toBeInstanceOf(Error);
+  if (!(caught instanceof Error)) throw new Error("expected Error rejection");
+  expect(caught.message).toBe("FAIRY_BEAR_ART: /bear/spr_idle_03.webp could not be loaded. Reload the page to fetch it again.");
+  expect(caught.cause).toBeInstanceOf(Error);
   // Nothing was drawn and no hint was given: the page still says it is waking him, with how far that got if any
   // picture arrived before the refusal did, and that is short of the twenty he needs.
   expect(canvas.dataset.clip).toBeUndefined();
   expect([canvas.width, canvas.height]).toEqual([300, 150]);
   expect(meter.value).toBeLessThan(366);
-  expect(await commands.requestAttempts("**/bear/spr_idle_03.webp")).toBe(4);
+  expect(await commands.requestAttempts("**/bear/spr_idle_03.webp")).toBe(IMAGE_RETRY_DELAYS_MS.length + 1);
 });
 
 it("wakes him and keeps him answering touches when a later picture is lost, and names that picture", async () => {
@@ -55,7 +60,7 @@ it("wakes him and keeps him answering touches when a later picture is lost, and 
   await poster.decode();
   const bear = await startBear(document, () => 0);
   await expect(bear.loaded).rejects.toThrow("FAIRY_BEAR_ART: /bear/spr_look_07.webp could not be loaded. Reload the page to fetch it again.");
-  expect(await commands.requestAttempts("**/bear/spr_look_07.webp")).toBe(4);
+  expect(await commands.requestAttempts("**/bear/spr_look_07.webp")).toBe(IMAGE_RETRY_DELAYS_MS.length + 1);
   // The bar stays visible because the failed picture kept it short of 366.
   expect(meter.value).toBeGreaterThanOrEqual(20);
   expect(meter.value).toBeLessThan(366);
