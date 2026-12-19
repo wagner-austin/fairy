@@ -77,5 +77,7 @@ it("wires the reportSink only in moonstone markup and strips it in build-hosted"
     expect(html, pagePath).toContain(sinkCall);
   }
   const makefile = readFileSync("Makefile", "utf8");
-  expect(makefile).toContain('assert "reportSink" not in html and "/api/client-log" not in html');
+  expect(makefile).toContain("import('./src/hosted/stamp.ts').then(m => m.runStampCli(process.argv.slice(1)))");
+  const stamper = readFileSync("src/hosted/stamp.ts", "utf8");
+  expect(stamper).toContain('hostedBearHtml.includes("reportSink") || hostedBearHtml.includes("/api/client-log")');
 });
