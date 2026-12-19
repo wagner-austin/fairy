@@ -132,6 +132,10 @@ it("rejects loadArt when a wake picture fails and rejects rest when a later pict
   const wakeFail = loadArt(() => undefined, "/bear", "", BEAR_MANIFEST, wake.loader);
   wake.byUrl.get("/bear/spr_idle_03.webp")?.reject(new Error("FAIRY_BEAR_ART: /bear/spr_idle_03.webp could not be loaded. Reload the page to fetch it again."));
   await expect(wakeFail).rejects.toThrow("FAIRY_BEAR_ART: /bear/spr_idle_03.webp could not be loaded.");
+  const issuedAfterReject = wake.issued.length;
+  for (const item of wake.issued) item.resolve(fakeImage(item.url));
+  await flush();
+  expect(wake.issued).toHaveLength(issuedAfterReject);
 
   const later = createHarness();
   const laterLoad = loadArt(() => undefined, "/bear", "", BEAR_MANIFEST, later.loader);
