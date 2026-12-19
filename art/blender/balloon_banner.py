@@ -1,40 +1,78 @@
 """Build and render the silver MERRY CHRISTMAS foil banner + ice-blue heart.
 
-Run on assets/balloons/birthday-with-heart.blend inside Blender 5.0.1 with OptiX:
-  blender -b assets/balloons/birthday-with-heart.blend -t 8 \
+Every balloon (ten distinct letters and the heart) is built by one procedural
+path: an SDF cushion mask from balloon_banner_masks (or balloon_heart for the
+heart) inflated by balloon_mesh.build_letter. Nothing is traced from a photo.
+The input scene supplies only the studio (backdrop, cards, camera, world); its
+own balloons are deleted before anything is built.
+
+Run on the studio scene assets/balloons/happy-birthday.blend in Blender 5.0.1 with OptiX:
+  blender -b assets/balloons/happy-birthday.blend -t 8 \
     --python-exit-code 1 --python art/blender/balloon_banner.py -- \
-    --out assets/balloons --reference assets/balloon-sources/happy-birthday.png
+    --out assets/balloons
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import math
 import sys
 import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import bpy
+from mathutils import Vector
+
+if TYPE_CHECKING:
+    import numpy as np
+    from balloon_reference import Letter
+    from numpy.typing import NDArray
 
 STAGE_SIZE = 1800
 PADDING = 6
+GLB_DIR = "banner"
 
 SILVER = (0.90, 0.91, 0.94, 1.0)
-COOL_PERIMETER = (0.15, 0.16, 0.18, 1.0)
-COOL_FLAG = (0.020, 0.022, 0.026, 1.0)
+# Mid-grey (not near-black) flags give the foil dark reflection bands without
+# pitch-black streaks; the perimeter card sets the welded rim's grey-blue.
+COOL_PERIMETER = (0.20, 0.215, 0.24, 1.0)
+COOL_FLAG = (0.10, 0.105, 0.115, 1.0)
 COOL_LIGHT = (0.98, 0.99, 1.0)
 STUDIO_MATTE_BG = (0.38, 0.40, 0.42, 1.0)
-HEART_SCRIM_TINT = (0.86, 0.96, 1.0, 1.0)
-HEART_SCRIM_CENTER_STRENGTH = 2.55
-HEART_SCRIM_EDGE_STRENGTH = 0.90
+# The studio environment's strength (the letter studio used 1.2): the heart's
+# lower dome reflects it, so it reads frosty ice blue rather than slate.
+WORLD_STRENGTH = 1.8
+STUDIO_PROPS = ("Backdrop", "Perimeter reflection card")
 
 
-def _is_studio_prop(name: str) -> bool:
-    return name in ("Backdrop", "Perimeter reflection card", "Heart front scrim") or (
-        name.startswith("Reflection flag")
-    )
+@dataclass(frozen=True)
+class Softbox:
+    """One rectangular area light, in the unscaled trace studio's metres and watts."""
+
+    name: str
+    location: tuple[float, float, float]
+    energy: float
+    width: float
+    height: float
+
+
+# The first four keep the letter studio's highlight ribbons. The front softbox,
+# hidden from the camera, is what a broad face (the heart's dome) reflects: its
+# falloff across the curved, creased foil gives specular highlights and shading.
+COOL_SOFTBOXES: tuple[Softbox, ...] = (
+    Softbox("Large window left", (-1.4, -2.1, 2.2), 90.0, 1.0, 2.5),
+    Softbox("Narrow white strip right", (1.6, -1.5, 0.6), 55.0, 0.25, 2.8),
+    Softbox("Ceiling softbox", (0.0, -0.5, 2.4), 45.0, 2.4, 0.35),
+    Softbox("Front window", (-1.6, -3.0, 0.5), 50.0, 0.7, 3.0),
+    Softbox("Front softbox", (0.4, -3.2, 1.2), 50.0, 1.2, 0.8),
+)
+
+
+def is_studio_prop(name: str) -> bool:
+    """Whether a mesh is one of the input scene's studio cards, kept in every pass."""
+    return name in STUDIO_PROPS or name.startswith("Reflection flag")
 
 
 @dataclass(frozen=True)
@@ -42,30 +80,54 @@ class BannerSlot:
     id: str
     role: str
     row: int | None
-    source_id: str | None
     letter_char: str
     holes: int
 
 
 BANNER_SLOTS: tuple[BannerSlot, ...] = (
-    BannerSlot("01_M", "letter", 0, None, "M", 0),
-    BannerSlot("02_E", "letter", 0, None, "E", 0),
-    BannerSlot("03_R", "letter", 0, "08_R", "R", 1),
-    BannerSlot("04_R", "letter", 0, "08_R", "R", 1),
-    BannerSlot("05_Y", "letter", 0, "05_Y", "Y", 0),
-    BannerSlot("06_C", "letter", 1, None, "C", 0),
-    BannerSlot("07_H", "letter", 1, "01_H", "H", 0),
-    BannerSlot("08_R", "letter", 1, "08_R", "R", 1),
-    BannerSlot("09_I", "letter", 1, "07_I", "I", 0),
-    BannerSlot("10_S", "letter", 1, None, "S", 0),
-    BannerSlot("11_T", "letter", 1, "09_T", "T", 0),
-    BannerSlot("12_M", "letter", 1, None, "M", 0),
-    BannerSlot("13_A", "letter", 1, "02_A", "A", 1),
-    BannerSlot("14_S", "letter", 1, None, "S", 0),
-    BannerSlot("15_HEART", "heart", None, "14_HEART", "HEART", 0),
+    BannerSlot("01_M", "letter", 0, "M", 0),
+    BannerSlot("02_E", "letter", 0, "E", 0),
+    BannerSlot("03_R", "letter", 0, "R", 1),
+    BannerSlot("04_R", "letter", 0, "R", 1),
+    BannerSlot("05_Y", "letter", 0, "Y", 0),
+    BannerSlot("06_C", "letter", 1, "C", 0),
+    BannerSlot("07_H", "letter", 1, "H", 0),
+    BannerSlot("08_R", "letter", 1, "R", 1),
+    BannerSlot("09_I", "letter", 1, "I", 0),
+    BannerSlot("10_S", "letter", 1, "S", 0),
+    BannerSlot("11_T", "letter", 1, "T", 0),
+    BannerSlot("12_M", "letter", 1, "M", 0),
+    BannerSlot("13_A", "letter", 1, "A", 1),
+    BannerSlot("14_S", "letter", 1, "S", 0),
+    BannerSlot("15_HEART", "heart", None, "HEART", 0),
 )
 
-NEW_LETTER_CANONICAL_IDS: tuple[str, ...] = ("01_M", "02_E", "06_C", "10_S")
+
+def canonical_slots() -> tuple[BannerSlot, ...]:
+    """The first slot of each distinct shape; repeated letters copy its mesh and sprite."""
+    seen: set[str] = set()
+    firsts: list[BannerSlot] = []
+    for slot in BANNER_SLOTS:
+        if slot.letter_char not in seen:
+            seen.add(slot.letter_char)
+            firsts.append(slot)
+    return tuple(firsts)
+
+
+def slot_shape(slot: BannerSlot) -> tuple[Letter, NDArray[np.bool_], NDArray[np.float64]]:
+    """The reference bounds, SDF mask and crease guide every balloon is built from."""
+    from balloon_banner_masks import letter_bounds, letter_creases, letter_mask
+    from balloon_heart import HEART_BOUNDS, heart_creases, heart_mask
+    from balloon_reference import Letter
+
+    if slot.role == "heart":
+        mask = heart_mask()
+        return Letter(slot.id, HEART_BOUNDS, slot.holes), mask, heart_creases(mask.shape)
+    return (
+        Letter(slot.id, letter_bounds(slot.letter_char), slot.holes),
+        letter_mask(slot.letter_char),
+        letter_creases(slot.letter_char),
+    )
 
 
 def _enable_optix(scene: bpy.types.Scene) -> None:
@@ -81,7 +143,9 @@ def _enable_optix(scene: bpy.types.Scene) -> None:
 
 
 def _configure_cool_studio(scene: bpy.types.Scene) -> None:
-    """Retune reflection cards and softboxes for crisp silver and ice-blue foil."""
+    """Recolour the reflection cards and replace the softbox rig for silver and ice-blue foil."""
+    from balloon_scale import TRACE_METRES_PER_PIXEL
+
     for name, color in (
         ("Matte white background", STUDIO_MATTE_BG),
         ("Warm perimeter reflection", COOL_PERIMETER),
@@ -89,62 +153,21 @@ def _configure_cool_studio(scene: bpy.types.Scene) -> None:
     ):
         shader = bpy.data.materials[name].node_tree.nodes["Principled BSDF"]
         shader.inputs["Base Color"].default_value = color
-    for obj in scene.objects:
-        if obj.type == "LIGHT":
-            obj.data.color = COOL_LIGHT
-
-
-def _make_heart_scrim_material(name: str) -> bpy.types.Material:
-    """Build a soft studio diffusion scrim so the wide heart dome reads pale frosty ice blue."""
-    mat = bpy.data.materials.new(name)
-    mat.use_nodes = True
-    nodes = mat.node_tree.nodes
-    links = mat.node_tree.links
-    nodes.clear()
-    out = nodes.new("ShaderNodeOutputMaterial")
-    emit = nodes.new("ShaderNodeEmission")
-    emit.inputs["Color"].default_value = HEART_SCRIM_TINT
-    tex = nodes.new("ShaderNodeTexCoord")
-    mapping = nodes.new("ShaderNodeMapping")
-    mapping.inputs["Location"].default_value = (-0.42, -0.58, 0.0)
-    mapping.inputs["Scale"].default_value = (1.65, 1.65, 1.0)
-    grad = nodes.new("ShaderNodeTexGradient")
-    grad.gradient_type = "QUADRATIC_SPHERE"
-    map_range = nodes.new("ShaderNodeMapRange")
-    map_range.inputs["From Min"].default_value = 0.0
-    map_range.inputs["From Max"].default_value = 1.0
-    map_range.inputs["To Min"].default_value = HEART_SCRIM_EDGE_STRENGTH
-    map_range.inputs["To Max"].default_value = HEART_SCRIM_CENTER_STRENGTH
-    links.new(tex.outputs["Generated"], mapping.inputs["Vector"])
-    links.new(mapping.outputs["Vector"], grad.inputs["Vector"])
-    links.new(grad.outputs["Fac"], map_range.inputs["Value"])
-    links.new(map_range.outputs["Result"], emit.inputs["Strength"])
-    links.new(emit.outputs["Emission"], out.inputs["Surface"])
-    return mat
-
-
-def _add_heart_front_scrim(
-    scene: bpy.types.Scene,
-    heart_z: float,
-    size_scale: float,
-    y_offset: float,
-) -> bpy.types.Object:
-    from balloon_scale import TRACE_METRES_PER_PIXEL
-
+    scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = WORLD_STRENGTH
+    for obj in [obj for obj in scene.objects if obj.type == "LIGHT"]:
+        bpy.data.objects.remove(obj, do_unlink=True)
     factor = float(scene["metres_per_pixel"]) / TRACE_METRES_PER_PIXEL
-    bpy.ops.mesh.primitive_plane_add(
-        size=size_scale * factor,
-        location=(0.0, y_offset * factor, heart_z + 0.08 * factor),
-        rotation=(math.pi / 2.0, 0.0, 0.0),
-    )
-    scrim = bpy.context.object
-    scrim.name = "Heart front scrim"
-    scrim.data.materials.append(_make_heart_scrim_material("Heart front diffusion scrim"))
-    scrim.visible_camera = False
-    scrim.visible_shadow = False
-    scrim.visible_diffuse = False
-    scrim.visible_glossy = True
-    return scrim
+    for box in COOL_SOFTBOXES:
+        data = bpy.data.lights.new(box.name, "AREA")
+        data.energy = box.energy * factor * factor
+        data.color = COOL_LIGHT
+        data.shape = "RECTANGLE"
+        data.size, data.size_y = box.width * factor, box.height * factor
+        obj = bpy.data.objects.new(box.name, data)
+        obj.visible_camera = False
+        scene.collection.objects.link(obj)
+        obj.location = Vector(box.location) * factor
+        obj.rotation_euler = (-Vector(box.location)).to_track_quat("-Z", "Y").to_euler()
 
 
 def _layout_diagnostic_manifest(
@@ -190,116 +213,43 @@ def _export_glb(obj: bpy.types.Object, filepath: Path) -> None:
 
 
 def _prepare_sprite_pass(scene: bpy.types.Scene) -> None:
+    """Keep only the studio: every balloon in the banner is built fresh below."""
     scene.render.film_transparent = True
     scene.render.resolution_x = scene.render.resolution_y = 2400
     scene.render.use_border = scene.render.use_crop_to_border = True
     scene.render.use_persistent_data = True
+    for obj in list(scene.objects):
+        if obj.type == "MESH" and not is_studio_prop(obj.name):
+            bpy.data.objects.remove(obj, do_unlink=True)
     for obj in scene.objects:
         if obj.type == "MESH":
             obj.visible_camera = False
-            if not _is_studio_prop(obj.name):
-                obj.visible_shadow = False
-                obj.visible_glossy = False
-                obj.visible_diffuse = False
 
 
-def _replace_materials(
-    obj: bpy.types.Object, body: bpy.types.Material, weld: bpy.types.Material
-) -> None:
-    assert len(obj.data.materials) == 2, (obj.name, len(obj.data.materials))
-    obj.data.materials[0] = body
-    obj.data.materials[1] = weld
-
-
-def _render_reused_templates(
-    scene: bpy.types.Scene,
-    reference_path: Path,
-    silver_body: bpy.types.Material,
-    silver_weld: bpy.types.Material,
-    ice_body: bpy.types.Material,
-    ice_weld: bpy.types.Material,
-    out_dir: Path,
-) -> tuple[dict[str, tuple[dict[str, object], bytes]], dict[str, float]]:
-    from balloon_heart import HEART_BOUNDS, heart_mask
-    from balloon_reference import LETTERS, Letter, trace
-    from balloon_sprites import render_sprite
-
-    needed_sources = sorted({slot.source_id for slot in BANNER_SLOTS if slot.source_id is not None})
-    ref_letters = {letter.name: letter for letter in LETTERS}
-    ref_masks = {
-        letter.name: mask for letter, mask in zip(LETTERS, trace(reference_path), strict=True)
-    }
-    flags = [obj for obj in scene.objects if obj.name.startswith("Reflection flag")]
-    templates: dict[str, tuple[dict[str, object], bytes]] = {}
-    ious: dict[str, float] = {}
-    with tempfile.TemporaryDirectory() as tmp_name:
-        tmp_dir = Path(tmp_name)
-        for source_id in needed_sources:
-            obj = bpy.data.objects[source_id]
-            if source_id == "14_HEART":
-                _replace_materials(obj, ice_body, ice_weld)
-                _export_glb(obj, out_dir / "14_HEART.glb")
-                letter = Letter("14_HEART", HEART_BOUNDS, 0)
-                mask = heart_mask()
-                for flag in flags:
-                    flag.visible_glossy = False
-                scrim = _add_heart_front_scrim(scene, float(obj.location.z), 5.6, -1.55)
-                try:
-                    sprite, iou = render_sprite(letter, mask, tmp_dir, padding=PADDING)
-                finally:
-                    bpy.data.objects.remove(scrim, do_unlink=True)
-                    for flag in flags:
-                        flag.visible_glossy = True
-            else:
-                _replace_materials(obj, silver_body, silver_weld)
-                letter = ref_letters[source_id]
-                mask = ref_masks[source_id]
-                sprite, iou = render_sprite(letter, mask, tmp_dir, padding=PADDING)
-            png_bytes = (tmp_dir / "sprites" / f"{source_id}.png").read_bytes()
-            templates[source_id] = (asdict(sprite), png_bytes)
-            ious[source_id] = iou
-            print(f"REUSED {source_id}: alpha IoU={iou:.6f}")
-    return templates, ious
-
-
-def _render_new_templates(
-    scene: bpy.types.Scene,
-    silver_body: bpy.types.Material,
-    silver_weld: bpy.types.Material,
-    out_dir: Path,
+def _render_templates(
+    materials: dict[str, tuple[bpy.types.Material, bpy.types.Material]],
+    glb_dir: Path,
+    metres_per_pixel: float,
 ) -> tuple[
     dict[str, bpy.types.Object],
     dict[str, tuple[dict[str, object], bytes]],
     dict[str, float],
 ]:
-    from balloon_banner_masks import new_letter_bounds, new_letter_creases, new_letter_mask
     from balloon_mesh import build_letter
-    from balloon_reference import Letter
     from balloon_sprites import render_sprite
 
-    scale = float(scene["metres_per_pixel"])
     built: dict[str, bpy.types.Object] = {}
     templates: dict[str, tuple[dict[str, object], bytes]] = {}
     ious: dict[str, float] = {}
     with tempfile.TemporaryDirectory() as tmp_name:
         tmp_dir = Path(tmp_name)
-        for slot in BANNER_SLOTS:
-            if slot.id not in NEW_LETTER_CANONICAL_IDS:
-                continue
-            bounds = new_letter_bounds(slot.letter_char)
-            letter = Letter(slot.id, bounds, slot.holes)
-            mask = new_letter_mask(slot.letter_char)
-            obj = build_letter(
-                letter,
-                mask,
-                scale,
-                silver_body,
-                silver_weld,
-                new_letter_creases(slot.letter_char),
-            )
-            obj["construction"] = "authored silver foil Christmas letter; same inflated envelope"
+        for slot in canonical_slots():
+            letter, mask, creases = slot_shape(slot)
+            body, weld = materials[slot.role]
+            obj = build_letter(letter, mask, metres_per_pixel, body, weld, creases)
+            obj["construction"] = "procedural SDF cushion; two foil panels, perimeter weld"
             obj["photo_traced"] = False
-            _export_glb(obj, out_dir / f"{slot.id}.glb")
+            _export_glb(obj, glb_dir / f"{slot.id}.glb")
             obj.visible_camera = False
             sprite, iou = render_sprite(letter, mask, tmp_dir, padding=PADDING)
             obj.visible_shadow = False
@@ -309,39 +259,31 @@ def _render_new_templates(
             built[slot.letter_char] = obj
             templates[slot.letter_char] = (asdict(sprite), png_bytes)
             ious[slot.id] = iou
-            print(f"NEW LETTER {slot.id}: alpha IoU={iou:.6f}")
+            print(f"BALLOON {slot.id}: alpha IoU={iou:.6f}")
     return built, templates, ious
 
 
 def _assemble_studio_scene(
     scene: bpy.types.Scene,
-    built_new: dict[str, bpy.types.Object],
+    built: dict[str, bpy.types.Object],
     placed_manifest: list[dict[str, object]],
     out_dir: Path,
 ) -> None:
     scale = float(scene["metres_per_pixel"])
-    scene_templates: dict[str, bpy.types.Object] = {
-        obj.name: obj for obj in list(scene.objects) if obj.type == "MESH"
-    }
-    final_objects: list[bpy.types.Object] = []
     manifest_by_id = {str(item["id"]): item for item in placed_manifest}
-    used_canonical: set[str] = set()
+    used: set[str] = set()
     for slot in BANNER_SLOTS:
         entry = manifest_by_id[slot.id]
-        if slot.source_id is None and slot.letter_char not in used_canonical:
-            obj = built_new[slot.letter_char]
-            used_canonical.add(slot.letter_char)
-        else:
-            src = (
-                built_new[slot.letter_char]
-                if slot.source_id is None
-                else scene_templates[slot.source_id]
-            )
+        src = built[slot.letter_char]
+        if slot.letter_char in used:
             obj = src.copy()
             obj.data = src.data.copy()
             obj.animation_data_clear()
-            obj.name = f"banner_{slot.id}"
             bpy.context.collection.objects.link(obj)
+        else:
+            obj = src
+            used.add(slot.letter_char)
+        obj.name = slot.id
         cx = float(entry["x"]) + float(entry["width"]) / 2.0
         cy = float(entry["y"]) + float(entry["height"]) / 2.0
         obj.location = (
@@ -354,15 +296,6 @@ def _assemble_studio_scene(
         obj.visible_shadow = True
         obj.visible_glossy = True
         obj.visible_diffuse = True
-        final_objects.append(obj)
-    final_set = set(final_objects)
-    for obj in list(scene.objects):
-        if obj.type == "MESH" and obj not in final_set and not _is_studio_prop(obj.name):
-            bpy.data.objects.remove(obj, do_unlink=True)
-    for slot, obj in zip(BANNER_SLOTS, final_objects, strict=True):
-        obj.name = slot.id
-    heart_obj = bpy.data.objects["15_HEART"]
-    _add_heart_front_scrim(scene, float(heart_obj.location.z), 2.4, -1.25)
     scene.render.film_transparent = False
     scene.render.use_border = scene.render.use_crop_to_border = False
     scene.render.resolution_x = scene.render.resolution_y = 1200
@@ -387,32 +320,30 @@ def main() -> None:
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True, type=Path)
-    parser.add_argument("--reference", required=True, type=Path)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
-    args.out.mkdir(parents=True, exist_ok=True)
     dst_sprites = args.out / "sprites"
     dst_sprites.mkdir(parents=True, exist_ok=True)
+    glb_dir = args.out / GLB_DIR
+    glb_dir.mkdir(parents=True, exist_ok=True)
     scene = bpy.context.scene
     scene.frame_set(1)
     _enable_optix(scene)
     _configure_cool_studio(scene)
-    silver_body = foil_material("Silver metallized film", 0.075, SILVER)
-    silver_weld = foil_material("Silver heat weld", 0.10, SILVER)
-    ice_body = foil_material("Ice blue metallized film", 0.075, ICE_BLUE)
-    ice_weld = foil_material("Ice blue heat weld", 0.10, ICE_BLUE)
+    materials = {
+        "letter": (
+            foil_material("Silver metallized film", 0.075, SILVER),
+            foil_material("Silver heat weld", 0.10, SILVER),
+        ),
+        "heart": (
+            foil_material("Ice blue metallized film", 0.075, ICE_BLUE),
+            foil_material("Ice blue heat weld", 0.10, ICE_BLUE),
+        ),
+    }
     _prepare_sprite_pass(scene)
-    reused_templates, reused_ious = _render_reused_templates(
-        scene, args.reference, silver_body, silver_weld, ice_body, ice_weld, args.out
-    )
-    built_new, new_templates, new_ious = _render_new_templates(
-        scene, silver_body, silver_weld, args.out
-    )
+    built, templates, ious = _render_templates(materials, glb_dir, float(scene["metres_per_pixel"]))
     assembled: list[dict[str, object]] = []
     for slot in BANNER_SLOTS:
-        if slot.source_id is None:
-            tpl_entry, png_bytes = new_templates[slot.letter_char]
-        else:
-            tpl_entry, png_bytes = reused_templates[slot.source_id]
+        tpl_entry, png_bytes = templates[slot.letter_char]
         (dst_sprites / f"{slot.id}.png").write_bytes(png_bytes)
         assembled.append(
             {
@@ -437,13 +368,9 @@ def main() -> None:
     }
     (args.out / "sprites.json").write_text(json.dumps(manifest, indent=2) + "\n")
     (args.out / "banner-sprites-verification.json").write_text(
-        json.dumps(
-            {"new_letter_alpha_iou": new_ious, "reused_source_alpha_iou": reused_ious},
-            indent=2,
-        )
-        + "\n"
+        json.dumps({"alpha_iou": ious}, indent=2) + "\n"
     )
-    _assemble_studio_scene(scene, built_new, placed, args.out)
+    _assemble_studio_scene(scene, built, placed, args.out)
     print(f"CHRISTMAS BANNER STUDIO COMPLETE: {len(placed)} sprites written")
 
 

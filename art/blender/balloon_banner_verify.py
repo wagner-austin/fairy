@@ -1,4 +1,8 @@
-"""Verify the silver MERRY CHRISTMAS + ice-blue heart meshes, shaders, contours, and manifest."""
+"""Verify the silver MERRY CHRISTMAS letters: studio, meshes, shaders, contours, sprites, manifest.
+
+Run on the delivered assets/balloons/merry-christmas.blend; the heart is checked by
+balloon_heart_verify.py.
+"""
 
 from __future__ import annotations
 
@@ -12,6 +16,13 @@ from pathlib import Path
 import bpy
 import numpy as np
 from numpy.typing import NDArray
+
+# Silver foil gleams: crisp near-white highlights on a bright body, and dark
+# reflection bands stay grey. Luminance is Rec. 709 over 8-bit sRGB opaque pixels.
+LETTER_MIN_MEDIAN_LUMINANCE = 130.0
+LETTER_MIN_P95_LUMINANCE = 240.0
+LETTER_BLACK_LUMINANCE = 40.0
+LETTER_MAX_BLACK_FRACTION = 0.0005
 
 
 def _count_alpha_components(alpha: NDArray[np.float32], threshold: float) -> int:
@@ -36,9 +47,38 @@ def _count_alpha_components(alpha: NDArray[np.float32], threshold: float) -> int
     return components
 
 
-def _verify_cool_studio() -> None:
-    from balloon_banner import COOL_FLAG, COOL_LIGHT, COOL_PERIMETER, STUDIO_MATTE_BG
+def opaque_luminance(rgba: NDArray[np.float32]) -> NDArray[np.float64]:
+    """Rec. 709 luminance (0-255) of a sprite's opaque (alpha > 200/255) pixels."""
+    opaque = rgba[:, :, 3] > (200.0 / 255.0)
+    srgb = rgba[opaque, :3].astype(np.float64) * 255.0
+    assert len(srgb) > 0, "empty opaque mask"
+    return srgb @ np.array([0.2126, 0.7152, 0.0722])
 
+
+def load_rgba(path: Path) -> NDArray[np.float32]:
+    """Top-down float RGBA pixels of one PNG."""
+    image = bpy.data.images.load(str(path), check_existing=False)
+    width, height = int(image.size[0]), int(image.size[1])
+    flat = np.empty(width * height * 4, dtype=np.float32)
+    image.pixels.foreach_get(flat)
+    bpy.data.images.remove(image)
+    return flat.reshape(height, width, 4)[::-1]
+
+
+def _verify_cool_studio() -> None:
+    from balloon_banner import (
+        BANNER_SLOTS,
+        COOL_FLAG,
+        COOL_LIGHT,
+        COOL_PERIMETER,
+        COOL_SOFTBOXES,
+        STUDIO_MATTE_BG,
+        WORLD_STRENGTH,
+        is_studio_prop,
+    )
+    from balloon_scale import TRACE_METRES_PER_PIXEL
+
+    scene = bpy.context.scene
     for name, expected_color in (
         ("Matte white background", STUDIO_MATTE_BG),
         ("Warm perimeter reflection", COOL_PERIMETER),
@@ -50,21 +90,40 @@ def _verify_cool_studio() -> None:
             math.isclose(a, b, abs_tol=1e-6)
             for a, b in zip(actual_color, expected_color, strict=True)
         ), f"Studio material mismatch: {name}"
-    lights = [obj for obj in bpy.context.scene.objects if obj.type == "LIGHT"]
-    assert lights, "No studio lights present"
-    for light_obj in lights:
+    background = scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value
+    assert math.isclose(background, WORLD_STRENGTH, rel_tol=1e-6), background
+    factor = float(scene["metres_per_pixel"]) / TRACE_METRES_PER_PIXEL
+    lights = {obj.name: obj for obj in scene.objects if obj.type == "LIGHT"}
+    assert sorted(lights) == sorted(box.name for box in COOL_SOFTBOXES), sorted(lights)
+    for box in COOL_SOFTBOXES:
+        light = lights[box.name]
+        assert not light.visible_camera, box.name
         assert all(
             math.isclose(a, b, abs_tol=1e-6)
-            for a, b in zip(light_obj.data.color, COOL_LIGHT, strict=True)
-        ), f"Studio light color mismatch: {light_obj.name}"
+            for a, b in zip(light.data.color, COOL_LIGHT, strict=True)
+        ), f"Studio light color mismatch: {box.name}"
+        assert math.isclose(light.data.energy, box.energy * factor * factor, rel_tol=1e-5)
+        assert math.isclose(light.data.size, box.width * factor, rel_tol=1e-5)
+        assert math.isclose(light.data.size_y, box.height * factor, rel_tol=1e-5)
+        expected = [v * factor for v in box.location]
+        assert all(
+            math.isclose(a, b, abs_tol=1e-6) for a, b in zip(light.location, expected, strict=True)
+        ), box.name
+    # Only the studio cards and the fifteen balloons may sit in the scene: no
+    # extra emitter or diffusion plane may wash out the foil reflections.
+    slot_ids = {slot.id for slot in BANNER_SLOTS}
+    extras = [
+        obj.name
+        for obj in scene.objects
+        if obj.type == "MESH" and obj.name not in slot_ids and not is_studio_prop(obj.name)
+    ]
+    assert not extras, f"Unexpected meshes in the studio: {extras}"
 
 
 def _verify_foil_object(
     obj_id: str,
     holes: int,
     expected_color: tuple[float, float, float, float],
-    *,
-    require_authored: bool,
 ) -> dict[str, str | int | bool | float]:
     from balloon_studio import inspect_mesh
 
@@ -74,8 +133,7 @@ def _verify_foil_object(
     euler = len(mesh.vertices) - len(mesh.edges) + len(mesh.polygons)
     expected_euler = 2 - 2 * holes
     assert euler == expected_euler, (obj_id, euler, expected_euler)
-    if require_authored:
-        assert obj["photo_traced"] is False
+    assert obj["photo_traced"] is False, obj_id
     for material, roughness in zip(mesh.materials, (0.075, 0.10), strict=True):
         shader = material.node_tree.nodes["Principled BSDF"]
         assert all(
@@ -105,6 +163,16 @@ def _assert_non_overlapping(items: list[dict[str, object]]) -> None:
             assert not (overlap_x and overlap_y), (a["id"], b["id"])
 
 
+def _verify_letter_gleam(slot_id: str, rgba: NDArray[np.float32]) -> dict[str, float]:
+    lum = opaque_luminance(rgba)
+    median, p95 = float(np.percentile(lum, 50)), float(np.percentile(lum, 95))
+    black = float(np.mean(lum < LETTER_BLACK_LUMINANCE))
+    assert median >= LETTER_MIN_MEDIAN_LUMINANCE, (slot_id, "dull silver", median)
+    assert p95 >= LETTER_MIN_P95_LUMINANCE, (slot_id, "no crisp highlight", p95)
+    assert black <= LETTER_MAX_BLACK_FRACTION, (slot_id, "pitch-black streaks", black)
+    return {"median": round(median, 2), "p95": round(p95, 2), "black_fraction": black}
+
+
 def _verify_sprite_item(
     slot_id: str,
     role: str,
@@ -112,45 +180,26 @@ def _verify_sprite_item(
     item: dict[str, object],
     sprites_dir: Path,
     stage_size: int,
-) -> tuple[int, tuple[float, float, float] | None]:
+) -> tuple[int, dict[str, float] | None]:
     assert item["role"] == role
     assert item["row"] == row
     assert item["image"] == f"sprites/{slot_id}.png"
     assert item["x"] >= 0 and item["x"] + item["width"] <= stage_size
     assert item["y"] >= 0 and item["y"] + item["height"] <= stage_size
     assert item["colliders"]
-    image = bpy.data.images.load(str(sprites_dir / f"{slot_id}.png"), check_existing=False)
-    width, height = int(image.size[0]), int(image.size[1])
+    rgba = load_rgba(sprites_dir / f"{slot_id}.png")
+    height, width = rgba.shape[:2]
     assert (width, height) == (item["width"] * 2, item["height"] * 2), (slot_id, (width, height))
-    flat = np.empty(width * height * 4, dtype=np.float32)
-    image.pixels.foreach_get(flat)
-    rgba = flat.reshape(height, width, 4)[::-1]
     alpha = rgba[:, :, 3]
     components_any = _count_alpha_components(alpha, 0.0)
     components_half = _count_alpha_components(alpha, 0.5)
     assert components_any == 1, f"{slot_id}: stray alpha>0 islands ({components_any})"
     assert components_half == 1, f"{slot_id}: stray alpha>128 islands ({components_half})"
-    heart_rgb: tuple[float, float, float] | None = None
-    if role == "heart":
-        opaque = alpha > (200.0 / 255.0)
-        assert int(np.count_nonzero(opaque)) > 0, f"{slot_id}: empty opaque mask"
-        srgb = rgba[opaque, :3].astype(np.float64) * 255.0
-        mean_r, mean_g, mean_b = (
-            float(srgb[:, 0].mean()),
-            float(srgb[:, 1].mean()),
-            float(srgb[:, 2].mean()),
-        )
-        assert mean_r >= 155.0 and mean_g >= 195.0 and mean_b >= 210.0, (
-            slot_id,
-            (mean_r, mean_g, mean_b),
-        )
-        assert mean_b > mean_g > mean_r, (slot_id, (mean_r, mean_g, mean_b))
-        heart_rgb = (round(mean_r, 2), round(mean_g, 2), round(mean_b, 2))
-    bpy.data.images.remove(image)
+    gleam = _verify_letter_gleam(slot_id, rgba) if role == "letter" else None
     for box in item["colliders"]:
         assert 0 <= box["x"] < box["x"] + box["width"] <= item["width"]
         assert 0 <= box["y"] < box["y"] + box["height"] <= item["height"]
-    return components_any, heart_rgb
+    return components_any, gleam
 
 
 def _verify_manifest(out_dir: Path) -> dict[str, object]:
@@ -169,15 +218,14 @@ def _verify_manifest(out_dir: Path) -> dict[str, object]:
     expected_pngs = sorted(f"{slot.id}.png" for slot in BANNER_SLOTS)
     assert actual_pngs == expected_pngs, (actual_pngs, expected_pngs)
     alpha_components: dict[str, int] = {}
-    heart_opaque_mean_rgb: tuple[float, float, float] | None = None
+    gleam: dict[str, dict[str, float]] = {}
     for slot, item in zip(BANNER_SLOTS, items, strict=True):
-        count, heart_rgb = _verify_sprite_item(
+        count, letter_gleam = _verify_sprite_item(
             slot.id, slot.role, slot.row, item, sprites_dir, STAGE_SIZE
         )
         alpha_components[slot.id] = count
-        if heart_rgb is not None:
-            heart_opaque_mean_rgb = heart_rgb
-    assert heart_opaque_mean_rgb is not None, "Heart sprite missing from manifest"
+        if letter_gleam is not None:
+            gleam[slot.id] = letter_gleam
     _assert_non_overlapping(items)
     row0 = "".join(item["id"].split("_", 1)[1] for item in items if item["row"] == 0)
     row1 = "".join(item["id"].split("_", 1)[1] for item in items if item["row"] == 1)
@@ -189,57 +237,39 @@ def _verify_manifest(out_dir: Path) -> dict[str, object]:
         "sprite_count": len(items),
         "stage_size": STAGE_SIZE,
         "alpha_components": alpha_components,
-        "heart_opaque_mean_srgb_255": list(heart_opaque_mean_rgb),
+        "letter_luminance": gleam,
     }
 
 
 def main() -> None:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from balloon_banner import BANNER_SLOTS, NEW_LETTER_CANONICAL_IDS, PADDING, SILVER
-    from balloon_banner_masks import new_letter_bounds, new_letter_mask
+    from balloon_banner import BANNER_SLOTS, PADDING, SILVER, canonical_slots, slot_shape
     from balloon_contour_verify import verify_contours
-    from balloon_heart import HEART_BOUNDS, ICE_BLUE, heart_mask
-    from balloon_reference import Letter
     from balloon_sprites import verify_sprite
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     _verify_cool_studio()
-    new_slots = tuple(slot for slot in BANNER_SLOTS if slot.id in NEW_LETTER_CANONICAL_IDS)
-    contour_letters = (
-        *(Letter(slot.id, new_letter_bounds(slot.letter_char), slot.holes) for slot in new_slots),
-        Letter("15_HEART", HEART_BOUNDS, 0),
+    letter_slots = tuple(slot for slot in BANNER_SLOTS if slot.role == "letter")
+    contour_letters = tuple(
+        slot_shape(slot)[0] for slot in canonical_slots() if slot.role == "letter"
     )
     verify_contours(args.out, contour_letters, report_name="banner-contour-report.json")
-    mesh_reports: list[dict[str, str | int | bool | float]] = []
-    for slot in BANNER_SLOTS:
-        color = ICE_BLUE if slot.role == "heart" else SILVER
-        mesh_reports.append(
-            _verify_foil_object(
-                slot.id,
-                slot.holes,
-                color,
-                require_authored=(slot.source_id is None or slot.role == "heart"),
-            )
-        )
+    mesh_reports = [_verify_foil_object(slot.id, slot.holes, SILVER) for slot in letter_slots]
     alpha_ious: dict[str, float] = {}
-    for slot in new_slots:
-        mask = new_letter_mask(slot.letter_char)
+    for slot in letter_slots:
+        _, mask, _ = slot_shape(slot)
         alpha_ious[slot.id] = verify_sprite(args.out / "sprites" / f"{slot.id}.png", mask, PADDING)
-    alpha_ious["15_HEART"] = verify_sprite(
-        args.out / "sprites" / "15_HEART.png", heart_mask(), PADDING
-    )
     manifest_summary = _verify_manifest(args.out)
     report = {
         "manifest": manifest_summary,
         "silver_color_linear_rgba": SILVER,
-        "ice_blue_color_linear_rgba": ICE_BLUE,
         "slots": mesh_reports,
         "alpha_iou": alpha_ious,
     }
     (args.out / "banner-verification.json").write_text(json.dumps(report, indent=2) + "\n")
-    print("BANNER VERIFY PASSED: meshes, silver/ice-blue shaders, contours, alpha, manifest")
+    print("BANNER VERIFY PASSED: studio rig, meshes, silver shader, contours, alpha, gleam, layout")
 
 
 if __name__ == "__main__":
