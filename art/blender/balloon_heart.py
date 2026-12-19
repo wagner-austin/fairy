@@ -12,7 +12,7 @@ import bpy
 import numpy as np
 from numpy.typing import NDArray
 
-ICE_BLUE = (0.38, 0.78, 0.99, 1.0)
+ICE_BLUE = (0.62, 0.90, 1.0, 1.0)
 HEART_BOUNDS = (490, 100, 710, 310)
 
 

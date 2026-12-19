@@ -6,9 +6,34 @@ import argparse
 import json
 import math
 import sys
+from collections import deque
 from pathlib import Path
 
 import bpy
+import numpy as np
+from numpy.typing import NDArray
+
+
+def _count_alpha_components(alpha: NDArray[np.float32], threshold: float) -> int:
+    """Count 4-connected foreground islands in a sprite alpha plane."""
+    mask = alpha > threshold
+    h, w = mask.shape
+    visited = np.zeros((h, w), dtype=np.bool_)
+    ys, xs = np.nonzero(mask)
+    components = 0
+    for y0, x0 in zip(ys.tolist(), xs.tolist(), strict=True):
+        if visited[y0, x0]:
+            continue
+        components += 1
+        visited[y0, x0] = True
+        queue: deque[tuple[int, int]] = deque([(y0, x0)])
+        while queue:
+            y, x = queue.popleft()
+            for ny, nx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+                if 0 <= ny < h and 0 <= nx < w and mask[ny, nx] and not visited[ny, nx]:
+                    visited[ny, nx] = True
+                    queue.append((ny, nx))
+    return components
 
 
 def _verify_cool_studio() -> None:
@@ -87,7 +112,7 @@ def _verify_sprite_item(
     item: dict[str, object],
     sprites_dir: Path,
     stage_size: int,
-) -> None:
+) -> tuple[int, tuple[float, float, float] | None]:
     assert item["role"] == role
     assert item["row"] == row
     assert item["image"] == f"sprites/{slot_id}.png"
@@ -95,14 +120,37 @@ def _verify_sprite_item(
     assert item["y"] >= 0 and item["y"] + item["height"] <= stage_size
     assert item["colliders"]
     image = bpy.data.images.load(str(sprites_dir / f"{slot_id}.png"), check_existing=False)
-    assert tuple(image.size) == (item["width"] * 2, item["height"] * 2), (
-        slot_id,
-        tuple(image.size),
-    )
+    width, height = int(image.size[0]), int(image.size[1])
+    assert (width, height) == (item["width"] * 2, item["height"] * 2), (slot_id, (width, height))
+    flat = np.empty(width * height * 4, dtype=np.float32)
+    image.pixels.foreach_get(flat)
+    rgba = flat.reshape(height, width, 4)[::-1]
+    alpha = rgba[:, :, 3]
+    components_any = _count_alpha_components(alpha, 0.0)
+    components_half = _count_alpha_components(alpha, 0.5)
+    assert components_any == 1, f"{slot_id}: stray alpha>0 islands ({components_any})"
+    assert components_half == 1, f"{slot_id}: stray alpha>128 islands ({components_half})"
+    heart_rgb: tuple[float, float, float] | None = None
+    if role == "heart":
+        opaque = alpha > (200.0 / 255.0)
+        assert int(np.count_nonzero(opaque)) > 0, f"{slot_id}: empty opaque mask"
+        srgb = rgba[opaque, :3].astype(np.float64) * 255.0
+        mean_r, mean_g, mean_b = (
+            float(srgb[:, 0].mean()),
+            float(srgb[:, 1].mean()),
+            float(srgb[:, 2].mean()),
+        )
+        assert mean_r >= 155.0 and mean_g >= 195.0 and mean_b >= 210.0, (
+            slot_id,
+            (mean_r, mean_g, mean_b),
+        )
+        assert mean_b > mean_g > mean_r, (slot_id, (mean_r, mean_g, mean_b))
+        heart_rgb = (round(mean_r, 2), round(mean_g, 2), round(mean_b, 2))
     bpy.data.images.remove(image)
     for box in item["colliders"]:
         assert 0 <= box["x"] < box["x"] + box["width"] <= item["width"]
         assert 0 <= box["y"] < box["y"] + box["height"] <= item["height"]
+    return components_any, heart_rgb
 
 
 def _verify_manifest(out_dir: Path) -> dict[str, object]:
@@ -120,8 +168,16 @@ def _verify_manifest(out_dir: Path) -> dict[str, object]:
     actual_pngs = sorted(p.name for p in sprites_dir.glob("*.png"))
     expected_pngs = sorted(f"{slot.id}.png" for slot in BANNER_SLOTS)
     assert actual_pngs == expected_pngs, (actual_pngs, expected_pngs)
+    alpha_components: dict[str, int] = {}
+    heart_opaque_mean_rgb: tuple[float, float, float] | None = None
     for slot, item in zip(BANNER_SLOTS, items, strict=True):
-        _verify_sprite_item(slot.id, slot.role, slot.row, item, sprites_dir, STAGE_SIZE)
+        count, heart_rgb = _verify_sprite_item(
+            slot.id, slot.role, slot.row, item, sprites_dir, STAGE_SIZE
+        )
+        alpha_components[slot.id] = count
+        if heart_rgb is not None:
+            heart_opaque_mean_rgb = heart_rgb
+    assert heart_opaque_mean_rgb is not None, "Heart sprite missing from manifest"
     _assert_non_overlapping(items)
     row0 = "".join(item["id"].split("_", 1)[1] for item in items if item["row"] == 0)
     row1 = "".join(item["id"].split("_", 1)[1] for item in items if item["row"] == 1)
@@ -132,19 +188,15 @@ def _verify_manifest(out_dir: Path) -> dict[str, object]:
         "row1": row1,
         "sprite_count": len(items),
         "stage_size": STAGE_SIZE,
+        "alpha_components": alpha_components,
+        "heart_opaque_mean_srgb_255": list(heart_opaque_mean_rgb),
     }
 
 
 def main() -> None:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from balloon_banner import (
-        BANNER_SLOTS,
-        NEW_LETTER_CANONICAL_IDS,
-        PADDING,
-        SILVER,
-        new_letter_bounds,
-        new_letter_mask,
-    )
+    from balloon_banner import BANNER_SLOTS, NEW_LETTER_CANONICAL_IDS, PADDING, SILVER
+    from balloon_banner_masks import new_letter_bounds, new_letter_mask
     from balloon_contour_verify import verify_contours
     from balloon_heart import HEART_BOUNDS, ICE_BLUE, heart_mask
     from balloon_reference import Letter
