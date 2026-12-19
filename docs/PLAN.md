@@ -29,6 +29,183 @@ Model B 8 GB, NixOS aarch64, Waveshare 10.4HP-CAPQLED 1600×720 20:9 touchscreen
 
 ## Future work
 
+### Bear site: load speed, winter theme and quick poke
+
+Planned by MCPs board task `fa05a45c` (2026-12-19) on the operator's "yes go"
+to the liaison's bear-site proposal (liaison `gemini-mcps-1218-ac79`, DM 17839),
+and his "yes to 1." (DM 17849) adding snow that settles on the bear and melts.
+Fairy-only tasks live in Goal Room `fairy-bear-site`. The shared winter art
+(winter clearing, snow, settle-and-melt) is designed in MCPs
+`wiki/pages/plan-corvis-tv.md` (*Winter scene shared with the bear site*) and
+filed in room `corvis-tv`. Status lives on the board (`task_goal_plan`).
+
+#### Measured 2026-12-19 (read-only, from ziggurat)
+
+Serving path: bear.austinwagner.org, then cloudflared (MCPs `cloudflared/config.yml`),
+then the `bear-files` nginx on demure (MCPs `bear-files/nginx.conf`) over
+`app/dist-hosted`. `make build-hosted` stamps the page with a sprite token
+(`?v=0d967e4757b2` live) and a bundle token (`bear.js?v=4520c52939d7`).
+
+Headers, `curl -sI <url>` twice each at 02:10:03Z and 02:12:25Z:
+
+| URL | cache-control | cf-cache-status |
+|---|---|---|
+| `/` | private, no-cache, no-transform | DYNAMIC |
+| `/bear.js?v=4520c52939d7` | private, no-cache, no-transform | BYPASS, both times |
+| `/bear/sprites.json`, `/balloons/sprites.json` (fetched unversioned) | private, no-cache, no-transform | DYNAMIC |
+| `/bear/poster.webp?v=…`, `/bear/spr_idle_00.webp?v=…`, `/bear/clearing.webp?v=…` | public, max-age=31536000, immutable, no-transform | HIT, age 2535 |
+| the same pictures without `?v=` | private, no-cache, no-transform | BYPASS |
+
+The page asks for every picture versioned, and those already hit the edge.
+"BYPASS on /bear/*" is true only of unversioned URLs. What misses is the bundle,
+which nginx's `bear.js` location serves private whatever its `?v=`, and the two
+manifests. Cloudflare's *Default cache behavior* page (read 02:15Z) says that
+`private` and `no-cache` are never stored and that caching goes by extension:
+JS, WEBP and PNG are cached by default, and "The Cloudflare CDN does not cache
+HTML or JSON by default", which would need a Cache Rule. No repository owns one
+(`git grep` over MCPs, 02:16Z). Origin Cache Control is always on for Free, Pro
+and Business plans, and `immutable` only affects browsers.
+
+Load measured with Playwright Chromium (headless, 1600x720) from CDP Network
+events. The scripts (`load.mjs`, `warm2.mjs`, `decode.mjs`) were kept in the
+planner's scratchpad; the loader task commits their successor as the receipt.
+
+| Run | Instant | Requests | Bytes over the wire | Awake | Whole |
+|---|---|---|---|---|---|
+| cold, unthrottled | 02:12:56Z | 391 | 46,928,222 | 1.32 s | 8.70 s |
+| same-tab reload | 02:13:07Z | 391 (105 network) | 6,327 | 0.61 s | 28.77 s |
+| cold, 20 Mbps and 40 ms RTT | 02:17:12Z | 391 | 46,927,676 | 3.21 s | 23.91 s |
+| same-tab reload, 20 Mbps | 02:17:37Z | 391 (45 network) | 6,195 | 31.01 s | 37.00 s |
+| cold, fresh profile | 02:19:20Z | 390 | 46,927,485 | 1.33 s | 9.63 s |
+| returning visitor (browser relaunched on that profile) | 02:19:59Z | 391 (8 network) | 6,146 | 0.99 s | 8.54 s |
+| returning visitor again | 02:20:12Z | 390 (7 network) | 5,069 | 1.22 s | 8.37 s |
+
+Cold bytes: 362 bear sprites (800x640 RGBA WebP, about 132 KB each) 42,965,019;
+16 balloon PNGs 2,499,817; plate and cut-outs 1,073,985; poster 240,426;
+`bear.js` 135,181; four `/api/client-log` beacons, each answered 404.
+
+The waterfall, cold and unthrottled, in ms from navigation:
+
+1. HTML 0-373.
+2. Poster 381-448 and `bear.js` 385-482, in parallel.
+3. Manifests 507-602: `entry.ts` awaits the poster, then `scene.ts` fetches `sprites.json`.
+4. Scenery and `idle` 629-865; awake at 1,321.
+5. The seven `LATER` groups, strictly one after another: wave 1104-1231, right walk
+   2692-2839, left walk 3288-3545, grab and carry 3975-4881, sit 5928-6177, seated
+   fidgets 6595-7146, look 8268-8410.
+
+A group's requests start only after every picture of the group before it is
+fetched and decoded: `picture()` awaits `image.decode()` and `later()` awaits
+each group's `Promise.all`. The 0.4-1.5 s gaps between groups are decoding with
+the network idle. A returning visitor fetches about 6 KB and still waits 8.4 s,
+so the whole load is bound by decoding behind the group barriers, not by the
+network. Both same-tab reloads also stalled for 24-31 s inside one barrier with
+every byte cached; the loader task re-measures that case.
+
+Decode experiment (`decode.mjs`, all 362 sprites prefetched to blobs, 6 cores,
+02:21:36Z and 02:21:47Z):
+
+- batches of 24, each awaited in turn: 4,236 and 4,170 ms;
+- every `HTMLImageElement.decode()` at once: 1,661 and 1,873 ms;
+- every `createImageBitmap` at once: 1,610 and 1,334 ms;
+- `drawImage` of an ImageBitmap and of the HTMLImageElement differed in 0 of
+  16,384,000 bytes over 8 sampled frames.
+
+Decoded, the 362 frames hold 362 x 800 x 640 x 4 bytes, 741 MB.
+
+#### Design 1: edge-cache what is versioned and remove the waterfall, with no pixel changes
+
+- **No repackaging.** Sprite sheets would need re-encoding: lossy WebP loses a
+  generation, and lossless sheets are several times larger. The request count is
+  not the cost either: a group of 12 to 36 edge HITs over HTTP/2 completed in
+  100-900 ms. Every sprite stays byte-identical, so the existing SHA-256
+  provenance check proves the art unchanged. The loader task also compares
+  canvas pixels at fixed shots, before and after.
+- **Edge, in `bear-files` (MCPs).** Serve `bear.js?v=` and `balloons.js?v=` through
+  the same versioned map as the sprites: public, max-age=31536000, immutable on
+  200, 206 and 304, and private no-cache when unversioned or on errors. JS is
+  cached by extension by default, so this alone makes the bundle a HIT. HTML stays
+  private no-cache so a deploy lands at once.
+- **Manifests ride the bundle.** `bear.js` imports `static/bear/sprites.json` and
+  `assets/balloons/sprites.json` at build time (esbuild's JSON loader). The
+  manifests then travel inside the content-versioned immutable bundle: two round
+  trips go, and no Cache Rule is needed for JSON, which Cloudflare does not cache by
+  default. The JSON files stay the single source the art verifier checks, and
+  corvis-tv keeps lifting `sprites.json` unchanged.
+- **One priority pipeline in `scene.ts`.** `later()`'s group barrier is replaced by
+  one queue over every picture still to load. It holds the wake set, then the
+  `LATER` order, now used as priority rather than as barriers. Every request is
+  issued at the start with `fetchPriority` (`high` for the wake set, `low` for the
+  rest). Each picture decodes as soon as its bytes arrive, and a clip joins
+  `frames` the moment its last picture decodes. The type stays HTMLImageElement,
+  whose decoded memory the browser may discard. ImageBitmap would pin 741 MB for
+  a 15-25% decoding gain.
+- **No poster gate.** `startBear` no longer waits for the poster before asking for
+  anything. The poster keeps `fetchpriority="high"` and the wake set follows at
+  its own priority; acceptance shows the poster still paints no later than today.
+- **No dead beacons.** The hosted origin serves no API (ruling on `b805be71`), so
+  the hosted page's four beacons per visit answer 404. The hosted build is made
+  without a report sink; moonstone keeps its own. This is a separate task.
+
+Targets, each the median of 3 runs of the committed harness against the live site:
+
+| Run | Today | Target |
+|---|---|---|
+| returning visitor, whole | 8.4 s | at most 4.5 s |
+| cold, fresh profile, whole | 9.6 s | at most 5.0 s |
+| same-tab reload, whole | 28.8 s | at most 5.0 s |
+| cold at 20 Mbps, whole (bandwidth floor 18.8 s) | 23.9 s | at most 21 s |
+| awake, at each profile | 1.33 s, or 3.21 s at 20 Mbps | no later than today |
+| poster painted, at 20 Mbps | ended at 580 ms | no later than today |
+
+#### Design 2: a winter theme with the balloons
+
+The winter clearing, the snow field and the flakes that settle on the bear and
+melt get one source, fairy, which corvis-tv lifts through its `lift-lock.json` as
+it lifts the bear today. The MCPs plan holds that design. On the bear site, one
+theme registry (`woodland`, `winter`) names each theme's plate, cut-outs and
+weather. The hosted build opens `winter` with the balloons on, and moonstone's
+fairy build stays `woodland`. Winter draws, in order:
+
+1. the winter plate and the back snow;
+2. the balloon letters, and the heart when he faces left;
+3. the bear with any settled flakes;
+4. the heart when he faces front or right, and the front snow.
+
+It draws no summer cut-outs; a snow-dusted set can be added as a later task.
+
+#### Design 3: a quicker, subtler poke (`app/src/bear/plush.ts`)
+
+| Constant at `463a877` | Today | Planned |
+|---|---|---|
+| `PRESS_SECONDS` | 0.06 | 0.03 |
+| `RELEASE_SECONDS` | 0.22 | 0.095 |
+| dent radius: falloff `72 * 72`, patch and clip square `144`, 8x8 mesh of `18` px cells | 72 | 36: patch 72, 8x8 mesh of 9 px cells |
+| inward pull `dx / length * 15`, `dy / length * 10 + 4` | 15, 10 + 4 | 7.5, 5 + 2 |
+| local compression `dx * 0.12` | 0.12 of the offset | unchanged: it scales with the halved radius |
+| shadow `rgba(68, 38, 18, pressure * 0.11)`, gradient from `(centre.y - 7, r 4)` to `r 44` | 0.11; 7, 4, 44 | 0.055; 3.5, 2, 22 |
+| `scene.ts` plush layer canvas | written as `144 x 144` | derived from the patch size `plush.ts` exports |
+
+The radius becomes one exported constant, and the patch, mesh cell, clip square
+and the scene's layer size all derive from it. Today `144` is written in both files.
+
+#### Tasks
+
+Ids, owners and waits are on the board (`task_goal_plan`). Every task ends in a
+live receipt on bear.austinwagner.org. Frame rate is measured on the operator's
+S23 in Chrome over adb CDP, as a median of at least 55 fps over 60 s idle and
+over 60 s of pokes and walks.
+
+| Task | Room | Scope | Waits on |
+|---|---|---|---|
+| F1 Versioned bundles cache at the edge | `fairy-bear-site` | MCPs `bear-files` | none |
+| F2 Quick, subtle poke | `fairy-bear-site` | fairy `app` | none |
+| F3 One priority pipeline, manifests in the bundle, no poster gate | `fairy-bear-site` | fairy `app` | F2 (same files) |
+| F4 Hosted build sends no beacons to an origin without a sink | `fairy-bear-site` | fairy `app` | F3 (same files) |
+| W1 Fairy-owned winter clearing and snow, on the bear site with balloons | `corvis-tv` | fairy `app`, `art` | F3 |
+| W2 Snow settles on the bear and melts | `corvis-tv` | fairy `app`, `art` | W1 |
+| W3 corvis-tv lifts the winter scene from fairy and deletes its copies | `corvis-tv` | corvis-tv | W2 |
+
 ### Active birthday balloon work
 
 Goal Room `fairy-companion` also carries the operator's 2026-12-11 request for
