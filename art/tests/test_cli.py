@@ -1,4 +1,4 @@
-"""The command line: ``verify-bear``, refusals, and ``python -m fairy_art`` execution."""
+"""The command line: ``verify-bear``, ``verify-winter``, refusals, and ``python -m fairy_art``."""
 
 from __future__ import annotations
 
@@ -11,32 +11,36 @@ import pytest
 from fairy_art.__main__ import main
 from fairy_art.bear_manifest import expected_sprite_files, verify_bear_directory
 from fairy_art.cli import USAGE, UsageError, run
+from fairy_art.winter_manifest import verify_winter_directory
 
 ART = Path(__file__).resolve().parents[1]
 REAL_BEAR = ART.parent / "app" / "static" / "bear"
+REAL_WINTER = ART.parent / "app" / "static" / "winter"
 REAL_STUDIO = ART / "blender"
 
 
-def test_usage_constant_matches_verify_bear_command() -> None:
-    """USAGE documents the verify-bear invocation printed in refusals."""
+def test_usage_constant_matches_cli_commands() -> None:
+    """USAGE documents both verify-bear and verify-winter invocations printed in refusals."""
     assert USAGE == (
-        "python -m fairy_art verify-bear --studio <studio directory> <bear directory>..."
+        "python -m fairy_art verify-bear --studio <studio directory> <bear directory>... | "
+        "verify-winter <winter directory>..."
     )
 
 
 @pytest.mark.parametrize(
     ("argv", "message"),
     [
-        ([], "give a step and at least one bear directory"),
+        ([], "give a step and at least one directory"),
         (["unknown"], "unknown step 'unknown'"),
         (["verify-bear"], "verify-bear takes --studio"),
         (["verify-bear", "--studio"], "verify-bear takes --studio"),
         (["verify-bear", "--studio", "blender"], "verify-bear takes --studio"),
         (["verify-bear", "--wrong", "blender", "bear"], "verify-bear takes --studio"),
+        (["verify-winter"], "verify-winter takes at least one winter directory"),
     ],
 )
 def test_bad_arguments_raise_usage_error(argv: list[str], message: str) -> None:
-    """Missing step, unknown step, or bad verify-bear flags fail with FAIRY_ART_USAGE."""
+    """Missing step, unknown step, or bad flags fail with FAIRY_ART_USAGE."""
     with pytest.raises(UsageError, match=message) as refused:
         run(argv)
     assert refused.value.code == "FAIRY_ART_USAGE"
@@ -52,6 +56,15 @@ def test_main_prints_each_verified_line_and_returns_zero(
     assert code == 0
     assert capsys.readouterr().out == (
         f"verified bear {REAL_BEAR}: {total} frames and 4 studio modules\n"
+    )
+
+    prov = verify_winter_directory(REAL_WINTER)
+    master = prov["master"]
+    winter_code = main(["fairy_art", "verify-winter", str(REAL_WINTER)])
+    assert winter_code == 0
+    assert capsys.readouterr().out == (
+        f"verified winter {REAL_WINTER}: master {master['width']}x{master['height']} "
+        "and 4 derived assets\n"
     )
 
 
