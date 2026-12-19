@@ -6,13 +6,15 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Final
 
+from .balloon_manifest import verify_balloon_directory, verify_birthday_isolation
 from .bear_manifest import expected_sprite_files, verify_bear_directory, verify_blender_studio
 from .winter_manifest import verify_winter_directory
 
 #: How the command is run, for a refusal of its arguments.
 USAGE: Final[str] = (
     "python -m fairy_art verify-bear --studio <studio directory> <bear directory>... | "
-    "verify-winter <winter directory>..."
+    "verify-winter <winter directory>... | "
+    "verify-balloons --studio <studio directory> <balloons directory>..."
 )
 
 
@@ -60,6 +62,24 @@ def _verify_winter(rest: Sequence[str]) -> list[str]:
     return verified
 
 
+def _verify_balloons(rest: Sequence[str]) -> list[str]:
+    """Verify the shipped Christmas balloon manifest and birthday-studio isolation."""
+    if len(rest) < 3 or rest[0] not in ("--studio",):
+        raise UsageError(
+            "verify-balloons takes --studio <studio directory> and at least one balloons directory"
+        )
+    studio_dir = Path(rest[1])
+    verified: list[str] = []
+    for balloons in rest[2:]:
+        balloons_dir = Path(balloons)
+        manifest = verify_balloon_directory(balloons_dir)
+        verify_birthday_isolation(studio_dir, balloons_dir)
+        verified.append(
+            f"verified balloons {balloons}: {len(manifest['slots'])} banner slots isolated"
+        )
+    return verified
+
+
 def run(argv: Sequence[str]) -> list[str]:
     """Run the requested verification step.
 
@@ -79,6 +99,8 @@ def run(argv: Sequence[str]) -> list[str]:
         return _verify_bear(rest)
     if step in ("verify-winter",):
         return _verify_winter(rest)
+    if step in ("verify-balloons",):
+        return _verify_balloons(rest)
     raise UsageError(f"unknown step {step!r}")
 
 
