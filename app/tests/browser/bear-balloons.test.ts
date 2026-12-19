@@ -28,7 +28,7 @@ it("shares the clearing with interactive foil while bear controls still work", a
     if (!context) throw new Error("Missing context");
     const banner = (): number[] => [...context.getImageData(60, 25, 1420, 340).data];
     const before = banner();
-    // H's left stroke in the left-aligned graduation banner.
+    // M's left stroke in the left-aligned Christmas banner.
     await commands.pointerSwipe(55, 50, 110, 70);
     await frame(); await frame();
     expect(canvas.dataset.x).toBe("620");
@@ -45,7 +45,7 @@ it("shares the clearing with interactive foil while bear controls still work", a
   } finally { bear.dispose(); }
 }, 30000);
 
-it("loads the graduation decoration through the real page boundary with content-versioned sprites", async () => {
+it("loads the Christmas banner decoration through the real page boundary with content-versioned sprites", async () => {
   await commands.collectRequests("**/api/client-log");
   const canvas = markup();
   openBear(document, window, true, "v1");
@@ -57,7 +57,7 @@ it("loads the graduation decoration through the real page boundary with content-
 it("starts balloon loading after waking and reports a balloon sprite failure exactly once without an unhandled rejection", async () => {
   await commands.collectRequests("**/api/client-log");
   await commands.holdRequests("**/bear/clearing.webp?v=vfail");
-  await commands.refuseRequests("**/balloons/sprites/01_H.png?v=vfail");
+  await commands.refuseRequests("**/balloons/sprites/01_M.png?v=vfail");
   document.body.style.margin = "0";
   document.body.innerHTML = "<img src=\"/bear/poster.webp?v=vfail\" style=\"position:absolute;width:800px;height:360px\"><canvas style=\"position:relative;display:block;width:800px;height:360px\"></canvas><progress></progress><p role=\"alert\" hidden></p><iframe style=\"border:0;width:320px;height:200px\"></iframe>";
   const win = document.querySelector("iframe")?.contentWindow;
@@ -114,7 +114,7 @@ it("picks up the dangling heart string, scatters letters while carrying, release
     await commands.touchTap(700, 320);
     await expect.poll(() => canvas.dataset.carrying, { timeout: 15000 }).toBe("true");
     expect(canvas.dataset.heart).toBe("carried");
-    // Walk left across the clearing (stage x ~240 -> client x 120) so the carried heart sweeps through the graduation letters.
+    // Walk left across the clearing (stage x ~240 -> client x 120) so the carried heart sweeps through the banner letters.
     await commands.touchTap(120, 320);
     await expect.poll(() => Number(canvas.dataset.scattered ?? "0"), { timeout: 15000 }).toBeGreaterThan(0);
     // Wait until the bear stops on the left, then tap the live carried heart to release it.
