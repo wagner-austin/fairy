@@ -43,6 +43,8 @@ export interface LoadArtOptions {
   readonly plateFolder?: string | undefined;
   /** Theme registry to resolve against (defaults to `DEFAULT_THEMES`). */
   readonly themes?: ThemeRegistry | undefined;
+  /** Optional abort signal that stops draining queued pictures when startup fails. */
+  readonly signal?: AbortSignal | undefined;
 }
 
 /** One picture in the single priority load queue. */
@@ -189,6 +191,8 @@ export async function loadArt(
   const wakeIdle = completeClip(Clip.Idle);
   const rest = Promise.all(LATER_CLIPS.map(completeClip)).then(() => undefined);
   rest.catch(() => undefined);
+  const stop = (): void => { tasks.length = 0; };
+  options.signal?.addEventListener("abort", stop, { once: true });
   const worker = async (): Promise<void> => {
     for (;;) {
       const next = tasks.shift();
@@ -205,7 +209,7 @@ export async function loadArt(
     ]);
     return { art: { manifest, theme, plate, props: new Map(resolvedProps), frames }, rest };
   } catch (error) {
-    tasks.length = 0;
+    stop();
     throw error;
   }
 }

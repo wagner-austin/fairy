@@ -12,7 +12,7 @@ import { Director } from "./director.js";
 import { BEAR_HEIGHT, GROUND, GROUND_Y, backingScale, pawStagePoint, stagePoint, touchesBear } from "./layout.js";
 import { Clip } from "./manifest.js";
 import { Scene, loadArt } from "./scene.js";
-import type { LoadArtOptions } from "./scene.js";
+import type { Arriving, LoadArtOptions } from "./scene.js";
 import { ClearingBalloons } from "../balloons/clearing.js";
 import type { BalloonArt } from "../balloons/scene.js";
 
@@ -100,13 +100,20 @@ export async function startBear(
   const canvas = doc.querySelector("canvas");
   const meter = doc.querySelector("progress");
   if (poster === null || !(canvas instanceof HTMLCanvasElement) || meter === null) throw new Error("FAIRY_BEAR_MARKUP: A poster image, a canvas and a progress bar are required.");
+  const abort = new AbortController();
   const arrivingPromise = loadArt((got, all) => {
     meter.max = all;
     meter.value = got;
     meter.hidden = got === all;
-  }, "/bear", assetVersion, undefined, undefined, options);
+  }, "/bear", assetVersion, undefined, undefined, { ...options, signal: abort.signal });
   arrivingPromise.catch(() => undefined);
-  const [arriving] = await Promise.all([arrivingPromise, posted(poster)]);
+  let arriving: Arriving;
+  try {
+    [arriving] = await Promise.all([arrivingPromise, posted(poster)]);
+  } catch (error) {
+    abort.abort();
+    throw error;
+  }
   const { art, rest } = arriving;
   const director = new Director(art.manifest, GROUND, clip => art.frames.has(clip), random);
   const scene = new Scene(canvas, art, director);
