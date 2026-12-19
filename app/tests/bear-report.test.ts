@@ -1,7 +1,8 @@
 /** The bear page's records: written as one line, read back exactly, and nothing else read as one. */
+import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
-import { Happening, UNREPORTED, connectionOf, decodeReport, encodeReport } from "../src/bear/report.js";
+import { Happening, REPORT_PATH, UNREPORTED, connectionOf, decodeReport, encodeReport } from "../src/bear/report.js";
 import type { Report } from "../src/bear/report.js";
 
 // A record as the S23 on its side would send it when he wakes, typed in by hand.
@@ -67,4 +68,14 @@ it("reads the connection a browser reports, and says so when it reports none", (
   expect(connectionOf({ connection: { effectiveType: "3g", downlink: 1.4 } })).toBe("3g");
   // Safari and Firefox have no connection at all; the others are shapes no browser is known to give.
   for (const browser of [{}, { connection: null }, { connection: "4g" }, { connection: {} }, { connection: { effectiveType: 4 } }]) expect(connectionOf(browser), JSON.stringify(browser)).toBe(UNREPORTED);
+});
+
+it("wires the reportSink only in moonstone markup and strips it in build-hosted", () => {
+  const sinkCall = `openBear(document, window, { reportSink: '${REPORT_PATH}' });`;
+  for (const pagePath of ["static/bear.html", "static/index.html"]) {
+    const html = readFileSync(pagePath, "utf8");
+    expect(html, pagePath).toContain(sinkCall);
+  }
+  const makefile = readFileSync("Makefile", "utf8");
+  expect(makefile).toContain('assert "reportSink" not in html and "/api/client-log" not in html');
 });
