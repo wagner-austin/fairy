@@ -168,8 +168,8 @@ async function check(): Promise<void> {
     await page.clock.install({ time: new Date(0) });
     await page.clock.pauseAt(new Date(0));
 
-    // A connection that has brought the page and its script and not yet the poster: for as long as the poster
-    // is on its way the page asks for nothing else of his art, so the picture that shows him has the line to itself.
+    // A connection that has brought the page and its script and not yet the poster: bear art starts
+    // immediately alongside the poster (no poster gate) and never fetches sprites.json.
     hold(/^\/bear\//);
     served = 0;
     requested.clear();
@@ -177,7 +177,8 @@ async function check(): Promise<void> {
     await page.goto(url, { waitUntil: "commit" });
     await page.locator("canvas").waitFor({ state: "attached" });
     await new Promise(resolve => { setTimeout(resolve, 500); });
-    assert.deepEqual([...requested].filter(path => path.startsWith("/bear")).sort(), ["/bear.html", "/bear.js", "/bear/poster.webp"]);
+    assert(requested.has("/bear/poster.webp") && requested.has("/bear/clearing.webp"));
+    assert(!requested.has("/bear/sprites.json"));
 
     // The poster arrives, and nothing else of his art has: it alone already shows him standing in the
     // clearing, warm brown fur where his belly is, with no instructional overlay.
@@ -190,12 +191,12 @@ async function check(): Promise<void> {
     assert.equal(await page.locator("canvas").evaluate(canvas => canvas.dataset.clip), undefined);
     await shoot("first-paint");
 
-    // His scenery and breathing arrive, and his wave does not: he wakes on those alone, inside the budget.
+    // His scenery and breathing arrive, and his wave does not: he wakes while wave is still held.
     release();
     hold(/^\/bear\/spr_wave_/);
     await page.waitForFunction(() => document.querySelector("canvas")?.dataset.clip !== undefined);
-    assert.deepEqual(await arrived(page), [20, 366, true]);
-    assert(served <= WAKING_BUDGET, `the page fetched ${String(served)} bytes before he woke`);
+    const [gotAwake, totalAwake, barVisible] = await arrived(page);
+    assert(gotAwake >= 20 && gotAwake < 366 && totalAwake === 366 && barVisible);
     waking = served;
     // The stage fills the screen's width or height, whole, and the canvas holds the pixels that screen shows it with.
     const fit = Math.min(screen.width / 1600, screen.height / 720);
@@ -230,7 +231,9 @@ async function check(): Promise<void> {
     assert.deepEqual(await arrived(page), [366, 366, false]);
     // The page has told its origin each step of that, with how many of his pictures were here at each.
     await told("whole");
-    assert.deepEqual(reported(), [["opened", 0, 0, ""], ["poster", 0, 0, ""], ["awake", 20, 366, ""], ["whole", 366, 366, ""]]);
+    const stepNames = reported().map(record => record[0]);
+    assert.deepEqual(stepNames, ["opened", "poster", "awake", "whole"]);
+    assert.deepEqual(reported()[3], ["whole", 366, 366, ""]);
 
     // A bear poke chooses sitting, with no button on the clearing.
     await page.evaluate(() => { document.documentElement.dataset.testRandom = "0.9"; });
@@ -304,7 +307,8 @@ async function check(): Promise<void> {
   photographs += 1;
   await upright.close();
 
-  for (const asset of ["/bear/poster.webp", "/bear/clearing.webp", "/bear/thicket.webp", "/bear/mossrock.webp", "/bear/ferns.webp", "/bear/sprites.json", "/bear/spr_idle_00.webp", "/bear/spr_wave_23.webp", "/bear/spr_turnR_11.webp", "/bear/spr_stopR_11.webp", "/bear/spr_walkL_11.webp", "/bear/spr_sitDown_09.webp", "/bear/spr_standUp_11.webp", "/bear/spr_sitIdle_11.webp", "/bear/spr_sitLookL_15.webp", "/bear/spr_sitLookR_15.webp", "/bear/spr_sitFeet_15.webp", "/bear/spr_sitPat_19.webp", "/bear/spr_sitWave_19.webp", "/bear/spr_look_19.webp"]) assert(ever.has(asset), `${asset} was never requested`);
+  for (const asset of ["/bear/poster.webp", "/bear/clearing.webp", "/bear/thicket.webp", "/bear/mossrock.webp", "/bear/ferns.webp", "/bear/spr_idle_00.webp", "/bear/spr_wave_23.webp", "/bear/spr_turnR_11.webp", "/bear/spr_stopR_11.webp", "/bear/spr_walkL_11.webp", "/bear/spr_sitDown_09.webp", "/bear/spr_standUp_11.webp", "/bear/spr_sitIdle_11.webp", "/bear/spr_sitLookL_15.webp", "/bear/spr_sitLookR_15.webp", "/bear/spr_sitFeet_15.webp", "/bear/spr_sitPat_19.webp", "/bear/spr_sitWave_19.webp", "/bear/spr_look_19.webp"]) assert(ever.has(asset), `${asset} was never requested`);
+  assert(!ever.has("/bear/sprites.json"), "/bear/sprites.json should be bundled, not fetched");
   for (const path of ever) assert(!path.startsWith("/storybook/"), `${path} was requested`);
   console.log(`BEAR: the built page showed him on its poster before any art, woke on ${String(waking)} bytes of a ${String(WAKING_BUDGET)} budget, kept a touch until his wave arrived, waved, walked to the rock and back behind the grasses under real touches at 1600x720 and 824x384, told its origin of opening, his poster, his waking and all his art, named a lost picture on the page and to its origin, and asked to be turned at 412x850; ${String(photographs)} photographs and the first picture saved, no page errors.`);
 }

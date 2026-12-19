@@ -1,21 +1,28 @@
 /**
  * Live-site measurement harness for bear.austinwagner.org (never run in `make check`
- * because it reads the network). Measures poke press/release timing, changed-pixel
- * bounding box, and emulated S23 Ultra rAF frame rate (60 s idle + 60 s repeated
- * pokes under CDP CPU 4x throttling) in Playwright Chromium. Structured so the
- * pipeline task extends it with live load-speed conditions (one harness).
+ * because it reads the network). One harness covering:
+ * - `--mode poke`: 5 real pointer pokes (press/release timing, per-frame trace, pixel box)
+ * - `--mode load`: 5 runs per condition (cold fresh profile, returning visitor relaunched on
+ *   same profile, same-tab reload, cold 20 Mbps / 40 ms RTT) with poster/awake/whole/bytes
+ * - `--mode raf`: emulated S23 Ultra rAF (384x824 CSS px, DPR 3.75, touch, CDP CPU 4x) over
+ *   first 10 s after awake (while decoding), 60 s idle once whole, and 60 s repeated pokes
  *
  * Usage:
- *   node tests/delivery/load-live.ts <url> [--mode all|poke|raf] [--pokes <N>] [--raf-seconds <N>]
+ *   node tests/delivery/load-live.ts <url> [--mode all|poke|load|raf] [--pokes <N>] [--runs <N>] [--raf-seconds <N>]
  */
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { chromium } from "playwright";
 import type { Browser, Page } from "playwright";
 
 const STAGE_WIDTH = 1600;
 const STAGE_HEIGHT = 720;
 const DEFAULT_POKES = 5;
+const DEFAULT_RUNS = 5;
 const DEFAULT_RAF_SECONDS = 60;
+const DECODING_RAF_SECONDS = 10;
 const MAX_MEDIAN_PRESS_MS = 40;
 const MAX_MEDIAN_RELEASE_MS = 120;
 const MAX_CHANGED_BOX_PX = 76;
@@ -26,7 +33,17 @@ const S23_CPU_THROTTLE = 4;
 const CROP_HALF_PX = 100;
 const CROP_SIZE_PX = CROP_HALF_PX * 2;
 
-/** 2026-12-19 baseline constants at fairy 463a877, printed beside the new values. */
+const LOAD_TARGETS = {
+  returningWholeMs: 4500,
+  coldWholeMs: 5000,
+  reloadWholeMs: 5000,
+  cold20WholeMs: 21_000,
+  coldAwakeMs: 1330,
+  cold20AwakeMs: 3210,
+  cold20PosterMs: 580,
+} as const;
+
+/** 2026-12-19 poke baseline constants at fairy 463a877, printed beside the new values. */
 const BASELINE = {
   radius: 72,
   patch: 144,
@@ -38,12 +55,13 @@ const BASELINE = {
   shadowAlpha: 0.11,
 } as const;
 
-type RunMode = "all" | "poke" | "raf";
+type RunMode = "all" | "poke" | "load" | "raf";
 
 interface CliOptions {
   readonly url: string;
   readonly mode: RunMode;
   readonly pokes: number;
+  readonly runs: number;
   readonly rafSeconds: number;
 }
 
@@ -106,6 +124,20 @@ interface RafWindowResult {
   readonly observedPokeFrames: number;
 }
 
+interface LoadRunResult {
+  readonly condition: string;
+  readonly runIndex: number;
+  readonly instant: string;
+  readonly requests: number;
+  readonly networkRequests: number;
+  readonly wireBytes: number;
+  readonly manifestRequests: number;
+  readonly posterMs: number;
+  readonly awakeMs: number;
+  readonly wholeMs: number;
+  readonly pageErrors: readonly string[];
+}
+
 function parsePositiveInt(flag: string, value: string | undefined): number {
   if (value === undefined || !/^[1-9]\d*$/.test(value)) {
     throw new Error(`LOAD_LIVE_USAGE: ${flag} requires a positive integer, got ${String(value)}.`);
@@ -117,12 +149,18 @@ function parseArgs(argv: readonly string[]): CliOptions {
   let url: string | null = null;
   let mode: RunMode = "all";
   let pokes = DEFAULT_POKES;
+  let runs = DEFAULT_RUNS;
   let rafSeconds = DEFAULT_RAF_SECONDS;
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === undefined) continue;
     if (arg === "--pokes") {
       pokes = parsePositiveInt("--pokes", argv[index + 1]);
+      index += 1;
+      continue;
+    }
+    if (arg === "--runs") {
+      runs = parsePositiveInt("--runs", argv[index + 1]);
       index += 1;
       continue;
     }
@@ -133,8 +171,8 @@ function parseArgs(argv: readonly string[]): CliOptions {
     }
     if (arg === "--mode") {
       const next = argv[index + 1];
-      if (next !== "all" && next !== "poke" && next !== "raf") {
-        throw new Error(`LOAD_LIVE_USAGE: --mode must be all, poke, or raf, got ${String(next)}.`);
+      if (next !== "all" && next !== "poke" && next !== "load" && next !== "raf") {
+        throw new Error(`LOAD_LIVE_USAGE: --mode must be all, poke, load, or raf, got ${String(next)}.`);
       }
       mode = next;
       index += 1;
@@ -154,7 +192,7 @@ function parseArgs(argv: readonly string[]): CliOptions {
     url = parsed.toString();
   }
   if (url === null) throw new Error("LOAD_LIVE_USAGE: Expected <url> (e.g. https://bear.austinwagner.org/).");
-  return { url, mode, pokes, rafSeconds };
+  return { url, mode, pokes, runs, rafSeconds };
 }
 
 function percentile(values: readonly number[], fraction: number): number {
@@ -247,6 +285,7 @@ async function waitForPageWhole(page: Page, url: string): Promise<string> {
     const meter = document.querySelector("progress");
     return canvas instanceof HTMLCanvasElement
       && canvas.dataset.clip !== undefined
+      && canvas.dataset.balloons === "ready"
       && meter instanceof HTMLProgressElement
       && meter.hidden;
   }, { timeout: 60_000 });
@@ -442,6 +481,168 @@ async function runPokeSuite(browser: Browser, url: string, pokes: number): Promi
   }
 }
 
+async function measureOneNavigation(
+  page: Page,
+  condition: string,
+  runIndex: number,
+  navigate: () => Promise<void>,
+  throttle20Mbps: boolean,
+): Promise<LoadRunResult> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Network.enable");
+  if (throttle20Mbps) {
+    await cdp.send("Network.emulateNetworkConditions", {
+      offline: false,
+      latency: 40,
+      downloadThroughput: (20 * 1000 * 1000) / 8,
+      uploadThroughput: (5 * 1000 * 1000) / 8,
+    });
+  }
+  const cachedIds = new Set<string>();
+  let requests = 0;
+  let wireBytes = 0;
+  let manifestRequests = 0;
+  const pageErrors: string[] = [];
+  const onError = (error: Error): void => { pageErrors.push(error.message); };
+  page.on("pageerror", onError);
+  cdp.on("Network.requestWillBeSent", event => {
+    requests += 1;
+    if (event.request.url.includes("sprites.json")) manifestRequests += 1;
+  });
+  cdp.on("Network.requestServedFromCache", event => { cachedIds.add(event.requestId); });
+  cdp.on("Network.loadingFinished", event => { wireBytes += event.encodedDataLength; });
+
+  const instant = new Date().toISOString();
+  const startedAt = performance.now();
+  try {
+    await navigate();
+    await page.waitForFunction(() => document.querySelector("canvas")?.dataset.clip !== undefined, { timeout: 60_000 });
+    const awakeMs = performance.now() - startedAt;
+    await page.waitForFunction(() => {
+      const canvas = document.querySelector("canvas");
+      const meter = document.querySelector("progress");
+      return canvas instanceof HTMLCanvasElement
+        && canvas.dataset.balloons === "ready"
+        && meter instanceof HTMLProgressElement
+        && meter.hidden;
+    }, { timeout: 90_000 });
+    const wholeMs = performance.now() - startedAt;
+    const posterMs = await page.evaluate(() => {
+      const entries = performance.getEntriesByType("resource").filter(
+        (entry): entry is PerformanceResourceTiming =>
+          entry instanceof PerformanceResourceTiming && entry.name.includes("poster.webp"),
+      );
+      const last = entries.at(-1);
+      return last === undefined ? Number.NaN : last.responseEnd;
+    });
+    const networkRequests = requests - cachedIds.size;
+    return { condition, runIndex, instant, requests, networkRequests, wireBytes, manifestRequests, posterMs, awakeMs, wholeMs, pageErrors };
+  } finally {
+    page.off("pageerror", onError);
+    await cdp.detach();
+  }
+}
+
+async function runLoadSuite(url: string, runs: number): Promise<void> {
+  const coldRuns: LoadRunResult[] = [];
+  const returningRuns: LoadRunResult[] = [];
+  const reloadRuns: LoadRunResult[] = [];
+  const cold20Runs: LoadRunResult[] = [];
+
+  for (let index = 1; index <= runs; index += 1) {
+    const profileDir = mkdtempSync(join(tmpdir(), "fairy-load-live-"));
+    try {
+      const coldCtx = await chromium.launchPersistentContext(profileDir, {
+        headless: true,
+        viewport: { width: STAGE_WIDTH, height: STAGE_HEIGHT },
+        deviceScaleFactor: 1,
+      });
+      try {
+        const page = coldCtx.pages()[0] ?? await coldCtx.newPage();
+        coldRuns.push(await measureOneNavigation(page, "cold", index, async () => {
+          await page.goto(url, { waitUntil: "commit", timeout: 30_000 });
+        }, false));
+      } finally {
+        await coldCtx.close();
+      }
+
+      const retCtx = await chromium.launchPersistentContext(profileDir, {
+        headless: true,
+        viewport: { width: STAGE_WIDTH, height: STAGE_HEIGHT },
+        deviceScaleFactor: 1,
+      });
+      try {
+        const page = retCtx.pages()[0] ?? await retCtx.newPage();
+        returningRuns.push(await measureOneNavigation(page, "returning", index, async () => {
+          await page.goto(url, { waitUntil: "commit", timeout: 30_000 });
+        }, false));
+        reloadRuns.push(await measureOneNavigation(page, "reload", index, async () => {
+          await page.reload({ waitUntil: "commit", timeout: 30_000 });
+        }, false));
+      } finally {
+        await retCtx.close();
+      }
+    } finally {
+      rmSync(profileDir, { recursive: true, force: true });
+    }
+
+    const slowDir = mkdtempSync(join(tmpdir(), "fairy-load-live-20m-"));
+    try {
+      const slowCtx = await chromium.launchPersistentContext(slowDir, {
+        headless: true,
+        viewport: { width: STAGE_WIDTH, height: STAGE_HEIGHT },
+        deviceScaleFactor: 1,
+      });
+      try {
+        const page = slowCtx.pages()[0] ?? await slowCtx.newPage();
+        cold20Runs.push(await measureOneNavigation(page, "cold-20mbps", index, async () => {
+          await page.goto(url, { waitUntil: "commit", timeout: 45_000 });
+        }, true));
+      } finally {
+        await slowCtx.close();
+      }
+    } finally {
+      rmSync(slowDir, { recursive: true, force: true });
+    }
+  }
+
+  for (const group of [coldRuns, returningRuns, reloadRuns, cold20Runs]) {
+    for (const r of group) {
+      console.log(`MEASURED ${r.instant} [${r.condition} #${String(r.runIndex)}]: reqs=${String(r.requests)} (net=${String(r.networkRequests)}), manifestReqs=${String(r.manifestRequests)}, wireBytes=${String(r.wireBytes)}, poster=${r.posterMs.toFixed(1)} ms, awake=${r.awakeMs.toFixed(1)} ms, whole=${r.wholeMs.toFixed(1)} ms, errors=${String(r.pageErrors.length)}`);
+    }
+  }
+
+  const medColdWhole = percentile(coldRuns.map(r => r.wholeMs), 0.5);
+  const medColdAwake = percentile(coldRuns.map(r => r.awakeMs), 0.5);
+  const medRetWhole = percentile(returningRuns.map(r => r.wholeMs), 0.5);
+  const medReloadWhole = percentile(reloadRuns.map(r => r.wholeMs), 0.5);
+  const medSlowWhole = percentile(cold20Runs.map(r => r.wholeMs), 0.5);
+  const medSlowAwake = percentile(cold20Runs.map(r => r.awakeMs), 0.5);
+  const medSlowPoster = percentile(cold20Runs.map(r => r.posterMs), 0.5);
+  const medColdReqs = percentile(coldRuns.map(r => r.requests), 0.5);
+  const medColdBytes = percentile(coldRuns.map(r => r.wireBytes), 0.5);
+  const allRuns = [...coldRuns, ...returningRuns, ...reloadRuns, ...cold20Runs];
+  const totalManifestReqs = allRuns.reduce((sum, r) => sum + r.manifestRequests, 0);
+  const totalErrors = allRuns.reduce((sum, r) => sum + r.pageErrors.length, 0);
+
+  console.log(`LOAD SUMMARY (median of ${String(runs)} runs each):`);
+  console.log(`  cold: whole=${medColdWhole.toFixed(1)} ms (<= ${String(LOAD_TARGETS.coldWholeMs)}), awake=${medColdAwake.toFixed(1)} ms (<= ${String(LOAD_TARGETS.coldAwakeMs)}), reqs=${String(medColdReqs)}, wireBytes=${String(Math.round(medColdBytes))}`);
+  console.log(`  returning: whole=${medRetWhole.toFixed(1)} ms (<= ${String(LOAD_TARGETS.returningWholeMs)})`);
+  console.log(`  reload: whole=${medReloadWhole.toFixed(1)} ms (<= ${String(LOAD_TARGETS.reloadWholeMs)})`);
+  console.log(`  cold-20mbps: whole=${medSlowWhole.toFixed(1)} ms (<= ${String(LOAD_TARGETS.cold20WholeMs)}), awake=${medSlowAwake.toFixed(1)} ms (<= ${String(LOAD_TARGETS.cold20AwakeMs)}), poster=${medSlowPoster.toFixed(1)} ms (<= ${String(LOAD_TARGETS.cold20PosterMs)})`);
+  console.log(`  manifestRequests=${String(totalManifestReqs)}, pageErrors=${String(totalErrors)}`);
+
+  assert.equal(totalErrors, 0, "LOAD_LIVE_LOAD_ERRORS: One or more load runs reported page errors.");
+  assert.equal(totalManifestReqs, 0, `LOAD_LIVE_MANIFEST_FETCHED: Expected 0 sprites.json fetches, saw ${String(totalManifestReqs)}.`);
+  assert(medRetWhole <= LOAD_TARGETS.returningWholeMs, `returning median ${medRetWhole.toFixed(1)} ms > ${String(LOAD_TARGETS.returningWholeMs)} ms`);
+  assert(medColdWhole <= LOAD_TARGETS.coldWholeMs, `cold median ${medColdWhole.toFixed(1)} ms > ${String(LOAD_TARGETS.coldWholeMs)} ms`);
+  assert(medReloadWhole <= LOAD_TARGETS.reloadWholeMs, `reload median ${medReloadWhole.toFixed(1)} ms > ${String(LOAD_TARGETS.reloadWholeMs)} ms`);
+  assert(medSlowWhole <= LOAD_TARGETS.cold20WholeMs, `cold-20mbps whole median ${medSlowWhole.toFixed(1)} ms > ${String(LOAD_TARGETS.cold20WholeMs)} ms`);
+  assert(medColdAwake <= LOAD_TARGETS.coldAwakeMs, `cold awake median ${medColdAwake.toFixed(1)} ms > ${String(LOAD_TARGETS.coldAwakeMs)} ms`);
+  assert(medSlowAwake <= LOAD_TARGETS.cold20AwakeMs, `cold-20mbps awake median ${medSlowAwake.toFixed(1)} ms > ${String(LOAD_TARGETS.cold20AwakeMs)} ms`);
+  assert(medSlowPoster <= LOAD_TARGETS.cold20PosterMs, `cold-20mbps poster median ${medSlowPoster.toFixed(1)} ms > ${String(LOAD_TARGETS.cold20PosterMs)} ms`);
+}
+
 async function sampleRafWindow(page: Page, durationMs: number, withPokes: boolean): Promise<RafWindowResult> {
   const startedIso = new Date().toISOString();
   const samplePromise = page.evaluate(ms => new Promise<{ readonly deltas: readonly number[]; readonly observedPokeFrames: number }>(resolve => {
@@ -507,18 +708,29 @@ async function runEmulatedS23RafSuite(browser: Browser, url: string, seconds: nu
     const page = await context.newPage();
     page.on("pageerror", error => { pageErrors.push(error.message); });
     const cdp = await context.newCDPSession(page);
-    await waitForPageWhole(page, url);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: S23_CPU_THROTTLE });
-    await page.waitForTimeout(500);
+    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 });
+    await page.waitForFunction(() => document.querySelector("canvas")?.dataset.clip !== undefined, { timeout: 60_000 });
+    const decoding = await sampleRafWindow(page, DECODING_RAF_SECONDS * 1000, false);
+    await page.waitForFunction(() => {
+      const canvas = document.querySelector("canvas");
+      const meter = document.querySelector("progress");
+      return canvas instanceof HTMLCanvasElement
+        && canvas.dataset.balloons === "ready"
+        && meter instanceof HTMLProgressElement
+        && meter.hidden;
+    }, { timeout: 60_000 });
 
     const idle = await sampleRafWindow(page, seconds * 1000, false);
     const poking = await sampleRafWindow(page, seconds * 1000, true);
 
     console.log(`EMULATED S23 ULTRA rAF RECEIPT (Chromium CDP, ${String(S23_VIEWPORT.width)}x${String(S23_VIEWPORT.height)} CSS px, DPR ${String(S23_DPR)}, touch, Emulation.setCPUThrottlingRate=${String(S23_CPU_THROTTLE)}, url=${url})`);
+    console.log(`MEASURED ${decoding.startedIso}..${decoding.endedIso} [emulated-s23-decoding ${String(DECODING_RAF_SECONDS)}s]: frames=${String(decoding.frames)}, medianDt=${decoding.medianDtMs.toFixed(2)} ms, p95Dt=${decoding.p95DtMs.toFixed(2)} ms, medianFps=${decoding.medianFps.toFixed(2)} (limit >= ${String(MIN_RAF_MEDIAN_FPS)})`);
     console.log(`MEASURED ${idle.startedIso}..${idle.endedIso} [emulated-s23-idle ${String(seconds)}s]: frames=${String(idle.frames)}, medianDt=${idle.medianDtMs.toFixed(2)} ms, p95Dt=${idle.p95DtMs.toFixed(2)} ms, medianFps=${idle.medianFps.toFixed(2)} (limit >= ${String(MIN_RAF_MEDIAN_FPS)})`);
     console.log(`MEASURED ${poking.startedIso}..${poking.endedIso} [emulated-s23-poking ${String(seconds)}s]: frames=${String(poking.frames)}, medianDt=${poking.medianDtMs.toFixed(2)} ms, p95Dt=${poking.p95DtMs.toFixed(2)} ms, medianFps=${poking.medianFps.toFixed(2)} (limit >= ${String(MIN_RAF_MEDIAN_FPS)}), observedPokeFrames=${String(poking.observedPokeFrames)}, pageErrors=${String(pageErrors.length)}`);
 
     assert.equal(pageErrors.length, 0, `LOAD_LIVE_RAF_PAGE_ERRORS: ${pageErrors.join("; ")}`);
+    assert(decoding.medianFps >= MIN_RAF_MEDIAN_FPS, `LOAD_LIVE_RAF_DECODING_LOW: emulated S23 decoding median ${decoding.medianFps.toFixed(2)} fps < ${String(MIN_RAF_MEDIAN_FPS)} fps.`);
     assert(idle.medianFps >= MIN_RAF_MEDIAN_FPS, `LOAD_LIVE_RAF_IDLE_LOW: emulated S23 idle median ${idle.medianFps.toFixed(2)} fps < ${String(MIN_RAF_MEDIAN_FPS)} fps.`);
     assert(poking.medianFps >= MIN_RAF_MEDIAN_FPS, `LOAD_LIVE_RAF_POKING_LOW: emulated S23 poking median ${poking.medianFps.toFixed(2)} fps < ${String(MIN_RAF_MEDIAN_FPS)} fps.`);
     assert(poking.observedPokeFrames > 0, "LOAD_LIVE_RAF_NO_POKES: No active poke frames were observed during repeated-poke rAF window.");
@@ -529,18 +741,23 @@ async function runEmulatedS23RafSuite(browser: Browser, url: string, seconds: nu
 
 async function run(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
-  const browser = await chromium.launch();
-  try {
-    if (options.mode === "all" || options.mode === "poke") {
-      await runPokeSuite(browser, options.url, options.pokes);
-    }
-    if (options.mode === "all" || options.mode === "raf") {
-      await runEmulatedS23RafSuite(browser, options.url, options.rafSeconds);
-    }
-    console.log("LOAD-LIVE: PASS");
-  } finally {
-    await browser.close();
+  if (options.mode === "all" || options.mode === "load") {
+    await runLoadSuite(options.url, options.runs);
   }
+  if (options.mode === "all" || options.mode === "poke" || options.mode === "raf") {
+    const browser = await chromium.launch();
+    try {
+      if (options.mode === "all" || options.mode === "poke") {
+        await runPokeSuite(browser, options.url, options.pokes);
+      }
+      if (options.mode === "all" || options.mode === "raf") {
+        await runEmulatedS23RafSuite(browser, options.url, options.rafSeconds);
+      }
+    } finally {
+      await browser.close();
+    }
+  }
+  console.log("LOAD-LIVE: PASS");
 }
 
 await run();
