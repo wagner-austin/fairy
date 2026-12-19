@@ -1,0 +1,48 @@
+{
+  "master": {
+    "file": "winter-clearing-master.jpg",
+    "width": 1344,
+    "height": 756,
+    "prompt": "winter-clearing-prompt.txt",
+    "promptSha256": "cc3c08bd96dcc4792c62a887a6c80727484da11603e19d571a09459424335d75",
+    "method": "Nano Banana image-generator (16:9 1344x756 hand-painted Studio Ghibli gouache/watercolor winter woodland clearing, upper-left winter sunbeams, open level snow meadow floor, zero text/balloons/bars/characters) from winter-clearing-prompt.txt, moved byte-identical from corvis-tv (MCPs board task c3f456fa -> e67fdbf8). Scope gap: master native 1344x756 (maximum native output of available generators); derived plates are Lanczos upscales.",
+    "created": "2026-12-18",
+    "sha256": "92ada7199bd87fa92fd4730d8a99703cb5f09bc04480c07030e74026fd535235"
+  },
+  "clearing": {
+    "file": "winter-clearing.webp",
+    "source": "winter-clearing-master.jpg",
+    "width": 3200,
+    "height": 1440,
+    "method": "FFmpeg 8.1.2 crop=1344:605:0:151 (bottom-anchored 20:9 crop for bear site), Lanczos upscale 1344x605 -> 3200x1440 (master native 1344x756; derived plates are Lanczos upscales), libwebp quality 90.",
+    "created": "2026-12-19",
+    "sha256": "d7b80223bbcb5e82f31e13151674a3dc865adb9baf7ebac83f7262ea7d150fca"
+  },
+  "clearingTv": {
+    "file": "winter-clearing-tv.webp",
+    "source": "winter-clearing-master.jpg",
+    "width": 1920,
+    "height": 1080,
+    "method": "FFmpeg 8.1.2 Lanczos upscale 1344x756 -> 1920x1080 (exact 16:9 full-bleed for corvis-tv; master native 1344x756; derived plates are Lanczos upscales), libwebp quality 90.",
+    "created": "2026-12-19",
+    "sha256": "ec953c6408fee8024c290afa5f399b9ac08ca13918016fc7992a3bd15f5dfab1"
+  },
+  "clearingTvBlur": {
+    "file": "winter-clearing-tv-blur.webp",
+    "source": "winter-clearing-tv.webp",
+    "width": 1920,
+    "height": 1080,
+    "method": "FFmpeg 8.1.2 gblur=sigma=22 over winter-clearing-tv.webp, libwebp quality 84, for zero-backdrop-filter pre-blurred corvis-tv frosted dock and status pill layers.",
+    "created": "2026-12-19",
+    "sha256": "f30e9194028b01b622348cce48a3572508ba6273928cab781ff3a7ff1b067b48"
+  },
+  "poster": {
+    "file": "winter-poster.webp",
+    "source": "the built winter page's own first picture: Scene.draw(0) in winter theme at 2400x1080",
+    "width": 2400,
+    "height": 1080,
+    "method": "make winter-poster: tests/delivery/bear.ts winter-poster opens the built winter scene in Playwright Chromium at 1600x720 CSS pixels and 1.5 device pixels each with the clock held at zero, and saves canvas.toDataURL('image/webp', 0.75).",
+    "created": "2026-12-19",
+    "sha256": "618e66ff0e980cb090fd69ab81c54d93bf18ec142a4085d7fe8d0e2dc4ed5a3f"
+  }
+}
