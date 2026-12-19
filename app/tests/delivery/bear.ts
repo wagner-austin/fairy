@@ -84,6 +84,12 @@ async function posterBelly(page: Page): Promise<readonly number[]> {
 const files = new Map<string, Buffer>();
 for (const name of ["bear.html", "bear.js"]) files.set(`/${name}`, readFileSync(`dist/${name}`));
 for (const name of readdirSync("dist/bear")) files.set(`/bear/${name}`, readFileSync(`dist/bear/${name}`));
+files.set("/winter/winter-clearing.webp", readFileSync("static/winter/winter-clearing.webp"));
+const winterHtml = readFileSync("dist/bear.html", "utf8").replace(
+  "openBear(document, window, { reportSink: '/api/client-log' });",
+  "openBear(document, window, { theme: 'winter' });",
+);
+files.set("/winter.html", Buffer.from(winterHtml, "utf8"));
 /** The paths the page being checked has asked for, and those any page has. */
 const requested = new Set<string>();
 const ever = new Set<string>();
@@ -132,7 +138,8 @@ server.listen(0, "127.0.0.1");
 await once(server, "listening");
 const address = server.address();
 assert(address !== null && typeof address !== "string");
-const url = `http://127.0.0.1:${String(address.port)}/bear.html`;
+const origin = `http://127.0.0.1:${String(address.port)}`;
+const url = `${origin}/bear.html`;
 const browser = await chromium.launch();
 mkdirSync(".check-results/bear", { recursive: true });
 let photographs = 0;
@@ -144,15 +151,15 @@ let waking = 0;
  * At one and a half times the stage's pixels and WebP quality 0.75 it is a quarter of a megabyte, small
  * enough to be the first thing a phone shows, and his fur still reads as fur until the canvas takes over.
  */
-async function print(): Promise<void> {
+async function print(pagePath = "/bear.html", outputFile = ".check-results/bear/first-picture.webp"): Promise<void> {
   const dense = await browser.newPage({ viewport: { width: 1600, height: 720 }, deviceScaleFactor: 1.5 });
   await dense.clock.install({ time: new Date(0) });
   await dense.clock.pauseAt(new Date(0));
-  await dense.goto(url);
+  await dense.goto(`${origin}${pagePath}`);
   await dense.waitForFunction(() => document.querySelector("canvas")?.dataset.clip !== undefined);
   const [width, height, picture] = await dense.locator("canvas").evaluate(canvas => canvas instanceof HTMLCanvasElement ? [String(canvas.width), String(canvas.height), canvas.toDataURL("image/webp", 0.75)] : []);
   assert(width === "2400" && height === "1080" && picture?.startsWith("data:image/webp;base64,") === true);
-  writeFileSync(".check-results/bear/first-picture.webp", Buffer.from(picture.slice("data:image/webp;base64,".length), "base64"));
+  writeFileSync(outputFile, Buffer.from(picture.slice("data:image/webp;base64,".length), "base64"));
   await dense.close();
 }
 
@@ -314,10 +321,15 @@ async function check(): Promise<void> {
 }
 
 try {
-  await print();
-  // `make poster` asks for the print alone: the poster the page ships may be the very thing that is out of date.
-  if (process.argv[2] === "poster") console.log("BEAR: the first picture is printed in .check-results/bear/first-picture.webp; nothing was checked.");
-  else await check();
+  if (process.argv[2] === "winter-poster") {
+    await print("/winter.html", ".check-results/bear/winter-first-picture.webp");
+    console.log("BEAR: the winter first picture is printed in .check-results/bear/winter-first-picture.webp; nothing was checked.");
+  } else {
+    await print();
+    // `make poster` asks for the print alone: the poster the page ships may be the very thing that is out of date.
+    if (process.argv[2] === "poster") console.log("BEAR: the first picture is printed in .check-results/bear/first-picture.webp; nothing was checked.");
+    else await check();
+  }
 } finally {
   release();
   await browser.close();
