@@ -481,7 +481,8 @@ def test_verify_birthday_isolation_catches_unprotected_or_mutating_script(tmp_pa
     zero_studio = tmp_path / "zero_studio"
     zero_studio.mkdir()
     (zero_studio / BIRTHDAY_SPRITES_SCRIPT).write_text(
-        "import sys\nsys.exit(0)\n", encoding="utf-8"
+        f"import sys\nsys.stderr.write('{BIRTHDAY_OVERWRITE_CODE}\\n')\nsys.exit(0)\n",
+        encoding="utf-8",
     )
     with pytest.raises(RecordMalformedError, match=rf"with {BIRTHDAY_OVERWRITE_CODE} \(exit 0\)"):
         verify_birthday_isolation(zero_studio, balloons)

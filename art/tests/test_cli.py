@@ -82,6 +82,18 @@ def test_main_prints_each_verified_line_and_returns_zero(
     assert capsys.readouterr().out == (
         f"verified balloons {REAL_BALLOONS}: 15 banner slots isolated\n"
     )
+    assert run(
+        [
+            "verify-balloons",
+            "--studio",
+            str(REAL_STUDIO),
+            str(REAL_BALLOONS),
+            str(REAL_BALLOONS),
+        ]
+    ) == [
+        f"verified balloons {REAL_BALLOONS}: 15 banner slots isolated",
+        f"verified balloons {REAL_BALLOONS}: 15 banner slots isolated",
+    ]
 
     with pytest.raises(AnimationFileMissingError, match=r"balloon_sprites\.py is not present"):
         run(["verify-balloons", "--studio", str(tmp_path), str(REAL_BALLOONS)])
