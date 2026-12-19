@@ -88,14 +88,14 @@ it("lays out declared rows left-aligned with a slightly smaller, raised heart to
   expect(source.letters[0]?.width).toBe(100);
 });
 
-it("fits the shipped HAPPY GRADUATION banner and heart cleanly inside the 1600x720 clearing", () => {
+it("fits the shipped MERRY CHRISTMAS banner and heart cleanly inside the 1600x720 clearing", () => {
   const shipped = balloonManifest.parse(JSON.parse(readFileSync(new URL("../../assets/balloons/sprites.json", import.meta.url), "utf8")));
   const placed = clearingLayout(shipped);
   const row0 = placed.letters.filter(item => item.role === "letter" && item.row === 0);
   const row1 = placed.letters.filter(item => item.role === "letter" && item.row === 1);
   const hearts = placed.letters.filter(item => item.role === "heart");
-  expect(row0.map(item => item.id.split("_")[1]).join("")).toBe("HAPPY");
-  expect(row1.map(item => item.id.split("_")[1]).join("")).toBe("GRADUATION");
+  expect(row0.map(item => item.id.split("_")[1]).join("")).toBe("MERRY");
+  expect(row1.map(item => item.id.split("_")[1]).join("")).toBe("CHRISTMAS");
   expect(hearts).toHaveLength(1);
   for (const item of placed.letters) {
     expect(item.x).toBeGreaterThanOrEqual(0);

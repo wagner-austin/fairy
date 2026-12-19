@@ -251,7 +251,7 @@ it("attaches the cord to the visible heart collider tip and pulls the buoyant he
   const knot0 = world.heartKnotPoint();
   const ropeHead0 = world.rope?.points()[0];
   if (heart === null || knot0 === null || ropeHead0 === undefined) throw new Error("Missing real heart");
-  // Cord head matches visible bottom tip of 16_HEART (opaque foil ends ~0.890, never floating at 0.93).
+  // Cord head matches visible bottom tip of 15_HEART (opaque foil ends ~0.890, never floating at 0.93).
   expect(ropeHead0).toEqual(knot0);
   const fracY = (knot0.y - heart.y) / heart.letter.height;
   expect(fracY).toBeGreaterThan(0.86);

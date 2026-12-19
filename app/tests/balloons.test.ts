@@ -183,7 +183,7 @@ it("returns every authored letter after full-row and vertical swipes without str
   }
 }, 15000);
 
-it("keeps P/P and D/U pushes continuous, bounded and free to settle", () => {
+it("keeps R/R and I/S pushes continuous, bounded and free to settle", () => {
   const manifest = balloonManifest.parse(JSON.parse(readFileSync(new URL("../../assets/balloons/sprites.json", import.meta.url), "utf8")));
   const byId = new Map(manifest.letters.map(item => [item.id, item]));
   const midpoint = (leftId: string, rightId: string): { x: number; y: number } => {
@@ -191,7 +191,7 @@ it("keeps P/P and D/U pushes continuous, bounded and free to settle", () => {
     if (!left || !right) throw new Error(`Missing pair ${leftId}/${rightId}`);
     return { x: (left.x + left.width + right.x) / 2, y: (left.y + left.height / 2 + right.y + right.height / 2) / 2 };
   };
-  for (const point of [midpoint("03_P", "04_P"), midpoint("09_D", "10_U")]) {
+  for (const point of [midpoint("03_R", "04_R"), midpoint("09_I", "10_S")]) {
     const world = new BalloonWorld(manifest);
     let peak = 0;
     for (let stroke = 0; stroke < 4; stroke++) {
