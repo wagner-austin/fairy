@@ -110,8 +110,14 @@ export class Reporter {
    * @param win - The page's window: its clock, size, address and beacon.
    * @param meter - The bar that holds how many of his pictures have arrived; its `max` is 1 until the manifest has said how many there are.
    * @param visit - A name for this opening of the page.
+   * @param sink - The origin path that receives each beacon line.
    */
-  constructor(private readonly win: Window, private readonly meter: HTMLProgressElement, private readonly visit: string) {}
+  constructor(
+    private readonly win: Window,
+    private readonly meter: HTMLProgressElement,
+    private readonly visit: string,
+    private readonly sink = REPORT_PATH,
+  ) {}
 
   /**
    * Send one record. The browser queues it and the page goes on: nothing here waits for the server or hears from it.
@@ -128,6 +134,6 @@ export class Reporter {
       width: this.win.innerWidth, height: this.win.innerHeight, pixelRatio: this.win.devicePixelRatio,
       connection: connectionOf(this.win.navigator), message: message.slice(0, 2048),
     };
-    this.win.navigator.sendBeacon(REPORT_PATH, encodeReport(report));
+    this.win.navigator.sendBeacon(this.sink, encodeReport(report));
   }
 }
