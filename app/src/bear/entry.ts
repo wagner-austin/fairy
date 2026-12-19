@@ -94,12 +94,14 @@ export async function startBear(doc: Document, random: () => number = Math.rando
   const canvas = doc.querySelector("canvas");
   const meter = doc.querySelector("progress");
   if (poster === null || !(canvas instanceof HTMLCanvasElement) || meter === null) throw new Error("FAIRY_BEAR_MARKUP: A poster image, a canvas and a progress bar are required.");
-  await posted(poster);
-  const { art, rest } = await loadArt((got, all) => {
+  const arrivingPromise = loadArt((got, all) => {
     meter.max = all;
     meter.value = got;
     meter.hidden = got === all;
   }, "/bear", assetVersion);
+  arrivingPromise.catch(() => undefined);
+  const [arriving] = await Promise.all([arrivingPromise, posted(poster)]);
+  const { art, rest } = arriving;
   const director = new Director(art.manifest, GROUND, clip => art.frames.has(clip), random);
   const scene = new Scene(canvas, art, director);
   const fit = (): void => { scene.resize(backingScale(canvas.getBoundingClientRect().height, window.devicePixelRatio)); };

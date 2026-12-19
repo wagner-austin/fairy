@@ -17,6 +17,21 @@ import { Facing } from "./director.js";
 import type { Director } from "./director.js";
 import type { Manifest } from "./manifest.js";
 import type { ClearingBalloons } from "../balloons/clearing.js";
+import rawBearManifest from "../../static/bear/sprites.json" with { type: "json" };
+
+/** Validated studio bear manifest bundled at build time (zero runtime JSON fetch). */
+export const BEAR_MANIFEST: Manifest = decodeManifest(rawBearManifest);
+
+/** Priority hint applied to each queued picture request. */
+export type PicturePriority = "high" | "low";
+
+/** Function loading and decoding one picture URL with a fetch priority hint. */
+export type PictureLoader = (url: string, priority: PicturePriority) => Promise<HTMLImageElement>;
+
+/** One picture in the single priority load queue. */
+export type QueuedPicture =
+  | { readonly kind: "scenery"; readonly name: "clearing" | Prop; readonly priority: "high" }
+  | { readonly kind: "frame"; readonly name: string; readonly clip: Clip; readonly frameIndex: number; readonly priority: PicturePriority };
 
 /** Everything the clearing is drawn from. */
 export interface Art {
@@ -36,33 +51,62 @@ export interface Arriving {
   readonly rest: Promise<void>;
 }
 
-/** The order his other actions arrive in: the wave first, then turns and walks, balloon grab/carry right after walking, then sitting, its fidgets, and his look round. */
-const LATER: readonly (readonly Clip[])[] = [
-  [Clip.Wave],
-  [Clip.TurnRight, Clip.WalkRight, Clip.StopRight],
-  [Clip.TurnLeft, Clip.WalkLeft, Clip.StopLeft],
-  [
-    Clip.GrabRight, Clip.GrabLeft, Clip.CarryWalkRight, Clip.CarryWalkLeft,
-    Clip.CarryTurnRight, Clip.CarryTurnLeft, Clip.CarryStopRight, Clip.CarryStopLeft,
-    Clip.CarryIdle, Clip.CarryRelease,
-  ],
-  [Clip.SitDown, Clip.StandUp, Clip.SitIdle],
-  [Clip.SitLookLeft, Clip.SitLookRight, Clip.SitFeet, Clip.SitPat, Clip.SitWave],
-  [Clip.Look],
+/** Priority order for non-wake clips (used for request issue order, with no barriers between clips). */
+export const LATER_CLIPS: readonly Clip[] = [
+  Clip.Wave,
+  Clip.TurnRight, Clip.WalkRight, Clip.StopRight,
+  Clip.TurnLeft, Clip.WalkLeft, Clip.StopLeft,
+  Clip.GrabRight, Clip.GrabLeft, Clip.CarryWalkRight, Clip.CarryWalkLeft,
+  Clip.CarryTurnRight, Clip.CarryTurnLeft, Clip.CarryStopRight, Clip.CarryStopLeft,
+  Clip.CarryIdle, Clip.CarryRelease,
+  Clip.SitDown, Clip.StandUp, Clip.SitIdle,
+  Clip.SitLookLeft, Clip.SitLookRight, Clip.SitFeet, Clip.SitPat, Clip.SitWave,
+  Clip.Look,
 ];
 
-/** The pictures that are not of him: the plate and the three cut-outs. */
-const SCENERY = 4;
+function clipFrames(manifest: Manifest, clip: Clip, priority: PicturePriority): readonly QueuedPicture[] {
+  return Array.from({ length: manifest.frames[clip] }, (_, frameIndex): QueuedPicture => ({
+    kind: "frame",
+    name: `spr_${clip}_${String(frameIndex).padStart(2, "0")}`,
+    clip,
+    frameIndex,
+    priority,
+  }));
+}
+
+/** Build the single priority queue: wake scenery and idle (`high`), then `LATER_CLIPS` (`low`). */
+export function buildLoadQueue(manifest: Manifest): readonly QueuedPicture[] {
+  return [
+    { kind: "scenery", name: "clearing", priority: "high" },
+    { kind: "scenery", name: Prop.Thicket, priority: "high" },
+    { kind: "scenery", name: Prop.MossRock, priority: "high" },
+    { kind: "scenery", name: Prop.Ferns, priority: "high" },
+    ...clipFrames(manifest, Clip.Idle, "high"),
+    ...LATER_CLIPS.flatMap(clip => clipFrames(manifest, clip, "low")),
+  ];
+}
+
+function emptyClipBuckets(): Record<Clip, Promise<HTMLImageElement>[]> {
+  return {
+    idle: [], look: [], wave: [], turnR: [], turnL: [], stopR: [], stopL: [],
+    walkR: [], walkL: [], sitDown: [], standUp: [], sitIdle: [], sitLookL: [],
+    sitLookR: [], sitFeet: [], sitPat: [], sitWave: [], grabR: [], grabL: [],
+    carryWalkR: [], carryWalkL: [], carryTurnR: [], carryTurnL: [],
+    carryStopR: [], carryStopL: [], carryIdle: [], carryRelease: [],
+  };
+}
 
 /**
  * Load and decode one picture.
  *
  * @param url - The picture's address.
+ * @param priority - Browser fetch priority hint (`high` for wake set, `low` for the rest).
  * @returns The decoded picture.
  * @throws Error `FAIRY_BEAR_ART` naming the address when it cannot be loaded.
  */
-export async function picture(url: string): Promise<HTMLImageElement> {
+export async function picture(url: string, priority: PicturePriority = "high"): Promise<HTMLImageElement> {
   const image = new Image();
+  image.fetchPriority = priority;
   await new Promise<void>((resolve, reject) => {
     image.onload = (): void => { resolve(); };
     image.onerror = (): void => { reject(new Error(`FAIRY_BEAR_ART: ${url} could not be loaded. Reload the page to fetch it again.`)); };
@@ -73,36 +117,54 @@ export async function picture(url: string): Promise<HTMLImageElement> {
 }
 
 /**
- * Load the clearing's art, the scenery and his breathing first.
+ * Load the clearing's art through one barrier-free priority queue.
  *
- * @param arrived - Told after each picture arrives how many have, and how many there are in all.
- * @param folder - The folder holding the plate, the cut-outs, the manifest and his pictures.
+ * Issues every picture request immediately (`high` for scenery + idle, `low` for
+ * `LATER_CLIPS`), decodes each picture as its bytes arrive, and publishes each
+ * clip into `frames` the moment its last picture decodes.
+ *
+ * @param arrived - Told after each picture decodes how many have, and how many there are in all.
+ * @param folder - The folder holding the plate, the cut-outs and his pictures.
+ * @param version - Optional content hash query token (`?v=...`).
+ * @param manifest - Validated bear manifest (defaults to the build-bundled studio manifest).
+ * @param loadPicture - Picture loader (defaults to `picture`).
  * @returns The art once he can be drawn standing, and a promise for the rest of it.
- * @throws Error `FAIRY_BEAR_MANIFEST_MISSING` when the folder serves no manifest, and whatever `decodeManifest` and `picture` throw.
  */
-export async function loadArt(arrived: (got: number, all: number) => void, folder = "/bear", version = ""): Promise<Arriving> {
-  const response = await fetch(`${folder}/sprites.json`);
-  if (!response.ok) throw new Error(`FAIRY_BEAR_MANIFEST_MISSING: ${folder}/sprites.json answered ${String(response.status)}.`);
-  const parsed: unknown = await response.json();
-  const manifest = decodeManifest(parsed);
-  const all = SCENERY + Object.values(manifest.frames).reduce((sum, count) => sum + count, 0);
+export async function loadArt(
+  arrived: (got: number, all: number) => void,
+  folder = "/bear",
+  version = "",
+  manifest: Manifest = BEAR_MANIFEST,
+  loadPicture: PictureLoader = picture,
+): Promise<Arriving> {
+  const queue = buildLoadQueue(manifest);
+  const all = queue.length;
   const suffix = version === "" ? "" : `?v=${encodeURIComponent(version)}`;
-  let got = 0;
-  const one = async (name: string): Promise<HTMLImageElement> => {
-    const image = await picture(`${folder}/${name}.webp${suffix}`);
-    got += 1;
-    arrived(got, all);
-    return image;
-  };
   const frames = new Map<Clip, readonly HTMLImageElement[]>();
-  const clip = async (name: Clip): Promise<void> => {
-    frames.set(name, await Promise.all(Array.from({ length: manifest.frames[name] }, (_, index) => one(`spr_${name}_${String(index).padStart(2, "0")}`))));
-  };
-  const [plate, thicket, mossrock, ferns] = await Promise.all([one("clearing"), one(Prop.Thicket), one(Prop.MossRock), one(Prop.Ferns), clip(Clip.Idle)]);
-  const later = async (): Promise<void> => {
-    for (const group of LATER) await Promise.all(group.map(clip));
-  };
-  return { art: { manifest, plate, props: { thicket, mossrock, ferns }, frames }, rest: later() };
+  const buckets = emptyClipBuckets();
+  let got = 0;
+  const issue = (name: string, priority: PicturePriority): Promise<HTMLImageElement> =>
+    loadPicture(`${folder}/${name}.webp${suffix}`, priority).then(image => {
+      got += 1;
+      arrived(got, all);
+      return image;
+    });
+  const platePromise = issue("clearing", "high");
+  const thicketPromise = issue(Prop.Thicket, "high");
+  const mossrockPromise = issue(Prop.MossRock, "high");
+  const fernsPromise = issue(Prop.Ferns, "high");
+  for (const item of queue) {
+    if (item.kind === "frame") buckets[item.clip].push(issue(item.name, item.priority));
+  }
+  const completeClip = (clip: Clip): Promise<void> =>
+    Promise.all(buckets[clip]).then(images => { frames.set(clip, images); });
+  const wakeIdle = completeClip(Clip.Idle);
+  const rest = Promise.all(LATER_CLIPS.map(completeClip)).then(() => undefined);
+  rest.catch(() => undefined);
+  const [plate, thicket, mossrock, ferns] = await Promise.all([
+    platePromise, thicketPromise, mossrockPromise, fernsPromise, wakeIdle,
+  ]);
+  return { art: { manifest, plate, props: { thicket, mossrock, ferns }, frames }, rest };
 }
 
 export class Scene {
