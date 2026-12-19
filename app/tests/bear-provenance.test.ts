@@ -62,3 +62,37 @@ it("wakes him on under four megabytes: the poster, the scenery, the manifest and
   expect(bytes).toBeLessThan(4_000_000);
   expect(readdirSync(FOLDER).filter(name => name.endsWith(".webp")).reduce((sum, name) => sum + readFileSync(`${FOLDER}/${name}`).length, 0)).toBeGreaterThan(3 * bytes);
 });
+
+it("ships the winter master, prompt, derived plates, and winter poster exactly as recorded", () => {
+  const winterDir = "static/winter";
+  const record: unknown = JSON.parse(readFileSync(`${winterDir}/provenance.json`, "utf8"));
+  if (typeof record !== "object" || record === null) throw new Error("winter provenance.json must hold an object");
+  const entries = new Map<string, unknown>(Object.entries(record));
+  const field = (section: string, key: string): unknown => {
+    const found = entries.get(section);
+    if (typeof found !== "object" || found === null) throw new Error(`winter provenance.json has no ${section}`);
+    return new Map<string, unknown>(Object.entries(found)).get(key);
+  };
+  expect(sha256(readFileSync(`${winterDir}/winter-clearing-master.jpg`))).toBe(field("master", "sha256"));
+  expect(sha256(readFileSync(`${winterDir}/winter-clearing-prompt.txt`))).toBe(field("master", "promptSha256"));
+  expect(sha256(readFileSync(`${winterDir}/winter-clearing.webp`))).toBe(field("clearing", "sha256"));
+  expect(sha256(readFileSync(`${winterDir}/winter-clearing-tv.webp`))).toBe(field("clearingTv", "sha256"));
+  expect(sha256(readFileSync(`${winterDir}/winter-clearing-tv-blur.webp`))).toBe(field("clearingTvBlur", "sha256"));
+  expect(sha256(readFileSync(`${winterDir}/winter-poster.webp`))).toBe(field("poster", "sha256"));
+  expect(readdirSync(winterDir).sort()).toEqual([
+    "provenance.json",
+    "winter-clearing-master.jpg",
+    "winter-clearing-prompt.txt",
+    "winter-clearing-tv-blur.webp",
+    "winter-clearing-tv.webp",
+    "winter-clearing.webp",
+    "winter-poster.webp",
+  ]);
+  // Winter wakes on even fewer bytes than woodland (no summer cut-outs).
+  const manifest = decodeManifest(JSON.parse(readFileSync(`${FOLDER}/sprites.json`, "utf8")));
+  const winterWakeBytes = readFileSync(`${winterDir}/winter-poster.webp`).length
+    + readFileSync(`${winterDir}/winter-clearing.webp`).length
+    + Array.from({ length: manifest.frames.idle }, (_, index) => readFileSync(`${FOLDER}/spr_idle_${String(index).padStart(2, "0")}.webp`).length)
+      .reduce((sum, n) => sum + n, 0);
+  expect(winterWakeBytes).toBeLessThan(4_000_000);
+});
