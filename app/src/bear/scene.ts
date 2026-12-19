@@ -116,12 +116,15 @@ export async function picture(url: string, priority: PicturePriority = "high"): 
   return image;
 }
 
+/** Maximum concurrent picture requests/decodes in flight across the single priority queue. */
+export const LOAD_CONCURRENCY = 12;
+
 /**
- * Load the clearing's art through one barrier-free priority queue.
+ * Load the clearing's art through one barrier-free, bounded-concurrency priority queue.
  *
- * Issues every picture request immediately (`high` for scenery + idle, `low` for
- * `LATER_CLIPS`), decodes each picture as its bytes arrive, and publishes each
- * clip into `frames` the moment its last picture decodes.
+ * Drains `buildLoadQueue(manifest)` strictly in priority order (`high` scenery + idle first,
+ * then `low` `LATER_CLIPS`), refilling each slot as soon as any picture decodes so there are
+ * no group barriers and no HTTP/2 burst starvation on slower connections.
  *
  * @param arrived - Told after each picture decodes how many have, and how many there are in all.
  * @param folder - The folder holding the plate, the cut-outs and his pictures.
@@ -142,25 +145,36 @@ export async function loadArt(
   const suffix = version === "" ? "" : `?v=${encodeURIComponent(version)}`;
   const frames = new Map<Clip, readonly HTMLImageElement[]>();
   const buckets = emptyClipBuckets();
+  const tasks: (() => Promise<void>)[] = [];
   let got = 0;
-  const issue = (name: string, priority: PicturePriority): Promise<HTMLImageElement> =>
-    loadPicture(`${folder}/${name}.webp${suffix}`, priority).then(image => {
-      got += 1;
-      arrived(got, all);
-      return image;
+  const enqueue = (name: string, priority: PicturePriority): Promise<HTMLImageElement> =>
+    new Promise<HTMLImageElement>((resolve, reject) => {
+      tasks.push(() => loadPicture(`${folder}/${name}.webp${suffix}`, priority).then(image => {
+        got += 1;
+        arrived(got, all);
+        resolve(image);
+      }, reject));
     });
-  const platePromise = issue("clearing", "high");
-  const thicketPromise = issue(Prop.Thicket, "high");
-  const mossrockPromise = issue(Prop.MossRock, "high");
-  const fernsPromise = issue(Prop.Ferns, "high");
+  const platePromise = enqueue("clearing", "high");
+  const thicketPromise = enqueue(Prop.Thicket, "high");
+  const mossrockPromise = enqueue(Prop.MossRock, "high");
+  const fernsPromise = enqueue(Prop.Ferns, "high");
   for (const item of queue) {
-    if (item.kind === "frame") buckets[item.clip].push(issue(item.name, item.priority));
+    if (item.kind === "frame") buckets[item.clip].push(enqueue(item.name, item.priority));
   }
   const completeClip = (clip: Clip): Promise<void> =>
     Promise.all(buckets[clip]).then(images => { frames.set(clip, images); });
   const wakeIdle = completeClip(Clip.Idle);
   const rest = Promise.all(LATER_CLIPS.map(completeClip)).then(() => undefined);
   rest.catch(() => undefined);
+  const worker = async (): Promise<void> => {
+    for (;;) {
+      const next = tasks.shift();
+      if (next === undefined) return;
+      await next();
+    }
+  };
+  for (let slot = 0; slot < LOAD_CONCURRENCY; slot += 1) void worker();
   const [plate, thicket, mossrock, ferns] = await Promise.all([
     platePromise, thicketPromise, mossrockPromise, fernsPromise, wakeIdle,
   ]);
