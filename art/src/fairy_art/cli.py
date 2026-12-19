@@ -7,10 +7,12 @@ from pathlib import Path
 from typing import Final
 
 from .bear_manifest import expected_sprite_files, verify_bear_directory, verify_blender_studio
+from .winter_manifest import verify_winter_directory
 
 #: How the command is run, for a refusal of its arguments.
 USAGE: Final[str] = (
-    "python -m fairy_art verify-bear --studio <studio directory> <bear directory>..."
+    "python -m fairy_art verify-bear --studio <studio directory> <bear directory>... | "
+    "verify-winter <winter directory>..."
 )
 
 
@@ -43,6 +45,21 @@ def _verify_bear(rest: Sequence[str]) -> list[str]:
     return verified
 
 
+def _verify_winter(rest: Sequence[str]) -> list[str]:
+    """Verify each winter clearing directory's master, derived plates, and provenance."""
+    if not rest:
+        raise UsageError("verify-winter takes at least one winter directory")
+    verified: list[str] = []
+    for winter in rest:
+        prov = verify_winter_directory(Path(winter))
+        master = prov["master"]
+        verified.append(
+            f"verified winter {winter}: master {master['width']}x{master['height']} "
+            "and 4 derived assets"
+        )
+    return verified
+
+
 def run(argv: Sequence[str]) -> list[str]:
     """Run the requested verification step.
 
@@ -50,16 +67,18 @@ def run(argv: Sequence[str]) -> list[str]:
         argv: The arguments after the program's name.
 
     Returns:
-        One line per verified bear directory.
+        One line per verified directory.
 
     Raises:
         UsageError: When the arguments name an unknown step or omit required flags.
     """
     if not argv:
-        raise UsageError("give a step and at least one bear directory")
+        raise UsageError("give a step and at least one directory")
     step, *rest = argv
     if step in ("verify-bear",):
         return _verify_bear(rest)
+    if step in ("verify-winter",):
+        return _verify_winter(rest)
     raise UsageError(f"unknown step {step!r}")
 
 
