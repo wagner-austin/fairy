@@ -139,9 +139,12 @@ it("loads every picture the manifest names, each the studio's shape", async () =
   }
   // The plate is the stage's 20:9 at twice its size. Each layered woodland cut-out is at twice its tallest drawn height.
   expect([art.plate.naturalWidth, art.plate.naturalHeight]).toEqual([3200, 1440]);
-  expect([art.props.thicket.naturalWidth, art.props.thicket.naturalHeight]).toEqual([848, 760]);
-  expect([art.props.mossrock.naturalWidth, art.props.mossrock.naturalHeight]).toEqual([801, 360]);
-  expect([art.props.ferns.naturalWidth, art.props.ferns.naturalHeight]).toEqual([781, 720]);
+  const thicket = art.props.get(Prop.Thicket);
+  const mossrock = art.props.get(Prop.MossRock);
+  const ferns = art.props.get(Prop.Ferns);
+  expect([thicket?.naturalWidth, thicket?.naturalHeight]).toEqual([848, 760]);
+  expect([mossrock?.naturalWidth, mossrock?.naturalHeight]).toEqual([801, 360]);
+  expect([ferns?.naturalWidth, ferns?.naturalHeight]).toEqual([781, 720]);
 });
 
 afterEach(async () => { await commands.releaseRequests(); });
@@ -234,7 +237,11 @@ it("stands him in front of the mossy rock and behind the foreground ferns", asyn
   // At the mossy rock: drawn alone, it is solid where his belly will be, and with him there it is his fur.
   const stone = surface();
   stone.context.imageSmoothingQuality = "high";
-  for (const cutout of BEHIND) drawCutout(stone.context, art.props[cutout.prop], cutout, 0);
+  for (const cutout of BEHIND) {
+    const img = art.props.get(cutout.prop);
+    if (img === undefined) throw new Error(`Missing ${cutout.prop}`);
+    drawCutout(stone.context, img, cutout, 0);
+  }
   expect(stone.context.getImageData(1170, 585, 1, 1).data[3]).toBe(255);
   const rock = await clearing(1170, 0);
   const belly = (1170 + 585 * 1600) * 4;
@@ -244,7 +251,11 @@ it("stands him in front of the mossy rock and behind the foreground ferns", asyn
   // At the left end of his walk: the foreground ferns, drawn alone, say where their fronds are solid.
   const mask = surface();
   mask.context.imageSmoothingQuality = "high";
-  for (const cutout of FRONT) drawCutout(mask.context, art.props[cutout.prop], cutout, 0);
+  for (const cutout of FRONT) {
+    const img = art.props.get(cutout.prop);
+    if (img === undefined) throw new Error(`Missing ${cutout.prop}`);
+    drawCutout(mask.context, img, cutout, 0);
+  }
   const blades = mask.context.getImageData(0, 0, 1600, 720).data;
   const solid = (x: number, y: number): boolean => blades[(y * 1600 + x) * 4 + 3] === 255;
   const clear = (x: number, y: number): boolean => blades[(y * 1600 + x) * 4 + 3] === 0;
@@ -262,9 +273,11 @@ it("stands him in front of the mossy rock and behind the foreground ferns", asyn
 it("draws a mirrored cut-out as the same painting flipped about the point it is held by", async () => {
   const art = await whole();
   /** How far the painting's weight lies right of the stage's 800, and how much of it there is. */
+  const fernsImg = art.props.get(Prop.Ferns);
+  if (fernsImg === undefined) throw new Error("Missing ferns");
   const weight = (mirrored: boolean): { readonly lean: number; readonly mass: number } => {
     const { context } = surface();
-    drawCutout(context, art.props.ferns, { prop: Prop.Ferns, height: 360, pivotX: 0.5, pivotY: 1, x: 800, y: 700, sway: 0, period: 1, mirrored }, 0);
+    drawCutout(context, fernsImg, { prop: Prop.Ferns, height: 360, pivotX: 0.5, pivotY: 1, x: 800, y: 700, sway: 0, period: 1, mirrored }, 0);
     const alpha = context.getImageData(0, 0, 1600, 720).data;
     let mass = 0; let moment = 0;
     for (let y = 0; y < 720; y += 1) for (let x = 0; x < 1600; x += 1) {
