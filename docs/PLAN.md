@@ -50,8 +50,17 @@ bundle tokens (`?v=...`) and emit the three active sentinel files under
 `bear-files` nginx validates every non-empty `?v=` against `/srv/bear/versions/`
 and returns HTTP 404 (`private, no-cache` / `Cloudflare-CDN-Cache-Control: no-store`)
 for stale or unknown versions while serving active versioned assets with browser
-`public, max-age=31536000, immutable` and edge-only `Cloudflare-CDN-Cache-Control: max-age=300`
-so retired versions expire at the edge without a hand purge. (At the 02:10Z baseline
+`public, max-age=31536000, immutable` and edge-only
+`Cloudflare-CDN-Cache-Control: max-age=3600, stale-while-revalidate=86400, stale-if-error=86400`
+so active assets stay cached for an hour and revalidate asynchronously without
+blocking visitors while retired versions still expire to 404 without a hand
+purge (`bear-files` logs non-2xx/3xx requests to stdout for diagnosis). Both
+`picture()` and `loadBalloons()` share the zero-dependency bounded retry loader
+in `app/src/image-load.ts` (`[150, 400, 900]` ms backoff, 4 total attempts on
+the exact same URL) after the 2026-12-19 11:19Z `FAIRY_BEAR_ART` report (origin
+logs on `demure` showed zero nginx errors, zero `cloudflared` errors, and had
+`access_log off`; the synchronized 300 s revalidation burst was an inference,
+not a measured origin cause). (At the 02:10Z baseline
 below, the live page carried `?v=0d967e4757b2` and `bear.js?v=4520c52939d7`.)
 
 Headers, `curl -sI <url>` twice each at 02:10:03Z and 02:12:25Z:
