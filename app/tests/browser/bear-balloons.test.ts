@@ -54,9 +54,9 @@ it("loads the graduation decoration through the real page boundary with content-
   window.dispatchEvent(new PageTransitionEvent("pagehide"));
 });
 
-it("reports a parallel balloon load failure exactly once after waking without an unhandled rejection", async () => {
+it("starts balloon loading after waking and reports a balloon sprite failure exactly once without an unhandled rejection", async () => {
   await commands.collectRequests("**/api/client-log");
-  await commands.holdRequests("**/bear/poster.webp?v=vfail");
+  await commands.holdRequests("**/bear/clearing.webp?v=vfail");
   await commands.refuseRequests("**/balloons/sprites/01_H.png?v=vfail");
   document.body.style.margin = "0";
   document.body.innerHTML = "<img src=\"/bear/poster.webp?v=vfail\" style=\"position:absolute;width:800px;height:360px\"><canvas style=\"position:relative;display:block;width:800px;height:360px\"></canvas><progress></progress><p role=\"alert\" hidden></p><iframe style=\"border:0;width:320px;height:200px\"></iframe>";
@@ -67,7 +67,7 @@ it("reports a parallel balloon load failure exactly once after waking without an
   await new Promise(resolve => { setTimeout(resolve, 250); });
   const whileHeld = (await commands.collectedRequests()).map(decodeReport);
   expect(whileHeld.some(report => report.happening === Happening.Failed)).toBe(false);
-  await commands.passRequests("**/bear/poster.webp?v=vfail");
+  await commands.passRequests("**/bear/clearing.webp?v=vfail");
   const collected: ReturnType<typeof decodeReport>[] = [...whileHeld];
   await expect.poll(async () => {
     for (const line of await commands.collectedRequests()) collected.push(decodeReport(line));
