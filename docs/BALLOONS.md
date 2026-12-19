@@ -203,7 +203,10 @@ CC0 [Studio Small 03](https://polyhaven.com/a/studio_small_03) environment.
 ice-blue foil heart, rendered in the cool-neutral letter studio. It shares the
 foil shader, 0.075 body roughness, metallic factor 1, clear film coat, micro-bump,
 inflation profile, thin edge weld and six softened perimeter creases. Its body
-color is linear RGBA `(0.38, 0.78, 0.99, 1.0)`. Its silhouette is designed rather
+color is linear RGBA `(0.62, 0.90, 1.0, 1.0)` (pale frosty ice blue), lit by a
+camera-hidden front diffusion scrim so the broad heart crown reads luminous pale
+ice blue instead of reflecting the dark rear studio wall. Its silhouette is
+designed rather
 than photo-traced; the broad centre remains taut, without inventing photo-derived
 crease depths.
 
@@ -313,16 +316,20 @@ path left.
   `11_T` (from `09_T`), `13_A` (from `02_A`), and `15_HEART` (from `14_HEART`
   with its six creases) are re-rendered in Blender 5.0.1 Cycles OptiX inside the
   cool-neutral studio with the silver foil letter shader `(0.90, 0.91, 0.94, 1.0)`
-  and ice-blue heart shader `(0.38, 0.78, 0.99, 1.0)`.
-- **Authored `M`, `E`, `C`, `S`**: `art/blender/balloon_banner.py` builds `01_M`
+  and pale frosty ice-blue heart shader `(0.62, 0.90, 1.0, 1.0)` (paired with a
+  camera-hidden front diffusion scrim on the heart pass so the broad dome reads
+  pale icy blue with gleaming foil highlights).
+- **Authored `M`, `E`, `C`, `S`**: `art/blender/balloon_banner.py` (with masks
+  and creases in `art/blender/balloon_banner_masks.py`) builds `01_M`
   (and `12_M`), `02_E`, `06_C`, and `10_S` (and `14_S`) on Demure's RTX 3090 Ti
   (OptiX, 128 samples, 2× sprite density), reusing `balloon_mesh.build_letter`,
   `SURFACE_RELIEF = 0.65`, closed-loop contour smoothing, and sub-millimetre
   side-only welds. Native verification (`art/blender/balloon_banner_verify.py`)
   checks watertight manifold topology, exact silver/ice-blue Principled BSDF
   parameters, cool-neutral studio reflection cards, evaluated contour turns below
-  45 degrees across all new letter and heart loops, alpha IoU > 0.985, and
-  non-overlapping manifest layout.
+  45 degrees across all new letter and heart loops, alpha IoU > 0.985, single
+  4-connected alpha components (no stray islands) across all 15 PNGs, pale
+  ice-blue heart opaque RGB bounds, and non-overlapping manifest layout.
 - **Declared manifest and clearing layout**: `assets/balloons/sprites.json` declares
   `role` (`"letter"` or `"heart"`) and `row` (`0`, `1`, or `null`) on all 15 entries
   on an 1800×1800 square diagnostic stage. `clearingLayout` places `MERRY` and
