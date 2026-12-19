@@ -1,6 +1,17 @@
 import { expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { Plush, dent } from "../src/bear/plush.js";
+import {
+  PLUSH_INWARD_X,
+  PLUSH_INWARD_Y,
+  PLUSH_INWARD_Y_BIAS,
+  PLUSH_PATCH,
+  PLUSH_PRESS_SECONDS,
+  PLUSH_RADIUS,
+  PLUSH_RELEASE_SECONDS,
+  PLUSH_SHADOW_ALPHA,
+  Plush,
+  dent,
+} from "../src/bear/plush.js";
 import { clearingLayout } from "../src/balloons/layout.js";
 import { balloonManifest } from "../src/balloons/manifest.js";
 import { block, fixture, heartBlock } from "./balloons-fixture.js";
@@ -19,27 +30,41 @@ it("keeps untouched balloons gently drifting near home while the still preview s
 });
 
 it("dents only the touched patch, ramps under pressure, and relaxes after release", () => {
+  expect(PLUSH_RADIUS).toBe(36);
+  expect(PLUSH_PATCH).toBe(72);
+  expect(PLUSH_PRESS_SECONDS).toBe(0.03);
+  expect(PLUSH_RELEASE_SECONDS).toBe(0.095);
+  expect(PLUSH_INWARD_X).toBe(7.5);
+  expect(PLUSH_INWARD_Y).toBe(5);
+  expect(PLUSH_INWARD_Y_BIAS).toBe(2);
+  expect(PLUSH_SHADOW_ALPHA).toBe(0.055);
+
   const plush = new Plush();
   expect(plush.sample(0)).toBeNull();
   plush.release(0);
   const point = { x: 40, y: 100 };
   plush.press(point, 1);
   expect(plush.sample(1)).toBeNull();
-  expect(plush.sample(1.03)?.pressure).toBeCloseTo(.5);
+  expect(plush.sample(1.015)?.pressure).toBeCloseTo(0.5);
+  expect(plush.sample(1.03)?.pressure).toBeCloseTo(1);
   expect(plush.sample(4)?.pressure).toBe(1);
   plush.release(4);
   plush.release(4.05);
-  expect(plush.sample(4.11)?.pressure).toBeCloseTo(.5);
-  expect(plush.sample(4.25)).toBeNull();
+  expect(plush.sample(4.0475)?.pressure).toBeCloseTo(0.5);
+  expect(plush.sample(4.094)?.pressure).toBeGreaterThan(0);
+  expect(plush.sample(4.096)).toBeNull();
   plush.press(point, 5);
   plush.release(5.01);
-  expect(plush.sample(5.06)?.pressure).toBeCloseTo(1);
-  const inward = { x: 12, y: 4 };
-  expect(dent(point, point, 1, inward)).toEqual({ x: 52, y: 104 });
-  expect(dent({ x: 112, y: 100 }, point, 1, inward)).toEqual({ x: 112, y: 100 });
+  expect(plush.sample(5.03)?.pressure).toBeCloseTo(1);
+  expect(plush.sample(5.126)).toBeNull();
+
+  const inward = { x: PLUSH_INWARD_X, y: PLUSH_INWARD_Y + PLUSH_INWARD_Y_BIAS };
+  expect(dent(point, point, 1, inward)).toEqual({ x: 47.5, y: 107 });
+  expect(dent({ x: point.x + PLUSH_RADIUS, y: 100 }, point, 1, inward)).toEqual({ x: 76, y: 100 });
+  expect(dent({ x: 90, y: 100 }, point, 1, inward)).toEqual({ x: 90, y: 100 });
   expect(dent({ x: -100, y: 10 }, point, 1, inward)).toEqual({ x: -100, y: 10 });
-  expect(dent({ x: 20, y: 100 }, point, 1, inward).x).toBeGreaterThan(30);
-  expect(dent({ x: 70, y: 100 }, point, 0, inward).x).toBe(70);
+  expect(dent({ x: 22, y: 100 }, point, 1, inward).x).toBeCloseTo(22 + (7.5 + 18 * 0.12) * 0.75 * 0.75, 5);
+  expect(dent({ x: 55, y: 100 }, point, 0, inward).x).toBe(55);
 });
 
 it("lays out declared rows left-aligned with a slightly smaller, raised heart to their right", () => {
