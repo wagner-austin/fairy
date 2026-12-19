@@ -11,7 +11,7 @@ import { STAGE_HEIGHT, STAGE_WIDTH } from "../stage.js";
 import { BEHIND, FRONT, Prop, bearBox } from "./layout.js";
 import { Clip, decodeManifest } from "./manifest.js";
 import { drawCutout, drawLeaves, drawMotes } from "./scenery.js";
-import { Plush, drawPlush } from "./plush.js";
+import { PLUSH_PATCH, Plush, drawPlush } from "./plush.js";
 import type { StagePoint } from "./layout.js";
 import { Facing } from "./director.js";
 import type { Director } from "./director.js";
@@ -107,10 +107,16 @@ export async function loadArt(arrived: (got: number, all: number) => void, folde
 
 export class Scene {
   balloons: ClearingBalloons | null = null;
+  /** Offscreen contact-patch canvas sized from `PLUSH_PATCH` for local plush deformation. */
+  readonly plushCanvas: HTMLCanvasElement;
   private readonly context: CanvasRenderingContext2D;
   private readonly plushLayer: CanvasRenderingContext2D;
   private scale = 1;
   private readonly plush = new Plush();
+  private pressure = 0;
+
+  /** Sampled plush dent pressure in [0, 1] from the most recent draw. */
+  get pokePressure(): number { return this.pressure; }
 
   /** Press only the touched patch, following his body as he moves. */
   poke(point: StagePoint, seconds: number): void {
@@ -127,9 +133,10 @@ export class Scene {
    */
   constructor(readonly canvas: HTMLCanvasElement, private readonly art: Art, private readonly director: Director) {
     this.context = canvasContext(canvas);
-    this.plushLayer = canvasContext(document.createElement("canvas"));
-    this.plushLayer.canvas.width = 144;
-    this.plushLayer.canvas.height = 144;
+    this.plushCanvas = document.createElement("canvas");
+    this.plushCanvas.width = PLUSH_PATCH;
+    this.plushCanvas.height = PLUSH_PATCH;
+    this.plushLayer = canvasContext(this.plushCanvas);
     this.resize(1);
   }
 
@@ -170,6 +177,7 @@ export class Scene {
     }
     const box = bearBox(this.director.x, manifest, this.scale);
     const press = this.plush.sample(seconds);
+    this.pressure = press === null ? 0 : press.pressure;
     if (press === null) c.drawImage(frame, box.x, box.y, box.width, box.height);
     else drawPlush(c, frame, box,
       { x: press.point.x + this.director.x, y: press.point.y }, press.pressure, this.plushLayer);

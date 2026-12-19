@@ -111,6 +111,7 @@ export async function startBear(doc: Document, random: () => number = Math.rando
     canvas.dataset.posture = director.posture;
     canvas.dataset.carrying = String(director.carrying);
     canvas.dataset.x = String(Math.round(director.x));
+    canvas.dataset.poke = String(scene.pokePressure);
     if (scene.balloons !== null) Object.assign(canvas.dataset, scene.balloons.world.status());
   };
   const syncCarry = (): void => {
