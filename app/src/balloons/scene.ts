@@ -14,24 +14,33 @@ export interface BalloonArt {
   readonly images: ReadonlyMap<string, HTMLImageElement>;
 }
 
+/** Maximum concurrent low-priority balloon sprite loads so wake assets keep the wire on slow links. */
+export const BALLOON_CONCURRENCY = 4;
+
 /** Decode only the studio's bundled manifest and its explicitly named PNG sprites. */
 export async function loadBalloons(base: string, version = "", manifest: BalloonManifest = BALLOON_MANIFEST): Promise<BalloonArt> {
   const suffix = version === "" ? "" : `?v=${encodeURIComponent(version)}`;
   const images = new Map<string, HTMLImageElement>();
-  await Promise.all(manifest.letters.map(async letter => {
-    const url = `${base}/${letter.image}${suffix}`;
-    const image = new Image();
-    image.fetchPriority = "low";
-    await new Promise<void>((resolve, reject) => {
-      image.onload = (): void => { resolve(); };
-      image.onerror = (): void => { reject(new Error(`BALLOON_SPRITE: ${url} could not be loaded.`)); };
-      image.src = url;
-    });
-    await image.decode();
-    if (image.naturalWidth !== Math.round(letter.width * manifest.pixelRatio) ||
-      image.naturalHeight !== Math.round(letter.height * manifest.pixelRatio)) throw new Error(`BALLOON_SIZE: ${letter.id}`);
-    images.set(letter.id, image);
-  }));
+  const pending = [...manifest.letters];
+  const worker = async (): Promise<void> => {
+    for (;;) {
+      const letter = pending.shift();
+      if (letter === undefined) return;
+      const url = `${base}/${letter.image}${suffix}`;
+      const image = new Image();
+      image.fetchPriority = "low";
+      await new Promise<void>((resolve, reject) => {
+        image.onload = (): void => { resolve(); };
+        image.onerror = (): void => { reject(new Error(`BALLOON_SPRITE: ${url} could not be loaded.`)); };
+        image.src = url;
+      });
+      await image.decode();
+      if (image.naturalWidth !== Math.round(letter.width * manifest.pixelRatio) ||
+        image.naturalHeight !== Math.round(letter.height * manifest.pixelRatio)) throw new Error(`BALLOON_SIZE: ${letter.id}`);
+      images.set(letter.id, image);
+    }
+  };
+  await Promise.all(Array.from({ length: BALLOON_CONCURRENCY }, () => worker()));
   return { manifest, images };
 }
 
