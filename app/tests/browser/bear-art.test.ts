@@ -7,22 +7,28 @@ import { CARRY_CLIPS, Clip, pawAnchor } from "../../src/bear/manifest.js";
 import { Scene, loadArt, picture } from "../../src/bear/scene.js";
 import { drawCutout } from "../../src/bear/scenery.js";
 import type { Art } from "../../src/bear/scene.js";
-import { drawPlush } from "../../src/bear/plush.js";
+import { PLUSH_PATCH, PLUSH_PRESS_SECONDS, PLUSH_RADIUS, PLUSH_RELEASE_SECONDS, drawPlush } from "../../src/bear/plush.js";
 
 it("dents a cheek or belly locally and restores the same sprite after release", async () => {
   const art = await whole();
   const touched = surface(), untouched = surface();
   const scene = new Scene(touched.canvas, art, directs(art));
   const baseline = new Scene(untouched.canvas, art, directs(art));
+  expect([scene.plushCanvas.width, scene.plushCanvas.height]).toEqual([PLUSH_PATCH, PLUSH_PATCH]);
   for (const point of [{ x: 590, y: 440 }, { x: 640, y: 560 }]) {
     scene.poke(point, 1);
-    scene.draw(1.12); baseline.draw(1.12);
+    const fullAt = 1 + PLUSH_PRESS_SECONDS;
+    scene.draw(fullAt); baseline.draw(fullAt);
+    expect(scene.pokePressure).toBe(1);
     const a = touched.context.getImageData(0, 0, 1600, 720).data;
     const b = untouched.context.getImageData(0, 0, 1600, 720).data;
-    expect(differing(a, b, (x, y) => Math.abs(x - point.x) < 72 && Math.abs(y - point.y) < 72)).toBeGreaterThan(500);
-    expect(differing(a, b, (x, y) => Math.abs(x - point.x) > 73 || Math.abs(y - point.y) > 73)).toBe(0);
-    scene.release(1.2);
-    scene.draw(2); baseline.draw(2);
+    expect(differing(a, b, (x, y) => Math.abs(x - point.x) < PLUSH_RADIUS && Math.abs(y - point.y) < PLUSH_RADIUS)).toBeGreaterThan(300);
+    expect(differing(a, b, (x, y) => Math.abs(x - point.x) > PLUSH_RADIUS + 1 || Math.abs(y - point.y) > PLUSH_RADIUS + 1)).toBe(0);
+    const releaseAt = 1.05;
+    scene.release(releaseAt);
+    const restedAt = releaseAt + PLUSH_RELEASE_SECONDS + 0.005;
+    scene.draw(restedAt); baseline.draw(restedAt);
+    expect(scene.pokePressure).toBe(0);
     const restored = touched.context.getImageData(0, 0, 1600, 720).data;
     const original = untouched.context.getImageData(0, 0, 1600, 720).data;
     expect(restored.every((value, index) => value === original[index])).toBe(true);
@@ -31,7 +37,7 @@ it("dents a cheek or belly locally and restores the same sprite after release", 
 
 it("pushes the touched silhouette into the stuffing and darkens a recessed belly patch", async () => {
   const image = await picture("/bear/spr_idle_00.webp");
-  const original = surface(800, 640), pressed = surface(800, 640), layer = surface(144, 144);
+  const original = surface(800, 640), pressed = surface(800, 640), layer = surface(PLUSH_PATCH, PLUSH_PATCH);
   original.context.drawImage(image, 0, 0);
   const edge = (context: CanvasRenderingContext2D): number => {
     const row = context.getImageData(0, 340, 800, 1).data;
@@ -41,17 +47,39 @@ it("pushes the touched silhouette into the stuffing and darkens a recessed belly
   const left = edge(original.context);
   const box = { x: 0, y: 0, width: 800, height: 640 };
   drawPlush(pressed.context, image, box, { x: left + 5, y: 340 }, 1, layer.context);
-  expect(edge(pressed.context)).toBeGreaterThan(left + 4);
+  expect(edge(pressed.context)).toBeGreaterThan(left + 2);
+  expect(edge(pressed.context)).toBeLessThanOrEqual(left + 13);
   pressed.context.clearRect(0, 0, 800, 640);
   drawPlush(pressed.context, image, box, { x: 400, y: 400 }, 1, layer.context);
   const brightness = (context: CanvasRenderingContext2D): number => {
-    const pixels = context.getImageData(388, 383, 24, 24).data;
+    const pixels = context.getImageData(392, 390, 16, 16).data;
     return pixels.reduce((sum, value, index) => sum + (index % 4 === 3 ? 0 : value), 0);
   };
   const ratio = brightness(pressed.context) / brightness(original.context);
-  expect(ratio).toBeLessThan(.97);
-  expect(ratio).toBeGreaterThan(.88);
+  expect(ratio).toBeLessThan(0.985);
+  expect(ratio).toBeGreaterThan(0.93);
   expect(pressed.context.getImageData(20, 20, 1, 1).data[3]).toBe(0);
+});
+
+it("refuses a plush layer whose size disagrees with PLUSH_PATCH, including when Scene's layer is mismatched", async () => {
+  const art = await whole();
+  const image = pictures(art, Clip.Idle)[0];
+  if (image === undefined) throw new Error("Missing idle frame");
+  const box = { x: 0, y: 0, width: 800, height: 640 };
+  const target = surface(800, 640);
+  for (const [width, height] of [[PLUSH_PATCH * 2, PLUSH_PATCH], [PLUSH_PATCH, PLUSH_PATCH * 2], [PLUSH_PATCH * 2, PLUSH_PATCH * 2]] as const) {
+    const wrong = surface(width, height);
+    expect(() => { drawPlush(target.context, image, box, { x: 400, y: 400 }, 1, wrong.context); })
+      .toThrow(`FAIRY_BEAR_PLUSH_LAYER: Expected ${String(PLUSH_PATCH)}x${String(PLUSH_PATCH)} plush layer, got ${String(width)}x${String(height)}.`);
+  }
+  const scene = new Scene(surface().canvas, art, directs(art));
+  expect([scene.plushCanvas.width, scene.plushCanvas.height]).toEqual([PLUSH_PATCH, PLUSH_PATCH]);
+  scene.poke({ x: 620, y: 530 }, 1);
+  scene.plushCanvas.width = PLUSH_PATCH * 2;
+  expect(() => { scene.draw(1 + PLUSH_PRESS_SECONDS); }).toThrow("FAIRY_BEAR_PLUSH_LAYER");
+  scene.plushCanvas.width = PLUSH_PATCH;
+  scene.plushCanvas.height = PLUSH_PATCH * 2;
+  expect(() => { scene.draw(1 + PLUSH_PRESS_SECONDS); }).toThrow("FAIRY_BEAR_PLUSH_LAYER");
 });
 
 /** The clearing's art with every picture of him arrived. */
