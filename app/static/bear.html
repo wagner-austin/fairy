@@ -27,7 +27,7 @@
   <button id="fs-toggle" class="chip" type="button" aria-label="Fullscreen"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 6V2h4M12 2h4v4M16 12v4h-4M6 16H2v-4"/></svg></button>
   <script type="module">
     import { openBear } from './bear.js';
-    openBear(document, window);
+    openBear(document, window, { reportSink: '/api/client-log' });
   </script>
 </body>
 </html>
