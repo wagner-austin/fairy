@@ -10,8 +10,10 @@ import { afterEach, expect, it } from "vitest";
 import { commands } from "vitest/browser";
 
 import { openBear } from "../../src/bear/page.js";
-import { Happening, REPORT_PATH, Reporter, decodeReport } from "../../src/bear/report.js";
+import { Happening, Reporter, decodeReport } from "../../src/bear/report.js";
 import type { Report } from "../../src/bear/report.js";
+
+const SINK = "/api/client-log";
 
 interface Page { readonly win: Window; readonly poster: HTMLImageElement; readonly canvas: HTMLCanvasElement; readonly alert: Element }
 
@@ -68,7 +70,7 @@ it("reports a poster it could not load, and never that the poster is up", async 
   const { win, poster, canvas, alert } = page();
   // The poster has already failed when the script starts: finished, and no picture.
   await new Promise(resolve => { poster.addEventListener("error", resolve, { once: true }); });
-  openBear(document, win, { reportSink: REPORT_PATH });
+  openBear(document, win, { reportSink: SINK });
   const sent = await new Sent().until(Happening.Failed);
   expect(sent.map(report => [report.happening, report.message])).toEqual([
     [Happening.Opened, ""],
@@ -90,7 +92,7 @@ it("cuts a long address and a long message to what a record carries", async () =
   await new Promise(resolve => { frame.addEventListener("load", resolve, { once: true }); });
   const win = frame.contentWindow;
   if (win === null) throw new Error("Test frame has no window");
-  new Reporter(win, meter, "a-long-one").tell(Happening.Failed, "m".repeat(3000));
+  new Reporter(win, meter, "a-long-one", SINK).tell(Happening.Failed, "m".repeat(3000));
   // The frame the case before left behind says it was left, under its own visit; this one's record is the other.
   const mine: Report[] = [];
   await expect.poll(async () => {
@@ -105,7 +107,7 @@ it("reports a picture of his breathing it could not load, and shows the same wor
   await commands.refuseRequests("**/bear/spr_idle_03.webp");
   const { win, canvas, alert } = page();
   // The poster is still on its way when the script starts, as on a slow connection: it is reported when it lands.
-  openBear(document, win, { reportSink: REPORT_PATH });
+  openBear(document, win, { reportSink: SINK });
   const sent = await new Sent().until(Happening.Failed);
   const failed = sent.find(report => report.happening === Happening.Failed);
   expect(failed?.message).toBe("FAIRY_BEAR_ART: /bear/spr_idle_03.webp could not be loaded. Reload the page to fetch it again.");
@@ -126,7 +128,7 @@ it("reports that he woke and then the picture of his look it could not load", as
   const { win, poster, canvas, alert } = page();
   // The poster is up before the script starts, as on a quick connection: it is reported at once, after the opening.
   await poster.decode();
-  openBear(document, win, { reportSink: REPORT_PATH });
+  openBear(document, win, { reportSink: SINK });
   const sent = await new Sent().until(Happening.Failed);
   expect(sent.map(report => report.happening)).toEqual([Happening.Opened, Happening.Poster, Happening.Awake, Happening.Failed]);
   const [, , awake, failed] = sent;
@@ -143,7 +145,7 @@ it("reports that he woke and then the picture of his look it could not load", as
 it("reports the page opening, its poster, his waking, all his art, every later error, and the page being left", async () => {
   await commands.collectRequests("**/api/client-log");
   const { win, canvas, alert } = page();
-  openBear(document, win, { reportSink: REPORT_PATH });
+  openBear(document, win, { reportSink: SINK });
   const records = new Sent();
   const sent = await records.until(Happening.Whole);
   expect(sent.map(report => report.happening)).toEqual([Happening.Opened, Happening.Poster, Happening.Awake, Happening.Whole]);

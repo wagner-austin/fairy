@@ -2,7 +2,7 @@ import { afterEach, expect, it } from "vitest";
 import { commands } from "vitest/browser";
 import { startBear } from "../../src/bear/entry.js";
 import { openBear } from "../../src/bear/page.js";
-import { Happening, REPORT_PATH, decodeReport } from "../../src/bear/report.js";
+import { Happening, decodeReport } from "../../src/bear/report.js";
 import { loadBalloons } from "../../src/balloons/scene.js";
 import { ClearingBalloons } from "../../src/balloons/clearing.js";
 
@@ -65,7 +65,7 @@ it("starts balloon loading after waking and reports a balloon sprite failure exa
   const win = document.querySelector("iframe")?.contentWindow;
   const alert = document.querySelector("[role=alert]");
   if (win === null || win === undefined || alert === null) throw new Error("Missing test frame or alert");
-  openBear(document, win, { birthday: true, assetVersion: "vfail", reportSink: REPORT_PATH });
+  openBear(document, win, { birthday: true, assetVersion: "vfail", reportSink: "/api/client-log" });
   await new Promise(resolve => { setTimeout(resolve, 250); });
   const whileHeld = (await commands.collectedRequests()).map(decodeReport);
   expect(whileHeld.some(report => report.happening === Happening.Failed)).toBe(false);
