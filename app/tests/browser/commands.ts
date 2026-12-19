@@ -58,6 +58,7 @@ interface Hold { passing: boolean; readonly waiting: (() => Promise<void>)[] }
 /** The globs whose requests are held, and those whose requests are answered here: refused, or collected. */
 const holds = new Map<string, Hold>();
 const refusals: string[] = [];
+const attemptCounts = new Map<string, number>();
 
 /** Let one glob's waiting requests go on, and its later ones straight through. */
 async function pass(hold: Hold): Promise<void> {
@@ -91,8 +92,32 @@ export const passRequests: BrowserCommand<[pattern: string]> = async (context, p
 /** Answer every request matching a glob with 404, as a server that has lost the file does, until `releaseRequests`. */
 export const refuseRequests: BrowserCommand<[pattern: string]> = async (context, pattern) => {
   refusals.push(pattern);
-  await context.page.route(pattern, route => route.fulfill({ status: 404 }));
+  attemptCounts.set(pattern, 0);
+  await context.page.route(pattern, route => {
+    attemptCounts.set(pattern, (attemptCounts.get(pattern) ?? 0) + 1);
+    return route.fulfill({ status: 404 });
+  });
 };
+
+/** Fail the first `failures` requests matching `pattern` with `status` (default 502), then let later retries pass. */
+export const failRequestsCount: BrowserCommand<[pattern: string, failures: number, status?: number]> = async (
+  context,
+  pattern,
+  failures,
+  status = 502,
+) => {
+  refusals.push(pattern);
+  attemptCounts.set(pattern, 0);
+  await context.page.route(pattern, route => {
+    const seen = (attemptCounts.get(pattern) ?? 0) + 1;
+    attemptCounts.set(pattern, seen);
+    if (seen <= failures) return route.fulfill({ status });
+    return route.continue();
+  });
+};
+
+/** Number of intercepted requests seen for `pattern` since `refuseRequests` or `failRequestsCount` was armed. */
+export const requestAttempts: BrowserCommand<[pattern: string]> = (_context, pattern) => attemptCounts.get(pattern) ?? 0;
 
 /** The bodies of the requests `collectRequests` has answered since they were last read. */
 const collected: string[] = [];
@@ -125,6 +150,7 @@ export const releaseRequests: BrowserCommand<[]> = async context => {
   }
   holds.clear();
   for (const pattern of refusals.splice(0)) await context.page.unroute(pattern);
+  attemptCounts.clear();
   collected.splice(0);
 };
 
@@ -135,6 +161,8 @@ declare module "vitest/browser" {
     holdRequests: (pattern: string) => Promise<void>;
     passRequests: (pattern: string) => Promise<void>;
     refuseRequests: (pattern: string) => Promise<void>;
+    failRequestsCount: (pattern: string, failures: number, status?: number) => Promise<void>;
+    requestAttempts: (pattern: string) => Promise<number>;
     collectRequests: (pattern: string) => Promise<void>;
     collectedRequests: () => Promise<string[]>;
     releaseRequests: () => Promise<void>;

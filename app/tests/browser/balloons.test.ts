@@ -70,6 +70,14 @@ it("surfaces real missing-network sprite errors", async () => {
   await expect(loadBalloons("/missing-balloon-sprites")).rejects.toThrow("BALLOON_SPRITE");
 });
 
+it("recovers from transient failures on a balloon sprite via the shared image retry loader", async () => {
+  const heartPattern = "**/balloons/sprites/15_HEART.png?v=retry-balloon";
+  await commands.failRequestsCount(heartPattern, 2, 502);
+  const loaded = await loadBalloons("/balloons", "retry-balloon");
+  expect(loaded.images.size).toBe(loaded.manifest.letters.length);
+  expect(await commands.requestAttempts(heartPattern)).toBe(3);
+});
+
 it("loads every canonical sprite and rejects mismatched PNG dimensions", async () => {
   const loaded = await loadBalloons("/balloons");
   expect(loaded.images.size).toBe(loaded.manifest.letters.length);

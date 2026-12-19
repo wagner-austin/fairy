@@ -45,6 +45,7 @@ it("does not wake him without every picture of his breathing, and names the one 
   expect(canvas.dataset.clip).toBeUndefined();
   expect([canvas.width, canvas.height]).toEqual([300, 150]);
   expect(meter.value).toBeLessThan(366);
+  expect(await commands.requestAttempts("**/bear/spr_idle_03.webp")).toBe(4);
 });
 
 it("wakes him and keeps him answering touches when a later picture is lost, and names that picture", async () => {
@@ -54,6 +55,7 @@ it("wakes him and keeps him answering touches when a later picture is lost, and 
   await poster.decode();
   const bear = await startBear(document, () => 0);
   await expect(bear.loaded).rejects.toThrow("FAIRY_BEAR_ART: /bear/spr_look_07.webp could not be loaded. Reload the page to fetch it again.");
+  expect(await commands.requestAttempts("**/bear/spr_look_07.webp")).toBe(4);
   // The bar stays visible because the failed picture kept it short of 366.
   expect(meter.value).toBeGreaterThanOrEqual(20);
   expect(meter.value).toBeLessThan(366);
@@ -62,4 +64,23 @@ it("wakes him and keeps him answering touches when a later picture is lost, and 
   await commands.touchTap(310, 265);
   await expect.poll(() => canvas.dataset.clip, { timeout: 3000 }).toBe("wave");
   bear.dispose();
+});
+
+it("recovers from transient failures on a wake sprite and a later sprite and finishes loading the page", async () => {
+  const wakePattern = "**/bear/spr_idle_03.webp?v=retry-transient";
+  const laterPattern = "**/bear/spr_carryIdle_02.webp?v=retry-transient";
+  await commands.failRequestsCount(wakePattern, 1, 502);
+  await commands.failRequestsCount(laterPattern, 2, 502);
+  const { poster, canvas, meter } = page("/bear/poster.webp?v=retry-transient");
+  await poster.decode();
+  const bear = await startBear(document, () => 0, "retry-transient");
+  try {
+    await bear.loaded;
+    expect(canvas.dataset.clip).toBe("idle");
+    expect(meter.hidden).toBe(true);
+    expect(await commands.requestAttempts(wakePattern)).toBe(2);
+    expect(await commands.requestAttempts(laterPattern)).toBe(3);
+  } finally {
+    bear.dispose();
+  }
 });
