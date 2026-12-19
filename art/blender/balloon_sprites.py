@@ -1,7 +1,9 @@
-"""Render independent transparent Cycles letters and their shared contact proxy.
+"""Render independent transparent Cycles birthday letters and contact proxies.
 
-Run on the generated happy-birthday.blend with --reference PNG --out DIRECTORY.
-The manifest uses photo-stage pixels; PNGs have twice that pixel density.
+Run on the generated happy-birthday.blend with --reference PNG --out DIRECTORY
+(use a dedicated birthday directory such as assets/balloons/birthday; writing
+into the shipped Christmas banner directory is refused). The manifest uses
+photo-stage pixels; PNGs have twice that pixel density.
 """
 
 from __future__ import annotations
@@ -13,12 +15,38 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import bpy
-import numpy as np
-from numpy.typing import NDArray
-
 if TYPE_CHECKING:
+    import numpy as np
     from balloon_reference import Letter
+    from numpy.typing import NDArray
+
+BANNER_MANIFEST_MARKER = "merry-christmas.blend"
+BIRTHDAY_OUT_SUBDIR = "birthday"
+
+
+def _has_banner_manifest(sprites_json: Path) -> bool:
+    """Return True when ``sprites.json`` carries shipped banner role entries."""
+    if not sprites_json.is_file():
+        return False
+    parsed = json.loads(sprites_json.read_text(encoding="utf-8"))
+    if not isinstance(parsed, dict):
+        return False
+    letters = parsed.get("letters")
+    if not isinstance(letters, list):
+        return False
+    return any(isinstance(entry, dict) and "role" in entry for entry in letters)
+
+
+def assert_birthday_output_dir(out_dir: Path) -> None:
+    """Refuse writing birthday sprites into a directory that owns the shipped banner."""
+    if (out_dir / BANNER_MANIFEST_MARKER).exists() or _has_banner_manifest(
+        out_dir / "sprites.json"
+    ):
+        raise ValueError(
+            "FAIRY_BIRTHDAY_OVERWRITES_BANNER: "
+            f"{out_dir} holds the shipped Christmas banner; write birthday sprites to a "
+            f"dedicated directory such as {out_dir / BIRTHDAY_OUT_SUBDIR}"
+        )
 
 
 @dataclass(frozen=True)
@@ -42,6 +70,9 @@ class Sprite:
 
 def verify_sprite(filename: Path, mask: NDArray[np.bool_], padding: int) -> float:
     """Check the delivered PNG's alpha against its independent source trace."""
+    import bpy
+    import numpy as np
+
     expected = np.pad(mask, padding)
     height, width = expected.shape
     image = bpy.data.images.load(str(filename), check_existing=False)
@@ -62,6 +93,7 @@ def render_sprite(
     letter: Letter, mask: NDArray[np.bool_], output: Path, padding: int = 6
 ) -> tuple[Sprite, float]:
     """Render one envelope in the loaded studio with shared crop/proxy rules."""
+    import bpy
     from balloon_reference import collision_rectangles
 
     scene = bpy.context.scene
@@ -100,7 +132,13 @@ def main() -> None:
     parser.add_argument("--reference", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    assert_birthday_output_dir(args.out)
+
+    import bpy
+
+    blender_dir = str(Path(__file__).resolve().parent)
+    if blender_dir not in sys.path:
+        sys.path.append(blender_dir)
     from balloon_reference import LETTERS, trace
 
     scene = bpy.context.scene
@@ -130,6 +168,7 @@ def main() -> None:
         "pixelRatio": 2,
         "letters": [asdict(sprite) for sprite in sprites],
     }
+    args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "sprites.json").write_text(json.dumps(manifest, indent=2) + "\n")
     (args.out / "sprites-verification.json").write_text(
         json.dumps({"alpha_iou_vs_source_trace": correspondence}, indent=2) + "\n"
