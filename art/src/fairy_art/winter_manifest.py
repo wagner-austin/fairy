@@ -109,8 +109,8 @@ def _webp_dimensions(data: bytes, source: str) -> tuple[int, int]:
     if chunk in (b"VP8 ",):
         frame = data[23:30]
         if len(frame) in (7,) and frame[:3] in (b"\x9d\x01\x2a",):
-            width = frame[3] | ((frame[4] & 0x3F) << 8)
-            height = frame[5] | ((frame[6] & 0x3F) << 8)
+            width = int.from_bytes(bytes((frame[3], frame[4] & 0x3F)), "little")
+            height = int.from_bytes(bytes((frame[5], frame[6] & 0x3F)), "little")
             return width, height
     elif chunk in (b"VP8X",):
         canvas = data[24:30]
