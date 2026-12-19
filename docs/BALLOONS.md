@@ -74,15 +74,19 @@ surroundings must accompany bright sources; changing yellow pigment or roughness
 alone cannot recreate the photographed contrast. Reddit search leads could not
 be read through the available access route and are not treated as evidence.
 
-`balloon_sprites.py` renders each letter independently with a transparent
-background at twice the 1200-square photo-stage density. `sprites.json` records
-the padded top-left position, logical dimensions and local contact rectangles;
-`sprites/` holds the RGBA PNGs. The native Bullet model and manifest share one
-eight-pixel row-strip proxy writer. Each delivered PNG is checked for its exact
-pixel dimensions, transparent outer padding and alpha/source-trace IoU above
-0.985. `sprites-verification.json` records all thirteen measured values. This
-supplies the bear-style Canvas presentation without flattening the whole banner
-into one untouchable picture.
+`balloon_sprites.py` renders each birthday letter independently with a
+transparent background at twice the 1200-square photo-stage density into its own
+dedicated output directory (`assets/balloons/birthday/`). Its `sprites.json`
+records the padded top-left position, logical dimensions and local contact
+rectangles; its `sprites/` holds the birthday RGBA PNGs. `balloon_sprites.py`
+refuses (`FAIRY_BIRTHDAY_OVERWRITES_BANNER`) any `--out` directory holding
+`merry-christmas.blend` or a banner `sprites.json` so it can never overwrite the
+shipped Christmas banner manifest or sprites in `assets/balloons/`. The native
+Bullet model and manifest share one eight-pixel row-strip proxy writer. Each
+delivered PNG is checked for its exact pixel dimensions, transparent outer
+padding and alpha/source-trace IoU above 0.985. `sprites-verification.json`
+records all thirteen measured values. This supplies the bear-style Canvas
+presentation without flattening the whole banner into one untouchable picture.
 
 The source-trace versus rendered-silhouette intersection over union measured
 **0.989696** in the rounded-contour 0.60-ratio verification pass. The test threshold is
@@ -175,8 +179,16 @@ ffmpeg -framerate 12 -i assets/balloons/motion/frame_%04d.png \
 
 blender -b assets/balloons/happy-birthday.blend -t 4 \
   --python art/blender/balloon_sprites.py -- \
-  --reference assets/balloon-sources/happy-birthday.png --out assets/balloons
+  --reference assets/balloon-sources/happy-birthday.png \
+  --out assets/balloons/birthday
 ```
+
+`balloon_sprites.py` writes only to its own birthday directory
+(`assets/balloons/birthday/{sprites.json,sprites-verification.json,sprites/}`)
+and fails closed with `FAIRY_BIRTHDAY_OVERWRITES_BANNER` if passed
+`--out assets/balloons`. `python -m fairy_art verify-balloons --studio blender ../assets/balloons`
+(run by `art/Makefile` `make check`) verifies the 15 shipped Christmas banner
+slots and proves `balloon_sprites.py` refuses overwriting `assets/balloons`.
 
 `balloon_verify.py` checks the actual smoothed median height against the expected
 bear ratio (within 1 µm), rejects invalid size ratios, and checks all thirteen
