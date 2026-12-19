@@ -45,7 +45,7 @@ function differing(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
 afterEach(async () => { await commands.releaseRequests(); });
 
 it("renders the winter clearing with animated snow, no summer cut-outs, and a matching winter poster", async () => {
-  const { art, rest } = await loadArt(() => undefined, "/bear", "", undefined, undefined, { theme: "winter" });
+  const { art, rest } = await loadArt(() => undefined, "/bear", "vwinter1", undefined, undefined, { theme: "winter" });
   await rest;
   expect(art.theme).toBe(WINTER_THEME);
   expect([art.plate.naturalWidth, art.plate.naturalHeight]).toEqual([3200, 1440]);
@@ -107,7 +107,7 @@ it("renders a synthetic theme added to the registry with no other edit, and refu
     }),
   };
   const themes = DEFAULT_THEMES.withTheme(synthetic);
-  const { art, rest } = await loadArt(() => undefined, "/bear", "", undefined, undefined, {
+  const { art, rest } = await loadArt(() => undefined, "/bear", "vwinter2", undefined, undefined, {
     theme: "synthetic-aurora",
     themes,
   });
@@ -134,8 +134,8 @@ it("renders a synthetic theme added to the registry with no other edit, and refu
 
 it("opens winter theme with balloons through openBear, supports grab/carry/scatter/restore, and refuses unknown themes", async () => {
   const canvas = markup();
-  const bear = await startBear(document, () => 0.1, "", { theme: "winter" });
-  const balloons = await loadBalloons("/balloons");
+  const bear = await startBear(document, () => 0.1, "vwinter3", { theme: "winter" });
+  const balloons = await loadBalloons("/balloons", "vwinter3");
   bear.addBalloons(balloons);
   try {
     await bear.loaded;

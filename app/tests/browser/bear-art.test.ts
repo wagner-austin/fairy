@@ -114,9 +114,9 @@ function surface(width = 1600, height = 720): Surface {
 }
 
 /** The clearing with him standing at x, drawn at the given scene time. */
-async function clearing(x: number, seconds: number): Promise<Uint8ClampedArray> {
+async function clearing(x: number, seconds: number, loaded?: Art): Promise<Uint8ClampedArray> {
   const { canvas, context } = surface();
-  const art = await whole();
+  const art = loaded ?? await whole();
   new Scene(canvas, art, directs(art, x)).draw(seconds);
   return context.getImageData(0, 0, 1600, 720).data;
 }
@@ -222,18 +222,19 @@ it("draws him over the painted clearing, and changes nothing but him when his pi
 });
 
 it("moves the scenery with time while he holds his pose", async () => {
-  const still = await clearing(620, 0);
-  const later = await clearing(620, 1.5);
+  const art = await whole();
+  const still = await clearing(620, 0, art);
+  const later = await clearing(620, 1.5, art);
   // The left grasses lean, and the dust drifts in the sun shafts over his head, where no cut-out reaches.
   expect(differing(still, later, (x, y) => x < 280 && y > 400)).toBeGreaterThan(500);
   expect(differing(still, later, (x, y) => x > 600 && x < 900 && y > 80 && y < 300)).toBeGreaterThan(20);
   // The same time draws the same picture.
-  expect(differing(still, await clearing(620, 0), () => true)).toBe(0);
+  expect(differing(still, await clearing(620, 0, art), () => true)).toBe(0);
 });
 
 it("stands him in front of the mossy rock and behind the foreground ferns", async () => {
   const art = await whole();
-  const away = await clearing(620, 0);
+  const away = await clearing(620, 0, art);
   // At the mossy rock: drawn alone, it is solid where his belly will be, and with him there it is his fur.
   const stone = surface();
   stone.context.imageSmoothingQuality = "high";
@@ -243,7 +244,7 @@ it("stands him in front of the mossy rock and behind the foreground ferns", asyn
     drawCutout(stone.context, img, cutout, 0);
   }
   expect(stone.context.getImageData(1170, 585, 1, 1).data[3]).toBe(255);
-  const rock = await clearing(1170, 0);
+  const rock = await clearing(1170, 0, art);
   const belly = (1170 + 585 * 1600) * 4;
   expect([away[belly], away[belly + 1], away[belly + 2]]).toEqual([...stone.context.getImageData(1170, 585, 1, 1).data.slice(0, 3)]);
   expect([rock[belly], rock[belly + 1], rock[belly + 2]]).not.toEqual([away[belly], away[belly + 1], away[belly + 2]]);
@@ -260,7 +261,7 @@ it("stands him in front of the mossy rock and behind the foreground ferns", asyn
   const solid = (x: number, y: number): boolean => blades[(y * 1600 + x) * 4 + 3] === 255;
   const clear = (x: number, y: number): boolean => blades[(y * 1600 + x) * 4 + 3] === 0;
   const body = (x: number, y: number): boolean => Math.abs(x - GROUND.left) < 90 && y > 380 && y < 672;
-  const behind = await clearing(GROUND.left, 0);
+  const behind = await clearing(GROUND.left, 0, art);
   // Blades cross his body, and not one solid blade pixel changes for his standing behind it.
   let crossing = 0;
   for (let y = 380; y < 672; y += 1) for (let x = GROUND.left - 90; x < GROUND.left + 90; x += 1) if (solid(x, y)) crossing += 1;
@@ -335,8 +336,9 @@ it("shows on the page's poster the very picture he wakes in", async () => {
   shown.context.drawImage(poster, 0, 0, 1600, 720);
   const printed = shown.context.getImageData(0, 0, 1600, 720).data;
   /** The mean difference per colour value between the poster and the clearing with him at x, over his own part of the stage. */
+  const art = await whole();
   const apart = async (x: number): Promise<number> => {
-    const drawn = await clearing(x, 0);
+    const drawn = await clearing(x, 0, art);
     let sum = 0; let count = 0;
     for (let y = 328; y <= 696; y += 1) for (let column = 390; column <= 850; column += 1) for (let channel = 0; channel < 3; channel += 1) {
       const p = (y * 1600 + column) * 4 + channel;
