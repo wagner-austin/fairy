@@ -10,11 +10,6 @@ import { startBear } from "./entry.js";
 import { wireFullscreenToggle } from "./fullscreen.js";
 import { Happening, Reporter } from "./report.js";
 import { loadBalloons } from "../balloons/scene.js";
-import type { BalloonArt } from "../balloons/scene.js";
-
-type BalloonOutcome =
-  | { readonly ok: true; readonly art: BalloonArt | null }
-  | { readonly ok: false; readonly error: unknown };
 
 /**
  * Open the bear's page.
@@ -42,21 +37,12 @@ export function openBear(doc: Document, win: Window, birthday = false, assetVers
   reporter.tell(Happening.Opened);
   if (poster.complete && poster.naturalWidth > 0) reporter.tell(Happening.Poster);
   else poster.addEventListener("load", () => { reporter.tell(Happening.Poster); }, { once: true });
-  const balloons: Promise<BalloonOutcome> = birthday
-    ? loadBalloons("/balloons", assetVersion).then<BalloonOutcome, BalloonOutcome>(
-      art => ({ ok: true, art }),
-      (error: unknown) => ({ ok: false, error }),
-    )
-    : Promise.resolve({ ok: true, art: null });
   startBear(doc, Math.random, assetVersion).then(bear => {
     reporter.tell(Happening.Awake);
     win.addEventListener("pagehide", bear.dispose, { once: true });
-    return Promise.all([
-      bear.loaded,
-      balloons.then(outcome => {
-        if (!outcome.ok) throw outcome.error;
-        if (outcome.art !== null) bear.addBalloons(outcome.art);
-      }),
-    ]);
+    const balloons = birthday
+      ? loadBalloons("/balloons", assetVersion).then(art => { bear.addBalloons(art); })
+      : Promise.resolve();
+    return Promise.all([bear.loaded, balloons]);
   }).then(() => { reporter.tell(Happening.Whole); }).catch(fail);
 }

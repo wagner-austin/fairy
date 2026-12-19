@@ -117,7 +117,7 @@ export async function picture(url: string, priority: PicturePriority = "high"): 
 }
 
 /** Maximum concurrent picture requests/decodes in flight across the single priority queue. */
-export const LOAD_CONCURRENCY = 12;
+export const LOAD_CONCURRENCY = 8;
 
 /**
  * Load the clearing's art through one barrier-free, bounded-concurrency priority queue.
