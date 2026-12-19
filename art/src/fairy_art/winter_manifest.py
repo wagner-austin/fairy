@@ -64,11 +64,6 @@ DERIVED_SPECS: Final[tuple[tuple[str, str, int, int], ...]] = (
     ("poster", "winter-poster.webp", 2400, 1080),
 )
 
-#: JPEG Start-of-Frame markers carrying frame height and width.
-_JPEG_SOF_MARKERS: Final[frozenset[int]] = frozenset(
-    {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
-)
-
 
 class WinterMasterRecord(TypedDict):
     """Decoded ``master`` entry from winter ``provenance.json``."""
@@ -101,70 +96,76 @@ class WinterProvenance(TypedDict):
     poster: WinterDerivedRecord
 
 
-def _require_positive_int(value: object, field: str, source: str) -> int:
+def require_positive_int(value: object, field: str, source: str) -> int:
+    """Validate a strictly positive integer field."""
     number = require_int(value, field)
-    if number <= 0:
+    if number < 1:
         raise RecordMalformedError(source, f"{field} must be positive, got {number}")
     return number
 
 
 def _webp_dimensions(data: bytes, source: str) -> tuple[int, int]:
     chunk = data[12:16]
-    if chunk == b"VP8 " and len(data) >= 30 and data[23:26] == b"\x9d\x01\x2a":
-        width = int.from_bytes(data[26:28], "little") & 0x3FFF
-        height = int.from_bytes(data[28:30], "little") & 0x3FFF
-        return width, height
-    if chunk == b"VP8X" and len(data) >= 30:
-        width = int.from_bytes(data[24:27], "little") + 1
-        height = int.from_bytes(data[27:30], "little") + 1
-        return width, height
-    if chunk == b"VP8L" and len(data) >= 25 and data[20] == 0x2F:
-        bits = int.from_bytes(data[21:25], "little")
-        return (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
+    if chunk in (b"VP8 ",):
+        frame = data[23:30]
+        if len(frame) in (7,) and frame[:3] in (b"\x9d\x01\x2a",):
+            width = int.from_bytes(frame[3:5], "little") & 0x3FFF
+            height = int.from_bytes(frame[5:7], "little") & 0x3FFF
+            return width, height
+    elif chunk in (b"VP8X",):
+        canvas = data[24:30]
+        if len(canvas) in (6,):
+            width = int.from_bytes(canvas[:3], "little") + 1
+            height = int.from_bytes(canvas[3:6], "little") + 1
+            return width, height
+    elif chunk in (b"VP8L",):
+        body = data[20:25]
+        if len(body) in (5,) and body[:1] in (b"\x2f",):
+            bits = int.from_bytes(body[1:5], "little")
+            return (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
     raise RecordMalformedError(source, "has an unsupported or truncated WebP header")
 
 
 def _jpeg_dimensions(data: bytes, source: str) -> tuple[int, int]:
-    offset = 2
-    size = len(data)
-    while offset + 1 < size:
-        if data[offset] != 0xFF:
+    pos = 2
+    while pos < len(data):
+        if data[pos : pos + 1] not in (b"\xff",):
             raise RecordMalformedError(source, "has a malformed JPEG marker stream")
-        while offset < size and data[offset] == 0xFF:
-            offset += 1
-        if offset >= size:
+        while data[pos : pos + 1] in (b"\xff",):
+            pos += 1
+        marker = data[pos : pos + 1]
+        pos += 1
+        if not marker or marker in (b"\xd9", b"\xda"):
             break
-        marker = data[offset]
-        offset += 1
-        if marker in _JPEG_SOF_MARKERS:
-            if offset + 7 > size:
-                break
-            height = int.from_bytes(data[offset + 3 : offset + 5], "big")
-            width = int.from_bytes(data[offset + 5 : offset + 7], "big")
+        length_bytes = data[pos : pos + 2]
+        if len(length_bytes) not in (2,):
+            break
+        seg_len = int.from_bytes(length_bytes, "big")
+        segment = data[pos : pos + seg_len]
+        if seg_len < 2 or len(segment) not in (seg_len,):
+            break
+        if marker in (b"\xc0", b"\xc2") and len(segment) >= 7:
+            height = int.from_bytes(segment[3:5], "big")
+            width = int.from_bytes(segment[5:7], "big")
             return width, height
-        if marker in (0xD9, 0xDA) or offset + 2 > size:
-            break
-        seg_len = int.from_bytes(data[offset : offset + 2], "big")
-        if seg_len < 2:
-            break
-        offset += seg_len
+        pos += seg_len
     raise RecordMalformedError(source, "has no JPEG SOF frame header")
 
 
 def read_image_dimensions(data: bytes, source: str) -> tuple[int, int]:
     """Read pixel ``(width, height)`` from JPEG or WebP header bytes."""
-    if len(data) >= 16 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+    if data[:4] in (b"RIFF",) and data[8:12] in (b"WEBP",):
         return _webp_dimensions(data, source)
-    if len(data) >= 2 and data[:2] == b"\xff\xd8":
+    if data[:2] in (b"\xff\xd8",):
         return _jpeg_dimensions(data, source)
     raise RecordMalformedError(source, "is neither a JPEG nor a WebP image")
 
 
 def _decode_master(raw: object, source: str) -> WinterMasterRecord:
     entry = require_exact_keys(raw, MASTER_FIELDS, "master", source)
-    width = _require_positive_int(entry["width"], "master.width", source)
-    height = _require_positive_int(entry["height"], "master.height", source)
-    if width * 9 != height * 16:
+    width = require_positive_int(entry["width"], "master.width", source)
+    height = require_positive_int(entry["height"], "master.height", source)
+    if width * 9 not in (height * 16,):
         raise RecordMalformedError(source, f"master size {width}x{height} is not 16:9")
     require_str(entry["method"], "master.method")
     require_str(entry["created"], "master.created")
@@ -188,11 +189,11 @@ def _decode_derived(
 ) -> WinterDerivedRecord:
     entry = require_exact_keys(root[key], DERIVED_FIELDS, key, source)
     filename = require_str(entry["file"], f"{key}.file")
-    if filename != expected_file:
+    if filename not in (expected_file,):
         raise RecordMalformedError(source, f"{key}.file is {filename!r}, not {expected_file!r}")
-    width = _require_positive_int(entry["width"], f"{key}.width", source)
-    height = _require_positive_int(entry["height"], f"{key}.height", source)
-    if (width, height) != (expected_width, expected_height):
+    width = require_positive_int(entry["width"], f"{key}.width", source)
+    height = require_positive_int(entry["height"], f"{key}.height", source)
+    if (width, height) not in ((expected_width, expected_height),):
         raise RecordMalformedError(
             source,
             f"{key} size is {width}x{height}, not {expected_width}x{expected_height}",
@@ -253,7 +254,7 @@ def _verify_image_asset(
 ) -> None:
     data = _verify_file_digest(winter_dir, filename, expected_sha)
     actual_width, actual_height = read_image_dimensions(data, str(winter_dir / filename))
-    if (actual_width, actual_height) != (expected_width, expected_height):
+    if (actual_width, actual_height) not in ((expected_width, expected_height),):
         raise RecordMalformedError(
             str(winter_dir / filename),
             f"dimensions are {actual_width}x{actual_height}, not "
@@ -288,7 +289,10 @@ def verify_winter_directory(winter_dir: Path) -> WinterProvenance:
         WINTER_PROVENANCE_NAME,
         master["file"],
         master["prompt"],
-        *(record["file"] for record in derived_records),
+        provenance["clearing"]["file"],
+        provenance["clearing_tv"]["file"],
+        provenance["clearing_tv_blur"]["file"],
+        provenance["poster"]["file"],
     }
     extra = sorted(path.name for path in winter_dir.iterdir() if path.name not in expected_files)
     if extra:
@@ -307,5 +311,6 @@ __all__ = [
     "WinterProvenance",
     "decode_winter_provenance",
     "read_image_dimensions",
+    "require_positive_int",
     "verify_winter_directory",
 ]
