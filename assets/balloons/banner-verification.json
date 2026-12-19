@@ -23,253 +23,271 @@
     },
     "letter_luminance": {
       "01_M": {
-        "median": 178.88,
-        "p95": 252.51,
-        "black_fraction": 0.0
+        "p5": 99.86,
+        "median": 150.37,
+        "p95": 251.15,
+        "black_fraction": 0.00352
       },
       "02_E": {
-        "median": 202.4,
-        "p95": 252.51,
-        "black_fraction": 0.0
+        "p5": 98.86,
+        "median": 149.88,
+        "p95": 250.15,
+        "black_fraction": 3e-05
       },
       "03_R": {
-        "median": 178.73,
-        "p95": 252.43,
-        "black_fraction": 0.0
+        "p5": 98.86,
+        "median": 149.86,
+        "p95": 251.08,
+        "black_fraction": 0.01075
       },
       "04_R": {
-        "median": 178.73,
-        "p95": 252.43,
-        "black_fraction": 0.0
+        "p5": 98.86,
+        "median": 149.86,
+        "p95": 251.08,
+        "black_fraction": 0.01075
       },
       "05_Y": {
-        "median": 214.67,
-        "p95": 252.51,
+        "p5": 99.79,
+        "median": 148.88,
+        "p95": 250.93,
         "black_fraction": 0.0
       },
       "06_C": {
-        "median": 209.53,
-        "p95": 252.51,
-        "black_fraction": 0.0
+        "p5": 100.93,
+        "median": 149.27,
+        "p95": 251.51,
+        "black_fraction": 0.00021
       },
       "07_H": {
-        "median": 188.23,
-        "p95": 252.65,
-        "black_fraction": 0.0
+        "p5": 97.86,
+        "median": 148.88,
+        "p95": 251.51,
+        "black_fraction": 0.00257
       },
       "08_R": {
-        "median": 178.73,
-        "p95": 252.43,
-        "black_fraction": 0.0
+        "p5": 98.86,
+        "median": 149.86,
+        "p95": 251.08,
+        "black_fraction": 0.01075
       },
       "09_I": {
-        "median": 216.9,
-        "p95": 252.72,
+        "p5": 98.93,
+        "median": 145.8,
+        "p95": 252.29,
         "black_fraction": 0.0
       },
       "10_S": {
-        "median": 188.32,
-        "p95": 251.93,
-        "black_fraction": 0.0
+        "p5": 97.93,
+        "median": 150.16,
+        "p95": 250.72,
+        "black_fraction": 0.01167
       },
       "11_T": {
-        "median": 214.83,
-        "p95": 252.51,
-        "black_fraction": 0.0
+        "p5": 100.14,
+        "median": 147.88,
+        "p95": 251.51,
+        "black_fraction": 0.00014
       },
       "12_M": {
-        "median": 178.88,
-        "p95": 252.51,
-        "black_fraction": 0.0
+        "p5": 99.86,
+        "median": 150.37,
+        "p95": 251.15,
+        "black_fraction": 0.00352
       },
       "13_A": {
-        "median": 179.02,
-        "p95": 251.93,
-        "black_fraction": 0.0
+        "p5": 101.86,
+        "median": 150.95,
+        "p95": 251.15,
+        "black_fraction": 0.01258
       },
       "14_S": {
-        "median": 188.32,
-        "p95": 251.93,
-        "black_fraction": 0.0
+        "p5": 97.93,
+        "median": 150.16,
+        "p95": 250.72,
+        "black_fraction": 0.01167
       }
     }
   },
   "silver_color_linear_rgba": [
-    0.9,
-    0.91,
-    0.94,
+    0.78,
+    0.785,
+    0.795,
     1.0
+  ],
+  "letter_roughness": [
+    0.18,
+    0.22
   ],
   "slots": [
     {
       "name": "01_M",
-      "vertices": 34368,
-      "faces": 34366,
+      "vertices": 44102,
+      "faces": 44100,
       "nonmanifold_edges": 0,
       "scale_calibrated": false,
       "depth_measured": false,
       "euler": 2,
-      "height_m": 0.2699395716190338,
-      "depth_m": 0.08823108673095703
+      "height_m": 0.2764824628829956,
+      "depth_m": 0.09080155938863754
     },
     {
       "name": "02_E",
-      "vertices": 30800,
-      "faces": 30798,
+      "vertices": 37804,
+      "faces": 37802,
       "nonmanifold_edges": 0,
       "scale_calibrated": false,
       "depth_measured": false,
       "euler": 2,
-      "height_m": 0.276450514793396,
-      "depth_m": 0.0853538066148758
+      "height_m": 0.2795722782611847,
+      "depth_m": 0.08924230188131332
     },
     {
       "name": "03_R",
-      "vertices": 30932,
-      "faces": 30932,
+      "vertices": 37828,
+      "faces": 37828,
       "nonmanifold_edges": 0,
       "scale_calibrated": false,
       "depth_measured": false,
       "euler": 0,
-      "height_m": 0.27478010952472687,
-      "depth_m": 0.08553928881883621
+      "height_m": 0.2780357301235199,
+      "depth_m": 0.08962255716323853
     },
     {
       "name": "04_R",
-      "vertices": 30932,
-      "faces": 30932,
+      "vertices": 37828,
+      "faces": 37828,
       "nonmanifold_edges": 0,
       "scale_calibrated": false,
       "depth_measured": false,
       "euler": 0,
-      "height_m": 0.27478010952472687,
-      "depth_m": 0.08553928881883621
+      "height_m": 0.2780357301235199,
+      "depth_m": 0.08962255716323853
     },
     {
       "name": "05_Y",
-      "vertices": 19314,
-      "faces": 19312,
+      "vertices": 26592,
+      "faces": 26590,
       "nonmanifold_edges": 0,
       "scale_calibrated": false,
       "depth_measured": false,
       "euler": 2,
-      "height_m": 0.2714635878801346,
-      "depth_m": 0.08581680804491043
+      "height_m": 0.2764992117881775,
+      "depth_m": 0.0897819772362709
     },
     {
       "name": "06_C",
-      "vertices": 23092,
-      "faces": 23090,
+      "vertices": 29874,
+      "faces": 29872,
       "nonmanifold_edges": 0,
       "scale_calibrated": false,
       "depth_measured": false,
       "euler": 2,
-      "height_m": 0.27324584126472473,
-      "depth_m": 0.08078723400831223
+      "height_m": 0.27653810381889343,
+      "depth_m": 0.08654588460922241
     },
     {
       "name": "07_H",
-      "vertices": 29102,
-      "faces": 29100,
+      "vertices": 37390,
+      "faces": 37388,
       "nonmanifold_edges": 0,
       "scale_calibrated": false,
       "depth_measured": false,
       "euler": 2,
-      "height_m": 0.27310970425605774,
-      "depth_m": 0.085423544049263
+      "height_m": 0.2764992117881775,
+      "depth_m": 0.08975785225629807
     },
     {
       "name": "08_R",
-      "vertices": 30932,
-      "faces": 30932,
+      "vertices": 37828,
+      "faces": 37828,
       "nonmanifold_edges": 0,
       "scale_calibrated": false,
       "depth_measured": false,
       "euler": 0,
-      "height_m": 0.27478010952472687,
-      "depth_m": 0.08553928881883621
+      "height_m": 0.2780357301235199,
+      "depth_m": 0.08962255716323853
     },
     {
       "name": "09_I",
-      "vertices": 13022,
-      "faces": 13020,
+      "vertices": 17342,
+      "faces": 17340,
       "nonmanifold_edges": 0,
       "scale_calibrated": false,
       "depth_measured": false,
       "euler": 2,
-      "height_m": 0.27310970425605774,
-      "depth_m": 0.0796862244606018
+      "height_m": 0.2764992117881775,
+      "depth_m": 0.08695299923419952
     },
     {
       "name": "10_S",
-      "vertices": 26938,
-      "faces": 26936,
+      "vertices": 34786,
+      "faces": 34784,
       "nonmanifold_edges": 0,
       "scale_calibrated": false,
       "depth_measured": false,
       "euler": 2,
-      "height_m": 0.27324599027633667,
-      "depth_m": 0.07975948601961136
+      "height_m": 0.27653810381889343,
+      "depth_m": 0.08625141531229019
     },
     {
       "name": "11_T",
-      "vertices": 19892,
-      "faces": 19890,
+      "vertices": 26160,
+      "faces": 26158,
       "nonmanifold_edges": 0,
       "scale_calibrated": false,
       "depth_measured": false,
       "euler": 2,
-      "height_m": 0.2748044580221176,
-      "depth_m": 0.08595850318670273
+      "height_m": 0.2781646400690079,
+      "depth_m": 0.09003376960754395
     },
     {
       "name": "12_M",
-      "vertices": 34368,
-      "faces": 34366,
+      "vertices": 44102,
+      "faces": 44100,
       "nonmanifold_edges": 0,
       "scale_calibrated": false,
       "depth_measured": false,
       "euler": 2,
-      "height_m": 0.2699395716190338,
-      "depth_m": 0.08823108673095703
+      "height_m": 0.2764824628829956,
+      "depth_m": 0.09080155938863754
     },
     {
       "name": "13_A",
-      "vertices": 29422,
-      "faces": 29422,
+      "vertices": 35730,
+      "faces": 35730,
       "nonmanifold_edges": 0,
       "scale_calibrated": false,
       "depth_measured": false,
       "euler": 0,
-      "height_m": 0.27317361533641815,
-      "depth_m": 0.08595974743366241
+      "height_m": 0.2780357301235199,
+      "depth_m": 0.09020394086837769
     },
     {
       "name": "14_S",
-      "vertices": 26938,
-      "faces": 26936,
+      "vertices": 34786,
+      "faces": 34784,
       "nonmanifold_edges": 0,
       "scale_calibrated": false,
       "depth_measured": false,
       "euler": 2,
-      "height_m": 0.27324599027633667,
-      "depth_m": 0.07975948601961136
+      "height_m": 0.27653810381889343,
+      "depth_m": 0.08625141531229019
     }
   ],
   "alpha_iou": {
-    "01_M": 0.9986831078654376,
-    "02_E": 0.9993983957219251,
-    "03_R": 0.999334575459143,
-    "04_R": 0.999334575459143,
-    "05_Y": 0.9997854997854998,
+    "01_M": 0.9995365220615499,
+    "02_E": 0.9995666774997292,
+    "03_R": 0.9992434477168333,
+    "04_R": 0.9992434477168333,
+    "05_Y": 0.9998454166022569,
     "06_C": 1.0,
-    "07_H": 0.9994342291371995,
-    "08_R": 0.999334575459143,
+    "07_H": 0.9995622674545852,
+    "08_R": 0.9992434477168333,
     "09_I": 1.0,
-    "10_S": 0.9995389580451821,
-    "11_T": 0.9995854922279793,
-    "12_M": 0.9986831078654376,
-    "13_A": 0.9991603694374476,
-    "14_S": 0.9995389580451821
+    "10_S": 0.999231496807756,
+    "11_T": 0.9996868149076104,
+    "12_M": 0.9995365220615499,
+    "13_A": 0.9990842490842491,
+    "14_S": 0.999231496807756
   }
 }
