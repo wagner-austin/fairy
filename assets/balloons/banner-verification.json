@@ -21,22 +21,83 @@
       "14_S": 1,
       "15_HEART": 1
     },
-    "heart_opaque_mean_srgb_255": [
-      166.48,
-      208.24,
-      223.56
-    ]
+    "letter_luminance": {
+      "01_M": {
+        "median": 178.88,
+        "p95": 252.51,
+        "black_fraction": 0.0
+      },
+      "02_E": {
+        "median": 202.4,
+        "p95": 252.51,
+        "black_fraction": 0.0
+      },
+      "03_R": {
+        "median": 178.73,
+        "p95": 252.43,
+        "black_fraction": 0.0
+      },
+      "04_R": {
+        "median": 178.73,
+        "p95": 252.43,
+        "black_fraction": 0.0
+      },
+      "05_Y": {
+        "median": 214.67,
+        "p95": 252.51,
+        "black_fraction": 0.0
+      },
+      "06_C": {
+        "median": 209.53,
+        "p95": 252.51,
+        "black_fraction": 0.0
+      },
+      "07_H": {
+        "median": 188.23,
+        "p95": 252.65,
+        "black_fraction": 0.0
+      },
+      "08_R": {
+        "median": 178.73,
+        "p95": 252.43,
+        "black_fraction": 0.0
+      },
+      "09_I": {
+        "median": 216.9,
+        "p95": 252.72,
+        "black_fraction": 0.0
+      },
+      "10_S": {
+        "median": 188.32,
+        "p95": 251.93,
+        "black_fraction": 0.0
+      },
+      "11_T": {
+        "median": 214.83,
+        "p95": 252.51,
+        "black_fraction": 0.0
+      },
+      "12_M": {
+        "median": 178.88,
+        "p95": 252.51,
+        "black_fraction": 0.0
+      },
+      "13_A": {
+        "median": 179.02,
+        "p95": 251.93,
+        "black_fraction": 0.0
+      },
+      "14_S": {
+        "median": 188.32,
+        "p95": 251.93,
+        "black_fraction": 0.0
+      }
+    }
   },
   "silver_color_linear_rgba": [
     0.9,
     0.91,
     0.94,
-    1.0
-  ],
-  "ice_blue_color_linear_rgba": [
-    0.62,
-    0.9,
-    1.0,
     1.0
   ],
   "slots": [
@@ -64,36 +125,36 @@
     },
     {
       "name": "03_R",
-      "vertices": 28690,
-      "faces": 28690,
+      "vertices": 30932,
+      "faces": 30932,
       "nonmanifold_edges": 0,
       "scale_calibrated": false,
       "depth_measured": false,
       "euler": 0,
-      "height_m": 0.2848152220249176,
-      "depth_m": 0.08841662853956223
+      "height_m": 0.27478010952472687,
+      "depth_m": 0.08553928881883621
     },
     {
       "name": "04_R",
-      "vertices": 28690,
-      "faces": 28690,
+      "vertices": 30932,
+      "faces": 30932,
       "nonmanifold_edges": 0,
       "scale_calibrated": false,
       "depth_measured": false,
       "euler": 0,
-      "height_m": 0.2848152220249176,
-      "depth_m": 0.08841662853956223
+      "height_m": 0.27478010952472687,
+      "depth_m": 0.08553928881883621
     },
     {
       "name": "05_Y",
-      "vertices": 21254,
-      "faces": 21252,
+      "vertices": 19314,
+      "faces": 19312,
       "nonmanifold_edges": 0,
       "scale_calibrated": false,
       "depth_measured": false,
       "euler": 2,
-      "height_m": 0.2833729386329651,
-      "depth_m": 0.08861449360847473
+      "height_m": 0.2714635878801346,
+      "depth_m": 0.08581680804491043
     },
     {
       "name": "06_C",
@@ -108,36 +169,36 @@
     },
     {
       "name": "07_H",
-      "vertices": 32418,
-      "faces": 32416,
+      "vertices": 29102,
+      "faces": 29100,
       "nonmanifold_edges": 0,
       "scale_calibrated": false,
       "depth_measured": false,
       "euler": 2,
-      "height_m": 0.3185680955648422,
-      "depth_m": 0.08943066000938416
+      "height_m": 0.27310970425605774,
+      "depth_m": 0.085423544049263
     },
     {
       "name": "08_R",
-      "vertices": 28690,
-      "faces": 28690,
+      "vertices": 30932,
+      "faces": 30932,
       "nonmanifold_edges": 0,
       "scale_calibrated": false,
       "depth_measured": false,
       "euler": 0,
-      "height_m": 0.2848152220249176,
-      "depth_m": 0.08841662853956223
+      "height_m": 0.27478010952472687,
+      "depth_m": 0.08553928881883621
     },
     {
       "name": "09_I",
-      "vertices": 20628,
-      "faces": 20626,
+      "vertices": 13022,
+      "faces": 13020,
       "nonmanifold_edges": 0,
       "scale_calibrated": false,
       "depth_measured": false,
       "euler": 2,
-      "height_m": 0.26983824372291565,
-      "depth_m": 0.08937441557645798
+      "height_m": 0.27310970425605774,
+      "depth_m": 0.0796862244606018
     },
     {
       "name": "10_S",
@@ -152,14 +213,14 @@
     },
     {
       "name": "11_T",
-      "vertices": 22926,
-      "faces": 22924,
+      "vertices": 19892,
+      "faces": 19890,
       "nonmanifold_edges": 0,
       "scale_calibrated": false,
       "depth_measured": false,
       "euler": 2,
-      "height_m": 0.27205824851989746,
-      "depth_m": 0.08916223049163818
+      "height_m": 0.2748044580221176,
+      "depth_m": 0.08595850318670273
     },
     {
       "name": "12_M",
@@ -174,14 +235,14 @@
     },
     {
       "name": "13_A",
-      "vertices": 26822,
-      "faces": 26822,
+      "vertices": 29422,
+      "faces": 29422,
       "nonmanifold_edges": 0,
       "scale_calibrated": false,
       "depth_measured": false,
       "euler": 0,
-      "height_m": 0.26995307207107544,
-      "depth_m": 0.08695174008607864
+      "height_m": 0.27317361533641815,
+      "depth_m": 0.08595974743366241
     },
     {
       "name": "14_S",
@@ -193,24 +254,22 @@
       "euler": 2,
       "height_m": 0.27324599027633667,
       "depth_m": 0.07975948601961136
-    },
-    {
-      "name": "15_HEART",
-      "vertices": 50826,
-      "faces": 50824,
-      "nonmanifold_edges": 0,
-      "scale_calibrated": false,
-      "depth_measured": false,
-      "euler": 2,
-      "height_m": 0.2949540317058563,
-      "depth_m": 0.0915791317820549
     }
   ],
   "alpha_iou": {
     "01_M": 0.9986831078654376,
     "02_E": 0.9993983957219251,
+    "03_R": 0.999334575459143,
+    "04_R": 0.999334575459143,
+    "05_Y": 0.9997854997854998,
     "06_C": 1.0,
+    "07_H": 0.9994342291371995,
+    "08_R": 0.999334575459143,
+    "09_I": 1.0,
     "10_S": 0.9995389580451821,
-    "15_HEART": 0.9998401534526854
+    "11_T": 0.9995854922279793,
+    "12_M": 0.9986831078654376,
+    "13_A": 0.9991603694374476,
+    "14_S": 0.9995389580451821
   }
 }
