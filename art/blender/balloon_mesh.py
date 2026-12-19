@@ -12,7 +12,10 @@ SURFACE_RELIEF = 0.65
 
 
 def foil_material(
-    name: str, roughness: float, color: tuple[float, float, float, float] = (0.95, 0.56, 0.008, 1)
+    name: str,
+    roughness: float,
+    color: tuple[float, float, float, float] = (0.95, 0.56, 0.008, 1),
+    metallic: float = 1.0,
 ) -> bpy.types.Material:
     material = bpy.data.materials.new(name)
     material.use_nodes = True
@@ -20,7 +23,7 @@ def foil_material(
     links = material.node_tree.links
     shader = nodes.get("Principled BSDF")
     shader.inputs["Base Color"].default_value = color
-    shader.inputs["Metallic"].default_value = 1
+    shader.inputs["Metallic"].default_value = metallic
     shader.inputs["Roughness"].default_value = roughness
     shader.inputs["Coat Weight"].default_value = 0.03
     shader.inputs["Coat Roughness"].default_value = 0.08

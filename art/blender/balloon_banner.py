@@ -31,19 +31,27 @@ if TYPE_CHECKING:
     from numpy.typing import NDArray
 
 STAGE_SIZE = 1800
-PADDING = 6
+LETTER_PADDING = 4
+HEART_PADDING = 6
 GLB_DIR = "banner"
 
-SILVER = (0.90, 0.91, 0.94, 1.0)
-# Mid-grey (not near-black) flags give the foil dark reflection bands without
-# pitch-black streaks; the perimeter card sets the welded rim's grey-blue.
-COOL_PERIMETER = (0.20, 0.215, 0.24, 1.0)
-COOL_FLAG = (0.10, 0.105, 0.115, 1.0)
+# Satin neutral silver (no blown-out white chrome) and light metallic ice-blue heart.
+SILVER = (0.78, 0.785, 0.795, 1.0)
+LETTER_ROUGHNESS = 0.18
+LETTER_WELD_ROUGHNESS = 0.22
+HEART_ROUGHNESS = 0.095
+HEART_WELD_ROUGHNESS = 0.125
+HEART_METALLIC = 0.83
+# Mid-silver perimeter card keeps the crimped edge only slightly darker than
+# the foil face (no charcoal cartoon stroke and no bright pastel rim); flags
+# keep contrast bands grey rather than pitch black.
+COOL_PERIMETER = (0.11, 0.115, 0.122, 1.0)
+COOL_FLAG = (0.10, 0.104, 0.110, 1.0)
 COOL_LIGHT = (0.98, 0.99, 1.0)
 STUDIO_MATTE_BG = (0.38, 0.40, 0.42, 1.0)
-# The studio environment's strength (the letter studio used 1.2): the heart's
-# lower dome reflects it, so it reads frosty ice blue rather than slate.
-WORLD_STRENGTH = 1.8
+# Balanced environment strength (1.0-1.2 range): keeps silver satin instead of
+# blowing out to white, and lets side highlights wrap the heart's curved flanks.
+WORLD_STRENGTH = 1.15
 STUDIO_PROPS = ("Backdrop", "Perimeter reflection card")
 
 
@@ -58,16 +66,19 @@ class Softbox:
     height: float
 
 
-# The first four keep the letter studio's highlight ribbons. The front softbox,
-# hidden from the camera, is what a broad face (the heart's dome) reflects: its
-# falloff across the curved, creased foil gives specular highlights and shading.
+# The four side/top softboxes from the original letter studio (no head-on Front
+# softbox): highlights wrap the curved sides of both letters and the heart dome.
 COOL_SOFTBOXES: tuple[Softbox, ...] = (
     Softbox("Large window left", (-1.4, -2.1, 2.2), 90.0, 1.0, 2.5),
     Softbox("Narrow white strip right", (1.6, -1.5, 0.6), 55.0, 0.25, 2.8),
     Softbox("Ceiling softbox", (0.0, -0.5, 2.4), 45.0, 2.4, 0.35),
     Softbox("Front window", (-1.6, -3.0, 0.5), 50.0, 0.7, 3.0),
-    Softbox("Front softbox", (0.4, -3.2, 1.2), 50.0, 1.2, 0.8),
 )
+
+
+def slot_padding(role: str) -> int:
+    """Uniform small pad for tight-cropped letters; original 1b3c347 pad for heart."""
+    return HEART_PADDING if role == "heart" else LETTER_PADDING
 
 
 def is_studio_prop(name: str) -> bool:
@@ -175,8 +186,8 @@ def _layout_diagnostic_manifest(
 ) -> list[dict[str, object]]:
     """Arrange all 15 banner sprites cleanly inside the 1800x1800 diagnostic stage."""
     placed: list[dict[str, object]] = []
-    row_tops = {0: 470, 1: 780}
-    row_gaps = {0: 18, 1: 12}
+    row_tops = {0: 470, 1: 720}
+    row_gaps = {0: 4, 1: 4}
     for row_index in (0, 1):
         row_items = [
             item for item in entries if item["role"] == "letter" and item["row"] == row_index
@@ -251,7 +262,7 @@ def _render_templates(
             obj["photo_traced"] = False
             _export_glb(obj, glb_dir / f"{slot.id}.glb")
             obj.visible_camera = False
-            sprite, iou = render_sprite(letter, mask, tmp_dir, padding=PADDING)
+            sprite, iou = render_sprite(letter, mask, tmp_dir, padding=slot_padding(slot.role))
             obj.visible_shadow = False
             obj.visible_glossy = False
             obj.visible_diffuse = False
@@ -331,12 +342,12 @@ def main() -> None:
     _configure_cool_studio(scene)
     materials = {
         "letter": (
-            foil_material("Silver metallized film", 0.075, SILVER),
-            foil_material("Silver heat weld", 0.10, SILVER),
+            foil_material("Silver metallized film", LETTER_ROUGHNESS, SILVER),
+            foil_material("Silver heat weld", LETTER_WELD_ROUGHNESS, SILVER),
         ),
         "heart": (
-            foil_material("Ice blue metallized film", 0.075, ICE_BLUE),
-            foil_material("Ice blue heat weld", 0.10, ICE_BLUE),
+            foil_material("Ice blue metallized film", HEART_ROUGHNESS, ICE_BLUE, HEART_METALLIC),
+            foil_material("Ice blue heat weld", HEART_WELD_ROUGHNESS, ICE_BLUE, HEART_METALLIC),
         ),
     }
     _prepare_sprite_pass(scene)

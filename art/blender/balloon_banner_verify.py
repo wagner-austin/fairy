@@ -17,12 +17,15 @@ import bpy
 import numpy as np
 from numpy.typing import NDArray
 
-# Silver foil gleams: crisp near-white highlights on a bright body, and dark
-# reflection bands stay grey. Luminance is Rec. 709 over 8-bit sRGB opaque pixels.
-LETTER_MIN_MEDIAN_LUMINANCE = 130.0
-LETTER_MIN_P95_LUMINANCE = 240.0
+# Satin silver foil: smooth mid-bright metallic body with crisp highlights,
+# deep metallic contrast and no blown-out white chrome. Luminance is Rec. 709
+# over 8-bit sRGB opaque pixels.
+LETTER_MIN_MEDIAN_LUMINANCE = 115.0
+LETTER_MAX_MEDIAN_LUMINANCE = 165.0
+LETTER_MIN_P95_LUMINANCE = 235.0
+LETTER_MIN_CONTRAST_RANGE = 140.0
 LETTER_BLACK_LUMINANCE = 40.0
-LETTER_MAX_BLACK_FRACTION = 0.0005
+LETTER_MAX_BLACK_FRACTION = 0.05
 
 
 def _count_alpha_components(alpha: NDArray[np.float32], threshold: float) -> int:
@@ -94,6 +97,7 @@ def _verify_cool_studio() -> None:
     assert math.isclose(background, WORLD_STRENGTH, rel_tol=1e-6), background
     factor = float(scene["metres_per_pixel"]) / TRACE_METRES_PER_PIXEL
     lights = {obj.name: obj for obj in scene.objects if obj.type == "LIGHT"}
+    assert "Front softbox" not in lights, "Head-on Front softbox blows out silver and heart"
     assert sorted(lights) == sorted(box.name for box in COOL_SOFTBOXES), sorted(lights)
     for box in COOL_SOFTBOXES:
         light = lights[box.name]
@@ -124,6 +128,7 @@ def _verify_foil_object(
     obj_id: str,
     holes: int,
     expected_color: tuple[float, float, float, float],
+    roughness_pair: tuple[float, float],
 ) -> dict[str, str | int | bool | float]:
     from balloon_studio import inspect_mesh
 
@@ -134,7 +139,7 @@ def _verify_foil_object(
     expected_euler = 2 - 2 * holes
     assert euler == expected_euler, (obj_id, euler, expected_euler)
     assert obj["photo_traced"] is False, obj_id
-    for material, roughness in zip(mesh.materials, (0.075, 0.10), strict=True):
+    for material, roughness in zip(mesh.materials, roughness_pair, strict=True):
         shader = material.node_tree.nodes["Principled BSDF"]
         assert all(
             math.isclose(a, b, abs_tol=1e-6)
@@ -165,12 +170,19 @@ def _assert_non_overlapping(items: list[dict[str, object]]) -> None:
 
 def _verify_letter_gleam(slot_id: str, rgba: NDArray[np.float32]) -> dict[str, float]:
     lum = opaque_luminance(rgba)
-    median, p95 = float(np.percentile(lum, 50)), float(np.percentile(lum, 95))
+    p5, median, p95 = (float(np.percentile(lum, q)) for q in (5, 50, 95))
     black = float(np.mean(lum < LETTER_BLACK_LUMINANCE))
     assert median >= LETTER_MIN_MEDIAN_LUMINANCE, (slot_id, "dull silver", median)
+    assert median <= LETTER_MAX_MEDIAN_LUMINANCE, (slot_id, "blown-out white chrome", median)
     assert p95 >= LETTER_MIN_P95_LUMINANCE, (slot_id, "no crisp highlight", p95)
-    assert black <= LETTER_MAX_BLACK_FRACTION, (slot_id, "pitch-black streaks", black)
-    return {"median": round(median, 2), "p95": round(p95, 2), "black_fraction": black}
+    assert p95 - p5 >= LETTER_MIN_CONTRAST_RANGE, (slot_id, "washed-out low contrast", p5, p95)
+    assert black <= LETTER_MAX_BLACK_FRACTION, (slot_id, "excessive black streaks", black)
+    return {
+        "p5": round(p5, 2),
+        "median": round(median, 2),
+        "p95": round(p95, 2),
+        "black_fraction": round(black, 5),
+    }
 
 
 def _verify_sprite_item(
@@ -243,7 +255,15 @@ def _verify_manifest(out_dir: Path) -> dict[str, object]:
 
 def main() -> None:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from balloon_banner import BANNER_SLOTS, PADDING, SILVER, canonical_slots, slot_shape
+    from balloon_banner import (
+        BANNER_SLOTS,
+        LETTER_ROUGHNESS,
+        LETTER_WELD_ROUGHNESS,
+        SILVER,
+        canonical_slots,
+        slot_padding,
+        slot_shape,
+    )
     from balloon_contour_verify import verify_contours
     from balloon_sprites import verify_sprite
 
@@ -256,20 +276,30 @@ def main() -> None:
         slot_shape(slot)[0] for slot in canonical_slots() if slot.role == "letter"
     )
     verify_contours(args.out, contour_letters, report_name="banner-contour-report.json")
-    mesh_reports = [_verify_foil_object(slot.id, slot.holes, SILVER) for slot in letter_slots]
+    roughness_pair = (LETTER_ROUGHNESS, LETTER_WELD_ROUGHNESS)
+    mesh_reports = [
+        _verify_foil_object(slot.id, slot.holes, SILVER, roughness_pair) for slot in letter_slots
+    ]
     alpha_ious: dict[str, float] = {}
     for slot in letter_slots:
         _, mask, _ = slot_shape(slot)
-        alpha_ious[slot.id] = verify_sprite(args.out / "sprites" / f"{slot.id}.png", mask, PADDING)
+        assert mask[0].any() and mask[-1].any() and mask[:, 0].any() and mask[:, -1].any(), (
+            slot.id,
+            "letter mask is not tight-cropped",
+        )
+        alpha_ious[slot.id] = verify_sprite(
+            args.out / "sprites" / f"{slot.id}.png", mask, slot_padding(slot.role)
+        )
     manifest_summary = _verify_manifest(args.out)
     report = {
         "manifest": manifest_summary,
         "silver_color_linear_rgba": SILVER,
+        "letter_roughness": [LETTER_ROUGHNESS, LETTER_WELD_ROUGHNESS],
         "slots": mesh_reports,
         "alpha_iou": alpha_ious,
     }
     (args.out / "banner-verification.json").write_text(json.dumps(report, indent=2) + "\n")
-    print("BANNER VERIFY PASSED: studio rig, meshes, silver shader, contours, alpha, gleam, layout")
+    print("BANNER VERIFY PASSED: studio rig, meshes, satin silver, tight crop, contours, alpha")
 
 
 if __name__ == "__main__":
