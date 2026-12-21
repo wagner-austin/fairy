@@ -54,14 +54,147 @@ verifier with positive and negative acceptance-boundary tests. See
 [letter polish](LETTER-POLISH.md) and the
 [current live receipt](LETTER-LIVE.md). Current task status lives on the board.
 
-### Phase 2: Hannah and Emma companions
+### Phase 2: shared companions and living scenes
 
-Planned only, unstaffed: `hannah.austinwagner.org` receives a squirrel and
-`emma.austinwagner.org` a cat, using a shared multi-companion engine. This work
-starts after the current bear scope and is not part of either bear task.
-Reference photographs under `/home/corvis/ref-photos/{hannah,emma}` on ziggurat
-remain strictly local. Never commit them or post their contents to the board
-or wiki.
+Planning task `ebaead61`, 2026-12-21. **Planned, paused and unstaffed**: this
+pass authorizes docs and queue filing only. Hannah receives a squirrel at
+`hannah.austinwagner.org`, Emma a cat at `emma.austinwagner.org`; the same engine
+backports to Bear and is lifted into corvis-tv. Production art follows
+[ART-PLAYBOOK.md](ART-PLAYBOOK.md). No implementation workers start in this pass.
+
+**Goal decision:** open a dedicated Phase 2 goal at implementation kickoff;
+retain `f3e11dee` revision 1's bear edge/load/poke criteria unchanged. Queued
+tasks temporarily link to its load-preservation criterion. `5ed61b53` moves
+them to the new goal with explicit companion, scene, privacy and performance
+criteria. The current goal already attaches this plan as `planPath`, and MCPs
+`wiki/index.md` lists it under Active Plans by Goal Room. Its owner updates the
+index at kickoff; this pass does not edit the shared MCPs checkout.
+
+#### Primary-source inventory
+
+Reviewed fairy `fc67ef2`: `app/src/bear/{page,entry,scene,director,manifest}.ts`,
+the winter and image-load owners, bear/balloon studios, and
+[FOIL-DIAGNOSIS.md](FOIL-DIAGNOSIS.md), [LETTER-POLISH.md](LETTER-POLISH.md),
+[LETTER-LIVE.md](LETTER-LIVE.md). The latter is the latest delivered foil,
+body-drag, load and poke receipt; earlier follow-up wording above is history.
+Reviewed reels `README.md`, `common/{layers,imaging,rain,figure,sound}.py`,
+`dock-tv/tv.py`, MCPs `wiki/pages/plan-corvis-tv.md`, and board tasks
+`83e33ef5`, `10bbaf6f`, `b65f001d`. Wiki search confirmed the same owner contract.
+Reels is an offline numpy/Pillow renderer, not evidence of browser speed.
+[Canvas optimization](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial/Optimizing_canvas)
+and [WebGL practices](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices)
+support caching repeated draws, bounded buffers and avoiding synchronous readback.
+
+#### Canonical owner and real entrypoint
+
+Fairy owns companion/scene policy, manifests, art and verifiers. corvis-tv
+consumes pinned byte-for-byte lifts through its existing `lift-lock.json` and
+`lift-check`, deleting local copies. Never reverse-lift or add kiosk physics.
+Reels supplies techniques, not a runtime dependency. Scene-specific code stays
+in fairy; genuinely cross-product primitives later belong in a named leaf
+library, never maketools.
+
+Proposed `app/src/companions/` contains the strict descriptor registry and
+engine factory; `app/src/living/` contains scene data and compositor. These
+are planned module boundaries, not existing APIs. Page/kiosk adapters inject
+clock, seeded randomness, asset decoder, renderer and optional audio port.
+Only the outer entrypoint owns rAF, visibility and input. One update/draw loop
+uses bounded fixed steps for weather while authored clip cadence remains
+independent of display refresh. Preserve rig-measured foot advance.
+
+Descriptors declare asset root/version, stage geometry, clip/cadence mapping,
+behavior adapter, depth layers, colliders and optional interactions. Strict
+readonly Zod schemas parse once and reject unknown fields, absent clips and
+bad contours. One registry selects companions; no parallel species dispatch.
+Hannah's oak/dapple profile, Emma's room/window/lamp and Bear's clearing/winter
+are scene data. Bear-only balloon actions remain optional capabilities.
+
+First route existing bear `page.ts -> entry.ts` through this factory, preserving
+Director behavior. Test a synthetic second descriptor through that same live
+entrypoint. Then add one rain/solid and one lit moving layer before building
+Hannah/Emma preview pages. No test-only engine or speculative full renderer.
+
+| Existing task | Sole responsibility | Phase 2 connection |
+| --- | --- | --- |
+| `83e33ef5` | fairy/art contours + fairy/app snow settle: 48 alpha>=128 samples/frame, six pooled flakes, 1.5–2.9 s residence, <=0.15 s motion melt | Reuse its contour convention and settle implementation for all companions. |
+| `10bbaf6f` | corvis-tv lifts winter plates/snow/settle and deletes copies | Extend the same lock after fairy publishes; retain deploy GO and rollback checks. |
+| `b65f001d` | DOM-free cadence, geometry and priority loader lifted from fairy | Registry slice waits for its extraction rather than extracting the same owners twice. |
+
+Before moving an owner, trace and test bear hosted/local aliases, theme selection,
+standalone balloons where shared loading changes, and the kiosk. Preserve bear
+1600x720/ground 672/height 320 and TV 1920x1080/ground 1006/height 440 profiles,
+TV birthday=false, base/carry clips, progressive awake/whole states, retry errors,
+asset tokens, poke and mouse/touch body/string drag. Delete replaced modules and
+imports at cutover; a duplicate-owner guard must reject reintroduced cadence,
+loader order or weather policy. Refresh the kiosk lift at the same owner revision.
+
+#### Reels-to-browser mapping
+
+| Technique/source | Canvas 2D first slice | Optional WebGL / boundary evidence |
+| --- | --- | --- |
+| `layers.py` depth; `rain.py` solid stops, splashes, drips | Stable ordering: plate, rear weather, mid solids, companion/settle, foreground foliage/weather. Offline occupancy masks plus sprite top contours; swept segment intersection in solid-local coordinates and matching depth bands. Fixed particle pools. | Instanced quads consume identical CPU simulation. Test slanted fast drops, first intersection and overhangs: top contours alone cannot model every solid. No per-frame getImageData. |
+| `dock-tv/tv.py` surface light and directional rim | Prebaked receiver masks and alpha-edge rim masks; cached low-resolution light stamps animated at 10–15 Hz. Emma lamp/window, Hannah dapple and Bear warm glow share one schema. | Batched shader uses the same state; golden scenes detect light leakage. This is composited lighting, not full 3D relighting of baked sprites. |
+| `layers.py` Camera/paper grain; `imaging.py` film grain | Overscan by twice maximum displacement, layer-local fixed paper texture, slowly refreshed seeded film tiles. Draw/input/collision share transforms. No geometric boil or per-frame full-screen noise. | UV offsets and bounded noise textures; test alpha fringes, edges and texture seams. |
+| `figure.py` rooted sway/breath; `layers.py` Cutout pivots | Foliage rotates about authored roots with staggered phases. Companion anatomy stays in authored Cycles clips; do not apply offline figure ripple to plush bodies. | Optional foliage mesh deformation only. Reduced motion freezes decoration while retaining interaction feedback. |
+| `sound.py`, `dock-tv/tv.py` ambience | Optional licensed small loop, muted initially, explicit user gesture, volume, hidden-page suspension and teardown. Never gates awake. | Renderer-independent audio port; test autoplay denial and repeated scene entry. |
+
+Canvas is the default. Add WebGL only after a repeatable target-device Canvas
+bottleneck, using the same scene state and render-list contract. Capability
+selection and context-loss recovery go through one renderer interface, with
+Canvas/static-poster recovery; never a separate fallback simulation.
+
+#### Proposed budgets and evidence gates
+
+These are **targets, not measurements**. A 60 Hz frame is 16.67 ms; >=55 fps
+median corresponds to <=18.18 ms. Initial allocation: simulation/input <=2 ms,
+draw submission <=6 ms, raster/compositor <=6 ms, leaving ~2.7 ms slack.
+CPU timestamps alone cannot establish raster cost. Also report p95 <=25 ms and
+<1% intervals >50 ms after loading; tail targets supplement the median gate.
+
+Start at 1600x720 backing on Pi touch, 1920x1080 on TV and capped DPR on S23.
+Initial incremental effect-cache ceiling: 16 MiB decoded RGBA; optional effect
+transfer <=1 MiB beyond the wake pack. These are not total-app memory limits.
+Measure total memory against bear baseline, load decoration after awake, cache
+masks on clip change, cap pools and release frames on companion changes.
+If over budget, reduce particles, light-buffer resolution and grain refresh,
+then decorative parallax/sway. Preserve input timing and collision safety.
+Pause hidden tabs and discard accumulated elapsed time on resume.
+
+Committed harness: moonstone 120 s idle + 60 s dock scroll; S23 Chrome 120 s
+idle + 60 s touch interaction, all effects enabled. Report median/p95/outliers,
+backing dimensions, cache bytes, thermal/browser state, SHA and deployed digest.
+Test resume, resize, reduced motion and context loss. Preserve five-run bear
+load limits: returning <=4.5 s, cold/reload <=5 s, 20 Mbps/40 ms <=21 s;
+poke press <=40 ms/release <=120 ms with approved dent geometry. Poster/awake
+must not regress from recorded baselines. New pages inherit these targets but
+remain unmeasured. Missed targets produce bounded tuning tasks, not silent
+acceptance reductions.
+
+#### Ordered, unclaimed implementation queue
+
+All slices are 20–45 minutes, at most two packages/repos, linked to the three
+existing corvis-tv tasks. Dependencies are board waits-on edges. Filing does
+not authorize staffing. Code slices require normal package checks and positive/
+negative entrypoint tests; owner/verifier changes get independent review.
+
+| Task | Deliverable / scope / estimate | Waits on |
+| --- | --- | --- |
+| `5ed61b53` | Dedicated goal + consumer contract; fairy docs; 20–30 min | Operator implementation kickoff |
+| `820cac99` | Bear registry entrypoint; fairy/app; 35–45 min | `5ed61b53`, `b65f001d` |
+| `73e3dead` | One depth-aware rain/solid; fairy/app + art; 35–45 min | `820cac99`, `83e33ef5` |
+| `8c415fb6` | Lit layer, grain/parallax/sway; fairy/app; 35–45 min | `820cac99` |
+| `ed7f35f4` | Neutral squirrel/cat studio previews; fairy/art; 30–45 min | `5ed61b53` |
+| `ccc15738` | Shared pack verifier/loader; fairy/art + app; 30–45 min | `ed7f35f4`, `820cac99` |
+| `d1e15a63` | Hannah/Emma preview entrypoints; fairy/app; 35–45 min | `ccc15738`, `ed7f35f4` |
+| `1cfc9575` | Pinned lift and device measurements; fairy/app + corvis-tv; 30–45 min | `73e3dead`, `8c415fb6`, `d1e15a63`, `10bbaf6f`, `b65f001d` |
+| `37baa399` | Optional opt-in audio; fairy/app; 20–30 min | `820cac99` |
+
+These establish previews, not completed bespoke companions. Full modeling,
+clip packs and public deployment become subsequent bounded tasks after preview
+acceptance; kickoff owns filing them from evidence. Private references at
+`/home/corvis/ref-photos/{hannah,emma}` remain outside the agent pipeline:
+never access, describe, copy, upload, commit or post photo contents. Use
+procedural previews and operator-provided non-sensitive art direction only.
 
 ### Bear site: load speed, winter theme and quick poke
 
