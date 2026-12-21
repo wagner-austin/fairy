@@ -17,6 +17,15 @@
     "author": "Greg Zaal",
     "license": "CC0"
   },
+  "bannerEnvironment": {
+    "file": "snowy_forest_path_01_1k.hdr",
+    "sha256": "45e89a95fef6a77878dd0e7035ad3471a92bcdd6bc5bec81cdc18c5f4cc38bf5",
+    "source": "https://polyhaven.com/a/snowy_forest_path_01",
+    "download": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/snowy_forest_path_01_1k.hdr",
+    "author": "Oliksiy Yakovlyev",
+    "license": "CC0",
+    "use": "Packed render environment only; not delivered to the browser"
+  },
   "measurements": {
     "physical_scale": "unknown",
     "depth": "unknown",
