@@ -9,7 +9,7 @@
  * idle have arrived; his other actions follow with a small loading bar.
  */
 import { Director } from "./director.js";
-import { BEAR_HEIGHT, GROUND, GROUND_Y, backingScale, pawStagePoint, stagePoint, touchesBear } from "./layout.js";
+import { BEAR_ATTACH_RADIUS, BEAR_HEIGHT, GROUND, GROUND_Y, backingScale, bearAttachPoint, carryPawPoint, pawStagePoint, stagePoint, touchesBear } from "./layout.js";
 import { Clip } from "./manifest.js";
 import { Scene, loadArt } from "./scene.js";
 import type { Arriving, LoadArtOptions } from "./scene.js";
@@ -133,12 +133,13 @@ export async function startBear(
   const syncCarry = (): void => {
     const world = scene.balloons?.world;
     if (world === undefined) return;
-    const paw = pawStagePoint(director.x, art.manifest, director.shot);
-    if (paw !== null && director.carrying) {
+    if (director.carrying) {
+      const paw = carryPawPoint(director.x, art.manifest, director.shot);
       if (world.heartState === "acquiring") world.attachHeart(paw);
       else world.updateCarriedPaw(paw);
       return;
     }
+    const paw = pawStagePoint(director.x, art.manifest, director.shot);
     if (paw !== null && world.heartState === "acquiring") {
       world.guideAcquiringPaw(paw);
       return;
@@ -154,7 +155,7 @@ export async function startBear(
     const point = stagePoint(event.clientX, event.clientY, canvas.getBoundingClientRect());
     const balloonHit = scene.balloons?.touch(event.pointerId, point, true) ?? "none";
     if (balloonHit !== "none") {
-      if (balloonHit === "released-heart") director.releaseBalloon();
+      if (balloonHit === "released-heart" || balloonHit === "grabbed-string") director.releaseBalloon();
       canvas.setPointerCapture(event.pointerId);
       return;
     }
@@ -173,7 +174,24 @@ export async function startBear(
   };
   const releasePlush = (): void => { scene.release(elapsed / 1000); plushPointer = null; };
   const release = (event: PointerEvent): void => {
-    scene.balloons?.release(event.pointerId);
+    if (scene.balloons !== null) {
+      const outcome = event.type === "pointerup"
+        ? scene.balloons.release(
+          event.pointerId,
+          {
+            center: bearAttachPoint(director.x, director.posture),
+            radius: BEAR_ATTACH_RADIUS,
+            canAttach: director.canCarry,
+            paw: carryPawPoint(director.x, art.manifest, director.shot),
+          },
+          stagePoint(event.clientX, event.clientY, canvas.getBoundingClientRect()),
+        )
+        : scene.balloons.release(event.pointerId);
+      if (outcome === "attached") {
+        director.attachBalloon();
+        syncCarry();
+      }
+    }
     if (event.pointerId === plushPointer) releasePlush();
   };
   const pause = (): void => { scene.balloons?.releaseAll(); releasePlush(); previous = null; };

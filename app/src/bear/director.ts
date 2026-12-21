@@ -71,6 +71,11 @@ const CARRY_TURN: Readonly<Record<Facing.Right | Facing.Left, Clip>> = { right: 
 const CARRY_STOP: Readonly<Record<Facing.Right | Facing.Left, Clip>> = { right: Clip.CarryStopRight, left: Clip.CarryStopLeft };
 const CARRY_WALK: Readonly<Record<Facing.Right | Facing.Left, Clip>> = { right: Clip.CarryWalkRight, left: Clip.CarryWalkLeft };
 const GRAB: Readonly<Record<Facing.Right | Facing.Left, Clip>> = { right: Clip.GrabRight, left: Clip.GrabLeft };
+const BARE_TO_CARRY: ReadonlyMap<Clip, Clip> = new Map([
+  [Clip.TurnRight, Clip.CarryTurnRight], [Clip.TurnLeft, Clip.CarryTurnLeft],
+  [Clip.WalkRight, Clip.CarryWalkRight], [Clip.WalkLeft, Clip.CarryWalkLeft],
+  [Clip.StopRight, Clip.CarryStopRight], [Clip.StopLeft, Clip.CarryStopLeft],
+]);
 const SIT_CLIPS: readonly Clip[] = [Clip.SitDown, Clip.StandUp, Clip.SitIdle];
 const SIT_FIDGETS: readonly Clip[] = [Clip.SitLookLeft, Clip.SitLookRight, Clip.SitFeet, Clip.SitPat, Clip.SitWave];
 
@@ -179,6 +184,34 @@ export class Director {
     this.yielding = false;
     this.stride = 0;
     this.queue = this.pictures(GRAB[side]);
+    return true;
+  }
+
+  /** Attach a user-dragged balloon string to the bear across standing, walking, stopping, or seated postures. */
+  attachBalloon(): boolean {
+    if (!this.canCarry) return false;
+    if (this.holding) return true;
+    this.holding = true;
+    this.grabActive = false;
+    this.releaseQueued = false;
+    this.greeting = false;
+    this.reaction = null;
+    this.exploreAt = this.seconds + this.timing.afterActionExplore;
+    if (this.seated === Posture.Sitting) {
+      this.wantsSit = false;
+      this.target = null;
+      this.giveWay();
+      return true;
+    }
+    if (this.stands !== Facing.Front || BARE_TO_CARRY.has(this.showing.clip) || this.showing.clip === Clip.StandUp) {
+      const carryShot = (shot: Shot): Shot => ({ ...shot, clip: BARE_TO_CARRY.get(shot.clip) ?? shot.clip });
+      this.showing = carryShot(this.showing);
+      this.queue = this.queue.map(carryShot);
+      return true;
+    }
+    this.yielding = true;
+    this.showing = { clip: Clip.CarryIdle, picture: 0, travel: 0 };
+    this.queue = this.pictures(Clip.CarryIdle).slice(1);
     return true;
   }
 

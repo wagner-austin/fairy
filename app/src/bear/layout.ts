@@ -8,6 +8,7 @@
  * passes naturally between them as he walks.
  */
 import { STAGE_HEIGHT, STAGE_WIDTH } from "../stage.js";
+import { Posture } from "./director.js";
 import type { Ground, Shot } from "./director.js";
 import { pawAnchor } from "./manifest.js";
 import type { Manifest } from "./manifest.js";
@@ -17,6 +18,9 @@ export const GROUND_Y = 672;
 
 /** His height on the stage. */
 export const BEAR_HEIGHT = 320;
+
+/** Drop radius in stage pixels around the bear's attach center where a released string attaches. */
+export const BEAR_ATTACH_RADIUS = 160;
 
 /** Where he starts and how far he walks either way. */
 export const GROUND: Ground = { start: 620, left: 170, right: 1430, bearHeight: BEAR_HEIGHT };
@@ -97,12 +101,30 @@ export function bearBox(bearX: number, manifest: Manifest, scale = 1): BearBox {
   return { x, y, width, height };
 }
 
+/** Center of the bear's balloon-string attach zone in stage pixels for his current posture. */
+export function bearAttachPoint(bearX: number, posture: Posture): StagePoint {
+  return { x: bearX, y: GROUND_Y - BEAR_HEIGHT * (posture === Posture.Sitting ? 0.35 : 0.52) };
+}
+
 /** Stage coordinates of the bear's projected right-paw grip center for a carry shot, or null. */
 export function pawStagePoint(bearX: number, manifest: Manifest, shot: Shot, scale = 1): StagePoint | null {
   const anchor = pawAnchor(manifest, shot.clip, shot.picture);
   if (anchor === null) return null;
   const box = bearBox(bearX, manifest, scale);
   return { x: box.x + anchor.u * box.width, y: box.y + anchor.v * box.height };
+}
+
+/** Fallback carry-idle right-paw stage point used while transitioning from seated/standUp into carry. */
+export function idleCarryPawPoint(bearX: number, manifest: Manifest, scale = 1): StagePoint {
+  const anchor = manifest.pawAnchors.carryIdle[0];
+  if (anchor === undefined) throw new Error("FAIRY_BEAR_PAW_ANCHOR: carryIdle holds no picture 0.");
+  const box = bearBox(bearX, manifest, scale);
+  return { x: box.x + anchor.u * box.width, y: box.y + anchor.v * box.height };
+}
+
+/** Stage coordinates of the bear's carry paw for any shot, falling back to carryIdle frame 0 when non-carry. */
+export function carryPawPoint(bearX: number, manifest: Manifest, shot: Shot, scale = 1): StagePoint {
+  return pawStagePoint(bearX, manifest, shot, scale) ?? idleCarryPawPoint(bearX, manifest, scale);
 }
 
 /**
