@@ -8,29 +8,29 @@
   "alpha_iou_vs_designed_heart_mask": 0.9998401534526854,
   "foil_finish": {
     "opaque_mean_srgb_255": [
-      134.75,
-      200.59,
-      229.13
+      141.75,
+      188.51,
+      234.29
     ],
     "luminance_p5_p50_p95": [
-      160.27,
-      187.86,
-      233.28
+      139.24,
+      184.13,
+      206.13
     ],
-    "highlight_fraction": 0.0232,
+    "highlight_fraction": 0.0,
     "center_dome_p50_std_p95": [
-      187.14,
-      1.53,
-      189.65
+      176.7,
+      21.54,
+      195.03
     ]
   },
   "body_color_linear_rgba": [
-    0.34,
-    0.77,
+    0.55,
+    0.84,
     1.0,
     1.0
   ],
-  "seam_fold_count": 6,
+  "seam_fold_count": 15,
   "bounds_reference_pixels": [
     490,
     100,
@@ -38,6 +38,6 @@
     310
   ],
   "height_m": 0.2949540317058563,
-  "depth_m": 0.0915791317820549,
+  "depth_m": 0.22103194892406464,
   "native_heart_letter_contact": "passed; <2mm penetration; deterministic repeat"
 }

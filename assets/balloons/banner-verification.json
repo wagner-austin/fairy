@@ -23,88 +23,88 @@
     },
     "letter_luminance": {
       "01_M": {
-        "p5": 99.86,
-        "median": 150.37,
-        "p95": 251.15,
-        "black_fraction": 0.00352
+        "p5": 142.11,
+        "median": 192.08,
+        "p95": 221.33,
+        "black_fraction": 0.0
       },
       "02_E": {
-        "p5": 98.86,
-        "median": 149.88,
-        "p95": 250.15,
-        "black_fraction": 3e-05
+        "p5": 130.18,
+        "median": 189.97,
+        "p95": 219.61,
+        "black_fraction": 0.0
       },
       "03_R": {
-        "p5": 98.86,
-        "median": 149.86,
-        "p95": 251.08,
-        "black_fraction": 0.01075
+        "p5": 131.32,
+        "median": 190.22,
+        "p95": 219.06,
+        "black_fraction": 0.0
       },
       "04_R": {
-        "p5": 98.86,
-        "median": 149.86,
-        "p95": 251.08,
-        "black_fraction": 0.01075
+        "p5": 131.32,
+        "median": 190.22,
+        "p95": 219.06,
+        "black_fraction": 0.0
       },
       "05_Y": {
-        "p5": 99.79,
-        "median": 148.88,
-        "p95": 250.93,
+        "p5": 139.4,
+        "median": 194.85,
+        "p95": 218.27,
         "black_fraction": 0.0
       },
       "06_C": {
-        "p5": 100.93,
-        "median": 149.27,
-        "p95": 251.51,
-        "black_fraction": 0.00021
+        "p5": 133.58,
+        "median": 191.43,
+        "p95": 220.83,
+        "black_fraction": 0.0
       },
       "07_H": {
-        "p5": 97.86,
-        "median": 148.88,
-        "p95": 251.51,
-        "black_fraction": 0.00257
+        "p5": 137.4,
+        "median": 191.01,
+        "p95": 221.46,
+        "black_fraction": 0.0
       },
       "08_R": {
-        "p5": 98.86,
-        "median": 149.86,
-        "p95": 251.08,
-        "black_fraction": 0.01075
+        "p5": 131.32,
+        "median": 190.22,
+        "p95": 219.06,
+        "black_fraction": 0.0
       },
       "09_I": {
-        "p5": 98.93,
-        "median": 145.8,
-        "p95": 252.29,
+        "p5": 135.22,
+        "median": 191.01,
+        "p95": 219.75,
         "black_fraction": 0.0
       },
       "10_S": {
-        "p5": 97.93,
-        "median": 150.16,
-        "p95": 250.72,
-        "black_fraction": 0.01167
+        "p5": 136.47,
+        "median": 189.36,
+        "p95": 218.54,
+        "black_fraction": 0.0
       },
       "11_T": {
-        "p5": 100.14,
-        "median": 147.88,
-        "p95": 251.51,
-        "black_fraction": 0.00014
+        "p5": 144.47,
+        "median": 192.5,
+        "p95": 216.48,
+        "black_fraction": 0.0
       },
       "12_M": {
-        "p5": 99.86,
-        "median": 150.37,
-        "p95": 251.15,
-        "black_fraction": 0.00352
+        "p5": 142.11,
+        "median": 192.08,
+        "p95": 221.33,
+        "black_fraction": 0.0
       },
       "13_A": {
-        "p5": 101.86,
-        "median": 150.95,
-        "p95": 251.15,
-        "black_fraction": 0.01258
+        "p5": 130.4,
+        "median": 190.16,
+        "p95": 227.11,
+        "black_fraction": 0.0
       },
       "14_S": {
-        "p5": 97.93,
-        "median": 150.16,
-        "p95": 250.72,
-        "black_fraction": 0.01167
+        "p5": 136.47,
+        "median": 189.36,
+        "p95": 218.54,
+        "black_fraction": 0.0
       }
     }
   },
@@ -128,7 +128,7 @@
       "depth_measured": false,
       "euler": 2,
       "height_m": 0.2764824628829956,
-      "depth_m": 0.09080155938863754
+      "depth_m": 0.14076530933380127
     },
     {
       "name": "02_E",
@@ -139,7 +139,7 @@
       "depth_measured": false,
       "euler": 2,
       "height_m": 0.2795722782611847,
-      "depth_m": 0.08924230188131332
+      "depth_m": 0.11971478909254074
     },
     {
       "name": "03_R",
@@ -150,7 +150,7 @@
       "depth_measured": false,
       "euler": 0,
       "height_m": 0.2780357301235199,
-      "depth_m": 0.08962255716323853
+      "depth_m": 0.12563802301883698
     },
     {
       "name": "04_R",
@@ -161,7 +161,7 @@
       "depth_measured": false,
       "euler": 0,
       "height_m": 0.2780357301235199,
-      "depth_m": 0.08962255716323853
+      "depth_m": 0.12563802301883698
     },
     {
       "name": "05_Y",
@@ -172,7 +172,7 @@
       "depth_measured": false,
       "euler": 2,
       "height_m": 0.2764992117881775,
-      "depth_m": 0.0897819772362709
+      "depth_m": 0.12398982048034668
     },
     {
       "name": "06_C",
@@ -183,7 +183,7 @@
       "depth_measured": false,
       "euler": 2,
       "height_m": 0.27653810381889343,
-      "depth_m": 0.08654588460922241
+      "depth_m": 0.10275550186634064
     },
     {
       "name": "07_H",
@@ -194,7 +194,7 @@
       "depth_measured": false,
       "euler": 2,
       "height_m": 0.2764992117881775,
-      "depth_m": 0.08975785225629807
+      "depth_m": 0.1239296942949295
     },
     {
       "name": "08_R",
@@ -205,7 +205,7 @@
       "depth_measured": false,
       "euler": 0,
       "height_m": 0.2780357301235199,
-      "depth_m": 0.08962255716323853
+      "depth_m": 0.12563802301883698
     },
     {
       "name": "09_I",
@@ -216,7 +216,7 @@
       "depth_measured": false,
       "euler": 2,
       "height_m": 0.2764992117881775,
-      "depth_m": 0.08695299923419952
+      "depth_m": 0.10433329641819
     },
     {
       "name": "10_S",
@@ -227,7 +227,7 @@
       "depth_measured": false,
       "euler": 2,
       "height_m": 0.27653810381889343,
-      "depth_m": 0.08625141531229019
+      "depth_m": 0.10020969808101654
     },
     {
       "name": "11_T",
@@ -238,7 +238,7 @@
       "depth_measured": false,
       "euler": 2,
       "height_m": 0.2781646400690079,
-      "depth_m": 0.09003376960754395
+      "depth_m": 0.12440484017133713
     },
     {
       "name": "12_M",
@@ -249,7 +249,7 @@
       "depth_measured": false,
       "euler": 2,
       "height_m": 0.2764824628829956,
-      "depth_m": 0.09080155938863754
+      "depth_m": 0.14076530933380127
     },
     {
       "name": "13_A",
@@ -260,7 +260,7 @@
       "depth_measured": false,
       "euler": 0,
       "height_m": 0.2780357301235199,
-      "depth_m": 0.09020394086837769
+      "depth_m": 0.12759040296077728
     },
     {
       "name": "14_S",
@@ -271,7 +271,7 @@
       "depth_measured": false,
       "euler": 2,
       "height_m": 0.27653810381889343,
-      "depth_m": 0.08625141531229019
+      "depth_m": 0.10020969808101654
     }
   ],
   "alpha_iou": {
