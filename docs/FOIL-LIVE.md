@@ -1,7 +1,9 @@
 # Foil live delivery receipt
 
-The published application is fairy `f3daf0096b5ff8192dab9c815807515a098f97c7`.
-It combines art `faab289` with the reviewed string drag implementation.
+This records the first foil release, fairy
+`f3daf0096b5ff8192dab9c815807515a098f97c7`, combining art `faab289` with the
+initial string drag implementation. The current approved letter polish and
+body/string interaction receipt is [LETTER-LIVE.md](LETTER-LIVE.md).
 
 The generated `app/dist-hosted` tree was built in the isolated worktree with
 `make -C app build-hosted MCPS=/home/corvis/PROJECTS/MCPs`, then published to

@@ -43,14 +43,16 @@ byte-identical. See [diagnosis and previews](FOIL-DIAGNOSIS.md),
 [render and package checks](FOIL-VERIFICATION.md), and
 [live delivery receipt](FOIL-LIVE.md). Current task status lives on the board.
 
-Operator live review via liaison DM 19026 approved the heart unchanged and
-requested two follow-ups: `667d4544` reduces letter crinkles and rim glare
-after one reviewed preview, and `6a4cd00c` allows body or string dragging
-with a naturally hanging loose string below an anchored balloon. The new
-anchor semantics replace the original fixed-tail behavior. Heart and bear
-sprite bytes stay frozen. The poke pixel verifier's transient snow
-contamination is recorded in the delivery receipt and needs independent
-negative cases when corrected.
+Operator live review via liaison DM 19026 approved the heart unchanged.
+Task `667d4544` delivered the approved middle letter finish after reviewed
+previews (DM 19043); `6a4cd00c` delivered body or string dragging with a
+naturally hanging loose string below an anchored balloon. These shipped at
+fairy `87c3447`, asset version `7c432c888a93`. Heart and all bear sprite bytes
+stay frozen. The new anchor semantics replace the original fixed-tail
+behavior. Task `f26e92ad` corrected transient snow contamination in the poke
+verifier with positive and negative acceptance-boundary tests. See
+[letter polish](LETTER-POLISH.md) and the
+[current live receipt](LETTER-LIVE.md). Current task status lives on the board.
 
 ### Phase 2: Hannah and Emma companions
 

@@ -43,6 +43,15 @@ including topology, shader, contour, alpha and contact checks. Heart PNG and
 GLB match the committed approved hashes; all 362 bear hashes match. The
 manifest, layout and collider bytes did not change.
 
+The art package passed `make -C art check-fleet` at fairy
+`b06b44dc7702c787e1b02485f01084ac55e1752b`: fleet job
+`59d3f150-a725-406f-8c15-731e3017652a` on diphtheria reported 101 tests,
+zero failures and 100% coverage in eight seconds, ending
+2026-12-21T03:13:22Z. The local waiting shell exited 143; the authoritative
+dispatch result was passed. Independent source GO is liaison DM 19050 for
+fairy `739df87..b06b44d`, stable patch ID
+`6816fc8a658536cf58ff412ad3687c81e6b7a14b`.
+
 Reproducible commands, from repository root with Blender 5.0.1 and the pinned
 physics packages on `FOIL_PHYSICS_LIBS`:
 
