@@ -52,7 +52,18 @@ it("drifts the free heart laterally with modest amplitude and handles heartless 
   expect(heartless.tapDown(1, { x: 10, y: 10 })).toBe("none");
   expect(heartless.brushRope({ x: 0, y: 0 }, { x: 20, y: 0 })).toBe(false);
   expect(heartless.heartState).toBe("free");
-  expect(heartless.status()).toEqual({ heart: "free", scattered: "0", heartX: "", heartY: "", looseX: "", looseY: "" });
+  expect(heartless.status()).toEqual({
+    heart: "free",
+    scattered: "0",
+    heartX: "",
+    heartY: "",
+    stringX: "",
+    stringY: "",
+    anchorX: "",
+    anchorY: "",
+    looseX: "",
+    looseY: "",
+  });
 
   const drifting = new BalloonWorld(fixture([block("01_H", 120), heartBlock("16_HEART", 700, 80)]), 1);
   const heart = drifting.heartBody();
@@ -302,7 +313,7 @@ it("lets users grab and pull the free rope to tug the heart, guides acquiring, a
   const grabNode = freeNodes[8];
   if (grabNode === undefined) throw new Error("Missing rope node 8");
   const startHeartX = heart.x;
-  expect(world.tapDown(7, grabNode)).toBe("pushed");
+  expect(world.tapDown(7, grabNode)).toBe("grabbed-string");
   const dragged = { x: grabNode.x - 190, y: grabNode.y + 40 };
   world.pointer(7, dragged);
   stepWorld(world, 0.5);
@@ -310,7 +321,12 @@ it("lets users grab and pull the free rope to tug the heart, guides acquiring, a
   if (pulledKnot === null) throw new Error("Missing pulled knot");
   expect(heart.x).toBeLessThan(startHeartX - 30);
   expect(Math.hypot(pulledKnot.x - dragged.x, pulledKnot.y - dragged.y)).toBeLessThanOrEqual(8 * (STRING_REST_LENGTH / ROPE_SEGMENTS) + 3);
-  world.release(7);
+  expect(world.release(7)).toBe("anchored");
+  // Reset back to free via heartless-style return path by attaching and releasing to test acquiring flow below.
+  world.attachHeart(dragged);
+  world.releaseHeart();
+  stepWorld(world, 4.5);
+  expect(world.heartState).toBe("free");
 
   // Acquiring guides the lower rope smoothly toward the reaching paw before contact.
   const reachPaw = { x: grabNode.x - 90, y: grabNode.y - 20 };
@@ -334,24 +350,25 @@ it("lets users grab and pull the free rope to tug the heart, guides acquiring, a
   stepWorld(world, 0.35);
   expect(rope.tailPoint()).toEqual(offsetPaw);
 
-  // Plucking a carried rope bows an interior node without detaching from the bear's paw.
+  // Grabbing a carried rope detaches into interactive drag and can re-attach when released on the bear.
   const midNode = rope.points()[5];
   if (midNode === undefined) throw new Error("Missing mid node");
-  expect(world.tapDown(9, midNode)).toBe("pushed");
+  expect(world.tapDown(9, midNode)).toBe("grabbed-string");
+  expect(world.heartState).toBe("dragging");
   world.pointer(9, { x: midNode.x + 28, y: midNode.y });
   stepWorld(world, 0.1);
-  expect(rope.points()[ROPE_SEGMENTS]).toEqual(offsetPaw);
-  world.release(9);
+  expect(world.release(9, { center: midNode, radius: 160, canAttach: true, paw: offsetPaw }, midNode)).toBe("attached");
+  expect(world.heartState).toBe("carried");
 
-  // Grabbing the rope while returning catches the balloon back into free interactive drag.
+  // Grabbing the rope while returning catches the balloon back into interactive drag.
   world.releaseHeart();
   expect(world.heartState).toBe("returning");
   stepWorld(world, 0.1);
   const returnNode = rope.points()[ROPE_SEGMENTS];
   if (returnNode === undefined) throw new Error("Missing return node");
-  expect(world.tapDown(11, returnNode)).toBe("pushed");
-  expect(world.heartState).toBe("free");
-  world.releaseAll();
+  expect(world.tapDown(11, returnNode)).toBe("grabbed-string");
+  expect(world.heartState).toBe("dragging");
+  expect(world.releaseAll()).toBe("anchored");
 });
 
 it("gives calm air-damped swipe response, mid-segment grabs, and gentle rope-to-heart coupling without bouncy whip", () => {
@@ -394,6 +411,6 @@ it("gives calm air-damped swipe response, mid-segment grabs, and gentle rope-to-
   const a = rope.points()[4];
   const b = rope.points()[5];
   if (a === undefined || b === undefined) throw new Error("Missing segment endpoints");
-  expect(world.tapDown(21, { x: (a.x + b.x) / 2 + 12, y: (a.y + b.y) / 2 })).toBe("pushed");
-  world.release(21);
+  expect(world.tapDown(21, { x: (a.x + b.x) / 2 + 12, y: (a.y + b.y) / 2 })).toBe("grabbed-string");
+  expect(world.release(21)).toBe("anchored");
 });

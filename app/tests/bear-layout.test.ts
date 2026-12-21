@@ -1,7 +1,10 @@
 /** The clearing's layout: a touch lands where it was made, on him or off him, and the canvas holds the pixels its screen needs. */
+import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
-import { BEAR_HEIGHT, BEHIND, FRONT, GROUND, GROUND_Y, backingScale, stagePoint, touchesBear } from "../src/bear/layout.js";
+import { Posture } from "../src/bear/director.js";
+import { BEAR_ATTACH_RADIUS, BEAR_HEIGHT, BEHIND, FRONT, GROUND, GROUND_Y, backingScale, bearAttachPoint, carryPawPoint, idleCarryPawPoint, pawStagePoint, stagePoint, touchesBear } from "../src/bear/layout.js";
+import { Clip, decodeManifest } from "../src/bear/manifest.js";
 import { STAGE_HEIGHT, STAGE_WIDTH } from "../src/stage.js";
 
 it("turns a touch on the canvas into a stage point at any size and place", () => {
@@ -59,4 +62,21 @@ it("keeps him and everything round him on the stage", () => {
   // What stands behind him is rooted above his feet's line, and what stands in front below it.
   for (const cutout of BEHIND) expect(cutout.y).toBeLessThanOrEqual(GROUND_Y);
   for (const cutout of FRONT) expect(cutout.y).toBeGreaterThan(GROUND_Y);
+});
+
+it("computes posture-aware bear attach centers and carry paw fallbacks cleanly", () => {
+  expect(BEAR_ATTACH_RADIUS).toBe(160);
+  const standing = bearAttachPoint(620, Posture.Standing);
+  const sitting = bearAttachPoint(620, Posture.Sitting);
+  expect(standing.x).toBe(620);
+  expect(sitting.x).toBe(620);
+  expect(sitting.y).toBeGreaterThan(standing.y);
+
+  const manifest = decodeManifest(JSON.parse(readFileSync(new URL("../static/bear/sprites.json", import.meta.url), "utf8")));
+  const idlePaw = idleCarryPawPoint(620, manifest);
+  expect(carryPawPoint(620, manifest, { clip: Clip.Idle, picture: 0, travel: 0 })).toEqual(idlePaw);
+  const walkShot = { clip: Clip.CarryWalkRight, picture: 3, travel: 0 };
+  expect(carryPawPoint(620, manifest, walkShot)).toEqual(pawStagePoint(620, manifest, walkShot));
+  const emptyCarry = { ...manifest, pawAnchors: { ...manifest.pawAnchors, carryIdle: [] } };
+  expect(() => idleCarryPawPoint(620, emptyCarry)).toThrow("FAIRY_BEAR_PAW_ANCHOR");
 });

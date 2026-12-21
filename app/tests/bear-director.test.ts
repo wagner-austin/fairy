@@ -741,3 +741,67 @@ it("grabs during real-manifest stopR/stopL without replaying consumed stop trave
     expect(cancelled.x).toBeCloseTo(expectedX, 6);
   }
 });
+
+it("attaches a dragged balloon across standing, walking, stopping, grabbing, seated, and standUp states", () => {
+  const missing = new Director(MANIFEST, GROUND, clip => clip !== Clip.CarryIdle);
+  expect(missing.attachBalloon()).toBe(false);
+
+  // Standing front idle switches immediately to carryIdle and is idempotent.
+  const standing = new Director(MANIFEST, GROUND, ALL, () => 0.9);
+  expect(standing.attachBalloon()).toBe(true);
+  expect([standing.carrying, standing.shot.clip, standing.shot.picture]).toEqual([true, Clip.CarryIdle, 0]);
+  expect(standing.attachBalloon()).toBe(true);
+
+  // Walking bare clips swap frame-aligned to carry clips with identical travel.
+  const walking = new Director(MANIFEST, GROUND, ALL, () => 0.9);
+  walking.walkTo(650);
+  play(walking, 2); // turnR 0, walkR 1
+  expect(walking.shot.clip).toBe(Clip.WalkRight);
+  expect(walking.attachBalloon()).toBe(true);
+  expect([walking.carrying, walking.shot.clip, walking.facing]).toEqual([true, Clip.CarryWalkRight, Facing.Right]);
+  const walked = play(walking, 60);
+  expect(walked.some(entry => entry.startsWith("carryStopR "))).toBe(true);
+  expect(walked.some(entry => entry.startsWith("carryIdle "))).toBe(true);
+
+  // Mid-stop facing front swaps remaining stop frames cleanly.
+  const stopping = new Director(MANIFEST, GROUND, ALL, () => 0.9);
+  stopping.walkTo(650);
+  while (stopping.shot.clip !== Clip.StopRight) stopping.step();
+  expect(stopping.facing).toBe(Facing.Front);
+  expect(stopping.attachBalloon()).toBe(true);
+  expect(stopping.shot.clip).toBe(Clip.CarryStopRight);
+
+  // Mid-grab keeps GrabRight facing right and marks carrying immediately.
+  const grabbing = new Director(MANIFEST, GROUND, ALL, () => 0.9);
+  grabbing.walkTo(800);
+  play(grabbing, 2);
+  expect(grabbing.grabBalloon()).toBe(true);
+  grabbing.step();
+  expect(grabbing.attachBalloon()).toBe(true);
+  expect([grabbing.carrying, grabbing.grabbing, grabbing.shot.clip]).toEqual([true, false, Clip.GrabRight]);
+
+  // Seated bear stands up into carryIdle while staying carrying=true throughout.
+  const seated = new Director(MANIFEST, GROUND, ALL, () => 0.9);
+  seated.sit();
+  play(seated, 12);
+  expect(seated.posture).toBe(Posture.Sitting);
+  expect(seated.attachBalloon()).toBe(true);
+  expect(seated.carrying).toBe(true);
+  const stood = play(seated, 20);
+  expect(stood.some(entry => entry.startsWith("standUp "))).toBe(true);
+  expect(stood.some(entry => entry.startsWith("carryIdle "))).toBe(true);
+  expect(seated.posture).toBe(Posture.Standing);
+  expect(seated.carrying).toBe(true);
+
+  // Mid-standUp keeps finishing StandUp without popping, then enters carryIdle.
+  const rising = new Director(MANIFEST, GROUND, ALL, () => 0.9);
+  rising.sit();
+  play(rising, 12);
+  rising.stand();
+  rising.step();
+  expect(rising.shot.clip).toBe(Clip.StandUp);
+  expect(rising.attachBalloon()).toBe(true);
+  expect(rising.shot.clip).toBe(Clip.StandUp);
+  const afterRise = play(rising, 20);
+  expect(afterRise.some(entry => entry.startsWith("carryIdle "))).toBe(true);
+});
