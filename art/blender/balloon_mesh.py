@@ -45,6 +45,7 @@ def build_letter(
     body: bpy.types.Material,
     weld: bpy.types.Material,
     crease_guide: NDArray[np.float64],
+    surface_relief: float = SURFACE_RELIEF,
 ) -> bpy.types.Object:
     h, w = mask.shape
     distance = edge_distance(mask)
@@ -87,9 +88,9 @@ def build_letter(
         wrinkles -= rng.uniform(0.6, 1.8) * fold * np.minimum(distance / 3, 1)
     # Operator review retained the puff and finish but requested gentler
     # deformation. Scale the detail together without changing inflation.
-    depth = np.where(inflated, np.maximum(0.25, crown + SURFACE_RELIEF * wrinkles), 0.18)
+    depth = np.where(inflated, np.maximum(0.25, crown + surface_relief * wrinkles), 0.18)
     crease_falloff = (0.25 + 0.75 * np.exp(-distance / 8)) * np.minimum(distance / 4, 1)
-    depth += np.where(inflated, SURFACE_RELIEF * 1.6 * crease_guide * crease_falloff, 0)
+    depth += np.where(inflated, surface_relief * 1.6 * crease_guide * crease_falloff, 0)
     # Average cell depths at grid corners. Using shared corners closes both
     # panels and all interior counters without a triangulated-font shortcut.
     corner = np.zeros((h + 1, w + 1))

@@ -89,16 +89,37 @@ def verify_sprite(filename: Path, mask: NDArray[np.bool_], padding: int) -> floa
     return iou
 
 
+def sprite_definition(letter: Letter, mask: NDArray[np.bool_], padding: int) -> Sprite:
+    """Describe the crop and collider contract independently of rendering."""
+    from balloon_reference import collision_rectangles
+
+    x0, y0, x1, y1 = letter.bounds
+    left, top, right, bottom = x0 - padding, y0 - padding, x1 + padding, y1 + padding
+    colliders = [
+        SpriteRectangle(r.x + padding, r.y + padding, r.width, r.height)
+        for r in collision_rectangles(mask)
+    ]
+    return Sprite(
+        letter.name,
+        f"sprites/{letter.name}.png",
+        left,
+        top,
+        right - left,
+        bottom - top,
+        colliders,
+    )
+
+
 def render_sprite(
     letter: Letter, mask: NDArray[np.bool_], output: Path, padding: int = 6
 ) -> tuple[Sprite, float]:
     """Render one envelope in the loaded studio with shared crop/proxy rules."""
     import bpy
-    from balloon_reference import collision_rectangles
 
     scene = bpy.context.scene
-    x0, y0, x1, y1 = letter.bounds
-    left, top, right, bottom = x0 - padding, y0 - padding, x1 + padding, y1 + padding
+    sprite = sprite_definition(letter, mask, padding)
+    left, top = sprite.x, sprite.y
+    right, bottom = left + sprite.width, top + sprite.height
     obj = bpy.data.objects[letter.name]
     obj.visible_camera = True
     # Blender truncates borders; stay inside each exact integer boundary.
@@ -112,19 +133,7 @@ def render_sprite(
     bpy.ops.render.render(write_still=True)
     correspondence = verify_sprite(filename, mask, padding)
     obj.visible_camera = False
-    colliders = [
-        SpriteRectangle(r.x + padding, r.y + padding, r.width, r.height)
-        for r in collision_rectangles(mask)
-    ]
-    return Sprite(
-        letter.name,
-        f"sprites/{letter.name}.png",
-        left,
-        top,
-        right - left,
-        bottom - top,
-        colliders,
-    ), correspondence
+    return sprite, correspondence
 
 
 def main() -> None:

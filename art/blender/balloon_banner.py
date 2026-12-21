@@ -28,6 +28,7 @@ from mathutils import Vector
 if TYPE_CHECKING:
     import numpy as np
     from balloon_reference import Letter
+    from balloon_sprites import Sprite
     from numpy.typing import NDArray
 
 STAGE_SIZE = 1800
@@ -36,9 +37,10 @@ HEART_PADDING = 6
 GLB_DIR = "banner"
 
 # Satin neutral silver (no blown-out white chrome) and light metallic ice-blue heart.
-SILVER = (0.78, 0.785, 0.795, 1.0)
-LETTER_ROUGHNESS = 0.18
-LETTER_WELD_ROUGHNESS = 0.22
+SILVER = (0.62, 0.63, 0.65, 1.0)
+LETTER_ROUGHNESS = 0.23
+LETTER_WELD_ROUGHNESS = 0.29
+LETTER_SURFACE_RELIEF = 0.28
 HEART_ROUGHNESS = 0.13
 HEART_WELD_ROUGHNESS = 0.125
 HEART_METALLIC = 1.0
@@ -229,30 +231,38 @@ def _export_glb(obj: bpy.types.Object, filepath: Path) -> None:
     obj.location = saved
 
 
-def _prepare_sprite_pass(scene: bpy.types.Scene) -> None:
-    """Keep only the studio: every balloon in the banner is built fresh below."""
+def _prepare_sprite_pass(scene: bpy.types.Scene, preserve_heart: bool = False) -> None:
+    """Clear the studio's balloons except an explicitly retained approved heart."""
     scene.render.film_transparent = True
+    scene.camera.data.ortho_scale = 1200 * float(scene["metres_per_pixel"])
     scene.render.resolution_x = scene.render.resolution_y = 2400
     scene.render.use_border = scene.render.use_crop_to_border = True
     scene.render.use_persistent_data = True
     for obj in list(scene.objects):
-        if obj.type == "MESH" and not is_studio_prop(obj.name):
+        if (
+            obj.type == "MESH"
+            and not is_studio_prop(obj.name)
+            and not (preserve_heart and obj.name == "15_HEART")
+        ):
             bpy.data.objects.remove(obj, do_unlink=True)
     for obj in scene.objects:
         if obj.type == "MESH":
             obj.visible_camera = False
+        if preserve_heart and obj.name == "15_HEART":
+            obj.visible_shadow = obj.visible_glossy = obj.visible_diffuse = False
 
 
 def _render_templates(
     materials: dict[str, tuple[bpy.types.Material, bpy.types.Material]],
     glb_dir: Path,
     metres_per_pixel: float,
+    retained_heart: tuple[Sprite, bytes, float] | None = None,
 ) -> tuple[
     dict[str, bpy.types.Object],
     dict[str, tuple[dict[str, object], bytes]],
     dict[str, float],
 ]:
-    from balloon_mesh import build_letter
+    from balloon_mesh import SURFACE_RELIEF, build_letter
     from balloon_sprites import render_sprite
 
     built: dict[str, bpy.types.Object] = {}
@@ -261,9 +271,17 @@ def _render_templates(
     with tempfile.TemporaryDirectory() as tmp_name:
         tmp_dir = Path(tmp_name)
         for slot in canonical_slots():
+            if slot.role == "heart" and retained_heart is not None:
+                sprite, png_bytes, iou = retained_heart
+                built[slot.letter_char] = bpy.data.objects[slot.id]
+                templates[slot.letter_char] = (asdict(sprite), png_bytes)
+                ious[slot.id] = iou
+                print(f"RETAINED WITHOUT RENDER: {slot.id}")
+                continue
             letter, mask, creases = slot_shape(slot)
             body, weld = materials[slot.role]
-            obj = build_letter(letter, mask, metres_per_pixel, body, weld, creases)
+            relief = LETTER_SURFACE_RELIEF if slot.role == "letter" else SURFACE_RELIEF
+            obj = build_letter(letter, mask, metres_per_pixel, body, weld, creases, relief)
             obj["construction"] = "procedural SDF cushion; two foil panels, perimeter weld"
             obj["photo_traced"] = False
             _export_glb(obj, glb_dir / f"{slot.id}.glb")
@@ -278,6 +296,22 @@ def _render_templates(
             ious[slot.id] = iou
             print(f"BALLOON {slot.id}: alpha IoU={iou:.6f}")
     return built, templates, ious
+
+
+def _retain_heart(out_dir: Path) -> tuple[Sprite, bytes, float]:
+    """Require an existing heart mesh, GLB and alpha-valid sprite before a letter-only run."""
+    from balloon_sprites import sprite_definition, verify_sprite
+
+    if "15_HEART" not in bpy.data.objects:
+        raise ValueError("LETTER_ONLY_HEART_MISSING: load the approved Christmas scene")
+    if not (out_dir / GLB_DIR / "15_HEART.glb").is_file():
+        raise ValueError("LETTER_ONLY_GLB_MISSING: retain the approved heart GLB")
+    slot = next(slot for slot in BANNER_SLOTS if slot.role == "heart")
+    letter, mask, _ = slot_shape(slot)
+    sprite = sprite_definition(letter, mask, HEART_PADDING)
+    filename = out_dir / sprite.image
+    iou = verify_sprite(filename, mask, HEART_PADDING)
+    return sprite, filename.read_bytes(), iou
 
 
 def _assemble_studio_scene(
@@ -338,10 +372,14 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--preview", choices=[slot.id for slot in canonical_slots()])
+    parser.add_argument("--letters-only", action="store_true")
     parser.add_argument("--samples", type=int, default=128)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     if not 1 <= args.samples <= 4096:
         parser.error("samples must be between 1 and 4096")
+    if args.letters_only and args.preview:
+        parser.error("letters-only and preview are separate modes")
+    retained_heart = _retain_heart(args.out) if args.letters_only else None
     dst_sprites = args.out / "sprites"
     dst_sprites.mkdir(parents=True, exist_ok=True)
     glb_dir = args.out / GLB_DIR
@@ -361,23 +399,27 @@ def main() -> None:
             foil_material("Ice blue heat weld", HEART_WELD_ROUGHNESS, ICE_BLUE, HEART_METALLIC),
         ),
     }
-    _prepare_sprite_pass(scene)
+    _prepare_sprite_pass(scene, preserve_heart=args.letters_only)
     if args.preview:
-        from balloon_mesh import build_letter
+        from balloon_mesh import SURFACE_RELIEF, build_letter
         from balloon_sprites import render_sprite
 
         slot = next(slot for slot in canonical_slots() if slot.id == args.preview)
         letter, mask, creases = slot_shape(slot)
         body, weld = materials[slot.role]
-        build_letter(letter, mask, float(scene["metres_per_pixel"]), body, weld, creases)
+        relief = LETTER_SURFACE_RELIEF if slot.role == "letter" else SURFACE_RELIEF
+        build_letter(letter, mask, float(scene["metres_per_pixel"]), body, weld, creases, relief)
         render_sprite(letter, mask, args.out, padding=slot_padding(slot.role))
         print(f"PREVIEW ONLY: {slot.id}, {args.samples} samples; no full sprite set")
         return
-    built, templates, ious = _render_templates(materials, glb_dir, float(scene["metres_per_pixel"]))
+    built, templates, ious = _render_templates(
+        materials, glb_dir, float(scene["metres_per_pixel"]), retained_heart
+    )
     assembled: list[dict[str, object]] = []
     for slot in BANNER_SLOTS:
         tpl_entry, png_bytes = templates[slot.letter_char]
-        (dst_sprites / f"{slot.id}.png").write_bytes(png_bytes)
+        if slot.role != "heart" or retained_heart is None:
+            (dst_sprites / f"{slot.id}.png").write_bytes(png_bytes)
         assembled.append(
             {
                 "id": slot.id,
@@ -404,7 +446,7 @@ def main() -> None:
         json.dumps({"alpha_iou": ious}, indent=2) + "\n"
     )
     _assemble_studio_scene(scene, built, placed, args.out)
-    print(f"CHRISTMAS BANNER STUDIO COMPLETE: {len(placed)} sprites written")
+    print(f"CHRISTMAS BANNER STUDIO COMPLETE: {len(placed)} sprites available")
 
 
 if __name__ == "__main__":
