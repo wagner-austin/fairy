@@ -304,8 +304,10 @@ phrase, slot table, scripts, and assets are removed cleanly with no second banne
 path left. Subsequent rulings on `ef95e9f8` ("ya uniform style") and `dfec9697`
 ("christmad has a lot of space beywene theletters and rhe letters look a little
 thin anf rhe balloon looms terrible stoll ? the letters have too mufh sheen on
-them") converged on tight-cropped chunky satin silver letters and the smooth
-six-seam-fold heart.
+them") established tight-cropped chunky satin silver letters. Task `a2f9c488`
+replaces the smooth plastic-looking heart and studio reflections with inflated,
+crimped foil under snowy woodland lighting. See [the diagnosis](FOIL-DIAGNOSIS.md)
+for before/after previews and the acceptance sequence.
 
 - **One procedural build path**: `art/blender/balloon_banner.py` builds the ten
   distinct letters (`M E R Y C H I S T A`) and the heart through
@@ -321,32 +323,37 @@ six-seam-fold heart.
   its own balloons are deleted before the build. GLBs go to
   `assets/balloons/banner/<slot>.glb`, apart from the birthday studio's
   same-named GLBs.
-- **Satin silver & cool studio rig**: `_configure_cool_studio` recolours the
-  reflection cards and rebuilds the four side/top softboxes in `COOL_SOFTBOXES`
-  (no head-on `Front softbox`), with the environment at `WORLD_STRENGTH = 1.15`:
+- **Satin silver & snowy reflections**: `_configure_cool_studio` packs the CC0
+  Snowy Forest Path 01 HDRI, hides studio flags and the perimeter card from
+  glossy rays, and uses one broad sky fill with environment strength `1.15`
+  and exposure `-0.45`:
   - silver letters use `SILVER = (0.78, 0.785, 0.795, 1.0)` with satin Mylar
     roughness `0.18` (weld `0.22`);
-  - the bounce flags are mid-dark neutral grey `(0.10, 0.104, 0.110)` and the
-    perimeter card is mid-silver `(0.11, 0.115, 0.122)` so crimped edges stay
-    slightly darker than the foil face with no charcoal outline and no pastel rim.
+  - the heart uses fully metallic ice-blue film, roughness `0.13`, a narrow
+    heat seal, deterministic irregular perimeter gathers and shallow creases.
+    The longer membrane solve gives the broad crown a curved reflection.
 - **Native verification** (`art/blender/balloon_banner_verify.py` on
   `merry-christmas.blend`) checks:
-  - the exact four-softbox rig (refusing any `Front softbox`), and that no mesh
+  - the declared sky-fill rig (refusing any `Front softbox`), and that no mesh
     is present beyond the studio cards and the 15 balloons;
   - watertight topology, the satin silver Principled BSDF (`0.18` / `0.22`
-    roughness) and side-only welds;
+    roughness), thin side walls and shallow front/back heat seals;
   - tight-cropped masks touching all four edges, evaluated contour turns below
     45° on all 12 letter loops (maximum 29.600°);
   - alpha IoU > 0.985 for all 14 letter sprites, and one 4-connected alpha
     component on all 15 PNGs;
   - non-overlapping layout;
-  - a satin silver finish gate on each letter: median luminance in 115–165
-    (refusing blown-out white chrome like `3c53798`'s 178.9–216.9), p95 ≥ 235,
-    contrast range p95 − p5 ≥ 140, and at most 2% of opaque pixels below
-    luminance 40.
+  - satin silver contrast and bounded highlights, and at most 2% of opaque
+    pixels below luminance 40. Heart verification requires blue tint and
+    reflected crown variation; the retired uniform-center gate preserved the
+    rejected plastic appearance. Numeric bounds supplement visual review.
 - **Rebuild and verify** (Demure RTX 3090 Ti, OptiX, 128 samples; about 24 s):
 
   ```bash
+  blender -b assets/balloons/happy-birthday.blend -t 8 \
+    --python-exit-code 1 --python art/blender/balloon_banner.py -- \
+    --out /tmp/foil-preview --preview 15_HEART --samples 16
+  # Inspect and accept the preview before the full render below.
   blender -b assets/balloons/happy-birthday.blend -t 8 \
     --python-exit-code 1 --python art/blender/balloon_banner.py -- \
     --out assets/balloons

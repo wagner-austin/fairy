@@ -29,6 +29,26 @@ Model B 8 GB, NixOS aarch64, Waveshare 10.4HP-CAPQLED 1600×720 20:9 touchscreen
 
 ## Future work
 
+### Bear foil realism and string drag
+
+Active under Goal Room `fairy-bear-site`, goal `f3e11dee`, with this plan as
+its `planPath`. Task `a2f9c488` owns the Blender foil diagnosis and sprites;
+task `b48674f7` owns pointer-driven string dragging, attachment and anchoring.
+The lead reviews the drag source and live behavior and coordinates publication.
+Render one low-sample foil preview until visually accepted before the full set.
+Preserve all 362 existing bear sprites, including the 254 original frames,
+with before/after SHA-256 lists. Publish through the existing content-version
+stamping path and verify live cache headers, 404 counts and load medians.
+
+### Phase 2: Hannah and Emma companions
+
+Planned only, unstaffed: `hannah.austinwagner.org` receives a squirrel and
+`emma.austinwagner.org` a cat, using a shared multi-companion engine. This work
+starts after the current bear scope and is not part of either active task.
+Reference photographs under `/home/corvis/ref-photos/{hannah,emma}` on ziggurat
+remain strictly local. Never commit them or post their contents to the board
+or wiki.
+
 ### Bear site: load speed, winter theme and quick poke
 
 Planned by MCPs board task `fa05a45c` (2026-12-19) on the operator's "yes go"
