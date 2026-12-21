@@ -16,6 +16,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import type { Browser, Page } from "playwright";
+import {
+  CROP_HALF_PX,
+  CROP_SIZE_PX,
+  MAX_CHANGED_BOX_PX,
+  MAX_MEDIAN_PRESS_MS,
+  MAX_MEDIAN_RELEASE_MS,
+  assertPokeSuite,
+  measurePixelBox,
+  percentile,
+  summarizePokeResults,
+} from "./poke-box.ts";
+import type { FrameSample, PokeResult } from "./poke-box.ts";
 
 const STAGE_WIDTH = 1600;
 const STAGE_HEIGHT = 720;
@@ -23,15 +35,10 @@ const DEFAULT_POKES = 5;
 const DEFAULT_RUNS = 5;
 const DEFAULT_RAF_SECONDS = 60;
 const DECODING_RAF_SECONDS = 10;
-const MAX_MEDIAN_PRESS_MS = 40;
-const MAX_MEDIAN_RELEASE_MS = 120;
-const MAX_CHANGED_BOX_PX = 76;
 const MIN_RAF_MEDIAN_FPS = 55;
 const S23_VIEWPORT = { width: 384, height: 824 } as const;
 const S23_DPR = 3.75;
 const S23_CPU_THROTTLE = 4;
-const CROP_HALF_PX = 100;
-const CROP_SIZE_PX = CROP_HALF_PX * 2;
 
 const LOAD_TARGETS = {
   returningWholeMs: 4500,
@@ -63,41 +70,6 @@ interface CliOptions {
   readonly pokes: number;
   readonly runs: number;
   readonly rafSeconds: number;
-}
-
-interface FrameSample {
-  readonly dtFromDownMs: number;
-  readonly poke: number;
-  readonly clip: string;
-  readonly picture: string;
-  readonly x: number;
-}
-
-interface PixelBox {
-  readonly sameFrame: boolean;
-  readonly postSameFrame: boolean;
-  readonly changedPixels: number;
-  readonly width: number;
-  readonly height: number;
-  readonly rawWidth: number;
-  readonly rawHeight: number;
-  readonly minDx: number;
-  readonly maxDx: number;
-  readonly minDy: number;
-  readonly maxDy: number;
-  readonly controlChangedPixels: number;
-  readonly centerBrightnessRatio: number;
-}
-
-interface PokeResult {
-  readonly index: number;
-  readonly stageX: number;
-  readonly stageY: number;
-  readonly posture: string;
-  readonly pressMs: number;
-  readonly releaseMs: number;
-  readonly frames: readonly FrameSample[];
-  readonly box: PixelBox;
 }
 
 interface InPageCapture {
@@ -195,89 +167,6 @@ function parseArgs(argv: readonly string[]): CliOptions {
   }
   if (url === null) throw new Error("LOAD_LIVE_USAGE: Expected <url> (e.g. https://bear.austinwagner.org/).");
   return { url, mode, pokes, runs, rafSeconds };
-}
-
-function percentile(values: readonly number[], fraction: number): number {
-  assert(values.length > 0, "LOAD_LIVE_EMPTY: Cannot take percentile of empty series.");
-  const sorted = [...values].sort((a, b) => a - b);
-  if (fraction === 0.5 && sorted.length % 2 === 0) {
-    const low = sorted[sorted.length / 2 - 1];
-    const high = sorted[sorted.length / 2];
-    assert(low !== undefined && high !== undefined);
-    return (low + high) / 2;
-  }
-  const index = Math.min(sorted.length - 1, Math.floor(sorted.length * fraction));
-  const picked = sorted[index];
-  assert(picked !== undefined);
-  return picked;
-}
-
-function measurePixelBox(
-  pre: readonly number[],
-  control: readonly number[],
-  pressed: readonly number[],
-  post: readonly number[],
-  sameFrame: boolean,
-  postSameFrame: boolean,
-): PixelBox {
-  let controlChanged = 0;
-  let changed = 0;
-  let minX = CROP_SIZE_PX, maxX = -1, minY = CROP_SIZE_PX, maxY = -1;
-  let rawMinX = CROP_SIZE_PX, rawMaxX = -1, rawMinY = CROP_SIZE_PX, rawMaxY = -1;
-  let preSum = 0, pressedSum = 0;
-
-  for (let y = 0; y < CROP_SIZE_PX; y += 1) {
-    for (let x = 0; x < CROP_SIZE_PX; x += 1) {
-      const offset = (y * CROP_SIZE_PX + x) * 4;
-      const pr = pre[offset] ?? 0, pg = pre[offset + 1] ?? 0, pb = pre[offset + 2] ?? 0;
-      const xr = pressed[offset] ?? 0, xg = pressed[offset + 1] ?? 0, xb = pressed[offset + 2] ?? 0;
-      const cr = control[offset] ?? 0, cg = control[offset + 1] ?? 0, cb = control[offset + 2] ?? 0;
-
-      if (Math.abs(x - CROP_HALF_PX) < 8 && y >= CROP_HALF_PX - 11 && y < CROP_HALF_PX + 5) {
-        preSum += pr + pg + pb;
-        pressedSum += xr + xg + xb;
-      }
-
-      const controlDiff = Math.max(Math.abs(pr - cr), Math.abs(pg - cg), Math.abs(pb - cb));
-      if (controlDiff > 2) controlChanged += 1;
-      const pressDiff = Math.max(Math.abs(xr - pr), Math.abs(xg - pg), Math.abs(xb - pb));
-      if (pressDiff > 2 && controlDiff <= 2) {
-        if (x < rawMinX) rawMinX = x;
-        if (x > rawMaxX) rawMaxX = x;
-        if (y < rawMinY) rawMinY = y;
-        if (y > rawMaxY) rawMaxY = y;
-        let isPoke = true;
-        if (postSameFrame) {
-          const qr = post[offset] ?? 0, qg = post[offset + 1] ?? 0, qb = post[offset + 2] ?? 0;
-          const revertDiff = Math.max(Math.abs(pr - qr), Math.abs(pg - qg), Math.abs(pb - qb));
-          const releaseDiff = Math.max(Math.abs(xr - qr), Math.abs(xg - qg), Math.abs(xb - qb));
-          isPoke = revertDiff <= 4 && releaseDiff > 2;
-        }
-        if (isPoke) {
-          changed += 1;
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
-        }
-      }
-    }
-  }
-  return {
-    sameFrame,
-    postSameFrame,
-    changedPixels: changed,
-    width: maxX >= minX ? maxX - minX + 1 : 0,
-    height: maxY >= minY ? maxY - minY + 1 : 0,
-    rawWidth: rawMaxX >= rawMinX ? rawMaxX - rawMinX + 1 : 0,
-    rawHeight: rawMaxY >= rawMinY ? rawMaxY - rawMinY + 1 : 0,
-    minDx: maxX >= minX ? minX - CROP_HALF_PX : 0,
-    maxDx: maxX >= minX ? maxX - CROP_HALF_PX : 0,
-    minDy: maxY >= minY ? minY - CROP_HALF_PX : 0,
-    maxDy: maxY >= minY ? maxY - CROP_HALF_PX : 0,
-    controlChangedPixels: controlChanged,
-    centerBrightnessRatio: preSum > 0 ? pressedSum / preSum : 1,
-  };
 }
 
 async function waitForPageWhole(page: Page, url: string): Promise<string> {
@@ -452,32 +341,19 @@ async function runPokeSuite(browser: Browser, url: string, pokes: number): Promi
     const results: PokeResult[] = [];
     for (let index = 1; index <= pokes; index += 1) results.push(await runSinglePoke(page, index));
 
-    const medianPressMs = percentile(results.map(item => item.pressMs), 0.5);
-    const medianReleaseMs = percentile(results.map(item => item.releaseMs), 0.5);
-    const sameFrameBoxes = results.map(item => item.box).filter(box => box.sameFrame);
-    const maxWidth = sameFrameBoxes.reduce((max, box) => Math.max(max, box.width), 0);
-    const maxHeight = sameFrameBoxes.reduce((max, box) => Math.max(max, box.height), 0);
-    const maxRawWidth = sameFrameBoxes.reduce((max, box) => Math.max(max, box.rawWidth), 0);
-    const maxRawHeight = sameFrameBoxes.reduce((max, box) => Math.max(max, box.rawHeight), 0);
-    const minChangedPixels = sameFrameBoxes.reduce((min, box) => Math.min(min, box.changedPixels), Infinity);
-    const medianBrightnessRatio = sameFrameBoxes.length > 0 ? percentile(sameFrameBoxes.map(box => box.centerBrightnessRatio), 0.5) : Number.NaN;
+    const summary = summarizePokeResults(results);
 
     console.log(`MEASURED ${startedIso}: LOAD-LIVE POKE (${url})`);
     console.log(`page scripts: ${bundleSrc}`);
     console.log(`2026-12-19 baseline (fairy 463a877): radius=${String(BASELINE.radius)} px, patch=${String(BASELINE.patch)}x${String(BASELINE.patch)} px, press/release=${String(BASELINE.pressMs)}/${String(BASELINE.releaseMs)} ms, inward=${String(BASELINE.inwardX)}/${String(BASELINE.inwardY)}+${String(BASELINE.inwardYBias)} px, shadowAlpha=${String(BASELINE.shadowAlpha)}`);
     for (const item of results) {
       const trace = item.frames.map(frame => `${frame.dtFromDownMs.toFixed(1)}ms:${frame.poke.toFixed(3)}`).join(", ");
-      console.log(`poke #${String(item.index)} (${item.posture} @ ${String(item.stageX)},${String(item.stageY)}): press=${item.pressMs.toFixed(2)} ms, release=${item.releaseMs.toFixed(2)} ms, box=${String(item.box.width)}x${String(item.box.height)} stage px (raw=${String(item.box.rawWidth)}x${String(item.box.rawHeight)}, sameFrame=${String(item.box.sameFrame)}, postSameFrame=${String(item.box.postSameFrame)}, changed=${String(item.box.changedPixels)}, controlChanged=${String(item.box.controlChangedPixels)}, brightnessRatio=${item.box.centerBrightnessRatio.toFixed(4)}, dx=[${String(item.box.minDx)},${String(item.box.maxDx)}], dy=[${String(item.box.minDy)},${String(item.box.maxDy)}])`);
+      console.log(`poke #${String(item.index)} (${item.posture} @ ${String(item.stageX)},${String(item.stageY)}): press=${item.pressMs.toFixed(2)} ms, release=${item.releaseMs.toFixed(2)} ms, box=${String(item.box.width)}x${String(item.box.height)} stage px (raw=${String(item.box.rawWidth)}x${String(item.box.rawHeight)}, sameFrame=${String(item.box.sameFrame)}, postSameFrame=${String(item.box.postSameFrame)}, changed=${String(item.box.changedPixels)}, controlChanged=${String(item.box.controlChangedPixels)}, flakes=${String(item.box.filteredFlakeComponents)}/${String(item.box.filteredFlakePixels)}px, brightnessRatio=${item.box.centerBrightnessRatio.toFixed(4)}, dx=[${String(item.box.minDx)},${String(item.box.maxDx)}], dy=[${String(item.box.minDy)},${String(item.box.maxDy)}])`);
       console.log(`  frames: ${trace}`);
     }
-    console.log(`POKE SUMMARY (median of ${String(results.length)} pokes): press=${medianPressMs.toFixed(2)} ms (limit <= ${String(MAX_MEDIAN_PRESS_MS)} ms), release=${medianReleaseMs.toFixed(2)} ms (limit <= ${String(MAX_MEDIAN_RELEASE_MS)} ms), maxBox=${String(maxWidth)}x${String(maxHeight)} stage px (raw=${String(maxRawWidth)}x${String(maxRawHeight)}, limit <= ${String(MAX_CHANGED_BOX_PX)}x${String(MAX_CHANGED_BOX_PX)} stage px), medianCenterBrightnessRatio=${medianBrightnessRatio.toFixed(4)}, sameFramePokes=${String(sameFrameBoxes.length)}/${String(results.length)}, pageErrors=${String(pageErrors.length)}`);
+    console.log(`POKE SUMMARY (median of ${String(results.length)} pokes): press=${summary.medianPressMs.toFixed(2)} ms (limit <= ${String(MAX_MEDIAN_PRESS_MS)} ms), release=${summary.medianReleaseMs.toFixed(2)} ms (limit <= ${String(MAX_MEDIAN_RELEASE_MS)} ms), maxBox=${String(summary.maxWidth)}x${String(summary.maxHeight)} stage px (raw=${String(summary.maxRawWidth)}x${String(summary.maxRawHeight)}, limit <= ${String(MAX_CHANGED_BOX_PX)}x${String(MAX_CHANGED_BOX_PX)} stage px), medianCenterBrightnessRatio=${summary.medianBrightnessRatio.toFixed(4)}, sameFramePokes=${String(summary.sameFrameCount)}/${String(results.length)}, pageErrors=${String(pageErrors.length)}`);
 
-    assert.equal(pageErrors.length, 0, `LOAD_LIVE_PAGE_ERRORS: ${pageErrors.join("; ")}`);
-    assert(sameFrameBoxes.length === results.length, `LOAD_LIVE_FRAME_SHIFT: Only ${String(sameFrameBoxes.length)}/${String(results.length)} pokes stayed on the same bear frame.`);
-    assert(minChangedPixels > 100, `LOAD_LIVE_NO_DENT: Expected visible dent pixels, got min ${String(minChangedPixels)}.`);
-    assert(medianPressMs <= MAX_MEDIAN_PRESS_MS, `LOAD_LIVE_PRESS_SLOW: median press ${medianPressMs.toFixed(2)} ms > ${String(MAX_MEDIAN_PRESS_MS)} ms.`);
-    assert(medianReleaseMs <= MAX_MEDIAN_RELEASE_MS, `LOAD_LIVE_RELEASE_SLOW: median release ${medianReleaseMs.toFixed(2)} ms > ${String(MAX_MEDIAN_RELEASE_MS)} ms.`);
-    assert(maxWidth <= MAX_CHANGED_BOX_PX && maxHeight <= MAX_CHANGED_BOX_PX, `LOAD_LIVE_BOX_LARGE: changed-pixel box ${String(maxWidth)}x${String(maxHeight)} > ${String(MAX_CHANGED_BOX_PX)}x${String(MAX_CHANGED_BOX_PX)} stage px.`);
+    assertPokeSuite(results, pageErrors);
   } finally {
     await context.close();
   }
