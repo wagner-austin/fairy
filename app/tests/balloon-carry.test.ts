@@ -96,7 +96,8 @@ it("runs heart free -> acquiring -> carried -> returning -> free with recapture 
   stepWorld(world, 0.2);
   world.pointer(9, { x: heart.x + 50, y: heart.y + 50 }); // finger push ignores acquiring heart
   world.release(9);
-  expect(world.tapDown(1, { x: heart.x + 50, y: heart.y + 50 })).toBe("released-heart");
+  expect(world.tapDown(1, { x: heart.x + 50, y: heart.y + 50 })).toBe("grabbed-heart");
+  expect(world.release(1, null, { x: heart.x + 50, y: heart.y + 50 }, true)).toBe("released-heart");
   expect(world.heartState).toBe("returning");
   stepWorld(world, 4.5);
   expect(world.heartState).toBe("free");
@@ -112,8 +113,9 @@ it("runs heart free -> acquiring -> carried -> returning -> free with recapture 
   // Tapping empty space while carrying does not release the heart.
   expect(world.tapDown(2, { x: 20, y: 1100 })).toBe("none");
   expect(world.heartState).toBe("carried");
-  // Poking the carried heart releases it once and starts cooldown.
-  expect(world.tapDown(3, { x: heart.x + 50, y: heart.y + 50 })).toBe("released-heart");
+  // Poking (short tap + release) the carried heart releases it once and starts cooldown.
+  expect(world.tapDown(3, { x: heart.x + 50, y: heart.y + 50 })).toBe("grabbed-heart");
+  expect(world.release(3, null, { x: heart.x + 50, y: heart.y + 50 }, true)).toBe("released-heart");
   expect(world.heartState).toBe("returning");
   expect(world.canAcquire(750, 380)).toBe(false);
   stepWorld(world, 2.5);
