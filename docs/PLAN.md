@@ -43,6 +43,15 @@ byte-identical. See [diagnosis and previews](FOIL-DIAGNOSIS.md),
 [render and package checks](FOIL-VERIFICATION.md), and
 [live delivery receipt](FOIL-LIVE.md). Current task status lives on the board.
 
+Operator live review via liaison DM 19026 approved the heart unchanged and
+requested two follow-ups: `667d4544` reduces letter crinkles and rim glare
+after one reviewed preview, and `6a4cd00c` allows body or string dragging
+with a naturally hanging loose string below an anchored balloon. The new
+anchor semantics replace the original fixed-tail behavior. Heart and bear
+sprite bytes stay frozen. The poke pixel verifier's transient snow
+contamination is recorded in the delivery receipt and needs independent
+negative cases when corrected.
+
 ### Phase 2: Hannah and Emma companions
 
 Planned only, unstaffed: `hannah.austinwagner.org` receives a squirrel and

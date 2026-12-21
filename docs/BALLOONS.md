@@ -327,8 +327,9 @@ for before/after previews and the acceptance sequence.
   Snowy Forest Path 01 HDRI, hides studio flags and the perimeter card from
   glossy rays, and uses one broad sky fill with environment strength `1.15`
   and exposure `-0.45`:
-  - silver letters use `SILVER = (0.78, 0.785, 0.795, 1.0)` with satin Mylar
-    roughness `0.18` (weld `0.22`);
+  - silver letters use `SILVER = (0.62, 0.63, 0.65, 1.0)` with satin Mylar
+    roughness `0.23` (weld `0.29`), and surface relief `0.28` rather than the
+    shared `0.65` default retained for the approved heart and birthday studio;
   - the heart uses fully metallic ice-blue film, roughness `0.13`, a narrow
     heat seal, deterministic irregular perimeter gathers and shallow creases.
     The longer membrane solve gives the broad crown a curved reflection.
@@ -336,7 +337,7 @@ for before/after previews and the acceptance sequence.
   `merry-christmas.blend`) checks:
   - the declared sky-fill rig (refusing any `Front softbox`), and that no mesh
     is present beyond the studio cards and the 15 balloons;
-  - watertight topology, the satin silver Principled BSDF (`0.18` / `0.22`
+  - watertight topology, the satin silver Principled BSDF (`0.23` / `0.29`
     roughness), thin side walls and shallow front/back heat seals;
   - tight-cropped masks touching all four edges, evaluated contour turns below
     45° on all 12 letter loops (maximum 29.600°);
@@ -364,6 +365,27 @@ for before/after previews and the acceptance sequence.
     --python-exit-code 1 --python art/blender/balloon_heart_verify.py -- \
     --out assets/balloons --physics-libs /absolute/path/to/physics-libs
   ```
+- **Letter-only polish after heart approval**: retain the approved scene and
+  output assets, render one letter preview, then use `--letters-only` after
+  that preview is accepted. The mode requires the existing heart mesh, GLB
+  and alpha-valid sprite; it neither exports nor renders nor writes the
+  heart sprite. `--preview` and `--letters-only` cannot be combined. The
+  default command above still rebuilds the full banner for future authorized
+  heart changes. For the current approved heart, use:
+
+  ```bash
+  blender -b assets/balloons/happy-birthday.blend -t 8 \
+    --python-exit-code 1 --python art/blender/balloon_banner.py -- \
+    --out /tmp/letter-preview --preview 01_M --samples 16
+  # Inspect and accept the preview before rendering the letters.
+  cp -a assets/balloons /tmp/letter-polish
+  blender -b assets/balloons/merry-christmas.blend -t 8 \
+    --python-exit-code 1 --python art/blender/balloon_banner.py -- \
+    --out /tmp/letter-polish --letters-only --samples 128
+  ```
+
+  Verify the staged result with both banner and heart verifiers, compare all
+  bear and retained-heart hashes, then promote the verified letter outputs.
 - **Declared manifest and clearing layout**: `assets/balloons/sprites.json` declares
   `role` (`"letter"` or `"heart"`) and `row` (`0`, `1`, or `null`) on all 15 entries
   on an 1800×1800 square diagnostic stage (`row_gaps = 4`). `clearingLayout`
