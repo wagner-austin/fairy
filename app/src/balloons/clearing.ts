@@ -1,5 +1,5 @@
 import { BalloonWorld } from "./physics.js";
-import type { TouchOutcome } from "./physics.js";
+import type { BearDropTarget, DropOutcome, TouchOutcome } from "./physics.js";
 import { drawBalloons } from "./scene.js";
 import type { BalloonArt, BalloonLayer } from "./scene.js";
 import { clearingLayout } from "./layout.js";
@@ -25,7 +25,7 @@ export class ClearingBalloons {
     if (begin) {
       this.hovers.delete(id);
       const outcome = this.world.tapDown(id, stage);
-      if (outcome === "pushed") this.fingers.add(id);
+      if (outcome === "pushed" || outcome === "grabbed-string") this.fingers.add(id);
       return outcome;
     }
     if (!this.fingers.has(id)) {
@@ -38,15 +38,15 @@ export class ClearingBalloons {
     return "pushed";
   }
 
-  release(id: number): void {
+  release(id: number, dropTarget: BearDropTarget | null = null, dropPoint: Point | null = null): DropOutcome {
     this.fingers.delete(id);
     this.hovers.delete(id);
-    this.world.release(id);
+    return this.world.release(id, dropTarget, dropPoint);
   }
 
-  releaseAll(): void {
+  releaseAll(): DropOutcome {
     this.fingers.clear();
     this.hovers.clear();
-    this.world.releaseAll();
+    return this.world.releaseAll();
   }
 }

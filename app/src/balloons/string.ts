@@ -44,7 +44,8 @@ export class BalloonString {
   private readonly movable: readonly Node[];
   private readonly lower: readonly Node[];
   private readonly links: readonly Link[];
-  private isHeld = false;
+  private isPinned = false;
+  private inPaw = false;
   private grabStart: Point;
   private holdElapsed = 0;
 
@@ -94,7 +95,7 @@ export class BalloonString {
         cx: a.x, cy: a.y, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2,
       })),
       tail: { x: this.tail.x, y: this.tail.y },
-      held: this.isHeld,
+      held: this.inPaw,
     };
   }
 
@@ -150,11 +151,13 @@ export class BalloonString {
     grab: RopeGrab | null = null,
     guide: Point | null = null,
     wind = 1,
+    inPaw = held !== null,
   ): void {
     const dt2 = dt * dt;
-    const wasHeld = this.isHeld;
-    this.isHeld = held !== null;
-    const pin = this.resolvePin(dt, held, wasHeld);
+    const wasPinned = this.isPinned;
+    this.isPinned = held !== null;
+    this.inPaw = held !== null && inPaw;
+    const pin = this.resolvePin(dt, held, wasPinned);
     const slack = pin === null
       ? 1
       : Math.min(1, Math.max(0, (STRING_REST_LENGTH - Math.hypot(top.x - pin.x, top.y - pin.y)) / (STRING_REST_LENGTH * 0.28)));
@@ -196,7 +199,7 @@ export class BalloonString {
       prevNode = node;
     }
 
-    const grabNode = this.resolveGrabNode(grab, pin !== null);
+    const grabNode = this.resolveGrabNode(grab);
     for (let pass = 0; pass < ITERATIONS; pass++) {
       this.head.x = top.x;
       this.head.y = top.y;
@@ -255,10 +258,9 @@ export class BalloonString {
         };
   }
 
-  private resolveGrabNode(grab: RopeGrab | null, carried: boolean): Node | null {
+  private resolveGrabNode(grab: RopeGrab | null): Node | null {
     if (grab === null) return null;
-    const clamped = carried ? Math.min(grab.index, ROPE_SEGMENTS - 1) : grab.index;
-    const target = Math.max(1, Math.min(ROPE_SEGMENTS, clamped));
+    const target = Math.max(1, Math.min(ROPE_SEGMENTS, grab.index));
     let found: Node | null = null;
     for (const [offset, node] of this.movable.entries()) {
       if (offset + 1 === target) found = node;

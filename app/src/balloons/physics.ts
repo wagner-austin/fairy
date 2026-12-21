@@ -1,27 +1,21 @@
 import type { BalloonManifest, Letter, Rectangle } from "./manifest.js";
 import { breeze } from "../breeze.js";
+import { HeartTether } from "./drag.js";
+import type { BearDropTarget, DropOutcome, HeartMode, StageBounds } from "./drag.js";
 import { bounds, maskSweeps, toLocal, toWorld } from "./rotation.js";
 import type { Interval } from "./rotation.js";
 import { BalloonString, ROPE_SEGMENTS, STRING_REST_LENGTH } from "./string.js";
 
+export type { BearDropTarget, DropOutcome, HeartMode } from "./drag.js";
 export interface Point { readonly x: number; readonly y: number }
 export type LetterMode = "home" | "scattered" | "returning";
-export type HeartMode = "free" | "acquiring" | "carried" | "returning";
-export type TouchOutcome = "none" | "released-heart" | "restored-letter" | "pushed";
+export type TouchOutcome = "none" | "released-heart" | "restored-letter" | "pushed" | "grabbed-string";
 
 export interface Body {
   readonly letter: Letter;
   x: number; y: number; vx: number; vy: number; angle: number; spin: number;
   mode: LetterMode;
 }
-
-type HeartState =
-  | { readonly mode: "free" }
-  | { readonly mode: "acquiring"; paw: Point | null }
-  | { readonly mode: "carried"; paw: Point }
-  | { readonly mode: "returning" };
-
-interface ActiveRopeGrab { readonly id: number; readonly index: number; point: Point }
 
 interface Contact { readonly x: number; readonly y: number; readonly depth: number }
 const STEP = 1 / 120;
@@ -122,10 +116,9 @@ export class BalloonWorld {
   private readonly tethered: { readonly heart: Body; readonly rope: BalloonString } | null;
   private owed = 0;
   private elapsed = 0;
-  private heart: HeartState = { mode: "free" };
+  private readonly tether = new HeartTether();
   private heartCooldown = 0;
   private readonly fingers = new Map<number, Point>();
-  private ropeGrab: ActiveRopeGrab | null = null;
 
   constructor(readonly manifest: BalloonManifest, private readonly wind = 0) {
     this.bodies = manifest.letters.map(letter => ({
@@ -137,7 +130,9 @@ export class BalloonWorld {
 
   get rope(): BalloonString | null { return this.tethered?.rope ?? null; }
 
-  get heartState(): HeartMode { return this.heart.mode; }
+  get heartState(): HeartMode { return this.tether.mode; }
+
+  get anchorPoint(): Point | null { return this.tether.anchorPoint; }
 
   get scatteredCount(): number {
     return this.bodies.filter(body => body.letter.role === "letter" && body.mode === "scattered").length;
@@ -152,11 +147,16 @@ export class BalloonWorld {
   status(): Readonly<Record<string, string>> {
     const loose = this.bodies.find(body => body.letter.role === "letter" && body.mode === "scattered");
     const heart = this.tethered?.heart;
+    const tail = this.tethered?.rope.tailPoint();
+    const anchor = this.tether.anchorPoint;
     return {
-      heart: this.heart.mode,
-      scattered: String(this.scatteredCount),
+      heart: this.tether.mode, scattered: String(this.scatteredCount),
       heartX: heart === undefined ? "" : String(Math.round(heart.x + heart.letter.width / 2)),
       heartY: heart === undefined ? "" : String(Math.round(heart.y + heart.letter.height / 2)),
+      stringX: tail === undefined ? "" : String(Math.round(tail.x)),
+      stringY: tail === undefined ? "" : String(Math.round(tail.y)),
+      anchorX: anchor === null ? "" : String(Math.round(anchor.x)),
+      anchorY: anchor === null ? "" : String(Math.round(anchor.y)),
       looseX: loose === undefined ? "" : String(Math.round(loose.x + loose.letter.width / 2)),
       looseY: loose === undefined ? "" : String(Math.round(loose.y + loose.letter.height / 2)),
     };
@@ -164,9 +164,9 @@ export class BalloonWorld {
 
   hit(point: Point): boolean { return this.bodies.some(body => fingerContact(point, body) !== null); }
 
-  /** Handle an initial tap: release carried heart, restore one scattered letter, or push home foil. */
+  /** Handle an initial tap: release carried heart, restore scattered letter, grab string, or push foil. */
   tapDown(id: number, point: Point): TouchOutcome {
-    if (this.tethered !== null && this.heartHeld() && fingerContact(point, this.tethered.heart) !== null) {
+    if (this.tethered !== null && this.tether.isHeldByBear && fingerContact(point, this.tethered.heart) !== null) {
       this.releaseHeart();
       return "released-heart";
     }
@@ -175,57 +175,48 @@ export class BalloonWorld {
       scattered.mode = "returning";
       return "restored-letter";
     }
+    if (this.tethered !== null && fingerContact(point, this.tethered.heart) === null) {
+      const nodeIndex = this.tethered.rope.nearestNode(point);
+      if (nodeIndex !== null && this.tether.grabString(id, nodeIndex, point, this.stageBounds())) {
+        return "grabbed-string";
+      }
+    }
     if (this.hit(point)) {
       this.pointer(id, point);
       return "pushed";
-    }
-    if (this.tethered !== null) {
-      const nodeIndex = this.tethered.rope.nearestNode(point);
-      if (nodeIndex !== null) {
-        if (this.heart.mode === "returning") this.heart = { mode: "free" };
-        this.ropeGrab = { id, index: nodeIndex, point };
-        return "pushed";
-      }
     }
     return "none";
   }
 
   canAcquire(bearX: number, pawY: number): boolean {
-    return this.tethered !== null && this.heart.mode === "free" && this.heartCooldown <= 0
+    return this.tethered !== null && this.tether.mode === "free" && this.heartCooldown <= 0
       && this.tethered.rope.reachableFrom(bearX, pawY);
   }
 
   beginAcquire(): void {
-    if (this.tethered !== null && this.heart.mode === "free") {
-      this.ropeGrab = null;
-      this.heart = { mode: "acquiring", paw: null };
-    }
+    if (this.tethered !== null) this.tether.beginAcquire();
   }
 
   guideAcquiringPaw(paw: Point): void {
-    if (this.heart.mode === "acquiring") this.heart.paw = paw;
+    this.tether.guideAcquiringPaw(paw);
   }
 
   attachHeart(paw: Point): void {
-    if (this.tethered !== null) this.heart = { mode: "carried", paw };
+    if (this.tethered !== null) this.tether.attachToPaw(paw);
   }
 
   updateCarriedPaw(paw: Point): void {
-    if (this.heart.mode === "carried") this.heart.paw = paw;
+    this.tether.updateCarriedPaw(paw);
   }
 
   releaseHeart(): void {
-    if (this.tethered === null || !this.heartHeld()) return;
-    this.heart = { mode: "returning" };
+    if (this.tethered === null || !this.tether.releaseFromBear()) return;
     this.heartCooldown = RECAPTURE_COOLDOWN;
     this.tethered.heart.vy = Math.min(this.tethered.heart.vy, -45);
   }
 
   pointer(id: number, point: Point): void {
-    if (this.ropeGrab !== null && this.ropeGrab.id === id) {
-      this.ropeGrab.point = point;
-      return;
-    }
+    if (this.tether.moveDrag(id, point, this.stageBounds())) return;
     const held = this.fingers.get(id);
     const previous = held ?? point;
     const distance = Math.hypot(point.x - previous.x, point.y - previous.y);
@@ -242,14 +233,16 @@ export class BalloonWorld {
     return this.tethered !== null && this.tethered.rope.brush(from, to);
   }
 
-  release(id: number): void {
+  release(id: number, dropTarget: BearDropTarget | null = null, dropPoint: Point | null = null): DropOutcome {
     this.fingers.delete(id);
-    if (this.ropeGrab !== null && this.ropeGrab.id === id) this.ropeGrab = null;
+    const outcome = this.tether.endDrag(id, this.stageBounds(), dropTarget, dropPoint);
+    if (outcome === "attached") this.heartCooldown = 0;
+    return outcome;
   }
 
-  releaseAll(): void {
+  releaseAll(): DropOutcome {
     this.fingers.clear();
-    this.ropeGrab = null;
+    return this.tether.cancelAllDrags(this.stageBounds());
   }
 
   advance(seconds: number): void {
@@ -263,23 +256,23 @@ export class BalloonWorld {
       this.contacts();
       for (const body of this.bodies) this.clampBody(body);
       if (this.tethered !== null) {
-        if (this.heart.mode === "free" && this.ropeGrab === null) {
+        const state = this.tether.state;
+        if (state.mode === "free") {
           const pull = this.tethered.rope.topPull();
           if (Math.abs(pull.x) > 0.04) {
             this.tethered.heart.vx += pull.x * 65 * STEP;
             this.tethered.heart.spin += pull.x * 1.6 * STEP;
           }
         }
-        const held = this.heart.mode === "carried" ? this.heart.paw : null;
-        const guide = this.heart.mode === "acquiring" ? this.heart.paw : null;
-        this.tethered.rope.step(STEP, heartKnot(this.tethered.heart), this.elapsed, held, this.ropeGrab, guide, this.wind);
+        const held = state.mode === "carried" ? state.paw : state.mode === "anchored" ? state.anchor : null;
+        const grab = state.mode === "dragging" ? { index: state.nodeIndex, point: state.point } : null;
+        const guide = state.mode === "acquiring" ? state.paw : null;
+        this.tethered.rope.step(STEP, heartKnot(this.tethered.heart), this.elapsed, held, grab, guide, this.wind, state.mode === "carried");
       }
     }
   }
 
-  private heartHeld(): boolean {
-    return this.heart.mode === "carried" || this.heart.mode === "acquiring";
-  }
+  private stageBounds(): StageBounds { return { width: this.manifest.stageWidth, height: this.manifest.stageHeight }; }
 
   private nearestHit(point: Point, match: (body: Body) => boolean): Body | null {
     let best: Body | null = null;
@@ -377,15 +370,16 @@ export class BalloonWorld {
   }
 
   private integrateHeart(heart: Body, rope: BalloonString, gust: Point): void {
-    if (this.heart.mode === "carried") {
+    const state = this.tether.state;
+    if (state.mode === "carried" || state.mode === "anchored") {
       this.integrateTetheredHeart(heart, gust, rope.tailPoint(), STRING_REST_LENGTH);
       return;
     }
-    if (this.heart.mode === "free" && this.ropeGrab !== null) {
-      this.integrateTetheredHeart(heart, gust, this.ropeGrab.point, this.ropeGrab.index * (STRING_REST_LENGTH / ROPE_SEGMENTS));
+    if (state.mode === "dragging") {
+      this.integrateTetheredHeart(heart, gust, state.point, state.nodeIndex * (STRING_REST_LENGTH / ROPE_SEGMENTS));
       return;
     }
-    if (this.heart.mode === "acquiring") {
+    if (state.mode === "acquiring") {
       heart.vx += (-heart.vx * 4 + gust.x * this.wind * 0.3) * STEP;
       heart.vy += (-heart.vy * 4 + gust.y * this.wind * 0.3) * STEP;
       heart.spin += (-heart.angle * 5 - heart.spin * 3) * STEP;
@@ -394,7 +388,7 @@ export class BalloonWorld {
       heart.y += heart.vy * STEP;
       return;
     }
-    if (this.heart.mode === "returning") {
+    if (state.mode === "returning") {
       const dx = heart.letter.x - heart.x, dy = heart.letter.y - heart.y;
       heart.vx += (dx * 4.2 - heart.vx * 3.2 + gust.x * this.wind * 0.3) * STEP;
       heart.vy += (dy * 4.2 - heart.vy * 3.2 + gust.y * this.wind * 0.3) * STEP;
@@ -403,7 +397,7 @@ export class BalloonWorld {
       this.limitSpeed(heart, 240);
       heart.x += heart.vx * STEP;
       heart.y += heart.vy * STEP;
-      if (Math.hypot(dx, dy) < 8 && Math.hypot(heart.vx, heart.vy) < 16) this.heart = { mode: "free" };
+      if (Math.hypot(dx, dy) < 8 && Math.hypot(heart.vx, heart.vy) < 16) this.tether.finishReturn();
       return;
     }
     const driftX = Math.sin(this.elapsed * 0.35) * 42 * this.wind;
@@ -429,7 +423,7 @@ export class BalloonWorld {
 
   private push(point: Point, strength: number, motion: Point = { x: 0, y: 0 }): void {
     for (const body of this.bodies) {
-      if (body.letter.role === "heart" && this.heartHeld()) continue;
+      if (body.letter.role === "heart" && this.tether.isHeldByBear) continue;
       if (body.mode === "returning") continue;
       const contact = fingerContact(point, body);
       if (contact === null) continue;
@@ -463,8 +457,8 @@ export class BalloonWorld {
 
   private resolvePair(a: Body, b: Body, contact: Contact): void {
     const { x, y, depth } = contact;
-    const carriedA = a.letter.role === "heart" && this.heart.mode === "carried";
-    const carriedB = b.letter.role === "heart" && this.heart.mode === "carried";
+    const carriedA = a.letter.role === "heart" && this.tether.mode === "carried";
+    const carriedB = b.letter.role === "heart" && this.tether.mode === "carried";
     if (carriedA || carriedB) {
       const heart = carriedA ? a : b;
       const other = carriedA ? b : a;
