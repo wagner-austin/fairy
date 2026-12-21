@@ -14,7 +14,7 @@ it("requires a poster, canvas and progress bar, without requiring text or button
   }
 });
 
-it("keeps early pokes until pictures arrive, answers taps by posture, walks and disposes", async () => {
+it("runs lively cadence, waits for early taps, interrupts walks on direct bear tap, walks on ground taps, and disposes", async () => {
   await commands.holdRequests("**/bear/poster.webp");
   await commands.holdRequests("**/bear/spr_wave_*");
   document.body.style.margin = "0";
@@ -22,15 +22,14 @@ it("keeps early pokes until pictures arrive, answers taps by posture, walks and 
   const canvas = document.querySelector("canvas");
   const meter = document.querySelector("progress");
   if (!canvas || !meter) throw new Error("Missing canvas or meter");
-  let choice = 0;
-  const starting = startBear(document, () => choice);
+  const starting = startBear(document, () => 0);
   // No poster gate: bear art begins fetching immediately while poster.webp is still held, and never fetches sprites.json.
   await expect.poll(() => performance.getEntriesByType("resource").map(entry => new URL(entry.name).pathname).includes("/bear/clearing.webp"), { timeout: 5000 }).toBe(true);
   expect(performance.getEntriesByType("resource").map(entry => new URL(entry.name).pathname)).not.toContain("/bear/sprites.json");
   await commands.passRequests("**/bear/poster.webp");
   const bear = await starting;
   try {
-    expect([canvas.width, canvas.height, canvas.dataset.x]).toEqual([1600, 720, "620"]);
+    expect([canvas.width, canvas.height, canvas.dataset.x, canvas.dataset.cadence]).toEqual([1600, 720, "620", "lively"]);
     expect(meter.max).toBe(366);
     expect(meter.value).toBeGreaterThanOrEqual(20);
     expect(meter.hidden).toBe(false);
@@ -43,29 +42,22 @@ it("keeps early pokes until pictures arrive, answers taps by posture, walks and 
     await bear.loaded;
     expect([meter.value, meter.max, meter.hidden]).toEqual([366, 366, true]);
 
-    choice = 0.9;
+    // Second direct tap on the bear plays his alternating notice reaction (look).
     await commands.touchTap(310, 265);
-    await expect.poll(() => canvas.dataset.clip, { timeout: 5000 }).toBe("sitIdle");
-    expect(canvas.dataset.posture).toBe("sitting");
-    choice = 0.3;
-    await commands.touchTap(310, 290);
-    await expect.poll(() => canvas.dataset.clip).toBe("sitFeet");
-    expect(canvas.dataset.posture).toBe("sitting");
-    choice = 0;
-    await commands.touchTap(310, 290);
-    await expect.poll(() => canvas.dataset.clip, { timeout: 4000 }).toBe("sitLookL");
-    choice = 0.6;
-    await commands.touchTap(310, 290);
-    await expect.poll(() => canvas.dataset.clip, { timeout: 4000 }).toBe("standUp");
-    await expect.poll(() => canvas.dataset.clip, { timeout: 2000 }).toBe("idle");
-    choice = 0.3;
-    await commands.touchTap(310, 265);
-    await expect.poll(() => canvas.dataset.clip).toBe("look");
-    choice = 0.6;
-    await commands.touchTap(310, 265);
-    await expect.poll(() => Number(canvas.dataset.x), { timeout: 6000 }).toBeGreaterThan(700);
+    await expect.poll(() => canvas.dataset.clip, { timeout: 4000 }).toBe("look");
+
+    // Tap on the far right ground starts a walk right; tapping directly on the walking bear interrupts him mid-walk to notice you.
+    await commands.touchTap(700, 345);
+    await expect.poll(() => canvas.dataset.facing, { timeout: 4000 }).toBe("right");
+    await commands.touchTap(Number(canvas.dataset.x) * 0.5, 265);
+    await expect.poll(() => canvas.dataset.facing, { timeout: 4000 }).toBe("front");
+    await expect.poll(() => canvas.dataset.clip, { timeout: 4000 }).toBe("wave");
+    const interruptedX = Number(canvas.dataset.x);
+    expect(interruptedX).toBeLessThan(1250);
+
+    // Tap on the far left ground still walks him left across the clearing.
     await commands.touchTap(150, 345);
-    await expect.poll(() => canvas.dataset.facing, { timeout: 4000 }).toBe("left");
+    await expect.poll(() => canvas.dataset.facing, { timeout: 5000 }).toBe("left");
 
     canvas.style.width = "2400px"; canvas.style.height = "1080px";
     window.dispatchEvent(new Event("resize"));

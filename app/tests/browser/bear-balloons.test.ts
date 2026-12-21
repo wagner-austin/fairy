@@ -39,9 +39,9 @@ it("shares the clearing with interactive foil while bear controls still work", a
     document.dispatchEvent(new Event("visibilitychange"));
     await commands.touchTap(310, 265);
     await expect.poll(() => canvas.dataset.clip).toBe("wave");
-    choice = 0.9;
+    expect(canvas.dataset.cadence).toBe("lively");
     await commands.touchTap(310, 265);
-    await expect.poll(() => canvas.dataset.posture, { timeout: 6000 }).toBe("sitting");
+    await expect.poll(() => canvas.dataset.clip, { timeout: 6000 }).toBe("look");
   } finally { bear.dispose(); }
 }, 30000);
 
@@ -174,13 +174,22 @@ it("drags the balloon by its heart body or string with real mouse events to atta
     const heartNow = (): readonly [number, number] => toClient(Number(canvas.dataset.heartX), Number(canvas.dataset.heartY));
     const stringNow = (): readonly [number, number] => toClient(Number(canvas.dataset.stringX), Number(canvas.dataset.stringY));
 
-    // 1) Mouse drag by the HEART BODY onto the bear attaches.
+    // 1) Mouse drag by the HEART BODY across the banner onto the bear scatters letters and attaches.
     const [h1x, h1y] = heartNow();
     await commands.pointerSwipe(h1x, h1y, 310, 235);
     await expect.poll(() => canvas.dataset.heart, { timeout: 6000 }).toBe("carried");
     expect(canvas.dataset.carrying).toBe("true");
     expect(canvas.dataset.clip).toBe("carryIdle");
+    expect(Number(canvas.dataset.scattered ?? "0")).toBeGreaterThan(0);
     await expect.poll(() => Math.abs(Number(canvas.dataset.stringX) - 525), { timeout: 6000 }).toBeLessThan(12);
+    // Let buoyancy settle against any scattered letters before grabbing the heart center for re-drag.
+    let lastHeartY = Number.NaN;
+    await expect.poll(() => {
+      const next = Number(canvas.dataset.heartY);
+      const delta = Number.isNaN(lastHeartY) ? Infinity : Math.abs(next - lastHeartY);
+      lastHeartY = next;
+      return delta;
+    }, { timeout: 6000, interval: 150 }).toBeLessThan(3);
 
     // 2) Mouse re-drag from attached (carried) state by the HEART BODY to open meadow anchors with loose hanging string.
     const [h2x, h2y] = heartNow();
@@ -227,17 +236,24 @@ it("drags the balloon by body or string with real touch events for anchor, seate
     expect(Math.abs(Number(canvas.dataset.anchorX) - 1040)).toBeLessThan(60);
     await expect.poll(() => Number(canvas.dataset.stringY) - Number(canvas.dataset.heartY), { timeout: 6000 }).toBeGreaterThan(250);
 
-    // 2) Sit bear down, then touch re-drag from anchored state by STRING onto the seated bear so he stands up carrying.
-    await commands.touchTap(310, 265);
-    await expect.poll(() => canvas.dataset.posture, { timeout: 6000 }).toBe("sitting");
+    // 2) Touch re-drag from anchored state by BODY across the MERRY CHRISTMAS banner bumps/scatters letters,
+    //    then re-drag by STRING onto the bear attaches smoothly.
+    const [hBannerX, hBannerY] = heartNow();
+    await commands.touchDrag(hBannerX, hBannerY, 440, 130);
+    await expect.poll(() => canvas.dataset.heart, { timeout: 6000 }).toBe("anchored");
+    expect(Number(canvas.dataset.scattered ?? "0")).toBeGreaterThan(0);
+    await expect.poll(() => Math.abs(Number(canvas.dataset.heartX) - Number(canvas.dataset.anchorX)), { timeout: 6000 }).toBeLessThan(35);
+    await expect.poll(() => Number(canvas.dataset.stringY) - Number(canvas.dataset.heartY), { timeout: 6000 }).toBeGreaterThan(250);
+    await expect.poll(() => Math.abs(Number(canvas.dataset.stringX) - Number(canvas.dataset.heartX)), { timeout: 6000 }).toBeLessThan(55);
+
     const [s1x, s1y] = stringNow();
-    await commands.touchDrag(s1x, s1y, 310, 280);
+    await commands.touchDrag(s1x, s1y, Number(canvas.dataset.x) * 0.5, 260);
     await expect.poll(() => canvas.dataset.heart, { timeout: 6000 }).toBe("carried");
     expect(canvas.dataset.carrying).toBe("true");
     await expect.poll(() => canvas.dataset.posture, { timeout: 6000 }).toBe("standing");
     expect(canvas.dataset.carrying).toBe("true");
-    await expect.poll(() => Math.abs(Number(canvas.dataset.stringX) - 525), { timeout: 6000 }).toBeLessThan(12);
-    await expect.poll(() => Number(canvas.dataset.heartY), { timeout: 6000 }).toBeLessThan(310);
+    await expect.poll(() => Math.abs(Number(canvas.dataset.stringX) - (Number(canvas.dataset.x) - 95)), { timeout: 6000 }).toBeLessThan(20);
+    await expect.poll(() => Number(canvas.dataset.heartY), { timeout: 6000 }).toBeLessThan(380);
 
     // 3) Native touchCancel on carried heart body over bear anchors safely without attaching or releasing home.
     const [h2x, h2y] = heartNow();
@@ -248,11 +264,11 @@ it("drags the balloon by body or string with real touch events for anchor, seate
     // 4) Touch re-drag from anchored state by HEART BODY above the bear so its hanging tail attaches, then poke.
     choice = 0;
     const [h3x, h3y] = heartNow();
-    await commands.touchDrag(h3x, h3y, 280, 125);
+    await commands.touchDrag(h3x, h3y, (Number(canvas.dataset.x) - 60) * 0.5, 125);
     await expect.poll(() => canvas.dataset.heart, { timeout: 6000 }).toBe("carried");
     expect(canvas.dataset.carrying).toBe("true");
-    await expect.poll(() => Math.abs(Number(canvas.dataset.stringX) - 525), { timeout: 6000 }).toBeLessThan(12);
-    await expect.poll(() => Number(canvas.dataset.heartY), { timeout: 6000 }).toBeLessThan(310);
+    await expect.poll(() => Math.abs(Number(canvas.dataset.stringX) - (Number(canvas.dataset.x) - 95)), { timeout: 6000 }).toBeLessThan(20);
+    await expect.poll(() => Number(canvas.dataset.heartY), { timeout: 6000 }).toBeLessThan(380);
     let peakPoke = 0;
     let watching = true;
     const watchPoke = (): void => {
@@ -260,8 +276,9 @@ it("drags the balloon by body or string with real touch events for anchor, seate
       if (watching) requestAnimationFrame(watchPoke);
     };
     requestAnimationFrame(watchPoke);
-    // Poke the bear's clear right-side torso/belly away from the left-side paw string.
-    await commands.touchTap((Number(canvas.dataset.x) + 40) * 0.5, 280);
+    // Poke the bear's clear right-side torso/belly away from the left-side paw string (held touch spans >=1 rAF).
+    const pokeX = (Number(canvas.dataset.x) + 40) * 0.5;
+    await commands.touchDrag(pokeX, 280, pokeX, 280);
     await expect.poll(() => peakPoke).toBeGreaterThan(0);
     watching = false;
     await expect.poll(() => Number(canvas.dataset.poke ?? "1")).toBe(0);
