@@ -52,6 +52,72 @@ export const pointerSwipe: BrowserCommand<[x: number, y: number, toX: number, to
   await context.page.mouse.up();
 };
 
+/** Drive a real Chromium touch drag via CDP Input.dispatchTouchEvent (trusted touch PointerEvents). */
+export const touchDrag: BrowserCommand<[x: number, y: number, toX: number, toY: number]> = async (context, x, y, toX, toY) => {
+  const from = await inPage(context, x, y);
+  const to = await inPage(context, toX, toY);
+  const cdp = await context.page.context().newCDPSession(context.page);
+  try {
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: from.x, y: from.y, radiusX: 6, radiusY: 6, force: 1, id: 1 }],
+    });
+    const steps = 8;
+    for (let i = 1; i <= steps; i += 1) {
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{
+          x: from.x + ((to.x - from.x) * i) / steps,
+          y: from.y + ((to.y - from.y) * i) / steps,
+          radiusX: 6,
+          radiusY: 6,
+          force: 1,
+          id: 1,
+        }],
+      });
+    }
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+  } finally {
+    await cdp.detach();
+  }
+};
+
+/** Drive a real Chromium touch drag that terminates with native touchCancel (pointercancel + lostpointercapture). */
+export const touchDragCancel: BrowserCommand<[x: number, y: number, toX: number, toY: number]> = async (context, x, y, toX, toY) => {
+  const from = await inPage(context, x, y);
+  const to = await inPage(context, toX, toY);
+  const cdp = await context.page.context().newCDPSession(context.page);
+  try {
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: from.x, y: from.y, radiusX: 6, radiusY: 6, force: 1, id: 1 }],
+    });
+    const steps = 8;
+    for (let i = 1; i <= steps; i += 1) {
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{
+          x: from.x + ((to.x - from.x) * i) / steps,
+          y: from.y + ((to.y - from.y) * i) / steps,
+          radiusX: 6,
+          radiusY: 6,
+          force: 1,
+          id: 1,
+        }],
+      });
+    }
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchCancel",
+      touchPoints: [],
+    });
+  } finally {
+    await cdp.detach();
+  }
+};
+
 /** The requests one glob is keeping from the network: whether they now pass, and those still waiting to. */
 interface Hold { passing: boolean; readonly waiting: (() => Promise<void>)[] }
 
@@ -158,6 +224,8 @@ declare module "vitest/browser" {
   interface BrowserCommands {
     touchTap: (x: number, y: number) => Promise<void>;
     pointerSwipe: (x: number, y: number, toX: number, toY: number) => Promise<void>;
+    touchDrag: (x: number, y: number, toX: number, toY: number) => Promise<void>;
+    touchDragCancel: (x: number, y: number, toX: number, toY: number) => Promise<void>;
     holdRequests: (pattern: string) => Promise<void>;
     passRequests: (pattern: string) => Promise<void>;
     refuseRequests: (pattern: string) => Promise<void>;
