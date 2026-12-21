@@ -59,60 +59,6 @@ function run(clip: Clip, pictures: readonly number[]): string[] {
 
 const upTo = (count: number): number[] => Array.from({ length: count }, (_, index) => index);
 
-it("answers standing pokes with a wave, head turn, walk or sit and completes each action", () => {
-  for (const [choice, expected] of [[0, Clip.Wave], [0.3, Clip.Look], [0.6, Clip.TurnLeft], [0.9, Clip.SitDown]] as const) {
-    const director = new Director(MANIFEST, GROUND, ALL, () => choice);
-    director.poke();
-    director.step();
-    expect(director.shot.clip).toBe(expected);
-    if (expected === Clip.Wave || expected === Clip.Look) {
-      director.walkTo(800);
-      expect(play(director, MANIFEST.frames[expected] - 1)).toEqual(run(expected, upTo(MANIFEST.frames[expected]).slice(1)));
-      expect(play(director, 1)).toEqual(["turnR 0"]);
-    }
-  }
-  const right = new Director(MANIFEST, { ...GROUND, start: 200 }, ALL, () => .6);
-  right.poke();
-  expect(play(right, 2)).toEqual(["turnR 0", "walkR 1"]);
-});
-
-it("answers seated pokes with head, toes, standing or a complete stand before walking", () => {
-  for (const [choice, expected] of [[0, Clip.SitLookLeft], [0.3, Clip.SitFeet], [0.6, Clip.StandUp], [0.9, Clip.StandUp]] as const) {
-    let random = choice;
-    const director = new Director(MANIFEST, GROUND, ALL, () => random);
-    director.sit(); play(director, 12);
-    director.poke();
-    expect(play(director, MANIFEST.frames[expected])).toEqual(run(expected, upTo(MANIFEST.frames[expected])));
-    expect(director.posture).toBe(choice < .5 ? Posture.Sitting : Posture.Standing);
-    if (choice === .9) expect(play(director, 2)).toEqual(["turnL 0", "walkL 1"]);
-    if (choice === 0) {
-      // Choose a head response, then look right independently.
-      let calls = 0;
-      const right = new Director(MANIFEST, GROUND, ALL, () => calls++ === 0 ? 0 : .8);
-      right.sit(); play(right, 12); right.poke();
-      expect(play(right, 1)).toEqual(["sitLookR 0"]);
-      random = .9;
-      director.poke();
-      expect(play(director, 12 + 2)).toEqual([...run(Clip.StandUp, upTo(12)), "turnL 0", "walkL 1"]);
-    }
-  }
-});
-
-it("waits calmly for a requested head or toe clip and then plays it without another poke", () => {
-  for (const seated of [false, true]) {
-    const waiting = seated ? Clip.SitFeet : Clip.Look;
-    let ready = false;
-    const director = new Director(MANIFEST, GROUND, clip => ready || clip !== waiting, () => .3);
-    if (seated) { director.sit(); play(director, 12); }
-    director.poke();
-    expect(play(director, 3)).toEqual(run(seated ? Clip.SitIdle : Clip.Idle, [0, 1, 2]));
-    expect(director.waits).toBe(true);
-    ready = true;
-    expect(play(director, MANIFEST.frames[waiting])).toEqual(run(waiting, upTo(MANIFEST.frames[waiting])));
-    expect(director.waits).toBe(false);
-  }
-});
-
 it("uses real playback time for curiosity and alternates rest, greetings and short outings", () => {
   let state = 1337;
   const director = new Director(MANIFEST, GROUND, ALL, () => {
@@ -625,34 +571,53 @@ it("grabs the balloon while walking, carries through turns and idle without sitt
   expect(resume.some(entry => entry.startsWith("carryStopR "))).toBe(true);
   expect(resume.some(entry => entry.startsWith("carryIdle "))).toBe(true);
 
-  // Autonomous sit time passes while carrying without sitting; poking walks playfully instead of sitting.
+  // Autonomous sit time passes while carrying without sitting; poking interrupts an active carry walk cleanly to face front.
   for (let i = 0; i < 200; i++) {
     director.step(1 / 3);
     expect(director.posture).toBe(Posture.Standing);
     expect(director.carrying).toBe(true);
   }
-  const beforePoke = director.x;
-  director.poke();
-  const afterPoke = play(director, 24);
-  expect(afterPoke.some(entry => entry.startsWith("carryTurnL ") || entry.startsWith("carryWalkL "))).toBe(true);
-  expect(director.x).toBeLessThan(beforePoke);
-  expect(director.posture).toBe(Posture.Standing);
-  // Poking while carrying on the left half walks back right.
   director.walkTo(200);
-  play(director, 60);
-  const leftX = director.x;
+  play(director, 1 + 2); // carryTurnL 0, carryWalkL 1..2
   director.poke();
-  play(director, 24);
-  expect(director.x).toBeGreaterThan(leftX);
+  const afterCarryInterrupt = play(director, 4 + 1 + 4);
+  expect(afterCarryInterrupt).toEqual([
+    ...run(Clip.CarryWalkLeft, [3, 4, 5, 6]),
+    ...run(Clip.CarryStopLeft, [0]),
+    ...run(Clip.CarryIdle, [0, 1, 2, 3]),
+  ]);
+  expect([director.facing, director.posture, director.carrying]).toEqual([Facing.Front, Posture.Standing, true]);
+  const pausedCarryX = director.x;
+  director.poke();
+  play(director, 12);
+  expect([director.x, director.facing, director.carrying]).toEqual([pausedCarryX, Facing.Front, true]);
+  // Ground walkTo while carrying still walks freely to the tapped spot.
+  director.walkTo(pausedCarryX - 80);
+  play(director, 60);
+  expect(director.x).toBeLessThan(pausedCarryX - 40);
+  expect(director.facing).toBe(Facing.Front);
 
   // Stop at front, then release plays carryRelease cleanly.
-  play(director, 40);
-  expect(director.facing).toBe(Facing.Front);
   director.releaseBalloon();
   expect(director.carrying).toBe(false);
   expect(play(director, 8)).toEqual(run(Clip.CarryRelease, upTo(8)));
 
-  // Releasing mid-grab cancels before contact without attaching.
+  // Releasing mid-grab cancels before contact without attaching; poking mid-grab finishes grab and turns front without continuing walk.
+  director.walkTo(800);
+  play(director, 2);
+  expect(director.grabBalloon()).toBe(true);
+  play(director, 2); // grabR 0..1
+  director.poke();
+  const afterGrabPoke = play(director, 6 + 1 + 2);
+  expect(afterGrabPoke).toEqual([
+    ...run(Clip.GrabRight, [2, 3, 4, 5, 6, 7]),
+    ...run(Clip.CarryStopRight, [0]),
+    ...run(Clip.CarryIdle, [0, 1]),
+  ]);
+  expect([director.carrying, director.facing]).toEqual([true, Facing.Front]);
+  director.releaseBalloon();
+  play(director, 8);
+
   director.walkTo(200);
   play(director, 2);
   expect(director.grabBalloon()).toBe(true);

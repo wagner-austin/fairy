@@ -246,31 +246,97 @@ it("drags by heart body or string, leaves anchored string hanging and swaying fr
   expect(world.heartState).toBe("anchored");
 }, 15000);
 
-it("lets dragged and anchored hearts rest cleanly at their drop anchor in front of banner letters without collider shove-back", () => {
-  // Exercise both body orderings (heart before letter and letter before heart) overlapping a fixed letter.
-  const frontOrder = new BalloonWorld(fixture([heartBlock("16_HEART", 500, 160), block("01_H", 500, 160)]), 0);
-  const [heartFirst, letterAfter] = frontOrder.bodies;
-  if (!heartFirst || !letterAfter) throw new Error("Missing front-order bodies");
-  expect(frontOrder.tapDown(1, { x: 550, y: 210 })).toBe("grabbed-heart");
-  frontOrder.pointer(1, { x: 550, y: 210 });
-  stepWorld(frontOrder, 0.2);
-  expect(frontOrder.release(1, null, { x: 550, y: 210 }, true)).toBe("anchored");
-  stepWorld(frontOrder, 2.0);
-  expect(Math.hypot(heartFirst.x - 500, heartFirst.y - 160)).toBeLessThan(2);
-  expect(letterAfter.mode).toBe("home");
-  expect(Math.hypot(letterAfter.x - 500, letterAfter.y - 160)).toBeLessThan(2);
+it("bumps and scatters banner letters during body or string drag with zero heart pushback while keeping anchored hearts unshoved", () => {
+  // 1) Positive: dragging collides with and scatters letters in BOTH body orderings with 0% pushback on the dragged heart.
+  for (const [label, bodies] of [
+    ["heart-before-letter", [heartBlock("16_HEART", 500, 160), block("01_H", 545, 160)]],
+    ["letter-before-heart", [block("01_H", 545, 160), heartBlock("16_HEART", 500, 160)]],
+  ] as const) {
+    const world = new BalloonWorld(fixture(bodies), 0);
+    const heart = world.heartBody();
+    const letter = world.bodies.find(body => body.letter.role === "letter");
+    if (heart === null || letter === undefined) throw new Error(`Missing bodies (${label})`);
+    expect(world.tapDown(1, { x: 550, y: 210 })).toBe("grabbed-heart");
+    world.pointer(1, { x: 575, y: 210 });
+    stepWorld(world, 0.25);
+    // Dragged heart stays glued to its target (525, 160) with zero positional pushback while knocking the letter away.
+    expect(Math.hypot(heart.x - 525, heart.y - 160), label).toBeLessThan(1.5);
+    expect(letter.mode, label).toBe("scattered");
+    expect(Math.hypot(letter.x - 545, letter.y - 160), label).toBeGreaterThan(25);
+  }
 
-  // Real clearing manifest: anchoring directly overlapping the banner letters settles right on anchor.
-  const world = realWorld(0);
-  const heart = world.heartBody();
-  if (heart === null) throw new Error("Missing real heart");
-  const startCenter = { x: heart.x + heart.letter.width / 2, y: heart.y + heart.letter.height / 2 };
-  expect(world.tapDown(2, startCenter)).toBe("grabbed-heart");
+  // 2) Negative: anchored heart ignores banner letter contacts in BOTH body orderings (zero shove on drop or overlap).
+  for (const [label, bodies] of [
+    ["heart-before-letter", [heartBlock("16_HEART", 500, 160), block("01_H", 500, 160)]],
+    ["letter-before-heart", [block("01_H", 500, 160), heartBlock("16_HEART", 500, 160)]],
+  ] as const) {
+    const world = new BalloonWorld(fixture(bodies), 0);
+    const heart = world.heartBody();
+    const letter = world.bodies.find(body => body.letter.role === "letter");
+    if (heart === null || letter === undefined) throw new Error(`Missing anchored bodies (${label})`);
+    // Enter anchored immediately at the overlapping spot without stepping in dragging mode.
+    expect(world.tapDown(1, { x: 550, y: 210 })).toBe("grabbed-heart");
+    expect(world.release(1, null, { x: 550, y: 210 }, true)).toBe("anchored");
+    stepWorld(world, 2.0);
+    expect(Math.hypot(heart.x - 500, heart.y - 160), label).toBeLessThan(2);
+    expect(letter.mode, label).toBe("home");
+    expect(Math.hypot(letter.x - 500, letter.y - 160), label).toBeLessThan(2);
+  }
+
+  // 3) Real MERRY CHRISTMAS banner: body drag across the banner scatters letters and stays glued to the pointer;
+  //    once anchored over the banner, restoring a scattered letter underneath never shoves the anchored heart.
+  const bodyWorld = realWorld(0);
+  const bodyHeart = bodyWorld.heartBody();
+  if (bodyHeart === null) throw new Error("Missing real heart for body drag");
+  const startCenter = { x: bodyHeart.x + bodyHeart.letter.width / 2, y: bodyHeart.y + bodyHeart.letter.height / 2 };
+  expect(bodyWorld.tapDown(2, startCenter)).toBe("grabbed-heart");
   const overBanner = { x: 894, y: 278 };
-  world.pointer(2, overBanner);
-  stepWorld(world, 0.5);
-  expect(world.release(2, null, overBanner, true)).toBe("anchored");
-  stepWorld(world, 3.0);
-  expect(Math.hypot(heart.x + heart.letter.width / 2 - overBanner.x, heart.y + heart.letter.height / 2 - overBanner.y)).toBeLessThan(4);
-  expect(world.scatteredCount).toBe(0);
+  for (let i = 1; i <= 12; i += 1) {
+    bodyWorld.pointer(2, {
+      x: startCenter.x + ((overBanner.x - startCenter.x) * i) / 12,
+      y: startCenter.y + ((overBanner.y - startCenter.y) * i) / 12,
+    });
+    stepWorld(bodyWorld, 0.05);
+  }
+  expect(bodyWorld.scatteredCount).toBeGreaterThan(0);
+  expect(Math.hypot(bodyHeart.x + bodyHeart.letter.width / 2 - overBanner.x, bodyHeart.y + bodyHeart.letter.height / 2 - overBanner.y)).toBeLessThan(12);
+  expect(bodyWorld.release(2, null, overBanner, true)).toBe("anchored");
+  // Restore every scattered letter back to its banner home right behind the anchored heart.
+  for (const body of bodyWorld.bodies) {
+    if (body.letter.role === "letter" && body.mode === "scattered") body.mode = "returning";
+  }
+  stepWorld(bodyWorld, 4.0);
+  expect(bodyWorld.scatteredCount).toBe(0);
+  expect(Math.hypot(bodyHeart.x + bodyHeart.letter.width / 2 - overBanner.x, bodyHeart.y + bodyHeart.letter.height / 2 - overBanner.y)).toBeLessThan(4);
+
+  // 4) Real MERRY CHRISTMAS banner: dragging by the ROPE/STRING also sweeps the heart into letters and scatters them,
+  //    and tapping near the foreground rope (even 36 px off-center or over a scattered letter) reliably grabs the string.
+  const stringWorld = realWorld(0);
+  const stringRope = stringWorld.rope;
+  if (stringRope === null) throw new Error("Missing real rope for string drag");
+  stepWorld(stringWorld, 0.25);
+  const midNode = stringRope.points()[7];
+  if (midNode === undefined) throw new Error("Missing rope node 7");
+  expect(stringWorld.tapDown(3, { x: midNode.x + 36, y: midNode.y })).toBe("grabbed-string");
+  for (let x = midNode.x; x >= 520; x -= 40) {
+    stringWorld.pointer(3, { x, y: 420 });
+    stepWorld(stringWorld, 0.08);
+  }
+  expect(stringWorld.scatteredCount).toBeGreaterThan(0);
+  expect(stringWorld.release(3, null, { x: 520, y: 420 }, true)).toBe("anchored");
+  stepWorld(stringWorld, 0.6);
+  // Foreground rope stays grabbable even when a scattered letter rests behind it.
+  const looseLetter = stringWorld.bodies.find(body => body.letter.role === "letter" && body.mode === "scattered");
+  const ropeMid = stringRope.points()[6];
+  if (looseLetter === undefined || ropeMid === undefined) throw new Error("Missing loose letter or rope mid");
+  looseLetter.x = ropeMid.x - looseLetter.letter.width / 2;
+  looseLetter.y = ropeMid.y - looseLetter.letter.height / 2;
+  expect(stringWorld.tapDown(4, ropeMid)).toBe("grabbed-string");
+  expect(stringWorld.release(4)).toBe("anchored");
+  // When background letters are occluded by the bear (includeLetters = false), letters never steal the bear tap.
+  const occludedPoint = { x: looseLetter.x + looseLetter.letter.width / 2 + 120, y: looseLetter.y + looseLetter.letter.height / 2 };
+  looseLetter.x = occludedPoint.x - looseLetter.letter.width / 2;
+  looseLetter.y = occludedPoint.y - looseLetter.letter.height / 2;
+  expect(stringWorld.tapDown(5, occludedPoint, false)).toBe("none");
+  expect(looseLetter.mode).toBe("scattered");
 }, 15000);
