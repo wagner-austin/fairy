@@ -39,18 +39,15 @@ GLB_DIR = "banner"
 SILVER = (0.78, 0.785, 0.795, 1.0)
 LETTER_ROUGHNESS = 0.18
 LETTER_WELD_ROUGHNESS = 0.22
-HEART_ROUGHNESS = 0.095
+HEART_ROUGHNESS = 0.13
 HEART_WELD_ROUGHNESS = 0.125
-HEART_METALLIC = 0.83
-# Mid-silver perimeter card keeps the crimped edge only slightly darker than
-# the foil face (no charcoal cartoon stroke and no bright pastel rim); flags
-# keep contrast bands grey rather than pitch black.
+HEART_METALLIC = 1.0
+# Retained studio props are matte in diagnostics and hidden from reflections.
 COOL_PERIMETER = (0.11, 0.115, 0.122, 1.0)
 COOL_FLAG = (0.10, 0.104, 0.110, 1.0)
 COOL_LIGHT = (0.98, 0.99, 1.0)
 STUDIO_MATTE_BG = (0.38, 0.40, 0.42, 1.0)
-# Balanced environment strength (1.0-1.2 range): keeps silver satin instead of
-# blowing out to white, and lets side highlights wrap the heart's curved flanks.
+# Outdoor sky and snow provide the main reflected illumination.
 WORLD_STRENGTH = 1.15
 STUDIO_PROPS = ("Backdrop", "Perimeter reflection card")
 
@@ -66,14 +63,8 @@ class Softbox:
     height: float
 
 
-# The four side/top softboxes from the original letter studio (no head-on Front
-# softbox): highlights wrap the curved sides of both letters and the heart dome.
-COOL_SOFTBOXES: tuple[Softbox, ...] = (
-    Softbox("Large window left", (-1.4, -2.1, 2.2), 90.0, 1.0, 2.5),
-    Softbox("Narrow white strip right", (1.6, -1.5, 0.6), 55.0, 0.25, 2.8),
-    Softbox("Ceiling softbox", (0.0, -0.5, 2.4), 45.0, 2.4, 0.35),
-    Softbox("Front window", (-1.6, -3.0, 0.5), 50.0, 0.7, 3.0),
-)
+# Broad sky fill avoids the former indoor strip-light reflections.
+COOL_SOFTBOXES: tuple[Softbox, ...] = (Softbox("Snow sky fill", (-1.4, -2.1, 3.2), 35.0, 5.0, 5.0),)
 
 
 def slot_padding(role: str) -> int:
@@ -154,7 +145,7 @@ def _enable_optix(scene: bpy.types.Scene) -> None:
 
 
 def _configure_cool_studio(scene: bpy.types.Scene) -> None:
-    """Recolour the reflection cards and replace the softbox rig for silver and ice-blue foil."""
+    """Replace indoor reflections with the snowy clearing's sky and canopy."""
     from balloon_scale import TRACE_METRES_PER_PIXEL
 
     for name, color in (
@@ -165,6 +156,21 @@ def _configure_cool_studio(scene: bpy.types.Scene) -> None:
         shader = bpy.data.materials[name].node_tree.nodes["Principled BSDF"]
         shader.inputs["Base Color"].default_value = color
     scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = WORLD_STRENGTH
+    scene.view_settings.exposure = -0.45
+    bpy.data.objects["Perimeter reflection card"].visible_glossy = False
+    for obj in scene.objects:
+        if obj.name.startswith("Reflection flag"):
+            obj.visible_glossy = False
+    for node in scene.world.node_tree.nodes:
+        if node.type == "TEX_ENVIRONMENT":
+            environment = (
+                Path(__file__).resolve().parents[2]
+                / "assets/balloon-sources/snowy_forest_path_01_1k.hdr"
+            )
+            node.image = bpy.data.images.load(str(environment), check_existing=True)
+            node.image.pack()
+        if node.type == "MIX_RGB":
+            node.inputs[2].default_value = (0.15, 0.17, 0.20, 1.0)
     for obj in [obj for obj in scene.objects if obj.type == "LIGHT"]:
         bpy.data.objects.remove(obj, do_unlink=True)
     factor = float(scene["metres_per_pixel"]) / TRACE_METRES_PER_PIXEL
@@ -331,7 +337,11 @@ def main() -> None:
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--preview", choices=[slot.id for slot in canonical_slots()])
+    parser.add_argument("--samples", type=int, default=128)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
+    if not 1 <= args.samples <= 4096:
+        parser.error("samples must be between 1 and 4096")
     dst_sprites = args.out / "sprites"
     dst_sprites.mkdir(parents=True, exist_ok=True)
     glb_dir = args.out / GLB_DIR
@@ -339,6 +349,7 @@ def main() -> None:
     scene = bpy.context.scene
     scene.frame_set(1)
     _enable_optix(scene)
+    scene.cycles.samples = args.samples
     _configure_cool_studio(scene)
     materials = {
         "letter": (
@@ -351,6 +362,17 @@ def main() -> None:
         ),
     }
     _prepare_sprite_pass(scene)
+    if args.preview:
+        from balloon_mesh import build_letter
+        from balloon_sprites import render_sprite
+
+        slot = next(slot for slot in canonical_slots() if slot.id == args.preview)
+        letter, mask, creases = slot_shape(slot)
+        body, weld = materials[slot.role]
+        build_letter(letter, mask, float(scene["metres_per_pixel"]), body, weld, creases)
+        render_sprite(letter, mask, args.out, padding=slot_padding(slot.role))
+        print(f"PREVIEW ONLY: {slot.id}, {args.samples} samples; no full sprite set")
+        return
     built, templates, ious = _render_templates(materials, glb_dir, float(scene["metres_per_pixel"]))
     assembled: list[dict[str, object]] = []
     for slot in BANNER_SLOTS:

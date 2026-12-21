@@ -9,7 +9,7 @@ from __future__ import annotations
 import numpy as np
 from numpy.typing import NDArray
 
-ICE_BLUE = (0.34, 0.77, 1.0, 1.0)
+ICE_BLUE = (0.55, 0.84, 1.0, 1.0)
 HEART_BOUNDS = (490, 100, 710, 310)
 
 
@@ -22,8 +22,7 @@ def heart_mask() -> NDArray[np.bool_]:
     return (x * x + y * y - 1) ** 3 - x * x * y**3 <= 0
 
 
-# Original six tapered seam folds at the shoulders and lower seam (fairy 1b3c347),
-# keeping the central dome smooth and taut so side highlights wrap cleanly.
+# Tapered seam folds and shallow panel creases interrupt perfect reflections.
 HEART_CREASES: tuple[tuple[float, float, float, float], ...] = (
     (43, 25, 0.9, 22),
     (169, 27, -0.8, 25),
@@ -31,11 +30,20 @@ HEART_CREASES: tuple[tuple[float, float, float, float], ...] = (
     (191, 83, -0.3, 23),
     (82, 160, -0.8, 20),
     (132, 157, 0.85, 23),
+    (65, 62, 0.45, 18),
+    (145, 59, -0.6, 15),
+    (71, 115, -0.35, 24),
+    (152, 121, 0.7, 21),
+    (110, 92, 1.1, 27),
+    (105, 29, 1.3, 9),
+    (117, 29, 1.8, 11),
+    (54, 12, 1.0, 8),
+    (165, 12, 2.1, 9),
 )
 
 
 def heart_creases(shape: tuple[int, int]) -> NDArray[np.float64]:
-    """Short tapered folds at the shoulders and lower seam, with a smooth crown."""
+    """Tapered gathers at the seam and shallow creases across the crown."""
     y, x = np.indices(shape, dtype=np.float64)
     guide = np.zeros(shape, dtype=np.float64)
     for cx, cy, angle, length in HEART_CREASES:

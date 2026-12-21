@@ -48,11 +48,12 @@ def build_letter(
 ) -> bpy.types.Object:
     h, w = mask.shape
     distance = edge_distance(mask)
-    # Inflate to the outline: the former two-pixel flat flange read as a
-    # pale border. Only the thin side wall is now the welded join.
+    # Retain the silhouette while separating the heat seal from the shoulder.
     inflated = mask
     pressure = membrane(inflated)
-    crown = np.sqrt(pressure) * 2.10
+    crown = np.sqrt(pressure) * 1.65
+    # A narrow, uninflated heat seal joins the two panels before the shoulder.
+    crown *= np.clip((distance - 1.0) / 2.5, 0.0, 1.0)
     gy, gx = np.gradient(pressure)
     yy, xx = np.indices(mask.shape)
     norm = np.maximum(np.hypot(gx, gy), 0.1)
@@ -64,11 +65,26 @@ def build_letter(
     # Slightly irregular gathered folds interrupt the continuous reflected
     # rim. Their relief dies away into the taut centre of each foil panel.
     phase += 0.35 * np.sin(edge_x * 0.19 - edge_y * 0.13)
-    wrinkles = 0.35 * np.sin(phase) * np.exp(-distance / 9.0)
+    wrinkles = 1.15 * np.sin(phase) * np.exp(-distance / 13.0)
+    wrinkles *= 0.65 + 0.35 * np.sin(edge_x * 0.23 + edge_y * 0.31) ** 2
     wrinkles *= np.minimum(distance / 2, 1)
     # Shallow, broad unevenness changes reflections without looking dented
     # or giving the inflated letter a rubbery deformation.
-    wrinkles += 0.06 * np.sin(xx * 0.24 + yy * 0.17) * np.sin(yy * 0.29)
+    wrinkles += 0.16 * np.sin(xx * 0.12 + yy * 0.09) * np.sin(yy * 0.15)
+    # Local gathers start at unevenly spaced weld points and die into the
+    # inflated panel. Their widths and lengths vary, like folded film.
+    rng = np.random.default_rng(731)
+    seam_y, seam_x = np.nonzero((distance > 0) & (distance <= 1.0))
+    chosen = rng.choice(len(seam_x), size=max(1, len(seam_x) // 9), replace=False)
+    for index in chosen:
+        sx, sy = seam_x[index], seam_y[index]
+        direction = np.arctan2(gy[sy, sx], gx[sy, sx]) + rng.uniform(-0.3, 0.3)
+        dx, dy = xx - sx, yy - sy
+        along = dx * np.cos(direction) + dy * np.sin(direction)
+        across = -dx * np.sin(direction) + dy * np.cos(direction)
+        length, width = rng.uniform(6, 21), rng.uniform(0.65, 1.25)
+        fold = np.exp(-((across / width) ** 2) - ((along - length * 0.35) / length) ** 2)
+        wrinkles -= rng.uniform(0.6, 1.8) * fold * np.minimum(distance / 3, 1)
     # Operator review retained the puff and finish but requested gentler
     # deformation. Scale the detail together without changing inflation.
     depth = np.where(inflated, np.maximum(0.25, crown + SURFACE_RELIEF * wrinkles), 0.18)
@@ -78,10 +94,13 @@ def build_letter(
     # panels and all interior counters without a triangulated-font shortcut.
     corner = np.zeros((h + 1, w + 1))
     counts = np.zeros_like(corner)
+    seal = np.zeros(corner.shape, dtype=np.bool_)
     for dy, dx in ((0, 0), (1, 0), (0, 1), (1, 1)):
         corner[dy : dy + h, dx : dx + w] += depth * mask
         counts[dy : dy + h, dx : dx + w] += mask
+        seal[dy : dy + h, dx : dx + w] |= mask & (distance <= 1.5)
     corner /= np.maximum(counts, 1)
+    corner[seal] = 0.25
     corner[(counts > 0) & (counts < 4)] = 0.08
     ys, xs = np.nonzero(counts)
     indices = np.full(corner.shape, -1, dtype=np.int32)
@@ -104,7 +123,8 @@ def build_letter(
         a, b = int(indices[y, x]), int(indices[y, x + 1])
         c, d = int(indices[y + 1, x + 1]), int(indices[y + 1, x])
         faces.extend(((a, d, c, b), (a + n, b + n, c + n, d + n)))
-        material_indices.extend([0, 0])
+        panel_material = 1 if distance[y, x] <= 1.5 else 0
+        material_indices.extend([panel_material, panel_material])
         for first, second in ((a, b), (b, c), (c, d), (d, a)):
             reverse = (second, first)
             if reverse in boundaries:

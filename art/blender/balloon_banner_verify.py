@@ -7,6 +7,7 @@ balloon_heart_verify.py.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import sys
@@ -21,9 +22,10 @@ from numpy.typing import NDArray
 # deep metallic contrast and no blown-out white chrome. Luminance is Rec. 709
 # over 8-bit sRGB opaque pixels.
 LETTER_MIN_MEDIAN_LUMINANCE = 115.0
-LETTER_MAX_MEDIAN_LUMINANCE = 165.0
-LETTER_MIN_P95_LUMINANCE = 235.0
-LETTER_MIN_CONTRAST_RANGE = 140.0
+LETTER_MAX_MEDIAN_LUMINANCE = 235.0
+LETTER_MIN_P95_LUMINANCE = 205.0
+LETTER_MAX_P95_LUMINANCE = 245.0
+LETTER_MIN_CONTRAST_RANGE = 60.0
 LETTER_BLACK_LUMINANCE = 40.0
 # Measured max across all 14 letters is 0.01258 (13_A inner counter shadow);
 # 0.02 (~1.6x) gives margin for render noise while blocking any charcoal rim.
@@ -97,6 +99,17 @@ def _verify_cool_studio() -> None:
         ), f"Studio material mismatch: {name}"
     background = scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value
     assert math.isclose(background, WORLD_STRENGTH, rel_tol=1e-6), background
+    assert math.isclose(scene.view_settings.exposure, -0.45, abs_tol=1e-6)
+    environments = [node for node in scene.world.node_tree.nodes if node.type == "TEX_ENVIRONMENT"]
+    assert len(environments) == 1
+    packed = environments[0].image.packed_file
+    assert packed is not None, "Outdoor environment must be packed"
+    assert hashlib.sha256(packed.data).hexdigest() == (
+        "45e89a95fef6a77878dd0e7035ad3471a92bcdd6bc5bec81cdc18c5f4cc38bf5"
+    ), "Wrong outdoor reflection environment"
+    for obj in scene.objects:
+        if obj.name == "Perimeter reflection card" or obj.name.startswith("Reflection flag"):
+            assert not obj.visible_glossy, (obj.name, "Indoor reflection card is visible")
     factor = float(scene["metres_per_pixel"]) / TRACE_METRES_PER_PIXEL
     lights = {obj.name: obj for obj in scene.objects if obj.type == "LIGHT"}
     assert "Front softbox" not in lights, "Head-on Front softbox blows out silver and heart"
@@ -153,7 +166,10 @@ def _verify_foil_object(
     for face in mesh.polygons:
         if face.material_index == 1:
             ys = [mesh.vertices[i].co.y for i in face.vertices]
-            assert min(ys) < 0 < max(ys) and max(ys) - min(ys) < 0.001
+            if min(ys) < 0 < max(ys):
+                assert max(ys) - min(ys) < 0.001
+            else:
+                assert max(abs(y) for y in ys) < 5 * bpy.context.scene["metres_per_pixel"]
     return {
         **report,
         "euler": euler,
@@ -177,6 +193,7 @@ def _verify_letter_gleam(slot_id: str, rgba: NDArray[np.float32]) -> dict[str, f
     assert median >= LETTER_MIN_MEDIAN_LUMINANCE, (slot_id, "dull silver", median)
     assert median <= LETTER_MAX_MEDIAN_LUMINANCE, (slot_id, "blown-out white chrome", median)
     assert p95 >= LETTER_MIN_P95_LUMINANCE, (slot_id, "no crisp highlight", p95)
+    assert p95 <= LETTER_MAX_P95_LUMINANCE, (slot_id, "broad white chrome reflection", p95)
     assert p95 - p5 >= LETTER_MIN_CONTRAST_RANGE, (slot_id, "washed-out low contrast", p5, p95)
     assert black <= LETTER_MAX_BLACK_FRACTION, (slot_id, "excessive black streaks", black)
     return {

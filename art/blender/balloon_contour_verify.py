@@ -31,10 +31,15 @@ def verify_contours(
     for letter in letters:
         obj = bpy.data.objects[letter.name]
         mesh = obj.evaluated_get(graph).data
+        assert all(vertex.co.y != 0 for vertex in mesh.vertices), (
+            letter.name,
+            "Panel vertex lies on the weld midplane",
+        )
         adjacency: dict[int, list[int]] = {}
         for face in mesh.polygons:
             front = [index for index in face.vertices if mesh.vertices[index].co.y < 0]
-            if face.material_index == 1:
+            if 0 < len(front) < len(face.vertices):
+                assert face.material_index == 1, (letter.name, "Unwelded side wall")
                 assert len(front) == 2, (letter.name, "Invalid seal edge")
                 a, b = front
                 adjacency.setdefault(a, []).append(b)

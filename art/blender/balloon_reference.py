@@ -150,10 +150,13 @@ def crease_guides(path: Path) -> list[NDArray[np.float64]]:
 def membrane(mask: NDArray[np.bool_]) -> NDArray[np.float64]:
     """Poisson membrane solution: rounded crowns throughout non-font letter shapes."""
     u = np.zeros(mask.shape, dtype=np.float64)
-    for _ in range(700):
+    for _ in range(12000):
         p = np.pad(u, 1)
-        u = (p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:] + 1) / 4
-        u *= mask
+        updated = (p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:] + 1) / 4
+        updated *= mask
+        if np.max(np.abs(updated - u)) < 0.002:
+            return updated
+        u = updated
     return u
 
 
