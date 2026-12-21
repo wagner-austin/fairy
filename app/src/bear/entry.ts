@@ -155,7 +155,7 @@ export async function startBear(
     const point = stagePoint(event.clientX, event.clientY, canvas.getBoundingClientRect());
     const balloonHit = scene.balloons?.touch(event.pointerId, point, true) ?? "none";
     if (balloonHit !== "none") {
-      if (balloonHit === "released-heart" || balloonHit === "grabbed-string") director.releaseBalloon();
+      if (balloonHit === "grabbed-string" || balloonHit === "grabbed-heart") director.releaseBalloon();
       canvas.setPointerCapture(event.pointerId);
       return;
     }
@@ -185,6 +185,7 @@ export async function startBear(
             paw: carryPawPoint(director.x, art.manifest, director.shot),
           },
           stagePoint(event.clientX, event.clientY, canvas.getBoundingClientRect()),
+          true,
         )
         : scene.balloons.release(event.pointerId);
       if (outcome === "attached") {
