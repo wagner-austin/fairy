@@ -87,7 +87,7 @@ def main() -> None:
         slot_shape,
     )
     from balloon_banner_verify import load_rgba
-    from balloon_contour_verify import verify_contours
+    from balloon_contour_verify import verify_contours, verify_weld
     from balloon_heart import HEART_CREASES, ICE_BLUE
     from balloon_sprites import verify_sprite
     from balloon_studio import inspect_mesh
@@ -117,13 +117,7 @@ def main() -> None:
         assert math.isclose(shader.inputs["Roughness"].default_value, roughness, abs_tol=1e-6)
         assert math.isclose(shader.inputs["Coat Weight"].default_value, 0.03, abs_tol=1e-6)
     verify_contours(args.out, (letter,), report_name="heart-contour-report.json")
-    for face in mesh.polygons:
-        if face.material_index == 1:
-            ys = [mesh.vertices[i].co.y for i in face.vertices]
-            if min(ys) < 0 < max(ys):
-                assert max(ys) - min(ys) < 0.001
-            else:
-                assert max(abs(y) for y in ys) < 5 * bpy.context.scene["metres_per_pixel"]
+    verify_weld(obj)
     sprite_path = args.out / "sprites" / f"{HEART_ID}.png"
     iou = verify_sprite(sprite_path, mask, slot_padding("heart"))
     finish = verify_foil_finish(load_rgba(sprite_path))

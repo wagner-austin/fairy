@@ -145,6 +145,7 @@ def _verify_foil_object(
     expected_color: tuple[float, float, float, float],
     roughness_pair: tuple[float, float],
 ) -> dict[str, str | int | bool | float]:
+    from balloon_contour_verify import verify_weld
     from balloon_studio import inspect_mesh
 
     obj = bpy.data.objects[obj_id]
@@ -163,13 +164,7 @@ def _verify_foil_object(
         assert shader.inputs["Metallic"].default_value == 1
         assert math.isclose(shader.inputs["Roughness"].default_value, roughness, abs_tol=1e-6)
         assert math.isclose(shader.inputs["Coat Weight"].default_value, 0.03, abs_tol=1e-6)
-    for face in mesh.polygons:
-        if face.material_index == 1:
-            ys = [mesh.vertices[i].co.y for i in face.vertices]
-            if min(ys) < 0 < max(ys):
-                assert max(ys) - min(ys) < 0.001
-            else:
-                assert max(abs(y) for y in ys) < 5 * bpy.context.scene["metres_per_pixel"]
+    verify_weld(obj)
     return {
         **report,
         "euler": euler,

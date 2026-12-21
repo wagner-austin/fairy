@@ -23,6 +23,19 @@ class ContourMeasurement:
     maximum_y_reference_pixels: float
 
 
+def verify_weld(obj: bpy.types.Object) -> None:
+    """Bound the shared thin join for birthday, banner and heart envelopes."""
+    mesh = obj.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+    weld_faces = [face for face in mesh.polygons if face.material_index == 1]
+    assert weld_faces, (obj.name, "Missing sealed join")
+    scale = float(bpy.context.scene["metres_per_pixel"])
+    assert scale > 0
+    for face in weld_faces:
+        ys = [mesh.vertices[index].co.y for index in face.vertices]
+        assert max(ys) - min(ys) < 0.001, (obj.name, "Thick welded join")
+        assert max(abs(y) for y in ys) < 0.5 * scale, (obj.name, "Inflated heat seal")
+
+
 def verify_contours(
     output: Path, letters: tuple[Letter, ...] = LETTERS, *, report_name: str = "contour-report.json"
 ) -> None:

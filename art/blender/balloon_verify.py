@@ -123,7 +123,7 @@ def main() -> None:
     sys.path.insert(0, str(args.physics_libs))
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import pybullet as bullet
-    from balloon_contour_verify import verify_contours
+    from balloon_contour_verify import verify_contours, verify_weld
     from balloon_physics import AIR_DENSITY, GRAVITY, Envelope, drag
     from balloon_reference import LETTERS, trace
     from balloon_scale import resize_letters
@@ -160,15 +160,7 @@ def main() -> None:
         assert len(mesh.materials) == 2
         assert obj["scale_calibrated"] is False
         assert obj["depth_measured"] is False
-        evaluated = obj.evaluated_get(graph)
-        weld_faces = [face for face in evaluated.data.polygons if face.material_index == 1]
-        assert weld_faces, f"Missing sealed join: {letter.name}"
-        for face in weld_faces:
-            vertices = [evaluated.data.vertices[index].co for index in face.vertices]
-            assert max(v.y for v in vertices) - min(v.y for v in vertices) < 0.001
-            # A weld belongs only to the edge joining front and back panels.
-            # A flattened front-face band would have every y on the same side.
-            assert min(v.y for v in vertices) < 0 < max(v.y for v in vertices)
+        verify_weld(obj)
     assert drag((0.0, 0.0, 0.0), 0.04) == (0.0, 0.0, 0.0)
     assert drag((-1.0, 0.0, 0.0), 0.04)[0] < 0
     assert math.isclose(drag((2.0, 0.0, 0.0), 0.04)[0], 4 * drag((1.0, 0.0, 0.0), 0.04)[0])
