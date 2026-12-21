@@ -302,31 +302,29 @@ export class Director {
     this.giveWay();
   }
 
-  /** Answer a poke according to his posture, keeping the current action whole. */
+  /** Interrupt any active walk or autonomous action at the nearest no-slide boundary and notice the user. */
   poke(): void {
     this.exploreAt = this.seconds + this.timing.afterPostureExplore;
-    if (this.holding) {
-      const direction = this.at < (this.ground.left + this.ground.right) / 2 ? 1 : -1;
-      this.walkTo(this.at + direction * this.ground.bearHeight * (0.8 + this.nextRandom() * 0.8));
-      return;
-    }
-    const choice = Math.floor(this.nextRandom() * 4);
-    const seated = this.seated === Posture.Sitting;
     this.greeting = false;
     this.target = null;
-    this.reaction = null;
-    if (choice === 3 && !seated) this.sit();
-    else if (choice === 2 && seated) this.stand();
-    else if ((choice === 2 && !seated) || choice === 3) {
-      // Walk a visible distance toward the half of the clearing with more room.
-      const direction = this.at < (this.ground.left + this.ground.right) / 2 ? 1 : -1;
-      this.walkTo(this.at + direction * this.ground.bearHeight * (0.8 + this.nextRandom() * 0.8));
-    } else if (choice === 0 && !seated) this.greet();
-    else {
-      this.wantsSit = seated;
-      this.reaction = seated ? choice === 1 ? Clip.SitFeet : this.nextRandom() < 0.5 ? Clip.SitLookLeft : Clip.SitLookRight : Clip.Look;
+    this.releaseQueued = false;
+    this.wanting = [];
+    this.trimQueuedWalk();
+    if (this.holding || this.grabActive) {
+      this.reaction = null;
+      this.wantsSit = false;
       this.giveWay();
+      return;
     }
+    const seated = this.seated === Posture.Sitting;
+    this.wantsSit = seated;
+    if (seated) {
+      const look = this.nextRandom() < 0.5 ? Clip.SitLookLeft : Clip.SitLookRight;
+      this.reaction = this.lastSitFidget === Clip.SitWave ? look : Clip.SitWave;
+    } else {
+      this.reaction = this.lastStandingAction === Clip.Wave ? Clip.Look : Clip.Wave;
+    }
+    this.giveWay();
   }
 
   /**
@@ -355,6 +353,14 @@ export class Director {
 
   private giveWay(): void {
     if (this.yielding) this.queue = [];
+  }
+
+  /** Drop any unstarted walk half-step queued behind an in-progress turn so taps stop at the nearest no-slide boundary. */
+  private trimQueuedWalk(): void {
+    const nextClip = this.queue.findIndex(shot => shot.clip !== this.showing.clip);
+    if (nextClip === -1) return;
+    this.queue.length = nextClip;
+    this.stride = 0;
   }
 
   private pictures(clip: Clip): Shot[] {
@@ -440,6 +446,7 @@ export class Director {
       this.answerPoke(this.reaction);
     } else if (this.greeting) {
       this.greeting = false;
+      this.lastStandingAction = Clip.Wave;
       this.queue = this.pictures(Clip.Wave);
       this.lookAt = Math.max(this.lookAt, this.seconds + this.timing.firstLook);
       this.sitAt = Math.max(this.sitAt, this.seconds + this.timing.firstSit);
@@ -483,6 +490,8 @@ export class Director {
     this.queue = this.pictures(clip);
     this.reaction = null;
     if (clip === Clip.Look || clip === Clip.Wave) this.lastStandingAction = clip;
+    if (this.seated === Posture.Sitting) this.lastSitFidget = clip;
+    else this.sitAt = Math.max(this.sitAt, this.seconds + this.timing.firstSit);
     this.lookAt = this.seconds + this.timing.firstLook;
     this.sitFidgetAt = this.ticks + this.manifest.frames[clip] + this.timing.sitFidgetGap[0];
   }

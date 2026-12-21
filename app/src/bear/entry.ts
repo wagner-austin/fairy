@@ -115,12 +115,13 @@ export async function startBear(
     throw error;
   }
   const { art, rest } = arriving;
-  const director = new Director(art.manifest, GROUND, clip => art.frames.has(clip), random);
+  const director = new Director(art.manifest, GROUND, clip => art.frames.has(clip), random, { cadence: "lively" });
   const scene = new Scene(canvas, art, director);
   const fit = (): void => { scene.resize(backingScale(canvas.getBoundingClientRect().height, window.devicePixelRatio)); };
   const show = (seconds: number): void => {
     scene.draw(seconds);
     canvas.dataset.theme = art.theme.id;
+    canvas.dataset.cadence = director.cadence;
     canvas.dataset.clip = director.shot.clip;
     canvas.dataset.picture = String(director.shot.picture);
     canvas.dataset.facing = director.facing;
@@ -153,13 +154,14 @@ export async function startBear(
   let plushPointer: number | null = null;
   const tap = (event: PointerEvent): void => {
     const point = stagePoint(event.clientX, event.clientY, canvas.getBoundingClientRect());
-    const balloonHit = scene.balloons?.touch(event.pointerId, point, true) ?? "none";
+    const onBear = touchesBear(point, director.x);
+    const balloonHit = scene.balloons?.touch(event.pointerId, point, true, !onBear) ?? "none";
     if (balloonHit !== "none") {
       if (balloonHit === "grabbed-string" || balloonHit === "grabbed-heart") director.releaseBalloon();
       canvas.setPointerCapture(event.pointerId);
       return;
     }
-    if (touchesBear(point, director.x)) {
+    if (onBear) {
       director.poke();
       plushPointer = event.pointerId;
       scene.poke(point, elapsed / 1000);
