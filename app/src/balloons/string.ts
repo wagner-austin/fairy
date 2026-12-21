@@ -99,7 +99,7 @@ export class BalloonString {
   }
 
   /** Return the 1-based movable node index closest to `point` along any rope segment within `radius`, or null. */
-  nearestNode(point: Point, radius = 28): number | null {
+  nearestNode(point: Point, radius = 42): number | null {
     let bestIndex: number | null = null;
     let bestDist = radius;
     for (const [linkIdx, { a, b }] of this.links.entries()) {

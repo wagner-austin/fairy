@@ -21,10 +21,10 @@ export class ClearingBalloons {
   }
 
   /** Capture an actual balloon or rope, or brush the hanging rope on free pointer sweeps. */
-  touch(id: number, stage: Point, begin: boolean): TouchOutcome {
+  touch(id: number, stage: Point, begin: boolean, includeLetters = true): TouchOutcome {
     if (begin) {
       this.hovers.delete(id);
-      const outcome = this.world.tapDown(id, stage);
+      const outcome = this.world.tapDown(id, stage, includeLetters);
       if (outcome === "pushed" || outcome === "grabbed-string" || outcome === "grabbed-heart") this.fingers.add(id);
       return outcome;
     }

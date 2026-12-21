@@ -1,11 +1,13 @@
-import type { BalloonManifest, Letter, Rectangle } from "./manifest.js";
+import type { BalloonManifest, Letter } from "./manifest.js";
 import { breeze } from "../breeze.js";
+import { fingerContact, heartKnot, heartKnotLocal, letterContact, rectangleContact } from "./contacts.js";
+import type { Contact } from "./contacts.js";
 import { HeartTether, clampHeartPosition, clampStagePoint } from "./drag.js";
 import type { BearDropTarget, DropOutcome, HeartMode, StageBounds } from "./drag.js";
-import { bounds, maskSweeps, toLocal, toWorld } from "./rotation.js";
-import type { Interval } from "./rotation.js";
+import { bounds } from "./rotation.js";
 import { BalloonString, ROPE_SEGMENTS, STRING_REST_LENGTH } from "./string.js";
 
+export { rectangleContact };
 export type { BearDropTarget, DropOutcome, HeartMode } from "./drag.js";
 export interface Point { readonly x: number; readonly y: number }
 export type LetterMode = "home" | "scattered" | "returning";
@@ -17,98 +19,10 @@ export interface Body {
   mode: LetterMode;
 }
 
-interface Contact { readonly x: number; readonly y: number; readonly depth: number }
 const STEP = 1 / 120;
-const FINGER_RADIUS = 32;
 const SCATTER_MARGIN = 12;
 const RECAPTURE_COOLDOWN = 4;
 const HEART_BUOYANCY = 680;
-
-/** Minimum translation separating two rectangles, normal pointing from a to b. */
-export function rectangleContact(a: Rectangle, b: Rectangle): Contact | null {
-  const dx = b.x + b.width / 2 - a.x - a.width / 2;
-  const dy = b.y + b.height / 2 - a.y - a.height / 2;
-  const px = (a.width + b.width) / 2 - Math.abs(dx);
-  const py = (a.height + b.height) / 2 - Math.abs(dy);
-  if (px <= 0 || py <= 0) return null;
-  return px < py ? { x: Math.sign(dx) || 1, y: 0, depth: px }
-    : { x: 0, y: Math.sign(dy) || 1, depth: py };
-}
-
-function letterContact(a: Body, b: Body): Contact | null {
-  if (rectangleContact(bounds(a), bounds(b)) === null) return null;
-  const { horizontal, vertical, intersects } = maskSweeps(a, a.letter.colliders, b, b.letter.colliders);
-  if (!intersects) return null;
-  const x = escapeDistance(horizontal);
-  const y = escapeDistance(vertical);
-  return Math.abs(x) < Math.abs(y)
-    ? { x: -Math.sign(x), y: 0, depth: Math.abs(x) }
-    : { x: 0, y: -Math.sign(y), depth: Math.abs(y) };
-}
-
-/** Exit the connected forbidden interval containing zero, not just one mask strip. */
-function escapeDistance(intervals: Interval[]): number {
-  intervals.sort((a, b) => a.low - b.low);
-  let low = Infinity; let high = -Infinity;
-  for (const interval of intervals) {
-    if (interval.low >= high) {
-      if (low < 0 && high > 0) break;
-      low = interval.low;
-      high = interval.high;
-    } else {
-      high = Math.max(high, interval.high);
-    }
-  }
-  return -low < high ? low : high;
-}
-
-function fingerContact(point: Point, body: Body): Contact | null {
-  const local = toLocal(body, point);
-  const horizontal: Interval[] = [];
-  const vertical: Interval[] = [];
-  let intersects = false;
-  for (const box of body.letter.colliders) {
-    const x = box.x - local.x; const y = box.y - local.y;
-    const dx = Math.max(x, 0, -x - box.width);
-    const dy = Math.max(y, 0, -y - box.height);
-    if (dy < FINGER_RADIUS) {
-      const reach = Math.sqrt(FINGER_RADIUS ** 2 - dy ** 2);
-      const low = x - reach; const high = x + box.width + reach;
-      horizontal.push({ low, high });
-      if (low < 0 && high > 0) intersects = true;
-    }
-    if (dx < FINGER_RADIUS) {
-      const reach = Math.sqrt(FINGER_RADIUS ** 2 - dx ** 2);
-      vertical.push({ low: y - reach, high: y + box.height + reach });
-    }
-  }
-  if (!intersects) return null;
-  const x = escapeDistance(horizontal); const y = escapeDistance(vertical);
-  const contact = Math.abs(x) < Math.abs(y)
-    ? { x: -Math.sign(x), y: 0, depth: Math.abs(x) }
-    : { x: 0, y: -Math.sign(y), depth: Math.abs(y) };
-  const c = Math.cos(body.angle), s = Math.sin(body.angle);
-  return { x: contact.x * c - contact.y * s, y: contact.x * s + contact.y * c, depth: contact.depth };
-}
-
-function heartKnotLocal(letter: Letter): Point {
-  let bestBottom = -1;
-  let x = letter.width * 0.5;
-  let y = letter.height;
-  for (const box of letter.colliders) {
-    const bottom = box.y + box.height;
-    if (bottom > bestBottom) {
-      bestBottom = bottom;
-      x = box.x + box.width * 0.5;
-      y = bottom - Math.min(1.5, box.height * 0.2);
-    }
-  }
-  return { x, y };
-}
-
-function heartKnot(heart: Body): Point {
-  return toWorld(heart, heartKnotLocal(heart.letter));
-}
 
 /** Fixed-step rigid foil bodies with home springs, carried heart scattering, and tap-to-restore. */
 export class BalloonWorld {
@@ -167,22 +81,23 @@ export class BalloonWorld {
 
   hit(point: Point): boolean { return this.bodies.some(body => fingerContact(point, body) !== null); }
 
-  /** Handle an initial tap: grab frontmost heart body, restore scattered letter, grab string, or push foil. */
-  tapDown(id: number, point: Point): TouchOutcome {
+  /** Handle an initial tap: grab foreground heart or rope first, then optional background letters. */
+  tapDown(id: number, point: Point, includeLetters = true): TouchOutcome {
     if (this.tethered !== null && fingerContact(point, this.tethered.heart) !== null) {
       const { heart } = this.tethered;
       return this.tether.grabBody(id, point, { x: heart.x, y: heart.y }, this.stageBounds()) ? "grabbed-heart" : "none";
-    }
-    const scattered = this.nearestHit(point, body => body.letter.role === "letter" && body.mode === "scattered");
-    if (scattered !== null) {
-      scattered.mode = "returning";
-      return "restored-letter";
     }
     if (this.tethered !== null) {
       const nodeIndex = this.tethered.rope.nearestNode(point);
       if (nodeIndex !== null) {
         return this.tether.grabString(id, nodeIndex, point, this.stageBounds()) ? "grabbed-string" : "none";
       }
+    }
+    if (!includeLetters) return "none";
+    const scattered = this.nearestHit(point, body => body.letter.role === "letter" && body.mode === "scattered");
+    if (scattered !== null) {
+      scattered.mode = "returning";
+      return "restored-letter";
     }
     if (this.hit(point)) {
       this.pointer(id, point);
@@ -499,7 +414,7 @@ export class BalloonWorld {
 
   private contacts(): void {
     const heart = this.tethered?.heart ?? null;
-    const ignoreHeartContacts = this.tether.mode === "dragging" || this.tether.mode === "anchored";
+    const ignoreHeartContacts = this.tether.mode === "anchored";
     for (let pass = 0; pass < 4; pass++) {
       let resolved = false;
       for (const [index, a] of this.bodies.entries()) for (const b of this.bodies.slice(index + 1)) {
@@ -515,15 +430,18 @@ export class BalloonWorld {
 
   private resolvePair(a: Body, b: Body, contact: Contact): void {
     const { x, y, depth } = contact;
-    const carriedA = a.letter.role === "heart" && this.tether.mode === "carried";
-    const carriedB = b.letter.role === "heart" && this.tether.mode === "carried";
-    if (carriedA || carriedB) {
-      const heart = carriedA ? a : b;
-      const other = carriedA ? b : a;
-      const sign = carriedA ? 1 : -1;
+    const heavyHeart = this.tether.mode === "carried" || this.tether.mode === "dragging";
+    const heavyA = a.letter.role === "heart" && heavyHeart;
+    const heavyB = b.letter.role === "heart" && heavyHeart;
+    if (heavyA || heavyB) {
+      const heart = heavyA ? a : b;
+      const other = heavyA ? b : a;
+      const sign = heavyA ? 1 : -1;
+      const heartShare = this.tether.mode === "dragging" ? 0 : 0.15;
+      const otherShare = 1 - heartShare;
       if (other.mode === "home") other.mode = "scattered";
-      heart.x -= sign * x * depth * 0.15; heart.y -= sign * y * depth * 0.15;
-      other.x += sign * x * depth * 0.85; other.y += sign * y * depth * 0.85;
+      heart.x -= sign * x * depth * heartShare; heart.y -= sign * y * depth * heartShare;
+      other.x += sign * x * depth * otherShare; other.y += sign * y * depth * otherShare;
       const kick = Math.max(85, Math.hypot(heart.vx, heart.vy) * 0.75);
       other.vx += sign * x * kick + heart.vx * 0.35;
       other.vy += sign * y * kick + heart.vy * 0.25 + (other.y < heart.y ? -28 : 28);
