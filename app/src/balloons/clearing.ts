@@ -25,7 +25,7 @@ export class ClearingBalloons {
     if (begin) {
       this.hovers.delete(id);
       const outcome = this.world.tapDown(id, stage);
-      if (outcome === "pushed" || outcome === "grabbed-string") this.fingers.add(id);
+      if (outcome === "pushed" || outcome === "grabbed-string" || outcome === "grabbed-heart") this.fingers.add(id);
       return outcome;
     }
     if (!this.fingers.has(id)) {
@@ -38,10 +38,15 @@ export class ClearingBalloons {
     return "pushed";
   }
 
-  release(id: number, dropTarget: BearDropTarget | null = null, dropPoint: Point | null = null): DropOutcome {
+  release(
+    id: number,
+    dropTarget: BearDropTarget | null = null,
+    dropPoint: Point | null = null,
+    allowTapRelease = false,
+  ): DropOutcome {
     this.fingers.delete(id);
     this.hovers.delete(id);
-    return this.world.release(id, dropTarget, dropPoint);
+    return this.world.release(id, dropTarget, dropPoint, allowTapRelease);
   }
 
   releaseAll(): DropOutcome {

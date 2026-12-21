@@ -45,7 +45,6 @@ export class BalloonString {
   private readonly lower: readonly Node[];
   private readonly links: readonly Link[];
   private isPinned = false;
-  private inPaw = false;
   private grabStart: Point;
   private holdElapsed = 0;
 
@@ -95,7 +94,7 @@ export class BalloonString {
         cx: a.x, cy: a.y, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2,
       })),
       tail: { x: this.tail.x, y: this.tail.y },
-      held: this.inPaw,
+      held: this.isPinned,
     };
   }
 
@@ -151,12 +150,10 @@ export class BalloonString {
     grab: RopeGrab | null = null,
     guide: Point | null = null,
     wind = 1,
-    inPaw = held !== null,
   ): void {
     const dt2 = dt * dt;
     const wasPinned = this.isPinned;
     this.isPinned = held !== null;
-    this.inPaw = held !== null && inPaw;
     const pin = this.resolvePin(dt, held, wasPinned);
     const slack = pin === null
       ? 1
