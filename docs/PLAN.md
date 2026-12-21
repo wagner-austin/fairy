@@ -9,9 +9,11 @@ Model B 8 GB, NixOS aarch64, Waveshare 10.4HP-CAPQLED 1600×720 20:9 touchscreen
 
 - **Studio & sprites (`art/blender/`, `app/static/bear/`)**: Scripted 0.46 m plush bear rigged
   and groomed with 2.8 million fur strands, rendered in Blender 5.0.1 Cycles OptiX (36 mm / 85 mm
-  lens, 192 samples, shadow-catcher floor, WebP q90) into **254 sprites across 17 clips**
+  lens, 192 samples, shadow-catcher floor, WebP q90) into **362 sprites across 27 clips**:
+  254 original frames in the 17 base clips
   (`idle`, `look`, `wave`, `turnR`, `turnL`, `stopR`, `stopL`, `walkR`, `walkL`, `sitDown`,
-  `standUp`, `sitIdle`, `sitLookL`, `sitLookR`, `sitFeet`, `sitPat`, `sitWave`), verified
+  `standUp`, `sitIdle`, `sitLookL`, `sitLookR`, `sitFeet`, `sitPat`, `sitWave`), plus
+  108 frames for grabbing, carrying and releasing the balloon, verified
   byte-for-byte by `python -m fairy_art verify-bear` and `app/tests/bear-provenance.test.ts`.
 - **Runtime & behavior (`app/src/bear/`)**: `Director` drives stop-motion playback with
   rig-measured `walk_advance`, `turn_advance`, and `stop_advance` tables so planted feet stay
@@ -29,22 +31,23 @@ Model B 8 GB, NixOS aarch64, Waveshare 10.4HP-CAPQLED 1600×720 20:9 touchscreen
 
 ## Future work
 
-### Bear foil realism and string drag
+### Delivered bear foil realism and string drag
 
-Active under Goal Room `fairy-bear-site`, goal `f3e11dee`, with this plan as
-its `planPath`. Task `a2f9c488` owns the Blender foil diagnosis and sprites;
-task `b48674f7` owns pointer-driven string dragging, attachment and anchoring.
-The lead reviews the drag source and live behavior and coordinates publication.
-Render one low-sample foil preview until visually accepted before the full set.
-Preserve all 362 existing bear sprites, including the 254 original frames,
-with before/after SHA-256 lists. Publish through the existing content-version
-stamping path and verify live cache headers, 404 counts and load medians.
+Goal Room `fairy-bear-site`, goal `f3e11dee`, retains this plan as its `planPath`.
+Task `a2f9c488` rebuilt the foil inflation, seams, wrinkles and outdoor
+reflections after independent acceptance of a 16-sample preview. Task
+`b48674f7` added mouse/touch string dragging, bear attachment and fixed anchors.
+Both shipped together at fairy `f3daf009`, asset version `b12696c2f281`.
+All 362 existing bear sprites, including the 254 original frames, remain
+byte-identical. See [diagnosis and previews](FOIL-DIAGNOSIS.md),
+[render and package checks](FOIL-VERIFICATION.md), and
+[live delivery receipt](FOIL-LIVE.md). Current task status lives on the board.
 
 ### Phase 2: Hannah and Emma companions
 
 Planned only, unstaffed: `hannah.austinwagner.org` receives a squirrel and
 `emma.austinwagner.org` a cat, using a shared multi-companion engine. This work
-starts after the current bear scope and is not part of either active task.
+starts after the current bear scope and is not part of either bear task.
 Reference photographs under `/home/corvis/ref-photos/{hannah,emma}` on ziggurat
 remain strictly local. Never commit them or post their contents to the board
 or wiki.

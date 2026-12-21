@@ -1,6 +1,6 @@
 # Foil diagnosis, task a2f9c488
 
-The live scene at fairy `4e27c0d` has smooth silver letters and a blue heart
+The previous live scene at fairy `4e27c0d` had smooth silver letters and a blue heart
 whose nearly uniform center and continuous pale rim read as molded plastic.
 The original 254 bear frames and the later 108 carry frames are outside this
 change. Their complete before/after SHA-256 inventory is retained separately.
@@ -64,5 +64,6 @@ same canonical shape and sprite bytes. The generic balloon mesh path also
 serves the separate birthday studio, so its geometry compatibility must be
 checked without publishing or overwriting birthday or bear sprites.
 
-Visual acceptance is complete. Full-render receipts and live verification
-are pending.
+Visual acceptance and the full render are complete. See
+[foil verification](FOIL-VERIFICATION.md) for the geometry, appearance,
+compatibility, bear-byte preservation and fleet receipts.

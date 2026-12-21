@@ -48,4 +48,22 @@ blender -b --python-exit-code 1 --python art/blender/balloon_banner.py -- --out 
 Observed: `Unwelded side wall`, `Panel vertex lies on the weld midplane`, and
 argparse invalid-choice refusal respectively. The original scene stays intact.
 
-Fleet package checks and live publication measurements are pending.
+Fleet checks passed using `make -C art check-fleet TASK=a2f9c488` and
+`make -C app check-fleet TASK=a2f9c488`:
+
+- Art job `f3a0aea4-61ef-462d-971d-a0fc46759cfd`, fairy
+  `faab2894f657b6356a65c70a3841dfaa931011a8`, diphtheria: 101 tests,
+  100% coverage, 9 seconds.
+- App job `4aa0a441-fcec-41ff-a04c-0083bb6827fb`, fairy
+  `baf12d777cf242f6057f79a04ef9011ded8acfab`, demure: 146 tests,
+  100% statements and branches, 172 seconds. The subsequent art commit
+  only consolidated the weld verifier; app source and assets stayed identical.
+
+The consolidated weld check also passed against the retained birthday scene.
+It accepts its side-only seal and the new banner's seal faces, while rejecting
+a 2 mm thick seal. The original birthday scene was not re-rendered.
+
+The final art range `4e27c0d..faab289` (repo fairy), stable patch ID
+`82be56be1f513d0216e5bd82741c3fa92cbfb367`, received independent SOURCE GO
+from the liaison in board DM 19004. Live publication measurements follow in
+the delivery receipt.
