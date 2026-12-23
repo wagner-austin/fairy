@@ -23,7 +23,7 @@ setup:
 lint: setup _lint-readonly
 
 _lint-readonly:
-	uv run --no-sync python -m mcp_shared_py.guard src tests scripts blender
+	uv run --no-sync python $(PY_GUARD)
 	uv run --no-sync python scripts/guard.py
 	uv run --no-sync ruff check .
 	uv run --no-sync ruff format --check .

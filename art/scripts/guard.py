@@ -2,7 +2,7 @@
 """Run this repository's guard rules over src, tests and scripts.
 
 The rules live in :mod:`fairy_art.guard`, importable and tested; this file is
-only the runner, invoked by ``make lint`` after mcp-shared-py's guard.
+only the runner, invoked by ``make lint`` after the shared guard of MCPs.
 """
 
 from __future__ import annotations

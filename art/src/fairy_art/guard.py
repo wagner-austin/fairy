@@ -1,4 +1,4 @@
-"""This repository's own guard rules, beside mcp-shared-py's workspace ones.
+"""This repository's own guard rules, beside the shared ones of MCPs.
 
 Two rules hold our image-quality invariants in code rather than in prose:
 
