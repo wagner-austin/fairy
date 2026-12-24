@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import math
-import random
 
 import bpy
 from bear_mesh import make_principled
 from cat_model import Point
+from cat_surfaces import print_art, surface
 from mathutils import Vector
 
 Mat = bpy.types.Material
@@ -57,6 +57,8 @@ def block(loc: Point, size: Point, mat: Mat, bevel: float = 0.008) -> bpy.types.
     mod = obj.modifiers.new("Rounded edge", "BEVEL")
     mod.width, mod.segments = bevel, 5
     obj.data.materials.append(mat)
+    mod.harden_normals = True
+    obj.modifiers.new("Smooth normals", "WEIGHTED_NORMAL")
     return obj
 
 
@@ -106,40 +108,17 @@ def line(points: list[Point], r: float, mat: Mat, loop: bool = False) -> None:
     bpy.context.collection.objects.link(bpy.data.objects.new(mat.name, cu))
 
 
-def plant(x: float, y: float, z: float, h: float, rng: random.Random) -> None:
-    """Potted stems with folded pointed leaves, midribs and warm tips."""
-    glaze = wash("Stoneware", (0.58, 0.35, 0.19), 12)
-    leaves = [
-        wash("Sage", c) for c in ((0.145, 0.29, 0.042), (0.32, 0.48, 0.075), (0.055, 0.18, 0.057))
-    ]
-    rod((x, y, z), (x, y, z + 0.28 * h), 0.105 * h, glaze, 0.149 * h)
-    rod((x, y, z + 0.257 * h), (x, y, z + 0.286 * h), 0.156 * h, glaze)
-    rod((x, y, z + 0.283 * h), (x, y, z + 0.289 * h), 0.134 * h, wash("Soil", (0.05, 0.019, 0.01)))
-    for i in range(17):
-        a = i * 2.4
-        level = i / 17
-        radius = h * (0.27 - 0.19 * level)
-        tip = Vector(
-            (x + radius * math.cos(a), y + radius * math.sin(a), z + h * (0.42 + level * 0.58))
-        )
-        axis = Vector((math.cos(a), math.sin(a), 0.1 + level * 1.75)).normalized()
-        base = tip - axis * 0.25 * h
-        center = base.lerp(tip, 0.51)
-        rod((x, y, z + h * 0.27), tuple(base), 0.0035 * h, leaves[0])
-        leaf = puff(tuple(center), (0.069 * h, 0.014 * h, 0.145 * h), rng.choice(leaves))
-        leaf.rotation_euler = axis.to_track_quat("Z", "Y").to_euler()
-        for v in leaf.data.vertices:
-            v.co.x *= 1 - 0.76 * v.co.z**2
-            v.co.y += 1.3 * v.co.z**2 + 0.7 * abs(v.co.x)
-        rod(tuple(base), tuple(tip), 0.0018 * h, leaves[1])
-
-
 def table(wood: Mat, brass: Mat) -> None:
     """Low walnut table, bound books and the glazed blue handled tumbler."""
     for x in (-0.607, 0.607):
         for y in (-1.139, -0.701):
             rod((x, y, 0.02), (x, y, 0.17), 0.032, wood, 0.051)
-    block((0, -0.92, 0.19), (1.46, 0.63, 0.092), wood, 0.045)
+    block(
+        (0, -0.92, 0.19),
+        (1.46, 0.63, 0.092),
+        surface("Oiled walnut", "wood_table", (0.63, 0.39, 0.16), (1.36, 1.22, 1.06)),
+        0.028,
+    )
     paper = wash("Paper", (0.71, 0.56, 0.34))
     for x, y, angle, c in (
         (-0.24, -0.91, 0.33, (0.38, 0.113, 0.067)),
@@ -154,9 +133,67 @@ def table(wood: Mat, brass: Mat) -> None:
             (0.072, 0.263, 0.153, 0.003, cloth),
         ):
             block((x, y, 0.236 + dz), (w, d, t), mat, 0.007).rotation_euler.z = angle
+
+        def detail(
+            a: float, b: float, h: float, cx: float = x, cy: float = y, theta: float = angle
+        ) -> Point:
+            return (
+                cx + a * math.cos(theta) - b * math.sin(theta),
+                cy + a * math.sin(theta) + b * math.cos(theta),
+                0.236 + h,
+            )
+
+        for i in range(6):
+            block(
+                detail(0.0, -0.112, 0.017 + i * 0.0067), (0.323, 0.001, 0.001), wood, 0.0004
+            ).rotation_euler.z = angle
+        block(
+            detail(-0.172, 0, 0.036), (0.021, 0.238, 0.064), cloth, 0.009
+        ).rotation_euler.z = angle
+        print_art(27992 if x > 0 else 16568, detail(0.0, 0, 0.074), 0.25, 0.145, (0, 0, angle))
+        for i in (-1, 1):
+            for j in (-1, 1):
+                block(
+                    detail(i * 0.157, j * 0.096, 0.072), (0.024, 0.014, 0.002), brass, 0.001
+                ).rotation_euler.z = angle
+        bpy.ops.object.text_add(location=detail(0.0, -0.096, 0.074), rotation=(0, 0, angle))
+        label = bpy.context.object
+        label.data.body = "L A   G R A N D E   J A T T E" if x > 0 else "N Y M P H É A S"
+        label.data.align_x = "CENTER"
+        label.data.size = 0.016
+        label.data.extrude = 0.0006
+        label.data.materials.append(brass)
+    _tumbler(brass)
+
+
+def _tumbler(brass: Mat) -> None:
     x, y = -0.29, -0.88
     blue = make_principled("Lake glaze", (0.048, 0.23, 0.38), 0.27, coat=0.72)
     rod((x, y, 0.31), (x, y, 0.507), 0.061, blue, 0.069)
+    for z, r in ((0.318, 0.059), (0.493, 0.068), (0.515, 0.072), (0.521, 0.067)):
+        line(
+            [
+                (x + r * math.cos(i * TAU / 64), y + r * math.sin(i * TAU / 64), z)
+                for i in range(64)
+            ],
+            0.002,
+            brass,
+            True,
+        )
+    for j in range(18):
+        a = j * TAU / 18
+        line(
+            [
+                (
+                    x + (0.061 + 0.007 * k / 10) * math.cos(a),
+                    y + (0.061 + 0.007 * k / 10) * math.sin(a),
+                    0.321 + 0.017 * k,
+                )
+                for k in range(11)
+            ],
+            0.0017,
+            blue,
+        )
     rod((x, y, 0.504), (x, y, 0.518), 0.072, brass)
     rod((x, y, 0.517), (x, y, 0.522), 0.066, blue)
     rod((x, y, 0.522), (x + 0.018, y, 0.611), 0.006, brass)

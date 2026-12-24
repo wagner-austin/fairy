@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import math
-import random
 
 import bpy
 from bear_mesh import H, make_principled
-from cat_furnishings import TAU, Mat, block, line, plant, puff, rod, table, wash
+from cat_decor import cord, millwork, pictures
+from cat_furnishings import TAU, Mat, block, line, puff, rod, table, wash
 from cat_model import Point
+from cat_surfaces import plant, surface
 from cat_textiles import drapes, papasan, sofa
 from mathutils import Vector
 
@@ -28,7 +29,13 @@ def _window(wood: Mat) -> None:
     block((2.03, 0.932, 1.1), (2.22, 0.12, 2.24), plaster)
     block((0.195, 0.932, 0.345), (1.46, 0.12, 0.69), plaster)
     block((0, 0.834, 0.054), (5, 0.061, 0.108), trim)
-    block((0.195, 1.07, 1.455), (1.58, 0.03, 1.64), _lit("Skylight", (0.52, 0.72, 1), 2.47))
+    sky = block((0.195, 1.07, 1.455), (1.58, 0.03, 1.64), _lit("Skylight", (0.52, 0.72, 1), 2.47))
+    sky.visible_shadow = False
+    bpy.ops.object.light_add(type="SUN", location=(1.4, 2.6, 2.7))
+    sun = bpy.context.object
+    sun.name = "Late afternoon"
+    sun.rotation_euler = Vector((-1.1, -1.38, -0.73)).to_track_quat("-Z", "Y").to_euler()
+    sun.data.energy, sun.data.angle, sun.data.color = 3.2, 0.075, (1, 0.735, 0.424)
     for x in (-0.56, 0.196, 0.936):
         block((x, 0.855, 1.365), (0.059, 0.107, 1.43), trim)
     block((0.195, 0.8, 0.717), (1.63, 0.2, 0.049), trim)
@@ -90,33 +97,8 @@ def _lamp(steel: Mat, brass: Mat) -> None:
     bulb.data.energy, bulb.data.color, bulb.data.shadow_soft_size = 21, (1, 0.58, 0.231), 0.093
 
 
-def _paintings(wood: Mat) -> None:
-    mats = [
-        wash("Landscape", c, 12)
-        for c in (
-            (0.49, 0.615, 0.635),
-            (0.27, 0.394, 0.327),
-            (0.093, 0.217, 0.145),
-            (0.82, 0.331, 0.105),
-            (0.17, 0.25, 0.14),
-        )
-    ]
-    for x, z, w in ((-1.16, 1.293, 0.424), (-1.745, 1.18, 0.488), (1.57, 1.37, 0.385)):
-        block((x, 0.842, z), (w, 0.06, w * 1.21), wood)
-        block((x, 0.802, z), (w * 0.89, 0.026, w * 1.1), wash("Mount", (0.894, 0.775, 0.604)))
-        block((x, 0.781, z), (w * 0.78, 0.016, w * 0.967), mats[0])
-        for i in range(3):
-            puff(
-                (x + (i - 1) * 0.088 * w, 0.767 - i * 0.006, z - (0.24 + i * 0.06) * w),
-                (w * 0.288, 0.006, w * 0.131),
-                mats[(1, 2, 4)[i]],
-            ).rotation_euler.y = 0.09 * (-1) ** i
-        puff((x + w * 0.105, 0.763, z + w * 0.156), (0.082 * w, 0.006, 0.082 * w), mats[3])
-
-
 def dress_room(scene: bpy.types.Scene, cat: bpy.types.Object) -> None:
     """Compose the curled cat on the cushion with practical foreground occlusion."""
-    rng = random.Random(137)
     scene.render.resolution_x, scene.render.resolution_y = 1280, 720
     camera = scene.camera
     camera.location = (0.064, -3.96, 1.197)
@@ -124,13 +106,14 @@ def dress_room(scene: bpy.types.Scene, cat: bpy.types.Object) -> None:
         (Vector((0.087, 0, 0.757)) - camera.location).to_track_quat("-Z", "Y").to_euler()
     )
     camera.data.lens, camera.data.dof.focus_distance, camera.data.dof.aperture_fstop = 80, 3.74, 5.6
-    scene.view_settings.exposure = 0.44
+    scene.view_settings.exposure = 0.18
+    scene.view_settings.look = "AgX - Medium High Contrast"
     scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.14
     for name, loc, power, size, color in (
-        ("Key", (-1.14, -2, 2.09), 54, 2.4, (1, 0.799, 0.575)),
-        ("Fill", (1.4, -1.7, 1.3), 28, 1.7, (1, 0.91, 0.786)),
-        ("StripL", (-0.274, 0.699, 1.35), 19, 0.68, (0.787, 0.863, 1)),
-        ("StripR", (0.584, 0.699, 1.35), 23, 0.68, (0.787, 0.863, 1)),
+        ("Key", (-1.14, -2, 2.09), 27, 1.65, (1, 0.799, 0.575)),
+        ("Fill", (1.4, -1.7, 1.3), 14, 1.7, (1, 0.91, 0.786)),
+        ("StripL", (-0.274, 0.699, 1.35), 35, 0.68, (0.787, 0.863, 1)),
+        ("StripR", (0.584, 0.699, 1.35), 31, 0.68, (0.787, 0.863, 1)),
         ("Hair", (0.13, -0.14, 2.48), 16, 1.31, (1, 0.882, 0.652)),
     ):
         light = bpy.data.objects[name]
@@ -146,25 +129,22 @@ def dress_room(scene: bpy.types.Scene, cat: bpy.types.Object) -> None:
     brass = make_principled("Aged brass", (0.528, 0.211, 0.047), 0.276)
     for metal in (brass, steel):
         metal.node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = 0.793
-    for i in range(-14, 15):
-        block(
-            (i * 0.158, 0, -0.019),
-            (0.157, 4, 0.038),
-            wash("Oak", (rng.uniform(0.33, 0.47), 0.188, 0.066), 12),
-            0.002,
-        )
-    block((0, -0.74, 0.011), (2.52, 1, 0.022), wash("Kilim", (0.49, 0.169, 0.115), 26))
+    oak = surface("Honey oak", "wooden_floor_02", (2.26, 1.9, 0.04), (1.16, 1.03, 0.92))
+    block((0, 0, -0.018), (4.8, 4, 0.036), oak)
     _window(wood)
     _lamp(steel, brass)
     sofa()
-    _paintings(wood)
+    pictures(wood, brass)
+    millwork(wood, brass)
+    cord(-0.212, 0.59, 0.8, 0.004, wood)
     seat = papasan(wood, steel)
     cat.scale = (1.36,) * 3
     cat.location = (0.572, -0.145, seat - 0.37 * cat.scale.z * H)
     cat.rotation_euler.z = 0.31
-    plant(1.366, 0.374, 0, 1.196, rng)
-    plant(1.103, -0.707, 0.022, 0.637, rng)
-    plant(-1.076, -0.772, 0.022, 0.714, rng)
+    plant(1, (1.343, 0.419, 0), 1.251, 0.91)
+    plant(2, (1.062, -0.689, 0.021), 0.609, 0.62)
+    plant(2, (-1.044, -0.798, 0.021), 0.546, 3.87)
+    plant(4, (-0.472, 0.589, 0.878), 0.179, 1.88)
     table(wood, brass)
     block((-0.541, 0.331, 0.033), (0.206, 0.238, 0.06), wood)
     sisal = wash("Sisal", (0.509, 0.303, 0.132), 38)
