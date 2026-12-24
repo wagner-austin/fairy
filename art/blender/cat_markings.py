@@ -48,7 +48,7 @@ def _face(p: Field) -> Field:
     high = p[:, 2] / CM
     muzzle = 2.4 * _bump(p, (0.4, -5.8, 2.3), (2.3, 2.6, 1.9))
     # Hair by hair the blaze frays into uneven lines that run up over the forehead.
-    along = p * np.array([1.0, 0.16, 0.16])
+    along = p * np.array([1.0, 0.05, 0.05])
     lines = 0.9 * waves(along, 33, 0.31 * CM) + 0.6 * waves(along, 37, 0.17 * CM)
     reach = 1.45 - 0.52 * np.clip(high - 4.0, 0, 1.8) + 0.24 * lines * ramp(high, 4.0, 5.2)
     blaze = np.exp(-((wide / np.maximum(reach, 0.30)) ** 2)) * front
@@ -107,10 +107,11 @@ def _trunk(p: Field) -> Field:
     shade -= 0.23 * withers * (1 + 0.3 * fleck)  # brown leads into the dark of the back
     shade -= 0.11 * ramp(y, 0.095, 0.145) * ramp(z, 0.275, 0.225)  # the back of the thighs
     # Brown over the croup, with the dark of the tail running up along the spine.
-    shade -= 0.14 * ramp(y, 0.0, 0.08) * ramp(y, 0.190, 0.120) * ramp(z, 0.235, 0.262)
+    shade -= 0.07 * ramp(y, 0.0, 0.08) * ramp(y, 0.190, 0.120) * ramp(z, 0.235, 0.262)
     lean = y + 0.30 * (z - 0.27) + 0.010 * warp
-    shade -= 0.19 * np.exp(-(((lean + 0.074) / 0.026) ** 2) - ((z - 0.258) / 0.034) ** 2)
-    shade += 0.12 * np.exp(-(((lean - 0.068) / 0.044) ** 2) - ((z - 0.255) / 0.040) ** 2)
+    reach = np.where(lean < -0.074, 0.026, 0.052)  # the pale patch fades slowly into the back
+    shade -= 0.16 * np.exp(-(((lean + 0.074) / reach) ** 2) - ((z - 0.258) / 0.034) ** 2)
+    shade += 0.15 * np.exp(-(((lean - 0.100) / 0.046) ** 2) - ((z - 0.250) / 0.040) ** 2)
     # Ghost tabby: broken bars that never quite close.
     bars = 0.5 * np.sin(2 * np.pi * lean / 0.040 + 1.4 * warp)
     flank = ramp(z, 0.165, 0.205) * ramp(-y, 0.180, 0.130) * ramp(x, 0.010, 0.034)

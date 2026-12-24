@@ -131,7 +131,7 @@ def _nose_pad(p: Field) -> Field:
     p[:, 1] += 0.0016 * _blob(p, (0.0, -0.066, 0.0150), (0.0090, 0.020, 0.0020))
     drop = 0.80 * (wide - 0.0044)  # nostrils: commas that rise towards the cheek
     slit = np.stack([p[:, 0], p[:, 1], p[:, 2] - drop], axis=1)
-    p[:, 1] += 0.0040 * _blob(slit, (0.0044, -0.066, 0.0204), (0.0024, 0.020, 0.0016))
+    p[:, 1] += 0.0018 * _blob(slit, (0.0044, -0.066, 0.0204), (0.0024, 0.020, 0.0016))
     p[:, 1] += 0.0036 * lip_line(p, 1.2)
     return p
 

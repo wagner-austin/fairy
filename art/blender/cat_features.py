@@ -137,12 +137,12 @@ def creases(skin: Skin) -> bpy.types.Object:
     Each is a dark thread laid on the skin through points in head millimetres (across, up)
     with its half width there.
     """
-    nostril = [(2.7, 18.6, 0.9), (3.4, 19.4, 1.5), (4.7, 20.8, 1.2), (6.0, 21.9, 0.7)]
-    mouth = [(0.0, 11.9, 0.55), (2.6, 10.9, 0.50), (6.0, 9.0, 0.45), (9.4, 6.9, 0.34)]
+    nostril = [(2.5, 18.7, 0.3), (3.3, 19.3, 1.5), (4.9, 20.2, 1.0), (6.9, 20.9, 0.05)]
+    mouth = [(0.0, 11.9, 0.36), (2.6, 10.9, 0.36), (6.0, 9.0, 0.30), (9.8, 6.6, 0.05)]
     lines = [
         [(side * x, z, r) for x, z, r in line] for line in (nostril, mouth) for side in (-1, 1)
     ]
-    lines.append([(0.0, 19.0, 0.18), (0.0, 16.5, 0.30), (0.0, 14.0, 0.34), (0.0, 11.9, 0.45)])
+    lines.append([(0.0, 19.0, 0.08), (0.0, 16.5, 0.20), (0.0, 14.0, 0.24), (0.0, 11.9, 0.34)])
     front = np.flatnonzero((skin.part == HEAD) & (skin.rest[:, 1] < -0.036))
     rest = skin.rest[front]
     mesh = skin.obj.data

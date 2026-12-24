@@ -14,9 +14,9 @@ from cat_markings import bare, darkness, inner_ear, lengths
 
 WISP = 0.0014  # metres between the tips that neighbouring hairs share
 STOPS = (
-    (0.00, (0.640, 0.480, 0.320)),
-    (0.28, (0.430, 0.288, 0.175)),
-    (0.52, (0.190, 0.110, 0.060)),
+    (0.00, (0.640, 0.500, 0.365)),
+    (0.28, (0.430, 0.303, 0.203)),
+    (0.52, (0.190, 0.113, 0.067)),
     (0.76, (0.052, 0.028, 0.0165)),
     (1.00, (0.0062, 0.0046, 0.0042)),
 )
@@ -301,6 +301,10 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     flank *= ramp(y, 0.13, 0.09)
     stands = (~groom.under) & (rng.random(groom.n) < 0.16)
     groom.lay = groom.lay * np.where(stands, 1 + 1.2 * (1 - flank), 1)
+    # On the flank every third single hair is a long one that crosses over the others.
+    guard = groom.single * flank * ramp(z, 0.300, 0.280) * (rng.random(groom.n) < 0.34)
+    groom.metres = groom.metres * (1 + 0.45 * guard)
+    groom.lay = groom.lay * (1 + 0.60 * guard)
     fibre = np.where(groom.single, 1.05 + 0.25 * groom.rnd, 0.95 + 0.08 * groom.rnd)
     t = np.linspace(0, 1, K + 1)
     thick = np.where(groom.under, 0.000060, np.where(groom.single, 0.000150, 0.000082))
