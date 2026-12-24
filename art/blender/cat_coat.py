@@ -274,16 +274,20 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     rng = np.random.default_rng(seed + 9)
     tone = shade[rows] + rng.normal(0, 0.018, groom.n) + np.where(groom.under, 0.06, 0.0)
     leads, wisp = groom.wisps()
-    streak = 0.06 * (groom.clump_rnd[groom.clump] - 0.5) + rng.normal(0, 0.036, len(leads))[wisp]
+    streak = 0.09 * (groom.clump_rnd[groom.clump] - 0.5) + rng.normal(0, 0.060, len(leads))[wisp]
     tone += streak * (1 - shade[rows] ** 2)
     # What the eye reads as fur are single pale guard hairs, a pixel wide, over a calm ground.
     groom.single = (~groom.under) & (rng.random(groom.n) < 0.085)
     # The mask stays black; on legs, tail and the backs of the ears brown hairs show.
     brown = np.where(np.isin(skin.part[rows], (PAW, TAIL)), 0.10, 0.08 * ear_share(skin.rest[rows]))
-    pale = brown + (0.34 - brown) * ramp(shade[rows], 0.94, 0.62)
+    pale = brown + (0.42 - brown) * ramp(shade[rows], 0.94, 0.60)
     tone -= np.where(groom.single, pale, 0)
     tone += np.where(groom.single, 0.0, 0.045)
     groom.metres = np.where(groom.single, groom.metres * 1.18, groom.metres)
+    # A few long hairs leave the tip of each ear.
+    tip = ear_share(skin.rest[rows]) * ramp(skin.rest[rows, 2], 0.1045, 0.1070)
+    tip *= (skin.part[rows] == HEAD) * (groom.rnd < 0.05)
+    groom.metres = np.where(tip > 0.5, 0.0085, groom.metres)
     # Off the sleek flank a few hairs stand up and soften her outline.
     y, z = skin.rest[rows, 1], skin.rest[rows, 2]
     flank = (skin.part[rows] == BODY) * ramp(y, -0.13, -0.07) * ramp(z, 0.17, 0.21)

@@ -97,8 +97,7 @@ def _trunk(p: Field) -> Field:
     shade += 0.09 * withers * (1 + 0.3 * fleck)  # the dark of the back begins at the withers
     shade -= 0.05 * ramp(y, 0.095, 0.145) * ramp(z, 0.265, 0.225)  # the back of the thighs
     # Brown over the croup, with the dark of the tail running up along the spine.
-    shade -= 0.18 * ramp(y, 0.0, 0.08) * ramp(y, 0.150, 0.115) * ramp(z, 0.245, 0.275)
-    shade += 0.05 * ramp(x, 0.020, 0.004) * ramp(y, 0.03, 0.13) * ramp(z, 0.235, 0.275)
+    shade -= 0.14 * ramp(y, 0.0, 0.08) * ramp(y, 0.190, 0.120) * ramp(z, 0.235, 0.262)
     lean = y + 0.30 * (z - 0.27) + 0.010 * warp
     shade -= 0.17 * np.exp(-(((lean + 0.074) / 0.042) ** 2) - ((z - 0.262) / 0.036) ** 2)
     shade += 0.09 * np.exp(-(((lean - 0.068) / 0.044) ** 2) - ((z - 0.255) / 0.040) ** 2)
@@ -143,7 +142,8 @@ def darkness(rest: Field, part: Field) -> Field:
     limb *= ramp(z, 0.245, 0.165)
     limb = np.where(part == PAW, np.maximum(limb, ramp(z, 0.215, 0.140)), limb)
     shade = np.where(part == HEAD, _face(rest), body + (legs - body) * limb)
-    along = np.linalg.norm(rest - np.array([0, 0.150, 0.269]), axis=1)
+    along = np.linalg.norm(rest - np.array([0, 0.150, 0.257]), axis=1)
+    along += 0.016 * waves(rest, 15, 0.022) + 0.010 * waves(rest, 16, 0.010)
     tail = body + (0.99 - body) * ramp(along, 0.004, 0.075)
     shade += (1 - shade) * toe_groove(rest, part)
     return np.clip(np.where(part == TAIL, tail, shade), 0, 1)
@@ -175,7 +175,7 @@ def lengths(rest: Field, part: Field) -> Field:
     z = rest[:, 2]
     trunk = 0.0130 + 0.002 * ramp(z, 0.21, 0.17)
     trunk -= 0.0045 * ramp(-rest[:, 1], 0.09, 0.16)  # short and dense on neck and chest
-    trunk -= 0.0035 * ramp(rest[:, 1], 0.05, 0.12)
+    trunk -= 0.0015 * ramp(rest[:, 1], 0.05, 0.12)
     leg = 0.0022 + 0.0012 * ramp(z, 0.012, 0.030) + 0.0076 * ramp(z, 0.03, 0.20)
     leg *= 1 - 0.55 * toe_groove(rest, part)
     p = rest / CM / HEAD_SCALE * 1.12
@@ -190,11 +190,11 @@ def lengths(rest: Field, part: Field) -> Field:
     foot *= ramp(np.abs(rest[:, 0]), 0.044, 0.039)
     across, _ = ear_place(rest)
     ear = 0.0007 + 0.0030 * ramp(1 - np.abs(across), 0.02, 0.25) * ramp(z, 0.102, 0.094)
-    face += (ear + 0.0050 * ramp(z, 0.1060, 0.1085) - face) * ear_mask(rest)  # tufted tips
+    face += (ear + 0.0008 * ramp(z, 0.1040, 0.1070) - face) * ear_mask(rest)
     face += 0.0090 * foot
     face *= 1 - 0.60 * lip_line(rest, 2.4)  # hair stops short of the lips
     face *= 0.55 + 0.45 * ramp(eye_gap(rest), 0.05, 0.5)
-    along = np.linalg.norm(rest - np.array([0, 0.150, 0.288]), axis=1)
+    along = np.linalg.norm(rest - np.array([0, 0.150, 0.276]), axis=1)
     tail = 0.0125 - 0.0015 * ramp(along, 0.02, 0.12)
     result = np.where(part == HEAD, face, trunk)
     result = np.where(part == PAW, np.minimum(leg, trunk), result)
