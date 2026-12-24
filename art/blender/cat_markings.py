@@ -98,21 +98,24 @@ def _trunk(p: Field) -> Field:
     x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
     warp = 0.55 * waves(p, 11, 0.09) + 0.30 * waves(p, 12, 0.035)
     fleck = 0.5 * waves(p, 13, 0.030) + 0.4 * waves(p, 14, 0.016)
-    shade = 0.41 + 0.23 * ramp(y, -0.14, 0.05) + 0.11 * ramp(z, 0.215, 0.170)
+    shade = 0.41 + 0.17 * ramp(y, -0.14, 0.05) + 0.11 * ramp(z, 0.215, 0.170)
+    # The shoulder is brown too, so the back does not begin with an edge behind it.
+    shoulder = ramp(y, -0.190, -0.150) * ramp(y, 0.030, -0.030) * ramp(z, 0.160, 0.205)
+    shade += 0.10 * shoulder * ramp(x, 0.018, 0.042)
     shade += 0.09 + 0.12 * ramp(z, 0.235, 0.315) * ramp(y + 0.012 * warp, -0.115, -0.010)  # saddle
     shade += 0.03 * ramp(x, 0.024, 0.0) * ramp(z, 0.25, 0.31) * ramp(y, -0.05, 0.04)
     withers = ramp(z, 0.265, 0.315) * ramp(y, -0.120, -0.045) * ramp(y, 0.040, -0.040)
-    shade -= 0.17 * withers * (1 + 0.3 * fleck)  # brown leads into the dark of the back
+    shade -= 0.23 * withers * (1 + 0.3 * fleck)  # brown leads into the dark of the back
     shade -= 0.11 * ramp(y, 0.095, 0.145) * ramp(z, 0.275, 0.225)  # the back of the thighs
     # Brown over the croup, with the dark of the tail running up along the spine.
     shade -= 0.14 * ramp(y, 0.0, 0.08) * ramp(y, 0.190, 0.120) * ramp(z, 0.235, 0.262)
     lean = y + 0.30 * (z - 0.27) + 0.010 * warp
-    shade -= 0.13 * np.exp(-(((lean + 0.074) / 0.042) ** 2) - ((z - 0.262) / 0.036) ** 2)
-    shade += 0.15 * np.exp(-(((lean - 0.068) / 0.044) ** 2) - ((z - 0.255) / 0.040) ** 2)
+    shade -= 0.19 * np.exp(-(((lean + 0.074) / 0.026) ** 2) - ((z - 0.258) / 0.034) ** 2)
+    shade += 0.12 * np.exp(-(((lean - 0.068) / 0.044) ** 2) - ((z - 0.255) / 0.040) ** 2)
     # Ghost tabby: broken bars that never quite close.
     bars = 0.5 * np.sin(2 * np.pi * lean / 0.040 + 1.4 * warp)
-    flank = ramp(z, 0.165, 0.205) * ramp(-y, 0.12, 0.05)
-    shade += 0.10 * bars * flank * np.clip(0.9 + 0.5 * fleck, 0, 1.6)
+    flank = ramp(z, 0.165, 0.205) * ramp(-y, 0.180, 0.130) * ramp(x, 0.010, 0.034)
+    shade += 0.13 * bars * flank * np.clip(0.9 + 0.5 * fleck, 0, 1.6)
     front = ramp(-y, 0.10, 0.17)
     shade += 0.10 * front * ramp(x, 0.022, 0.060) * ramp(z, 0.30, 0.24)
     shade -= 0.05 * front * ramp(x, 0.030, 0.004) * ramp(z, 0.17, 0.21)
