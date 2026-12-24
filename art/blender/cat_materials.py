@@ -1,0 +1,151 @@
+"""Physically based room materials, mapped in metres from the CC0 source maps."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import bpy
+from bear_mesh import make_principled
+
+SOURCES = Path(__file__).resolve().parents[2] / "assets" / "room-sources"
+Mat = bpy.types.Material
+Triple = tuple[float, float, float]
+
+
+def image(name: str, linear: bool = False) -> bpy.types.Image:
+    """Load a source map once, with the colour space its channel needs."""
+    img = bpy.data.images.load(str(SOURCES / name), check_existing=True)
+    if linear:
+        img.colorspace_settings.name = "Non-Color"
+    return img
+
+
+def shader(mat: Mat) -> bpy.types.Node:
+    """The material's Principled BSDF."""
+    return mat.node_tree.nodes["Principled BSDF"]
+
+
+def solid(name: str, color: Triple, rough: float, metal: float = 0.0) -> Mat:
+    """One uniform surface."""
+    mat = make_principled(name, color, rough)
+    shader(mat).inputs["Metallic"].default_value = metal
+    return mat
+
+
+def pbr(
+    name: str,
+    asset: str,
+    size: float,
+    tint: Triple = (1, 1, 1),
+    relief: float = 0.6,
+    uv: bool = False,
+    stretch: Triple = (1, 1, 1),
+    dyed: bool = False,
+) -> Mat:
+    """Diffuse, roughness and normal maps repeating every ``size`` metres.
+
+    ``dyed`` keeps only the weave of the diffuse map and takes the colour from ``tint``.
+    """
+    mat = make_principled(name, tint, 0.6)
+    tree = mat.node_tree
+    node = shader(mat)
+    axes = tree.nodes.new("ShaderNodeTexCoord")
+    coord = tree.nodes.new("ShaderNodeVectorMath")
+    coord.operation = "MULTIPLY"
+    coord.inputs[1].default_value = tuple(s / size for s in stretch)
+    tree.links.new(axes.outputs["UV" if uv else "Object"], coord.inputs[0])
+    for channel in ("Diffuse", "Rough", "nor_gl"):
+        tex = tree.nodes.new("ShaderNodeTexImage")
+        tex.image = image(f"{asset}_{channel}.jpg", channel != "Diffuse")
+        if not uv:
+            tex.projection, tex.projection_blend = "BOX", 0.15
+        tree.links.new(coord.outputs[0], tex.inputs[0])
+        if channel == "Diffuse":
+            mix = tree.nodes.new("ShaderNodeMix")
+            mix.data_type, mix.blend_type = "RGBA", "MULTIPLY"
+            mix.inputs[0].default_value = 1
+            mix.inputs[7].default_value = (*tint, 1)
+            weave = tex.outputs[0]
+            if dyed:
+                pale = tree.nodes.new("ShaderNodeHueSaturation")
+                pale.inputs["Saturation"].default_value = 0.0
+                pale.inputs["Value"].default_value = 2.2
+                tree.links.new(weave, pale.inputs["Color"])
+                weave = pale.outputs[0]
+            tree.links.new(weave, mix.inputs[6])
+            tree.links.new(mix.outputs[2], node.inputs["Base Color"])
+        elif channel == "Rough":
+            tree.links.new(tex.outputs[0], node.inputs["Roughness"])
+        elif uv:
+            normal = tree.nodes.new("ShaderNodeNormalMap")
+            normal.inputs["Strength"].default_value = relief
+            tree.links.new(tex.outputs[0], normal.inputs["Color"])
+            tree.links.new(normal.outputs[0], node.inputs["Normal"])
+        else:
+            # A tangent map has no frame on a box projection; its slope drives a bump instead.
+            grey = tree.nodes.new("ShaderNodeRGBToBW")
+            bump = tree.nodes.new("ShaderNodeBump")
+            bump.inputs["Strength"].default_value = relief
+            bump.inputs["Distance"].default_value = 0.0008
+            tree.links.new(tex.outputs[0], grey.inputs[0])
+            tree.links.new(grey.outputs[0], bump.inputs["Height"])
+            tree.links.new(bump.outputs[0], node.inputs["Normal"])
+    return mat
+
+
+def painting(name: str, picture: bpy.types.Image, rough: float = 0.55) -> Mat:
+    """A picture spread over the face's own UV map."""
+    mat = make_principled(name, (1, 1, 1), rough)
+    tree = mat.node_tree
+    tex = tree.nodes.new("ShaderNodeTexImage")
+    tex.image = picture
+    tree.links.new(tex.outputs[0], shader(mat).inputs["Base Color"])
+    return mat
+
+
+def glowing(name: str, color: Triple, strength: float) -> Mat:
+    """A surface that emits; the lamp's own surfaces are driven by its control."""
+    mat = make_principled(name, color, 0.5)
+    shader(mat).inputs["Emission Color"].default_value = (*color, 1)
+    shader(mat).inputs["Emission Strength"].default_value = strength
+    return mat
+
+
+def thin_cloth(name: str, color: Triple, through: float, holes: float) -> Mat:
+    """Woven cloth that scatters light through and leaks some between its threads."""
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    tree = mat.node_tree
+    tree.nodes.clear()
+    diffuse = tree.nodes.new("ShaderNodeBsdfDiffuse")
+    passing = tree.nodes.new("ShaderNodeBsdfTranslucent")
+    clear = tree.nodes.new("ShaderNodeBsdfTransparent")
+    diffuse.inputs["Color"].default_value = (*color, 1)
+    passing.inputs["Color"].default_value = (*color, 1)
+    both, weave = tree.nodes.new("ShaderNodeMixShader"), tree.nodes.new("ShaderNodeMixShader")
+    both.inputs[0].default_value = through
+    axes = tree.nodes.new("ShaderNodeTexCoord")
+    threads = []
+    for direction in ("X", "Y"):
+        wave = tree.nodes.new("ShaderNodeTexWave")
+        wave.bands_direction = direction
+        wave.inputs["Scale"].default_value = 420
+        wave.inputs["Distortion"].default_value = 0.6
+        tree.links.new(axes.outputs["UV"], wave.inputs["Vector"])
+        threads.append(wave)
+    gap = tree.nodes.new("ShaderNodeMath")
+    gap.operation = "MULTIPLY"
+    tree.links.new(threads[0].outputs["Fac"], gap.inputs[0])
+    tree.links.new(threads[1].outputs["Fac"], gap.inputs[1])
+    leak = tree.nodes.new("ShaderNodeMath")
+    leak.operation = "MULTIPLY_ADD"
+    leak.inputs[1].default_value, leak.inputs[2].default_value = holes * 2, holes * 0.5
+    tree.links.new(gap.outputs[0], leak.inputs[0])
+    out = tree.nodes.new("ShaderNodeOutputMaterial")
+    tree.links.new(diffuse.outputs[0], both.inputs[1])
+    tree.links.new(passing.outputs[0], both.inputs[2])
+    tree.links.new(leak.outputs[0], weave.inputs[0])
+    tree.links.new(both.outputs[0], weave.inputs[1])
+    tree.links.new(clear.outputs[0], weave.inputs[2])
+    tree.links.new(weave.outputs[0], out.inputs[0])
+    return mat

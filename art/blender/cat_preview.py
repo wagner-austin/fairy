@@ -1,4 +1,7 @@
-"""Review one 16-sample view of Emma with the shared Bear camera and groom."""
+"""Render Emma on the shared Bear studio or in her room, whole or as a 1:1 crop.
+
+No denoiser runs in either scene: single hairs and fibres are what the picture is for.
+"""
 
 from __future__ import annotations
 
@@ -12,116 +15,121 @@ from pathlib import Path
 import bpy
 from mathutils import Vector
 
-ROOT = Path(__file__).resolve().parents[2]
+# view: (pose, point looked at, elevation, turn about her, distance, height of the frame)
+VIEWS = {
+    "left": ("leftward", (0.0, -0.005, 0.232), 3.0, 90.0, 1.70, 0.719),
+    "right": ("rightward", (0.0, -0.005, 0.232), 3.0, -90.0, 1.70, 0.719),
+    "front": ("facing", (0.0, 0.0, 0.219), 5.0, 0.0, 1.45, 0.555),
+    "back": ("square", (0.0, 0.0, 0.222), 5.0, 180.0, 2.20, 0.540),
+    "lie": ("curled", (0.0, -0.01, 0.105), 14.0, 0.0, 1.45, 0.614),
+    "face": ("curled", (0.128, -0.085, 0.165), 6.0, 0.0, 0.62, 0.263),
+}
 
 
-def _detail(scene: bpy.types.Scene) -> None:
-    """Leave a small share of the fine original strands in the denoised preview."""
-    scene.cycles.use_denoising = False
-    bpy.context.view_layer.cycles.denoising_store_passes = True
-    tree = bpy.data.node_groups.new("Strand detail", "CompositorNodeTree")
-    tree.interface.new_socket(name="Image", in_out="OUTPUT", socket_type="NodeSocketColor")
-    source = tree.nodes.new("CompositorNodeRLayers")
-    smooth = tree.nodes.new("CompositorNodeDenoise")
-    mix = tree.nodes.new("ShaderNodeMix")
-    mix.data_type = "RGBA"
-    mix.inputs[0].default_value = 0.13
-    out = tree.nodes.new("NodeGroupOutput")
-    for layer, socket in (
-        ("Image", "Image"),
-        ("Denoising Normal", "Normal"),
-        ("Denoising Albedo", "Albedo"),
-    ):
-        tree.links.new(source.outputs[layer], smooth.inputs[socket])
-    tree.links.new(smooth.outputs["Image"], mix.inputs[6])
-    tree.links.new(source.outputs["Image"], mix.inputs[7])
-    tree.links.new(mix.outputs[2], out.inputs["Image"])
-    scene.compositing_node_group = tree
+def parse_args() -> argparse.Namespace:
+    """Read the arguments after Blender's ``--``."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--scene", choices=("studio", "room"), required=True)
+    parser.add_argument("--views", default="lie", help=f"studio cameras, of {','.join(VIEWS)}")
+    parser.add_argument("--device", choices=("optix", "cuda"), default="optix")
+    parser.add_argument("--samples", type=int, default=64)
+    parser.add_argument("--hairs", type=int, default=2_600_000)
+    parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--width", type=int, default=3840)
+    parser.add_argument("--height", type=int, default=2160)
+    parser.add_argument("--crop", default="", help="left,top,right,bottom in final pixels")
+    parser.add_argument("--save", action="store_true", help="also write the editable scene")
+    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
+    if args.scene == "room" and args.views != "lie":
+        parser.error("the room has one camera; --views belongs to the studio")
+    if not set(args.views.split(",")) <= set(VIEWS):
+        parser.error(f"--views takes {','.join(VIEWS)}")
+    if len({VIEWS[view][0] for view in args.views.split(",")}) > 1:
+        parser.error("one run builds one pose; ask for standing and curled views apart")
+    return args
+
+
+def _border(scene: bpy.types.Scene, crop: str, width: int, height: int) -> None:
+    if not crop:
+        return
+    left, top, right, bottom = (int(v) for v in crop.split(","))
+    if not (0 <= left < right <= width and 0 <= top < bottom <= height):
+        raise ValueError(f"crop {crop} is outside {width}x{height}")
+    render = scene.render
+    render.use_border = render.use_crop_to_border = True
+    render.border_min_x, render.border_max_x = left / width, right / width
+    render.border_min_y, render.border_max_y = 1 - bottom / height, 1 - top / height
+
+
+def _studio_camera(camera: bpy.types.Object, view: str) -> None:
+    _, center, elevation, turn, distance, tall = VIEWS[view]
+    a, e = math.radians(turn), math.radians(elevation)
+    way = Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)))
+    camera.location = Vector(center) + way * distance
+    camera.rotation_euler = (-way).to_track_quat("-Z", "Y").to_euler()
+    camera.data.sensor_fit = "VERTICAL"
+    camera.data.lens = camera.data.sensor_height * distance / tall
+    camera.data.dof.use_dof = False  # the sheets are sharp from whiskers to tail
 
 
 def main() -> None:
-    """Render a still in a fresh directory and optionally retain an editable studio."""
+    """Build the chosen scene, render it on the GPU and record how."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from bear_studio import aim_camera, setup_studio
+    from bear_studio import setup_studio
     from cat_model import build_cat
-    from cat_pigment import Pigment
+    from cat_studio import light_sheet, on_white, turn_lights
 
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument(
-        "--view", choices=("front", "three", "side", "back", "opposite"), default="front"
-    )
-    parser.add_argument("--device", choices=("cpu", "optix", "cuda"), required=True)
-    parser.add_argument("--room", action="store_true")
-    parser.add_argument("--pigment", nargs=4, type=Path, metavar=("LEFT", "RIGHT", "FRONT", "BACK"))
-    parser.add_argument("--save", action="store_true")
-    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
-    if args.room and args.view != "front":
-        parser.error("The room is framed for the front view")
-    if bpy.app.version != (5, 0, 1):
-        raise RuntimeError("Emma requires Blender 5.0.1")
+    args = parse_args()
     args.out.mkdir(parents=True, exist_ok=False)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    cam = setup_studio("black" if args.room else "white", 1024, 16, args.device)
-    aim_camera(cam, "front")
+    camera = setup_studio(
+        "white" if args.scene == "studio" else "black", args.height, args.samples, args.device
+    )
     scene = bpy.context.scene
-    scene.cycles.seed = 7
-    scene.cycles.use_denoising = True
-    scene.cycles.denoiser = "OPENIMAGEDENOISE"
-    if not args.room:
-        from bear_mesh import H
-        from cat_anatomy import HEIGHT
-
-        angle = math.radians(
-            {"side": 0, "opposite": 180, "back": 90, "front": -90, "three": -52}[args.view]
-        )
-        cam.data.type = "ORTHO"
-        cam.data.ortho_scale = H * (1455 if args.view in {"front", "back"} else 2048) / HEIGHT
-        cam.data.dof.use_dof = False
-        target = Vector((0 if args.view in {"side", "opposite"} else -0.061, 0, 636 * H / HEIGHT))
-        cam.location = target + Vector(
-            (
-                2 * math.sin(angle),
-                -2 * math.cos(angle),
-                0.20 if args.view in {"front", "back"} else 0.26,
-            )
-        )
-        cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
-        bpy.data.objects["LightRig"].rotation_euler.z = angle
-        bpy.data.objects["Floor"].scale = (3, 3, 3)
-        scene.view_settings.look = "AgX - Medium High Contrast"
-        floor = bpy.data.objects["Floor"].data.materials[0].node_tree.nodes["Principled BSDF"]
-        floor.inputs["Emission Color"].default_value = (1, 1, 1, 1)
-        tree = bpy.data.objects["Floor"].data.materials[0].node_tree
-        path = tree.nodes.new("ShaderNodeLightPath")
-        tree.links.new(path.outputs["Is Camera Ray"], floor.inputs["Emission Strength"])
-        bpy.data.objects["Rim"].data.energy = 10
-        _detail(scene)
-    sources = ROOT / "assets/balloon-sources"
-    hdri = json.loads((sources / "source.json").read_text())["environment"]
-    path = sources / hdri["file"]
-    if hashlib.sha256(path.read_bytes()).hexdigest() != hdri["sha256"]:
-        raise ValueError("Studio environment hash mismatch")
-    world = scene.world.node_tree
-    env = world.nodes.new("ShaderNodeTexEnvironment")
-    env.image = bpy.data.images.load(str(path))
-    env.image.pack()
-    bg = world.nodes["Background"]
-    world.links.new(env.outputs["Color"], bg.inputs["Color"])
-    bg.inputs["Strength"].default_value = 0.21
-    yaw = math.radians({"side": 29, "opposite": -29, "three": 14}.get(args.view, 0))
-    if args.room:
-        yaw = math.radians(58)
-    pigment = Pigment.read(args.pigment) if args.pigment else None
-    cat = build_cat(1450000, args.room, yaw, pigment)
-    if args.room:
+    scene.cycles.seed = args.seed
+    scene.render.resolution_x, scene.render.resolution_y = args.width, args.height
+    pose = VIEWS[args.views.split(",")[0]][0]
+    cat = build_cat(pose, args.hairs, args.seed)
+    if pose == "curled":
+        cat.location.z = 0.021
+    if args.scene == "room":
         from cat_room import dress_room
 
-        dress_room(scene, cat)
-    scene.render.filepath = str(args.out.resolve() / "emma.png")
+        dress_room(scene, cat, args.seed)
+    else:
+        light_sheet(scene)
+    _border(scene, args.crop, args.width, args.height)
+    if scene.cycles.device != "GPU" or scene.cycles.use_denoising:
+        raise RuntimeError("Emma renders on a GPU without a denoiser")
     if args.save:
-        bpy.ops.wm.save_as_mainfile(filepath=str(args.out.resolve() / "emma.blend"), compress=True)
-    bpy.ops.render.render(write_still=True)
+        bpy.ops.file.pack_all()
+        bpy.ops.wm.save_as_mainfile(filepath=str(args.out / "emma.blend"))
+    hashes = {}
+    for view in args.views.split(","):
+        target = args.out / ("emma.png" if args.scene == "room" else f"{view}.png")
+        if args.scene == "studio":
+            _studio_camera(camera, view)
+            turn_lights(VIEWS[view][3])
+        scene.render.filepath = str(target)
+        bpy.ops.render.render(write_still=True)
+        if args.scene == "studio":
+            on_white(target)
+        hashes[target.name] = hashlib.sha256(target.read_bytes()).hexdigest()
+    preferences = bpy.context.preferences.addons["cycles"].preferences
+    facts = {
+        "blender": bpy.app.version_string,
+        "command": sys.argv[sys.argv.index("--") + 1 :],
+        "backend": preferences.compute_device_type,
+        "devices": [d.name for d in preferences.devices if d.use],
+        "samples": scene.cycles.samples,
+        "seed": scene.cycles.seed,
+        "hairs": args.hairs,
+        "denoised": scene.cycles.use_denoising,
+        "sha256": hashes,
+    }
+    (args.out / "render.json").write_text(json.dumps(facts, indent=1) + "\n")
+    print("RENDERED", json.dumps(facts))
 
 
 if __name__ == "__main__":

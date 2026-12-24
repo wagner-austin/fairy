@@ -1,0 +1,140 @@
+"""The rose fleece print: cat faces, paws, blossoms and leaves, painted in numpy."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+import numpy as np
+
+Field = np.ndarray
+Painter = Callable[[Field, Field, np.random.Generator], tuple[Field, Field]]
+
+ROSE = np.array([0.80, 0.42, 0.40])
+NAVY = np.array([0.075, 0.115, 0.23])
+CORAL = np.array([0.72, 0.17, 0.12])
+TEAL = np.array([0.10, 0.31, 0.32])
+COATS = (
+    (np.array([0.24, 0.29, 0.37]), np.array([0.075, 0.10, 0.15]), np.array([0.72, 0.74, 0.76])),
+    (np.array([0.30, 0.15, 0.075]), np.array([0.14, 0.06, 0.03]), np.array([0.84, 0.78, 0.70])),
+    (np.array([0.50, 0.24, 0.10]), np.array([0.26, 0.10, 0.04]), np.array([0.86, 0.80, 0.72])),
+)
+
+
+def _soft(distance: Field, width: float = 0.035) -> Field:
+    """Coverage from a signed distance that is negative inside."""
+    return np.clip(0.5 - distance / width, 0, 1)
+
+
+def _oval(u: Field, v: Field, x: float, y: float, a: float, b: float, turn: float = 0) -> Field:
+    c, s = np.cos(turn), np.sin(turn)
+    p, q = (u - x) * c + (v - y) * s, -(u - x) * s + (v - y) * c
+    return (np.hypot(p / a, q / b) - 1) * min(a, b)
+
+
+def _paw(u: Field, v: Field, rng: np.random.Generator) -> tuple[Field, Field]:
+    shape = np.minimum(_oval(u, v, 0, -0.28, 0.46, 0.36), _oval(u, v, 0, -0.46, 0.55, 0.22))
+    for x, y, t in (
+        (-0.60, 0.16, 0.45),
+        (-0.22, 0.52, 0.12),
+        (0.22, 0.52, -0.12),
+        (0.60, 0.16, -0.45),
+    ):
+        shape = np.minimum(shape, _oval(u, v, x, y, 0.17, 0.26, t))
+    ink = NAVY if rng.random() < 0.7 else CORAL
+    return np.broadcast_to(ink, (*u.shape, 3)).copy(), _soft(shape) * 0.9
+
+
+def _flower(u: Field, v: Field, rng: np.random.Generator) -> tuple[Field, Field]:
+    angle, r = np.arctan2(v, u), np.hypot(u, v)
+    petal = r - (0.52 + 0.30 * np.abs(np.cos(2.5 * angle)))
+    color = np.broadcast_to(CORAL, (*u.shape, 3)) * (1.25 - 0.45 * r)[..., None]
+    heart = _soft(r - 0.17)[..., None]
+    return color * (1 - heart) + np.array([0.80, 0.50, 0.16]) * heart, _soft(petal) * 0.85
+
+
+def _leaf(u: Field, v: Field, rng: np.random.Generator) -> tuple[Field, Field]:
+    shape = np.abs(v) - 0.36 * np.sqrt(np.clip(1 - u**2, 0, 1)) * (1 - 0.35 * u)
+    shape = np.where(np.abs(u) > 0.98, 0.5, shape)
+    vein = np.minimum(np.abs(v), np.abs(np.abs(v) - 0.5 * ((u * 3.5) % 1) * 0.45))
+    color = TEAL * (1 + 0.8 * _soft(vein - 0.02, 0.03)[..., None])
+    return color, _soft(shape) * 0.85
+
+
+def _face(u: Field, v: Field, rng: np.random.Generator) -> tuple[Field, Field]:
+    coat, dark, pale = COATS[rng.integers(len(COATS))]
+    head = np.minimum(_oval(u, v, 0, -0.10, 0.66, 0.56), _oval(u, v, 0, -0.32, 0.56, 0.38))
+    lean = np.abs(u)
+    ear = np.maximum(np.maximum(lean - 0.66, 0.16 - lean), v - (0.34 + 0.92 * (lean - 0.16)))
+    ear = np.maximum(ear, 0.1 - v)
+    shape = np.minimum(head, ear)
+    color = np.broadcast_to(coat, (*u.shape, 3)).copy()
+
+    def lay(mask: Field, ink: Field) -> None:
+        nonlocal color
+        color = color + (ink - color) * mask[..., None]
+
+    bars = np.abs(((lean + 0.25 * np.abs(v - 0.2)) * 6) % 1 - 0.5) - 0.16
+    lay(_soft(np.maximum(bars, 0.08 - v), 0.08) * 0.85, dark)
+    side = np.abs(((v + 0.3 * lean) * 5.5) % 1 - 0.5) - 0.15
+    lay(_soft(np.maximum(side, 0.40 - lean), 0.08) * 0.8, dark)
+    lay(_soft(np.maximum(ear + 0.10, 0.22 - v), 0.05), np.array([0.62, 0.30, 0.27]))
+    lay(_soft(_oval(u, v, 0, -0.36, 0.34, 0.24)), pale)
+    lay(_soft(_oval(u, v, 0, 0.02, 0.10, 0.40)), pale)
+    for x in (-0.28, 0.28):
+        lay(_soft(_oval(u, v, x, -0.04, 0.135, 0.12, -x)), np.array([0.45, 0.52, 0.22]))
+        lay(_soft(_oval(u, v, x, -0.04, 0.055, 0.11)), np.array([0.01, 0.01, 0.012]))
+    lay(_soft(_oval(u, v, 0, -0.24, 0.075, 0.05)), np.array([0.45, 0.13, 0.12]))
+    mouth = np.abs(v + 0.36 + 0.10 * np.cos(lean * 14)) - 0.012
+    lay(_soft(np.maximum(mouth, lean - 0.17), 0.03), dark)
+    alpha = _soft(shape)
+    for slope in (-0.10, 0.04, 0.18):
+        hair = np.abs(v + 0.32 - slope * (lean - 0.3)) - 0.008
+        hair = np.maximum(hair, np.maximum(0.32 - lean, lean - 0.95))
+        whisker = _soft(hair, 0.022)
+        lay(whisker, np.array([0.86, 0.84, 0.82]))
+        alpha = np.maximum(alpha, whisker * 0.8)
+    return color, alpha
+
+
+def _mottle(shape: tuple[int, int], rng: np.random.Generator, scale: float) -> Field:
+    y, x = np.meshgrid(np.linspace(0, 1, shape[0]), np.linspace(0, 1, shape[1]), indexing="ij")
+    field = np.zeros(shape)
+    for _ in range(14):
+        k = rng.normal(size=2) * scale
+        field += np.cos(6.283 * (k[0] * x + k[1] * y) + rng.uniform(0, 6.283))
+    return field / 14**0.5
+
+
+def fleece_print(height: int, width: int, metres: tuple[float, float], seed: int) -> Field:
+    """Linear RGB print of ``metres`` (along, across) size, motifs 7 to 13 cm wide."""
+    rng = np.random.default_rng(seed)
+    canvas = ROSE * (1 + 0.07 * _mottle((height, width), rng, 4.0))[..., None]
+    dots = height / metres[0]
+    placed: list[tuple[float, float, float]] = []
+    painters: tuple[tuple[Painter, float, float], ...] = (
+        (_face, 0.072, 0.30),
+        (_paw, 0.036, 0.62),
+        (_flower, 0.028, 0.82),
+        (_leaf, 0.050, 1.0),
+    )
+    for _ in range(5200):
+        roll = rng.random()
+        paint, size = next((p, s) for p, s, limit in painters if roll <= limit)
+        size *= rng.uniform(0.85, 1.15)
+        y, x = rng.uniform(0, metres[0]), rng.uniform(0, metres[1])
+        if any((y - q) ** 2 + (x - p) ** 2 < (0.96 * (size + s)) ** 2 for q, p, s in placed):
+            continue
+        placed.append((y, x, size))
+        reach = int(size * 1.15 * dots) + 2
+        top, left = int(y * dots), int(x * dots)
+        rows = np.arange(max(top - reach, 0), min(top + reach, height))
+        cols = np.arange(max(left - reach, 0), min(left + reach, width))
+        if not len(rows) or not len(cols):
+            continue
+        b, a = np.meshgrid((rows - top) / dots / size, (cols - left) / dots / size, indexing="ij")
+        turn = rng.uniform(-0.5, 0.5) if paint is _face else rng.uniform(-3.1, 3.1)
+        u, v = a * np.cos(turn) + b * np.sin(turn), -a * np.sin(turn) + b * np.cos(turn)
+        color, alpha = paint(u, v, rng)
+        patch = canvas[rows[0] : rows[-1] + 1, cols[0] : cols[-1] + 1]
+        patch += (color - patch) * alpha[..., None]
+    return np.clip(canvas, 0, 1)
