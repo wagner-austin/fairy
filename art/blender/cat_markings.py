@@ -10,6 +10,7 @@ from cat_head import (
     above_ear_line,
     ear_axis,
     ear_inside,
+    ear_place,
     ear_share,
     eye_gap,
     lip_line,
@@ -67,7 +68,7 @@ def _face(p: Field) -> Field:
     base += 0.30 * np.exp(-((wide / 2.3) ** 2)) * front * ramp(high + ragged, 8.0, 5.2)
     base -= 0.12 * _bump(p, (1.9, -3.0, 5.3), (1.1, 1.8, 0.65))
     base -= 0.30 * _bump(p, (2.9, -2.2, 5.6), (1.0, 1.7, 0.85))
-    base -= 0.25 * ramp(high, 6.4, 7.4) + 0.04 * ramp(p[:, 1], 0.0, 2.4 * CM)
+    base -= 0.20 * ramp(high, 6.4, 7.4) + 0.04 * ramp(p[:, 1], 0.0, 2.4 * CM)
     shade = base + (0.99 - base) * np.clip(mask, 0, 1)
     # Towards the jaw the mask pales into the throat before the head ends.
     jaw = ramp(high - 0.50 * wide + 0.35 * ragged, 1.45, -0.20) * ramp(wide, 0.8, 2.2)
@@ -80,7 +81,9 @@ def _face(p: Field) -> Field:
     shade = np.maximum(shade, 0.97 * ramp(eye_gap(p) + 0.05 * ragged, 0.30, 0.08))
     shade -= 0.38 * tear_duct(p, 0.0070)
     shade -= 0.07 * _bump(p, (0.95, -5.6, 1.35), (0.60, 1.2, 0.50))  # so the lips read dark
-    return np.maximum(shade, 0.98 * ear_mask(p))
+    across, _ = ear_place(p)
+    ear = 0.98 - 0.07 * ear_share(p) * ramp(1 - np.abs(across), 0.05, 0.45)  # brown shines through
+    return np.maximum(shade, ear * ear_mask(p))
 
 
 def _trunk(p: Field) -> Field:
@@ -88,9 +91,9 @@ def _trunk(p: Field) -> Field:
     warp = 0.55 * waves(p, 11, 0.09) + 0.30 * waves(p, 12, 0.035)
     fleck = 0.5 * waves(p, 13, 0.030) + 0.4 * waves(p, 14, 0.016)
     shade = 0.38 + 0.28 * ramp(y, -0.14, 0.05) + 0.11 * ramp(z, 0.215, 0.170)
-    shade += 0.09 + 0.12 * ramp(z, 0.235, 0.315) * ramp(y + 0.012 * warp, -0.140, -0.020)  # saddle
+    shade += 0.09 + 0.12 * ramp(z, 0.235, 0.315) * ramp(y + 0.012 * warp, -0.115, -0.010)  # saddle
     shade += 0.05 * ramp(x, 0.024, 0.0) * ramp(z, 0.25, 0.31) * ramp(y, -0.05, 0.04)
-    withers = ramp(z, 0.265, 0.315) * ramp(y, -0.150, -0.070) * ramp(y, 0.030, -0.060)
+    withers = ramp(z, 0.265, 0.315) * ramp(y, -0.120, -0.045) * ramp(y, 0.040, -0.040)
     shade += 0.13 * withers * (1 + 0.5 * fleck)  # the dark of the back begins at the withers
     shade -= 0.05 * ramp(y, 0.095, 0.145) * ramp(z, 0.265, 0.225)  # the back of the thighs
     # Brown over the croup, with the dark of the tail running up along the spine.
@@ -108,7 +111,7 @@ def _trunk(p: Field) -> Field:
     shade -= 0.05 * front * ramp(x, 0.030, 0.004) * ramp(z, 0.17, 0.21)
     # Sides of the neck run pale up to the crown; the nape between them keeps its brown.
     aside = 0.25 * ramp(z, 0.285, 0.370) * ramp(y, -0.212, -0.182)  # but not under the jaw
-    shade -= aside * (ramp(x, 0.012, 0.036) - 0.45 * ramp(y, -0.20, -0.16))
+    shade -= aside * (0.15 + 0.85 * ramp(x, 0.012, 0.036) - 0.20 * ramp(y, -0.20, -0.16))
     collar = ramp(np.sin(2 * np.pi * (z + 0.30 * x) / 0.030 + 1.3 * warp), 0.0, 0.9)
     collar *= 1 - 0.65 * ramp(y, -0.205, -0.170)  # faint once it has come round the neck
     shade += 0.080 * collar * front * np.clip(0.9 + 0.3 * fleck, 0, 1.5)
@@ -185,7 +188,9 @@ def lengths(rest: Field, part: Field) -> Field:
     foot = np.exp(-(((above_ear_line(rest) + 0.0020) / 0.0055) ** 2))
     foot *= ramp(np.abs(rest[:, 0]), 0.012, 0.020) * ramp(rest[:, 1], 0.002, -0.008)
     foot *= ramp(np.abs(rest[:, 0]), 0.044, 0.039)
-    face += (0.0014 + 0.0042 * ramp(z, 0.105, 0.110) - face) * ear_mask(rest)  # tufted tips
+    across, _ = ear_place(rest)
+    ear = 0.0014 + 0.0024 * ramp(1 - np.abs(across), 0.03, 0.25) * ramp(z, 0.102, 0.094)
+    face += (ear + 0.0050 * ramp(z, 0.1060, 0.1085) - face) * ear_mask(rest)  # tufted tips
     face += 0.0090 * foot
     face *= 1 - 0.60 * lip_line(rest, 2.4)  # hair stops short of the lips
     face *= 0.55 + 0.45 * ramp(eye_gap(rest), 0.05, 0.5)

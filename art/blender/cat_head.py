@@ -165,7 +165,7 @@ def crown() -> tuple[Field, Field]:
 
 def _ear_width(rise: Field) -> Field:
     """Half width of an ear from its base at nought to its rounded tip at one."""
-    return np.maximum((1 - rise**1.60) ** 0.64, 0.05)
+    return np.maximum((1 - rise**1.45) ** 0.64, 0.05)
 
 
 def ear_place(p: Field) -> tuple[Field, Field]:
@@ -181,8 +181,10 @@ def ear_place(p: Field) -> tuple[Field, Field]:
 def ear_inside(p: Field) -> Field:
     """One in the middle of the cup, falling to nought at its black edge."""
     across, height = ear_place(p)
-    deep = np.where(across < 0, 0.62, 0.10)  # dark hair thins out slowly from the inner edge
-    cup = ramp(1 - np.abs(across), 0.02, deep) * ramp(1 - height, 0.03, 0.16)
+    # Dark hair thins out slowly from the inner edge. The outer wall runs back so steeply that
+    # a black rim of a millimetre is a hundredth of the width.
+    deep = np.where(across < 0, 0.62, 0.035)
+    cup = ramp(1 - np.abs(across), 0.005, deep) * ramp(1 - height, 0.03, 0.13)
     return cup * ramp(height, 0.02, 0.20)  # hair closes over the line on which the ear stands
 
 
@@ -320,7 +322,7 @@ def ear(side: float) -> tuple[Field, Field]:
     thick = 0.0016 * unit(edge / np.linalg.norm(base) * 2 + back)
     outer = inner + thick
     # Two folds rise from the bottom of the cup, the longer one along its outer side.
-    for place, wide, high, end in ((1.0, 0.17, 0.0085, 0.62), (0.30, 0.17, 0.0075, 0.40)):
+    for place, wide, high, end in ((0.82, 0.14, 0.0100, 0.58), (0.12, 0.17, 0.0090, 0.42)):
         fold = (
             high * np.exp(-(((a - place) / wide) ** 2))[None, :] * ramp(t, end, end - 0.35)[:, None]
         )

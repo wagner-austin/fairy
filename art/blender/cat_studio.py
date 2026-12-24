@@ -73,7 +73,7 @@ def _catch_light(scene: bpy.types.Scene, rig: bpy.types.Object) -> None:
     for lamp in rig.children:
         lamp.light_linking.receiver_collection = others if lamp.name == "Top" else beside
     data = bpy.data.lights.new("Window", "AREA")
-    data.shape, data.size, data.size_y, data.energy = "RECTANGLE", 0.46, 0.66, 34.0
+    data.shape, data.size, data.size_y, data.energy = "RECTANGLE", 0.74, 0.84, 42.0
     lamp = bpy.data.objects.new("Window", data)
     scene.collection.objects.link(lamp)
     lamp.light_linking.receiver_collection = eyes

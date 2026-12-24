@@ -9,7 +9,7 @@ from bear_mesh import H
 from cat_anatomy import BODY, HEAD, PAW, TAIL, Skin, across_joint
 from cat_fibres import nearest
 from cat_fields import Field, ramp, unit, waves
-from cat_head import EAR_IN, EAR_OUT, ear_place, tear_duct
+from cat_head import EAR_IN, EAR_OUT, ear_place, ear_share, tear_duct
 from cat_markings import bare, darkness, inner_ear, lengths
 
 WISP = 0.0014  # metres between the tips that neighbouring hairs share
@@ -178,7 +178,7 @@ def _skin_material() -> bpy.types.Material:
     dim.inputs["Scale"].default_value = 0.62
     tree.links.new(colors.outputs["Color"], dim.inputs[0])
     last = dim.outputs["Vector"]
-    for attribute, color in (("cup", (0.082, 0.041, 0.029)), ("bare", (0.0060, 0.0046, 0.0044))):
+    for attribute, color in (("cup", (0.092, 0.047, 0.030)), ("bare", (0.0060, 0.0046, 0.0044))):
         source = tree.nodes.new("ShaderNodeAttribute")
         source.attribute_name = attribute
         mix = tree.nodes.new("ShaderNodeMix")
@@ -260,8 +260,8 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     seen = (1 - naked) * (1 - 0.92 * cup) * (1 - 0.85 * duct)
     fold = np.clip(1 + 0.22 * waves(skin.rest, 51, 0.009), 0.4, 1.4)
     across, _ = ear_place(skin.rest)
-    cup = cup * fold * (0.25 + 0.75 * ramp(skin.rest[:, 2], 0.056, 0.082))  # dark down in the cup
-    cup *= 0.50 + 0.50 * ramp(across, -0.55, 0.45)  # and warmest where light falls through it
+    cup = cup * fold * (0.12 + 0.88 * ramp(skin.rest[:, 2], 0.056, 0.086))  # dark down in the cup
+    cup *= 0.18 + 0.82 * ramp(across, -0.45, 0.55)  # and warmest where light falls through it
     mesh.attributes["cup"].data.foreach_set("value", np.maximum(cup, duct).astype(np.float32))
     fields = {"P": p / H, "mask": dense * np.where(naked > 0.5, 0, seen), "length": size}
     groom = Short(skin.obj, fields, count, seed)
@@ -278,7 +278,8 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     tone += streak * (1 - shade[rows] ** 2)
     # What the eye reads as fur are single pale guard hairs, a pixel wide, over a calm ground.
     groom.single = (~groom.under) & (rng.random(groom.n) < 0.085)
-    brown = 0.10 * np.isin(skin.part[rows], (PAW, TAIL))  # the mask stays black, legs do not
+    # The mask stays black; on legs, tail and the backs of the ears brown hairs show.
+    brown = np.where(np.isin(skin.part[rows], (PAW, TAIL)), 0.10, 0.08 * ear_share(skin.rest[rows]))
     pale = brown + (0.34 - brown) * ramp(shade[rows], 0.94, 0.62)
     tone -= np.where(groom.single, pale, 0)
     tone += np.where(groom.single, 0.0, 0.045)
@@ -325,7 +326,7 @@ def _ear_fans(skin: Skin, p: Field, normal: Field, seed: int) -> bpy.types.Objec
     lift = up[:, None] * (0.42 * t - 0.12 * t**2)
     points = p[pick][:, None] + (way[:, None] * t + lift) * size
     radius = np.tile(0.000050 * (1 - 0.85 * np.linspace(0, 1, K + 1) ** 1.5), (n, 1))
-    return strands("Ear fans", points, radius, hair_material("Ear fans", (0.25, 0.17, 0.12)))
+    return strands("Ear fans", points, radius, hair_material("Ear fans", (0.080, 0.052, 0.037)))
 
 
 def _ear_tufts(skin: Skin, p: Field, normal: Field, cup: Field, seed: int) -> bpy.types.Object:

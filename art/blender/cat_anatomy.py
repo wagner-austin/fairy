@@ -140,18 +140,20 @@ def _neck() -> tuple[Field, Field]:
     sections = np.array(
         [  # throat y and z, nape y and z, half width
             (-0.172, 0.178, -0.072, 0.314, 0.058),
-            (-0.206, 0.218, -0.086, 0.328, 0.070),
-            (-0.218, 0.258, -0.102, 0.343, 0.060),
-            (-0.223, 0.284, -0.119, 0.358, 0.048),
-            (-0.229, 0.306, -0.140, 0.374, 0.044),
-            (-0.232, 0.326, -0.164, 0.386, 0.042),
+            (-0.206, 0.218, -0.086, 0.328, 0.067),
+            (-0.218, 0.258, -0.102, 0.343, 0.058),
+            (-0.223, 0.284, -0.119, 0.358, 0.052),
+            (-0.229, 0.306, -0.140, 0.375, 0.051),
+            (-0.232, 0.326, -0.164, 0.390, 0.050),
         ]
     )
     rows, spokes = 41, 96
     ring = curve(sections, np.linspace(0, 5, rows))
     a = np.linspace(0, 2 * np.pi, spokes, endpoint=False)
     middle, reach = (ring[:, 0:2] + ring[:, 2:4]) / 2, (ring[:, 0:2] - ring[:, 2:4]) / 2
-    side = np.sin(a)[None, :] * ring[:, 4:5]
+    # The nape is broad and fills the hollow behind the ears; the throat stays oval.
+    full = np.where(np.cos(a) < 0, 0.62, 1.0)
+    side = (np.sign(np.sin(a)) * np.abs(np.sin(a)) ** full)[None, :] * ring[:, 4:5]
     depth = np.cos(a)[None, :, None]
     wall = middle[:, None] + reach[:, None] * depth
     v = np.concatenate([side[..., None], wall], axis=2).reshape(-1, 3)
@@ -416,8 +418,8 @@ def across_joint(skin: Skin, values: Field, part: int = HEAD) -> Field:
     for _ in range(90):
         near = _mean(e, near)
     on_ear = (skin.part == HEAD) * ear_share(skin.rest)
-    near = np.clip(near / 0.045, 0, 1) * (1 - on_ear)[:, None]
-    for _ in range(140):
+    near = np.clip(near / 0.030, 0, 1) * (1 - on_ear)[:, None]
+    for _ in range(240):
         values = values + (_mean(e, values) - values) * near * 0.8
     return values
 
@@ -437,7 +439,7 @@ def relax(skin: Skin, rounds: int = 14) -> None:
 
     q, head = skin.rest, skin.part == HEAD
     on_ear = head * ear_share(q)
-    joint = (skin.part == BODY) * ramp(-q[:, 1], 0.07, 0.12) * ramp(q[:, 2], 0.15, 0.20)
+    joint = np.isin(skin.part, (BODY, PAW)) * ramp(-q[:, 1], 0.07, 0.12) * ramp(q[:, 2], 0.15, 0.20)
     throat = head * ramp(q[:, 1], -0.012, 0.012) * ramp(q[:, 2], 0.066, 0.050)
     # The sphynx sculpt is wrinkled over the skull, which a coat would show as knobs.
     top = head * ramp(q[:, 2], 0.055, 0.064) * (1 - on_ear)
@@ -451,6 +453,8 @@ def relax(skin: Skin, rounds: int = 14) -> None:
     root = np.exp(-(((q - np.array([0, 0.150, 0.250])) / 0.030) ** 2).sum(axis=1)) * (1 - head)
     for _ in range(80):  # and the tail grows out of the rump without a notch below it
         p += pull() * root[:, None] * 0.8
+    for i in range(60):  # a shell as thin as an ear shows every voxel step along its rim
+        p += pull() * on_ear[:, None] * (0.6 if i % 2 == 0 else -0.55)
     face = head * ramp(-q[:, 1], -0.018, 0.012) * (1 - np.maximum(on_ear, top))
     amount = np.where(skin.part == PAW, 0.50, 1.0) * (1 - face)
     lid = head * ramp(eye_gap(q), 0.30, 0.10)  # voxel steps would show along the open eye
