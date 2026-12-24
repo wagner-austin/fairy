@@ -14,12 +14,12 @@ from mathutils import Matrix, Vector
 
 SOURCES = Path(__file__).resolve().parents[2] / "assets" / "cat-sources"
 HEAD_SCALE = 1.12
-LID = 0.70  # from the pupil to the outer corner of the open eye, in radians on the ball
-CORNER = 0.80  # and to the inner corner
+LID = 0.67  # from the pupil to the outer corner of the open eye, in radians on the ball
+CORNER = 0.76  # and to the inner corner
 # Left ear: where its front edge leaves the crown, where it ends on the cheek, and its tip.
 EAR_IN = np.array([0.0138, -0.035, 0.0755])
 EAR_OUT = np.array([0.0446, -0.009, 0.0525])
-EAR_TIP = np.array([0.0474, -0.019, 0.1105])
+EAR_TIP = np.array([0.0480, -0.021, 0.1078])
 # Along the midline, by height: how far the sculpt's face moves back, and how wide that reaches.
 _FACE = np.array(
     [
@@ -165,7 +165,7 @@ def crown() -> tuple[Field, Field]:
 
 def _ear_width(rise: Field) -> Field:
     """Half width of an ear from its base at nought to its rounded tip at one."""
-    return np.maximum((1 - rise**1.45) ** 0.74, 0.05)
+    return np.maximum((1 - rise**1.60) ** 0.64, 0.05)
 
 
 def ear_place(p: Field) -> tuple[Field, Field]:
@@ -234,8 +234,8 @@ def lid_edges(u: Field) -> tuple[Field, Field]:
     """Upper and lower lid margin in radians over the horizontal angle ``u``."""
     s = np.clip(np.where(u < 0, -u / CORNER, u / LID), 0, 1)
     sink = 0.20 * np.where(u < 0, s, 0) ** 2.5  # the inner corner dips into the tear duct
-    top = 0.335 * (1 - s**2.2) ** 0.95 - sink
-    return top, -0.495 * (1 - s**2.0) ** 0.95 - sink
+    top = 0.350 * (1 - s**2.6) ** 0.88 - sink
+    return top, -0.515 * (1 - s**2.3) ** 0.88 - sink
 
 
 def lid_gap(q: Field) -> Field:

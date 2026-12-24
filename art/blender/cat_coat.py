@@ -178,7 +178,7 @@ def _skin_material() -> bpy.types.Material:
     dim.inputs["Scale"].default_value = 0.62
     tree.links.new(colors.outputs["Color"], dim.inputs[0])
     last = dim.outputs["Vector"]
-    for attribute, color in (("cup", (0.105, 0.048, 0.034)), ("bare", (0.0060, 0.0046, 0.0044))):
+    for attribute, color in (("cup", (0.082, 0.041, 0.029)), ("bare", (0.0060, 0.0046, 0.0044))):
         source = tree.nodes.new("ShaderNodeAttribute")
         source.attribute_name = attribute
         mix = tree.nodes.new("ShaderNodeMix")

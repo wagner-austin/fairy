@@ -140,8 +140,8 @@ def _neck() -> tuple[Field, Field]:
     sections = np.array(
         [  # throat y and z, nape y and z, half width
             (-0.172, 0.178, -0.072, 0.314, 0.058),
-            (-0.206, 0.218, -0.086, 0.328, 0.067),
-            (-0.218, 0.258, -0.102, 0.343, 0.058),
+            (-0.206, 0.218, -0.086, 0.328, 0.070),
+            (-0.218, 0.258, -0.102, 0.343, 0.060),
             (-0.223, 0.284, -0.119, 0.358, 0.048),
             (-0.229, 0.306, -0.140, 0.374, 0.044),
             (-0.232, 0.326, -0.164, 0.386, 0.042),
@@ -209,7 +209,7 @@ def _claws(bones: list[Bone], moves: dict[str, Matrix]) -> Field:
     made = []
     for k, (name, middle, _) in enumerate(_toe_places(bones)):
         # No two are drawn in alike, and each leans a little to its own side.
-        drawn, lean = 0.0024 * ((k * 0.618) % 1), 0.0030 * ((k * 0.755) % 1 - 0.5)
+        drawn, lean = 0.0008 + 0.0042 * ((k * 0.618) % 1), 0.0030 * ((k * 0.755) % 1 - 0.5)
         bend = np.linspace(0, 1, len(path))[:, None] * np.array([lean, 0, 0])
         made.append(moved(moves[name], path + bend + middle + np.array([0, drawn, 0])))
     return np.array(made)

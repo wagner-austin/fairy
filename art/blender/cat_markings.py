@@ -54,8 +54,8 @@ def _face(p: Field) -> Field:
     blaze *= (1.8 - 1.0 * ramp(high, 4.4, 5.6)) * (1 + 0.45 * lines * ramp(high, 4.6, 5.6))
     blaze *= 1 - ramp(high + 0.60 * lines + 0.9 * ragged, 5.4, 8.4)
     # There it opens into a fan of dark strands with the brown of the brows between them.
-    forehead = (0.72 + 0.46 * np.clip(lines, -1.3, 0.8)) * front * ramp(high, 4.2, 5.0)
-    forehead *= ramp(high - 0.5 * lines + ragged, 8.1, 6.6) * ramp(wide + 0.3 * ragged, 2.7, 1.1)
+    forehead = (0.66 + 0.34 * np.clip(lines, -1.3, 0.9)) * front * ramp(high, 4.2, 5.0)
+    forehead *= ramp(high - 0.12 * lines, 7.9, 5.9) * ramp(wide + 0.3 * ragged, 2.8, 1.0)
     socket = 2.2 * _bump(p, (1.75, -3.9, 3.7), (1.60, 2.2, 1.05)) * (1 + 0.6 * ragged)
     under = 1.9 * _bump(p, (2.2, -3.6, 2.8), (1.55, 2.4, 1.00))
     outer = 1.3 * _bump(p, (3.3, -2.2, 3.2), (1.15, 1.7, 0.80))
@@ -79,6 +79,7 @@ def _face(p: Field) -> Field:
     shade -= 0.15 * below * (1 + 0.8 * ragged)
     shade = np.maximum(shade, 0.97 * ramp(eye_gap(p) + 0.05 * ragged, 0.30, 0.08))
     shade -= 0.38 * tear_duct(p, 0.0070)
+    shade -= 0.07 * _bump(p, (0.95, -5.6, 1.35), (0.60, 1.2, 0.50))  # so the lips read dark
     return np.maximum(shade, 0.98 * ear_mask(p))
 
 
@@ -86,12 +87,12 @@ def _trunk(p: Field) -> Field:
     x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
     warp = 0.55 * waves(p, 11, 0.09) + 0.30 * waves(p, 12, 0.035)
     fleck = 0.5 * waves(p, 13, 0.030) + 0.4 * waves(p, 14, 0.016)
-    shade = 0.39 + 0.26 * ramp(y, -0.14, 0.06) + 0.11 * ramp(z, 0.215, 0.170)
+    shade = 0.38 + 0.28 * ramp(y, -0.14, 0.05) + 0.11 * ramp(z, 0.215, 0.170)
     shade += 0.09 + 0.12 * ramp(z, 0.235, 0.315) * ramp(y + 0.012 * warp, -0.140, -0.020)  # saddle
     shade += 0.05 * ramp(x, 0.024, 0.0) * ramp(z, 0.25, 0.31) * ramp(y, -0.05, 0.04)
     withers = ramp(z, 0.265, 0.315) * ramp(y, -0.150, -0.070) * ramp(y, 0.030, -0.060)
     shade += 0.13 * withers * (1 + 0.5 * fleck)  # the dark of the back begins at the withers
-    shade += 0.06 * ramp(y, 0.085, 0.145) * ramp(z, 0.285, 0.225)  # the back of the thighs
+    shade -= 0.05 * ramp(y, 0.095, 0.145) * ramp(z, 0.265, 0.225)  # the back of the thighs
     # Brown over the croup, with the dark of the tail running up along the spine.
     shade -= 0.18 * ramp(y, 0.0, 0.08) * ramp(y, 0.150, 0.115) * ramp(z, 0.245, 0.275)
     shade += 0.05 * ramp(x, 0.020, 0.004) * ramp(y, 0.03, 0.13) * ramp(z, 0.235, 0.275)
@@ -106,7 +107,8 @@ def _trunk(p: Field) -> Field:
     shade += 0.15 * front * ramp(x, 0.022, 0.060) * ramp(z, 0.30, 0.24)
     shade -= 0.05 * front * ramp(x, 0.030, 0.004) * ramp(z, 0.17, 0.21)
     # Sides of the neck run pale up to the crown; the nape between them keeps its brown.
-    shade -= 0.25 * ramp(z, 0.285, 0.370) * (ramp(x, 0.012, 0.036) - 0.45 * ramp(y, -0.20, -0.16))
+    aside = 0.25 * ramp(z, 0.285, 0.370) * ramp(y, -0.212, -0.182)  # but not under the jaw
+    shade -= aside * (ramp(x, 0.012, 0.036) - 0.45 * ramp(y, -0.20, -0.16))
     collar = ramp(np.sin(2 * np.pi * (z + 0.30 * x) / 0.030 + 1.3 * warp), 0.0, 0.9)
     collar *= 1 - 0.65 * ramp(y, -0.205, -0.170)  # faint once it has come round the neck
     shade += 0.080 * collar * front * np.clip(0.9 + 0.3 * fleck, 0, 1.5)
@@ -126,7 +128,7 @@ def _legs(p: Field) -> Field:
     drop = ramp(p[:, 2] + late + 0.012 * warp, 0.205, 0.040)
     bars = ramp(np.sin(2 * np.pi * p[:, 2] / 0.026 + 1.6 * warp), 0.0, 0.8)
     top = 0.69 + 0.09 * ramp(p[:, 1], -0.05, 0.05)
-    return top + (0.950 - top) * drop + 0.17 * (bars - 0.3) * (1 - drop) + 0.03 * warp
+    return top + (0.925 - top) * drop + 0.11 * (bars - 0.3) * (1 - drop) + 0.03 * warp
 
 
 def darkness(rest: Field, part: Field) -> Field:
@@ -171,7 +173,7 @@ def lengths(rest: Field, part: Field) -> Field:
     trunk = 0.0130 + 0.002 * ramp(z, 0.21, 0.17)
     trunk -= 0.0045 * ramp(-rest[:, 1], 0.09, 0.16)  # short and dense on neck and chest
     trunk -= 0.0035 * ramp(rest[:, 1], 0.05, 0.12)
-    leg = 0.0028 + 0.0082 * ramp(z, 0.03, 0.20)
+    leg = 0.0022 + 0.0012 * ramp(z, 0.012, 0.030) + 0.0076 * ramp(z, 0.03, 0.20)
     leg *= 1 - 0.55 * toe_groove(rest, part)
     p = rest / CM / HEAD_SCALE * 1.12
     back = ramp(p[:, 1], -5.6, 1.5)
