@@ -9,7 +9,7 @@ import numpy as np
 from bear_mesh import make_principled
 from cat_anatomy import HEAD, Skin
 from cat_coat import hair_material, strands
-from cat_fields import Field, ramp
+from cat_fields import Field, curve, ramp
 from cat_head import CORNER, LID, eye_centers, eye_frame, lid_edges
 from mathutils import Matrix, Vector
 
@@ -62,8 +62,9 @@ def _iris_colors(polar: Field, turn: Field, seed: int) -> Field:
     folds = np.cos(np.outer(turn, beats) + np.outer(s, rows) + rng.uniform(0, 6.28, 24)).sum(axis=1)
     color *= (1 + (0.09 * fibres + 0.035 * folds) * ramp(s, 0.2, 0.45))[:, None]
     # The upper lid and its hair keep the light off the top of the iris.
-    color *= (0.42 + 0.72 * ramp(np.sin(polar) * np.sin(turn), 0.36, -0.12))[:, None]
-    color += (np.array([0.010, 0.012, 0.016]) - color) * ramp(s, 0.975, 1.03)[:, None]
+    color *= (0.26 + 0.78 * ramp(np.sin(polar) * np.sin(turn), 0.44, -0.30))[:, None]
+    color *= (1 - 0.45 * ramp(s, 0.84, 0.97))[:, None]  # and it darkens towards its edge
+    color += (np.array([0.010, 0.012, 0.016]) - color) * ramp(s, 0.955, 1.02)[:, None]
     white = np.array([0.045, 0.026, 0.024])
     color += (white - color) * ramp(s, 1.03, 1.12)[:, None]
     x, z = np.sin(polar) * np.cos(turn), np.sin(polar) * np.sin(turn)
@@ -111,14 +112,14 @@ def _rim(center: Vector, radius: float, frame: Field, mat: bpy.types.Material) -
     w = np.where(np.arange(len(u)) < 60, top, low)
     d = np.stack([np.sin(u) * np.cos(w), np.cos(u) * np.cos(w), np.sin(w)], axis=1)
     path = d @ frame.T * (radius + 0.0009) + np.array(center)
-    curve = bpy.data.curves.new("Lid margin", "CURVE")
-    curve.dimensions, curve.bevel_depth, curve.bevel_resolution = "3D", 0.00022, 4
-    line = curve.splines.new("POLY")
+    data = bpy.data.curves.new("Lid margin", "CURVE")
+    data.dimensions, data.bevel_depth, data.bevel_resolution = "3D", 0.00022, 4
+    line = data.splines.new("POLY")
     line.points.add(len(path) - 1)
     line.points.foreach_set("co", np.column_stack([path, np.ones(len(path))]).ravel())
     line.use_cyclic_u = True
-    curve.materials.append(mat)
-    obj = bpy.data.objects.new("Lid margin", curve)
+    data.materials.append(mat)
+    obj = bpy.data.objects.new("Lid margin", data)
     bpy.context.collection.objects.link(obj)
     return obj
 
@@ -128,6 +129,40 @@ def claws(skin: Skin) -> bpy.types.Object:
     n, steps = skin.claws.shape[:2]
     radius = np.tile(0.00055 * (1 - 0.85 * np.linspace(0, 1, steps) ** 1.6), (n, 1))
     return strands("Claws", skin.claws, radius, make_principled("Claw", (0.52, 0.45, 0.39), 0.25))
+
+
+def creases(skin: Skin) -> bpy.types.Object:
+    """Nostrils, the cleft below the nose and the mouth, finer than the skin's own mesh.
+
+    Each is a dark thread laid on the skin through points in head millimetres (across, up)
+    with its half width there.
+    """
+    nostril = [(2.7, 18.6, 0.9), (3.4, 19.4, 1.5), (4.7, 20.8, 1.2), (6.0, 21.9, 0.7)]
+    mouth = [(0.0, 11.9, 0.55), (2.6, 10.9, 0.50), (6.0, 9.0, 0.45), (9.4, 6.9, 0.34)]
+    lines = [
+        [(side * x, z, r) for x, z, r in line] for line in (nostril, mouth) for side in (-1, 1)
+    ]
+    lines.append([(0.0, 19.0, 0.18), (0.0, 16.5, 0.30), (0.0, 14.0, 0.34), (0.0, 11.9, 0.45)])
+    front = np.flatnonzero((skin.part == HEAD) & (skin.rest[:, 1] < -0.036))
+    rest = skin.rest[front]
+    mesh = skin.obj.data
+    co = np.empty(len(mesh.vertices) * 3)
+    mesh.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)[front]
+    head = np.array(skin.head)[:3, :3]
+    points, radius = [], []
+    for line in lines:
+        path = curve(np.array(line), np.linspace(0, 3, 28)) * 0.001
+        gap = (rest[:, None, 0] - path[None, :, 0]) ** 2 + (
+            rest[:, None, 2] - path[None, :, 1]
+        ) ** 2
+        share = np.exp(-gap / 0.0011**2)
+        spot = share.T @ co / share.sum(axis=0)[:, None]
+        points.append(spot + head @ np.array([0, -0.0005, 0]))
+        radius.append(path[:, 2] * np.linalg.norm(head[:, 0]))
+    dark = make_principled("Crease", (0.0016, 0.0012, 0.0011), 0.85)
+    dark.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.05
+    return strands("Creases", np.array(points), np.array(radius), dark)
 
 
 def eyes(place: Matrix) -> list[bpy.types.Object]:

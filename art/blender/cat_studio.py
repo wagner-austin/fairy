@@ -75,7 +75,7 @@ def _catch_light(scene: bpy.types.Scene, rig: bpy.types.Object) -> None:
     for lamp in rig.children:
         lamp.light_linking.receiver_collection = others if lamp.name == "Top" else beside
     data = bpy.data.lights.new("Window", "AREA")
-    data.shape, data.size, data.size_y, data.energy = "RECTANGLE", 0.74, 0.84, 42.0
+    data.shape, data.size, data.size_y, data.energy = "RECTANGLE", 0.46, 0.62, 21.0
     lamp = bpy.data.objects.new("Window", data)
     scene.collection.objects.link(lamp)
     lamp.light_linking.receiver_collection = eyes
@@ -87,7 +87,7 @@ def turn_lights(degrees: float) -> None:
     bpy.data.objects["LightRig"].rotation_euler = (0, 0, math.radians(degrees))
     # From the side the eyes look past the camera, so their window stands ahead of her.
     window, side = bpy.data.objects["Window"], math.sin(math.radians(degrees))
-    window.location = (0.24 * (1 - abs(side)) - 1.50 * side, -1.75 + 0.60 * abs(side), 1.02)
+    window.location = (0.16 * (1 - abs(side)) - 1.50 * side, -1.75 + 0.60 * abs(side), 1.02)
     way = Vector((-0.25 * side, -0.25 * (1 - abs(side)), 0.35)) - window.location
     window.rotation_euler = way.to_track_quat("-Z", "Y").to_euler()
 

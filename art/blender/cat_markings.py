@@ -82,13 +82,12 @@ def _face(p: Field) -> Field:
     jaw = ramp(high - 0.50 * wide + 0.35 * ragged, 1.45, -0.20) * ramp(wide, 0.8, 2.2)
     shade += (0.78 - shade) * 0.75 * jaw
     chin = ramp(high + 0.3 * ragged, 1.30, 0.70) * ramp(wide, 2.4, 1.0)
-    shade += (0.82 - shade) * 0.85 * chin
+    shade += (0.90 - shade) * 0.90 * chin
     # Brown skin tones show through the thin hair below each eye.
     below = _bump(p, (1.65, -4.4, 3.42), (0.95, 2.2, 0.24))
     shade -= 0.15 * below * (1 + 0.8 * ragged)
     shade = np.maximum(shade, 0.97 * ramp(eye_gap(p) + 0.05 * ragged, 0.30, 0.08))
-    shade -= 0.26 * tear_duct(p, 0.0060)
-    shade -= 0.07 * _bump(p, (0.95, -5.6, 1.35), (0.60, 1.2, 0.50))  # so the lips read dark
+    shade -= 0.26 * tear_duct(p, 0.0040)
     across, _ = ear_place(p)
     ear = 0.98 - 0.07 * ear_share(p) * ramp(1 - np.abs(across), 0.05, 0.45)  # brown shines through
     return np.maximum(shade, ear * ear_mask(p))
@@ -203,7 +202,7 @@ def lengths(rest: Field, part: Field) -> Field:
     ear = 0.0007 + 0.0030 * ramp(1 - np.abs(across), 0.02, 0.25) * ramp(z, 0.102, 0.094)
     face += (ear + 0.0008 * ramp(z, 0.1040, 0.1070) - face) * ear_mask(rest)
     face += 0.0090 * foot
-    face *= 1 - 0.60 * lip_line(rest, 2.4)  # hair stops short of the lips
+    face *= 1 - 0.65 * lip_line(rest, 1.5)  # hair stops short of the lips
     face *= 0.55 + 0.45 * ramp(eye_gap(rest), 0.05, 0.5)
     along = np.linalg.norm(rest - np.array([0, 0.150, 0.295]), axis=1)
     tail = 0.0125 - 0.0015 * ramp(along, 0.02, 0.12)
