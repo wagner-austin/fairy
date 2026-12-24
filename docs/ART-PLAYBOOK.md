@@ -149,10 +149,11 @@ groups `sun`, `sky` and `lamp`, and the collections `foreground`, `seat`,
 lamp alone. Keep all sources and editable models out of the web bundle.
 
 In the room the cat keeps the key and fill of her white studio, linked to her
-alone. Broad panels to her left and right light the coat. Put no large light
-beside the camera: only hairs that lie across the view gleam in it, which draws
-a hard seam wherever the body bends. Check a seam by relighting before changing
-markings or skin.
+alone. Broad panels to her left and right light the coat, and a small low one
+finds mouth and throat. Put no large light beside the camera: only hairs that
+lie across the view gleam in it, which draws a hard seam wherever the body
+bends. Check a seam by relighting before changing markings or skin. At rest her
+upper lids sink by a sixth of the opening; at a third she frowns.
 
 ### Approval and promotion
 
