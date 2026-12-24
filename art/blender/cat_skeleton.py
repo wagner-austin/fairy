@@ -125,7 +125,7 @@ def _tail(swing: float) -> list[Bone]:
             triple(path[i + 1]),
             triple(aims[i]),
             triple(drop[i]),
-            0.88,
+            0.78,
         )
         for i in range(fine)
     ]
@@ -210,7 +210,10 @@ def transforms(bones: list[Bone], pose: Pose) -> dict[str, Matrix]:
             foot = next(Vector(b.curled) for b in bones if b.name == f"{bone.name[:5]}2")
             rotation = _sole_down(end - start, way, foot)
         rotations[bone.name] = rotation
-        head = Vector(pose.root) if bone.parent in ("", "root") else done[bone.parent] @ start
+        if bone.parent in ("", "root"):  # the tail keeps its place against the first vertebra
+            head = Vector(pose.root) + turn @ (start - Vector(bones[0].start))
+        else:
+            head = done[bone.parent] @ start
         along = (end - start).normalized()
         stretch = bone.stretch
         if not pose.curled and bone.name[:4] in ("hind", "fore") and bone.name.endswith("1"):
