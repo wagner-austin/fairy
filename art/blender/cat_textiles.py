@@ -6,6 +6,7 @@ import math
 from collections.abc import Callable
 
 import bpy
+import numpy as np
 from cat_decor import pile
 from cat_furnishings import TAU, Mat, block, line, puff, rod, wash
 from cat_model import Point
@@ -121,7 +122,6 @@ def sofa() -> None:
     block((-0.77, -0.012, 0.46), (0.224, 0.89, 0.404), linen, 0.096)
     cover = surface("Rose quilt", "rough_linen", (2.6, 3.7, 3.9), (2.52, 0.68, 0.377), True)
     thread = wash("Embroidery", (0.965, 0.655, 0.45))
-    ink = wash("Block print", (0.09, 0.124, 0.166))
 
     def throw(u: float, v: float) -> Point:
         s = math.sin(31 * u + 2.7 * v + 1.8 * math.sin(7 * v + u)) + 0.37 * math.cos(63 * u + 5 * v)
@@ -148,7 +148,8 @@ def sofa() -> None:
             z + 0.013 * s + 0.006 * math.sin(63 * u),
         )
 
-    blanket = _sheet("Rose throw", cover, throw, 144, 144)
+    blanket = _sheet("Rose throw", cover, throw, 208, 384)
+    _print_quilt(blanket.data, cover, 208, 384)
     blanket.modifiers.new("Turned hem", "SOLIDIFY").thickness = 0.004
     for j in range(13):
         for offset, r in ((0, 0.0029), (0.009, 0.001)):
@@ -164,22 +165,55 @@ def sofa() -> None:
             0.0022,
             thread,
         )
-    for j in range(4):
-        for t in (0.166, 0.514, 0.741, 0.847):
-            x, y, z = throw(0.14 + j * 0.235, t)
-            top = t == 0.514
-            for dx, dz, r in (
-                (0, 0, 0.024),
-                (-0.027, 0.018, 0.009),
-                (0, 0.032, 0.01),
-                (0.027, 0.018, 0.009),
-            ):
-                puff(
-                    (x + dx, y + (dz if top else -0.008), z + (0.008 if top else dz)),
-                    (r, r if top else 0.009, 0.008 if top else r),
-                    ink,
-                )
     _pillows(thread)
+
+
+def _print_quilt(mesh: bpy.types.Mesh, mat: Mat, width: int, height: int) -> None:
+    """Plant dye motifs in cloth coordinates so folds carry the entire design."""
+    u, v = np.meshgrid(np.linspace(0, 1, width + 1), np.linspace(0, 1, height + 1), indexing="ij")
+    u, v = u.ravel(), v.ravel()
+    pattern = np.column_stack((np.ones_like(u), np.ones_like(u), np.ones_like(u), np.zeros_like(u)))
+    pattern[np.cos(u * math.tau * 12) > 0.73] = (0.96, 0.67, 0.48, 0.62)
+    row = np.floor(v * 11)
+    x = (u * 5 + row * 0.5) % 1 - 0.5
+    y = (v * 11) % 1 - 0.5
+    kind = (np.floor(u * 5 + row * 0.5) + row) % 3
+    paw = (x / 0.154) ** 2 + ((y - 0.058) / 0.115) ** 2 < 1
+    for k in (-1.5, -0.5, 0.5, 1.5):
+        paw |= ((x - k * 0.114) / 0.051) ** 2 + ((y + 0.137 - 0.047 * k * k) / 0.061) ** 2 < 1
+    pattern[paw & (kind == 0)] = (0.052, 0.095, 0.146, 0.87)
+    # Block-printed tabby faces with ear triangles and a white bib.
+    head = ((x / 0.296) ** 2 + (y / 0.22) ** 2 < 1) | (
+        (np.abs(x) < 0.274)
+        & (np.abs(x) > 0.088)
+        & (y < 0)
+        & (y > -0.37 + 2 * np.abs(np.abs(x) - 0.224))
+    )
+    cat = head & (kind == 1)
+    pattern[cat] = (0.485, 0.214, 0.083, 0.95)
+    pattern[cat & (np.abs(x) < 0.041 + 0.6 * np.maximum(0, y))] = (0.97, 0.828, 0.611, 1.0)
+    pattern[
+        cat
+        & (
+            ((np.abs(x) - 0.121) ** 2 + (y + 0.025) ** 2 < 0.0018)
+            | (x * x + (y - 0.065) ** 2 < 0.0014)
+        )
+    ] = (0.017, 0.012, 0.009, 1)
+    bloom = (np.hypot(x, y) < 0.156 + 0.064 * np.cos(6 * np.arctan2(y, x))) & (kind == 2)
+    pattern[bloom] = (0.84, 0.215, 0.089, 0.92)
+    pattern[bloom & (np.hypot(x, y) < 0.068)] = (0.987, 0.72, 0.275, 1)
+    mesh.color_attributes.new(
+        name="Block print", type="FLOAT_COLOR", domain="POINT"
+    ).data.foreach_set("color", pattern.ravel())
+    tree = mat.node_tree
+    dye = tree.nodes.new("ShaderNodeAttribute")
+    dye.attribute_name = "Block print"
+    mix = tree.nodes.new("ShaderNodeMixRGB")
+    base = tree.nodes["Principled BSDF"].inputs["Base Color"]
+    tree.links.new(base.links[0].from_socket, mix.inputs[1])
+    tree.links.new(dye.outputs["Color"], mix.inputs[2])
+    tree.links.new(dye.outputs["Alpha"], mix.inputs[0])
+    tree.links.new(mix.outputs[0], base)
 
 
 def _pillows(thread: Mat) -> None:
@@ -188,9 +222,7 @@ def _pillows(thread: Mat) -> None:
         (-1.15, -0.094, 0.651, 0.19),
     ):
         cloth = (
-            surface(
-                "Tussah", "quatrefoil_jacquard_fabric", (0.82, 0.28, 0.77), (1.65, 23, 14), True
-            )
+            surface("Tussah", "quatrefoil_jacquard_fabric", (0.82, 0.28, 0.77), (1.3, 28, 4), True)
             if angle < 0
             else surface("Herringbone", "wool_boucle", (0.68, 0.26, 0.65), (1.02, 0.83, 0.49), True)
         )
@@ -203,9 +235,9 @@ def _pillows(thread: Mat) -> None:
                 + 0.004 * math.cos(40 * b + 3 * a) * abs(a) ** 5
             )
             return (
-                0.169 * a * (1 + 0.074 * b * b),
+                0.169 * a * (1 + 0.037 * b * b),
                 side * (0.086 * lift + crease),
-                0.148 * b * (1 + 0.09 * a * a),
+                0.148 * b * (1 + 0.041 * a * a),
             )
 
         for side in (-1.0, 1.0):
