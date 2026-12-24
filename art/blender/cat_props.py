@@ -49,7 +49,7 @@ def lamp(place: Triple, reach: float, height: float) -> list[bpy.types.Object]:
         (sx, y, top - 0.13),
         iron,
     )
-    linen = lit_linen("Shade linen", (0.80, 0.62, 0.40), (1.0, 0.60, 0.27), tall, 0.55)
+    linen = lit_linen("Shade linen", (0.78, 0.50, 0.24), (1.0, 0.55, 0.20), tall, 0.55)
 
     def drum(u: Field, v: Field) -> Field:
         a = u * TAU
@@ -82,7 +82,7 @@ def lamp(place: Triple, reach: float, height: float) -> list[bpy.types.Object]:
         glass,
     )
     light = bpy.data.lights.new("Lamp light", "POINT")
-    light.color, light.energy, light.shadow_soft_size = (1.0, 0.52, 0.20), 44.0, 0.034
+    light.color, light.energy, light.shadow_soft_size = (1.0, 0.52, 0.20), 90.0, 0.034
     source = link("Lamp light", light)
     source.location = (sx, y, top - 0.20)
     control = bpy.data.objects.new("Lamp", None)
@@ -94,7 +94,7 @@ def lamp(place: Triple, reach: float, height: float) -> list[bpy.types.Object]:
     for owner, path_, level in (
         (light, "energy", light.energy),
         (strength, "default_value", 60.0),
-        (through, "default_value", 7.0),
+        (through, "default_value", 3.0),
     ):
         driver = owner.driver_add(path_).driver
         variable = driver.variables.new()
@@ -198,7 +198,7 @@ def _turned(parts: list[bpy.types.Object], loc: Triple, angle: float) -> None:
 
 def table(x: tuple[float, float], y: tuple[float, float], top: float) -> None:
     """The oak table with a cloth-bound book, the mug and a boxed game."""
-    oak = pbr("Table oak", "wood_table", 0.9, (0.27, 0.135, 0.062), 0.5, dyed=True)
+    oak = pbr("Table oak", "wood_table", 0.9, (0.40, 0.235, 0.12), 0.5, dyed=True)
     mid, wide = (x[0] + x[1]) / 2, x[1] - x[0]
     planks = 4
     deep = (y[1] - y[0]) / planks
@@ -240,8 +240,8 @@ def table(x: tuple[float, float], y: tuple[float, float], top: float) -> None:
         )
         for k in range(10)
     ]
-    _turned(parts, (-0.02, -0.855, top), -0.20)
-    tumbler((0.005, -0.835, top + 0.0282))
+    _turned(parts, (-0.02, y[1] - 0.135, top), -0.20)
+    tumbler((0.005, y[1] - 0.115, top + 0.0282))
     navy = solid("Box card", (0.018, 0.045, 0.115), 0.34)
     gold = solid("Foil", (0.75, 0.50, 0.16), 0.28, 0.9)
     size = (0.300, 0.215, 0.052)
@@ -255,7 +255,7 @@ def table(x: tuple[float, float], y: tuple[float, float], top: float) -> None:
         ),
         _lettering("2-6 PLAYERS", 0.010, (0.112, -0.086, 0.0524), (0, 0, 0), gold),
     ]
-    _turned(parts, (0.325, -0.840, top), -0.30)
+    _turned(parts, (0.325, y[1] - 0.120, top), -0.30)
 
 
 RUG = Pile(1_000_000, 0.0095, 0.0036, 0.0008, 0.8, 0.30, 0.24, 0.000085, 0.05)
@@ -437,7 +437,7 @@ def tall_plant(loc: Triple, size: float, angle: float) -> None:
 
 def stool(loc: Triple, top: float, half: float) -> None:
     """A small oak side table that carries a plant."""
-    oak = pbr("Side oak", "wood_table", 0.6, (0.22, 0.105, 0.050), 0.5, dyed=True)
+    oak = pbr("Side oak", "wood_table", 0.6, (0.32, 0.18, 0.09), 0.5, dyed=True)
     block("Side top", (loc[0], loc[1], top - 0.012), (2 * half, 2 * half, 0.024), oak, 0.004)
     for sx in (-1, 1):
         for sy in (-1, 1):

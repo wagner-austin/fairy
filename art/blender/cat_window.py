@@ -25,7 +25,7 @@ def shell() -> None:
     """Walls with two openings, ceiling, skirting and an oak floor."""
     paint = pbr("Cream plaster", "painted_plaster_wall", 1.6, (0.80, 0.69, 0.52), 0.35, dyed=True)
     white = solid("Trim paint", (0.74, 0.70, 0.62), 0.38)
-    oak = pbr("Oak floor", "wooden_floor_02", 1.5, (0.80, 0.55, 0.36), 0.5)
+    oak = pbr("Oak floor", "wooden_floor_02", 1.5, (0.85, 0.90, 0.90), 0.5)
     edges = [SIDE - 0.1, WINDOWS[0][0], WINDOWS[0][1], WINDOWS[1][0], WINDOWS[1][1], 2.7]
     for left, right in ((0, 1), (2, 3), (4, 5)):
         a, b = edges[left], edges[right]

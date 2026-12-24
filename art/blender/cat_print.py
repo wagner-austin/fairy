@@ -9,7 +9,7 @@ import numpy as np
 Field = np.ndarray
 Painter = Callable[[Field, Field, np.random.Generator], tuple[Field, Field]]
 
-ROSE = np.array([0.80, 0.42, 0.40])
+ROSE = np.array([0.84, 0.53, 0.48])
 NAVY = np.array([0.075, 0.115, 0.23])
 CORAL = np.array([0.72, 0.17, 0.12])
 TEAL = np.array([0.10, 0.31, 0.32])
@@ -106,16 +106,16 @@ def _mottle(shape: tuple[int, int], rng: np.random.Generator, scale: float) -> F
 
 
 def fleece_print(height: int, width: int, metres: tuple[float, float], seed: int) -> Field:
-    """Linear RGB print of ``metres`` (along, across) size, motifs 7 to 13 cm wide."""
+    """Linear RGB print of ``metres`` (along, across) size, motifs 7 to 17 cm wide."""
     rng = np.random.default_rng(seed)
     canvas = ROSE * (1 + 0.07 * _mottle((height, width), rng, 4.0))[..., None]
     dots = height / metres[0]
     placed: list[tuple[float, float, float]] = []
     painters: tuple[tuple[Painter, float, float], ...] = (
-        (_face, 0.072, 0.30),
-        (_paw, 0.036, 0.62),
-        (_flower, 0.028, 0.82),
-        (_leaf, 0.050, 1.0),
+        (_face, 0.086, 0.55),
+        (_paw, 0.046, 0.76),
+        (_flower, 0.034, 0.86),
+        (_leaf, 0.058, 1.0),
     )
     for _ in range(5200):
         roll = rng.random()

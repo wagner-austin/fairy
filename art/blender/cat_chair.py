@@ -1,4 +1,4 @@
-"""The papasan: a quilted fleece bowl pressed down under Emma, on a wrapped rattan ring."""
+"""The papasan: a quilted fleece bowl pressed down under the cat, on a wrapped rattan ring."""
 
 from __future__ import annotations
 
@@ -14,8 +14,9 @@ from cat_shapes import TAU, sheet, tube
 
 BOWL = 0.58  # radius of the sphere the seat is cut from
 OPEN = math.radians(57)
-TILT = math.radians(33)
+TILT = math.radians(38)
 DEEP = 0.125
+HEART = 0.045  # how much fuller the middle of the cushion is, where she lies
 FLEECE = Pile(1_500_000, 0.021, 0.0085, 0.0021, 1.7, 0.42, 0.34, 0.000042, 0.10)
 
 
@@ -62,7 +63,8 @@ def _pad(center: Triple) -> bpy.types.Object:
         s = np.where(v < 0.76, v / 0.76, 1.0)
         plump = _plump(np.minimum(s, 0.985), phi)
         # The outermost lobe swells over the ring, then the skin returns below it.
-        front = DEEP * (0.34 + 0.66 * plump) * (1 + 0.35 * ramp(s, 0.55, 0.9))
+        front = DEEP * (0.20 + 0.80 * plump) * (1 + 0.35 * ramp(s, 0.55, 0.9))
+        front = front + HEART * ramp(s, 0.70, 0.30)
         roll = np.clip((s - 0.80) / 0.20, 0, 1)
         front = front * np.sqrt(np.clip(1 - (0.72 * roll) ** 2, 0, 1))
         over = np.clip((v - 0.76) / 0.24, 0, 1)
@@ -84,6 +86,8 @@ def _press(pad: bpy.types.Object, body: bpy.types.Object, seat: Triple, center: 
     low = np.empty(len(body.data.vertices) * 3)
     body.data.vertices.foreach_get("co", low)
     low = low.reshape(-1, 3) + np.array(seat)
+    # She has kneaded the lobe before her flat: it gives way a hand's breadth toward the viewer.
+    low = np.concatenate([low + k * np.array([0, -0.02, 0.003]) for k in range(6)])
     points = np.empty(len(pad.data.vertices) * 3)
     pad.data.vertices.foreach_get("co", points)
     points = points.reshape(-1, 3)
@@ -173,11 +177,11 @@ def _frame(center: Triple) -> None:
 
 def seat_height(center: Triple) -> float:
     """Height of the plump middle of the seat below the bowl's center."""
-    return center[2] - BOWL + DEEP * 0.92
+    return center[2] - BOWL + DEEP * 0.92 + HEART
 
 
 def papasan(center: Triple, body: bpy.types.Object, seat: Triple, seed: int) -> None:
-    """Build frame, pressed pad and fleece; ``body`` is Emma's skin resting at ``seat``."""
+    """Build frame, pressed pad and fleece; ``body`` is the cat's skin resting at ``seat``."""
     pad = _pad(center)
     backing = solid("Fleece backing", (0.62, 0.56, 0.46), 0.95)
     pad.data.materials.append(backing)

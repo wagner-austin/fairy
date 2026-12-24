@@ -138,8 +138,17 @@ def lit_linen(name: str, color: Triple, glow: Triple, tall: float, bulb: float) 
     power = tree.nodes.new("ShaderNodeMath")
     power.name = power.label = "Power"
     power.operation = "MULTIPLY"
+    # The eye adapts to a lit shade: the camera sees its colour, the room gets its whole light.
+    ray = tree.nodes.new("ShaderNodeLightPath")
+    seen = tree.nodes.new("ShaderNodeMapRange")
+    seen.inputs["To Min"].default_value, seen.inputs["To Max"].default_value = 1.0, 0.16
+    dimmed = tree.nodes.new("ShaderNodeMath")
+    dimmed.operation = "MULTIPLY"
     axes = tree.nodes.new("ShaderNodeTexCoord")
     link = tree.links.new
+    link(ray.outputs["Is Camera Ray"], seen.inputs["Value"])
+    link(power.outputs[0], dimmed.inputs[0])
+    link(seen.outputs["Result"], dimmed.inputs[1])
     link(axes.outputs["UV"], split.inputs[0])
     link(axes.outputs["UV"], weave.inputs["Vector"])
     link(split.outputs["Y"], height.inputs[0])
@@ -148,7 +157,7 @@ def lit_linen(name: str, color: Triple, glow: Triple, tall: float, bulb: float) 
     link(fall.outputs["Color"], level.inputs[0])
     link(threads.outputs["Result"], level.inputs[1])
     link(level.outputs[0], power.inputs[0])
-    link(power.outputs[0], node.inputs["Emission Strength"])
+    link(dimmed.outputs[0], node.inputs["Emission Strength"])
     return mat
 
 

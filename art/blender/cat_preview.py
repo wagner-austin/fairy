@@ -1,4 +1,4 @@
-"""Render Emma on the shared Bear studio or in her room, whole or as a 1:1 crop.
+"""Render the cat on the shared Bear studio or in her room, whole or as a 1:1 crop.
 
 No denoiser runs in either scene: single hairs and fibres are what the picture is for.
 """
@@ -101,7 +101,7 @@ def main() -> None:
         light_sheet(scene)
     _border(scene, args.crop, args.width, args.height)
     if scene.cycles.device != "GPU" or scene.cycles.use_denoising:
-        raise RuntimeError("Emma renders on a GPU without a denoiser")
+        raise RuntimeError("the cat renders on a GPU without a denoiser")
     if args.save:
         bpy.ops.file.pack_all()
         bpy.ops.wm.save_as_mainfile(filepath=str(args.out / "emma.blend"))

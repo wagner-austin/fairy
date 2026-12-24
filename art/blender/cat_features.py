@@ -1,4 +1,4 @@
-"""Emma's icy eyes, wet lid margins and white whiskers, set in the skull's own frame."""
+"""The cat's icy eyes, wet lid margins and white whiskers, set in the skull's own frame."""
 
 from __future__ import annotations
 

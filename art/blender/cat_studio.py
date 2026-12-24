@@ -1,4 +1,4 @@
-"""White seamless studio for Emma's four sides: soft boxes that turn with the camera."""
+"""White seamless studio for the cat's four sides: soft boxes that turn with the camera."""
 
 from __future__ import annotations
 

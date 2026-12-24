@@ -20,7 +20,7 @@ from cat_window import SIDE, WALL, perch, picture, shell, windows
 
 EYE: Triple = (0.0, -2.40, 1.10)
 LOOK: Triple = (0.0, 0.0, 0.762)
-BOWL_CENTER: Triple = (0.48, -0.10, 1.055)
+BOWL_CENTER: Triple = (0.50, -0.20, 1.055)
 GROUPS = ("sun", "sky", "lamp")
 
 
@@ -52,13 +52,13 @@ def _area(
 def _daylight() -> None:
     """Low sun through the slats, sky beyond the glass and its bounce off the unseen room."""
     data = bpy.data.lights.new("Sun", "SUN")
-    data.energy, data.angle, data.color = 30.0, 0.0055, (1.0, 0.77, 0.52)
+    data.energy, data.angle, data.color = 14.0, 0.0055, (1.0, 0.77, 0.52)
     sun = link("Sun", data)
     sun.location = (1.78, 5.02, 5.10)
     aim(sun, (-0.1, 1.5, 1.5))
     sun.lightgroup = "sun"
     sky = block(
-        "Sky", (0.4, WALL + 1.1, 1.5), (5.0, 0.02, 3.0), glowing("Sky glow", (0.66, 0.80, 1.0), 2.6)
+        "Sky", (0.4, WALL + 1.1, 1.5), (5.0, 0.02, 3.0), glowing("Sky glow", (0.66, 0.80, 1.0), 0.8)
     )
     sky.visible_shadow = False
     sky.lightgroup = "sky"
@@ -68,12 +68,12 @@ def _daylight() -> None:
             (x, WALL - 0.16, 1.5),
             (x, -2.0, 0.6),
             (0.74, 1.2),
-            11.0,
+            7.0,
             (0.80, 0.89, 1.0),
         )
         pane.lightgroup = "sky"
     bounce = _area(
-        "Room bounce", (-0.7, -2.9, 2.1), (0.45, 0.1, 0.6), (2.0, 1.3), 95.0, (1.0, 0.87, 0.72)
+        "Room bounce", (-0.7, -2.9, 2.1), (0.45, 0.1, 0.6), (2.0, 1.3), 130.0, (1.0, 0.87, 0.72)
     )
     bounce.lightgroup = "sky"
 
@@ -85,12 +85,12 @@ def _camera(scene: bpy.types.Scene) -> None:
     camera.data.sensor_fit = "HORIZONTAL"
     camera.data.lens, camera.data.sensor_width = 32.0, 36.0
     camera.data.dof.use_dof = True
-    camera.data.dof.focus_distance = 2.30
+    camera.data.dof.focus_distance = 2.22
     camera.data.dof.aperture_fstop = 9.0
 
 
 def dress_room(scene: bpy.types.Scene, cat: bpy.types.Object, seed: int) -> None:
-    """Replace the studio by the room and lay Emma in her chair."""
+    """Replace the studio by the room and lay the cat in her chair."""
     for obj in list(scene.objects):
         if obj.type == "LIGHT" or obj.name in ("Floor", "LightRig"):
             bpy.data.objects.remove(obj)
@@ -104,7 +104,7 @@ def dress_room(scene: bpy.types.Scene, cat: bpy.types.Object, seed: int) -> None
         for part in lamp((-0.93, 1.02, 0), 0.215, 1.475):
             part.lightgroup = "lamp"
         post((-0.56, 0.94, 0), seed)
-        tall_plant((1.40, 0.62, 0), 0.82, 0.4)
+        tall_plant((1.40, 0.62, 0), 0.98, 0.4)
     with _layer("window"):
         windows(seed)
         perch(seed)
@@ -112,16 +112,16 @@ def dress_room(scene: bpy.types.Scene, cat: bpy.types.Object, seed: int) -> None
     with _layer("seat"):
         sofa(seed)
         rug((-0.85, 1.55), (-1.9, 0.10), seed)
-        seat = (BOWL_CENTER[0], BOWL_CENTER[1] - 0.005, seat_height(BOWL_CENTER) - 0.012)
+        seat = (BOWL_CENTER[0], BOWL_CENTER[1] - 0.005, seat_height(BOWL_CENTER) + 0.008)
         body = next(part for part in cat.children if part.name == "Cat skin")
         papasan(BOWL_CENTER, body, seat, seed)
         cat.location = seat
     with _layer("foreground"):
-        table((-0.30, 0.62), (-1.45, -0.72), 0.50)
-        stool((-0.74, -0.92, 0), 0.44, 0.17)
-        pothos((-0.74, -0.92, 0.44), 0.62, 2.2)
-        stool((0.86, -0.86, 0), 0.42, 0.16)
-        pothos((0.86, -0.86, 0.42), 0.62, 0.4)
+        table((-0.30, 0.62), (-1.61, -0.88), 0.50)
+        stool((-0.76, -0.90, 0), 0.40, 0.17)
+        pothos((-0.76, -0.90, 0.40), 0.50, 2.2)
+        stool((0.92, -0.86, 0), 0.36, 0.16)
+        pothos((0.92, -0.86, 0.36), 0.50, 0.4)
     for collection in list(cat.users_collection):
         collection.objects.unlink(cat)
     seats = bpy.data.collections["seat"]
@@ -131,6 +131,7 @@ def dress_room(scene: bpy.types.Scene, cat: bpy.types.Object, seed: int) -> None
             collection.objects.unlink(part)
         seats.objects.link(part)
     _camera(scene)
-    scene.view_settings.exposure = 0.55
+    scene.view_settings.look = "AgX - Medium High Contrast"
+    scene.view_settings.exposure = 0.30
     # Bounced lamp light that finds the bulb by chance would leave single white pixels.
     scene.cycles.sample_clamp_indirect = 6.0
