@@ -52,7 +52,7 @@ def _iris_colors(polar: Field, turn: Field, seed: int) -> Field:
     fibres = np.clip(fibres / 7.0, -1.6, 1.6)
     s = polar / IRIS
     # Slate blue threads round the pupil open into a pale icy ring towards the edge.
-    inner, middle = np.array([0.140, 0.172, 0.240]), np.array([0.300, 0.348, 0.418])
+    inner, middle = np.array([0.115, 0.146, 0.212]), np.array([0.262, 0.308, 0.380])
     rim = np.array([0.15, 0.19, 0.25])
     thread = 0.03 * np.sin(23 * turn) + 0.03 * np.sin(41 * turn + 1.7) + 0.07 * fibres
     color = inner + (middle - inner) * ramp(s + thread, 0.42, 0.84)[:, None]

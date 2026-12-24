@@ -110,7 +110,9 @@ def _slender(v: Field) -> Field:
     belly *= 1 - ramp(p[:, 1], 0.0, 0.05)
     p[:, 2] -= 0.024 * belly
     p[:, 0] *= 1 - 0.18 * ramp(p[:, 1], 0.0, 0.08) * ramp(p[:, 2], 0.13, 0.19)
-    p[:, 0] *= 1 - 0.035 * ramp(-p[:, 1], 0.06, 0.11) * ramp(p[:, 2], 0.10, 0.16)
+    # Seen from the front the shoulder is widest high up and slimmer at the elbow.
+    slope = ramp(p[:, 2], 0.200, 0.275)
+    p[:, 0] *= 1 + ramp(-p[:, 1], 0.05, 0.12) * ramp(p[:, 2], 0.10, 0.16) * (0.095 * slope - 0.035)
     p[:, 2] -= 0.013 * ramp(p[:, 1], 0.080, 0.150) * ramp(p[:, 2], 0.20, 0.27)  # rounded croup
     upper = ramp(-p[:, 1], 0.080, 0.125) * ramp(p[:, 2], 0.05, 0.09)
     p[:, 1] += (p[:, 1] + 0.148) * 0.26 * upper * (1 - ramp(p[:, 2], 0.14, 0.19))

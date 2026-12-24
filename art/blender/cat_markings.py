@@ -45,7 +45,7 @@ def _face(p: Field) -> Field:
     blaze *= 1 - ramp(high + 0.42 * lines + 0.9 * ragged, 5.2, 8.0)
     forehead = 0.60 * ramp(lines, -0.9, 1.1) * front * ramp(high, 4.4, 5.2)
     forehead *= ramp(high + ragged, 9.2, 6.4) * ramp(wide, 2.9, 1.0)
-    socket = 2.2 * _bump(p, (1.70, -3.9, 3.5), (1.55, 2.2, 0.90))
+    socket = 2.2 * _bump(p, (1.75, -3.9, 3.7), (1.60, 2.2, 1.05)) * (1 + 0.6 * ragged)
     under = 1.9 * _bump(p, (2.2, -3.6, 2.8), (1.55, 2.4, 1.00))
     outer = 1.3 * _bump(p, (3.3, -2.2, 3.2), (1.15, 1.7, 0.80))
     mask = _union(
@@ -78,7 +78,9 @@ def _trunk(p: Field) -> Field:
     withers = ramp(z, 0.265, 0.315) * ramp(y, -0.205, -0.110) * ramp(y, 0.030, -0.080)
     shade += 0.11 * withers * (0.8 * fleck - 1.4)
     shade += 0.06 * ramp(y, 0.085, 0.145) * ramp(z, 0.285, 0.225)  # the back of the thighs
-    shade -= 0.17 * ramp(y, 0.0, 0.08) * ramp(z, 0.235, 0.275)  # brown over the croup
+    # Brown over the croup, with the dark of the tail running up along the spine.
+    shade -= 0.15 * ramp(y, 0.0, 0.08) * ramp(y, 0.150, 0.115) * ramp(z, 0.235, 0.275)
+    shade += 0.11 * ramp(x, 0.020, 0.004) * ramp(y, 0.03, 0.13) * ramp(z, 0.235, 0.275)
     lean = y + 0.30 * (z - 0.27) + 0.010 * warp
     shade -= 0.17 * np.exp(-(((lean + 0.074) / 0.042) ** 2) - ((z - 0.262) / 0.036) ** 2)
     shade += 0.05 * np.exp(-(((lean - 0.068) / 0.044) ** 2) - ((z - 0.255) / 0.040) ** 2)
@@ -118,8 +120,8 @@ def darkness(rest: Field, part: Field) -> Field:
     limb *= ramp(z, 0.245, 0.165)
     limb = np.where(part == PAW, np.maximum(limb, ramp(z, 0.215, 0.140)), limb)
     shade = np.where(part == HEAD, _face(rest), body + (legs - body) * limb)
-    along = np.linalg.norm(rest - np.array([0, 0.150, 0.288]), axis=1)
-    tail = body + (0.99 - body) * ramp(along, 0.015, 0.080)
+    along = np.linalg.norm(rest - np.array([0, 0.150, 0.277]), axis=1)
+    tail = body + (0.99 - body) * ramp(along, -0.010, 0.045)
     return np.clip(np.where(part == TAIL, tail, shade), 0, 1)
 
 

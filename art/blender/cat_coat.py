@@ -259,7 +259,7 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     dense = np.clip(0.0140 / size, 0.85, 2.6)
     seen = (1 - naked) * (1 - 0.92 * cup) * (1 - 0.85 * duct)
     fold = np.clip(1 + 0.22 * waves(skin.rest, 51, 0.009), 0.4, 1.4)
-    cup = cup * fold * (0.30 + 0.70 * ramp(skin.rest[:, 2], 0.064, 0.090))  # dark down in the cup
+    cup = cup * fold * (0.30 + 0.70 * ramp(skin.rest[:, 2], 0.058, 0.080))  # dark down in the cup
     mesh.attributes["cup"].data.foreach_set("value", np.maximum(cup, duct).astype(np.float32))
     fields = {"P": p / H, "mask": dense * np.where(naked > 0.5, 0, seen), "length": size}
     groom = Short(skin.obj, fields, count, seed)
