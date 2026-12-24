@@ -393,8 +393,29 @@ def _leafy(obj: bpy.types.Object) -> None:
     tree.links.new(before, mix.inputs[1])
     tree.links.new(passing.outputs[0], mix.inputs[2])
     tree.links.new(mix.outputs[0], out.inputs["Surface"])
+    # The file splits points where its picture has seams, and rounding would tear holes there.
+    obj.modifiers.new("Seams", "WELD").merge_threshold = 0.00001
     smooth = obj.modifiers.new("Leaf", "SUBSURF")
     smooth.levels = smooth.render_levels = 1
+
+
+def _cut_out(mat: Mat) -> None:
+    """Leave away what the leaves' picture shows black: the ground behind them, not the plant."""
+    tree = mat.node_tree
+    out = next(n for n in tree.nodes if n.type == "OUTPUT_MATERIAL")
+    grey, leaf, mix = (
+        tree.nodes.new("ShaderNodeRGBToBW"),
+        tree.nodes.new("ShaderNodeMath"),
+        tree.nodes.new("ShaderNodeMixShader"),
+    )
+    leaf.operation = "GREATER_THAN"
+    leaf.inputs[1].default_value = 0.012
+    tree.links.new(shader(mat).inputs["Base Color"].links[0].from_socket, grey.inputs[0])
+    tree.links.new(grey.outputs[0], leaf.inputs[0])
+    tree.links.new(leaf.outputs[0], mix.inputs[0])
+    tree.links.new(tree.nodes.new("ShaderNodeBsdfTransparent").outputs[0], mix.inputs[1])
+    tree.links.new(out.inputs["Surface"].links[0].from_socket, mix.inputs[2])
+    tree.links.new(mix.outputs[0], out.inputs["Surface"])
 
 
 def _stand(parts: list[bpy.types.Object], loc: Triple, size: float, angle: float) -> None:
@@ -409,7 +430,9 @@ def _stand(parts: list[bpy.types.Object], loc: Triple, size: float, angle: float
 def pothos(loc: Triple, size: float, angle: float) -> None:
     """The scanned heart-leaved plant in its clay pot."""
     parts = _imported("potted_plant_02")
-    _leafy(next(o for o in parts if "leaves" in o.name))
+    leaves = next(o for o in parts if "leaves" in o.name)
+    _leafy(leaves)
+    _cut_out(leaves.active_material)
     _stand(parts, loc, size, angle)
 
 

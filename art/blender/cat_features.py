@@ -43,7 +43,7 @@ def _dome(
     return obj, polar, turn
 
 
-def _iris_colors(polar: Field, turn: Field, seed: int) -> Field:
+def _iris_colors(polar: Field, turn: Field, seed: int, drop: float) -> Field:
     """Icy blue with radial fibres, a paler collar, a dark limbal ring and an oval pupil."""
     rng = np.random.default_rng(seed)
     fibres = np.zeros_like(turn)
@@ -63,15 +63,17 @@ def _iris_colors(polar: Field, turn: Field, seed: int) -> Field:
     folds = np.cos(np.outer(turn, beats) + np.outer(s, rows) + rng.uniform(0, 6.28, 24)).sum(axis=1)
     color *= (1 + (0.055 * fibres + 0.040 * folds) * ramp(s, 0.2, 0.45))[:, None]
     # The upper lid and its hair keep the light off the top of the iris.
-    color *= (0.15 + 0.89 * ramp(np.sin(polar) * np.sin(turn), 0.40, -0.36))[:, None]
+    shadow = ramp(np.sin(polar) * np.sin(turn), 0.40 - drop, -0.36 - 0.5 * drop)
+    color *= (0.15 + 0.89 * shadow)[:, None]
     color *= (1 - 0.45 * ramp(s, 0.84, 0.97))[:, None]  # and it darkens towards its edge
     color += (np.array([0.010, 0.012, 0.016]) - color) * ramp(s, 0.955, 1.02)[:, None]
     white = np.array([0.045, 0.026, 0.024])
     color += (white - color) * ramp(s, 1.03, 1.12)[:, None]
     x, z = np.sin(polar) * np.cos(turn), np.sin(polar) * np.sin(turn)
-    oval = np.hypot(x / 0.285, z / 0.375)
-    # Deep in the pupil a little warm light comes back from the eye's own ground.
-    deep = np.array([0.0095, 0.0050, 0.0036]) * ramp(z, 0.30, -0.25)[:, None] + 0.0010
+    # At rest in a sunny room the pupil draws together, and less light comes back from its depth.
+    oval = np.hypot(x / (0.285 - 0.35 * drop), z / 0.375)
+    glint = max(0.0, 1 - 3.0 * drop)
+    deep = glint * np.array([0.0095, 0.0050, 0.0036]) * ramp(z, 0.30, -0.25)[:, None] + 0.0010
     return np.clip(deep + (color - deep) * ramp(oval, 0.92, 1.05)[:, None], 0.001, 1)
 
 
@@ -183,7 +185,7 @@ def eyes(place: Matrix, drop: float) -> list[bpy.types.Object]:
             polar < IRIS, 0.35 * (plane + radius * 0.10) + 0.64 * radius, radius * 0.985
         )
         ball, angle, turn = _dome("Iris", inner, frame, center, 1.45)
-        paint = np.column_stack([_iris_colors(angle, turn, 60), np.ones(len(angle))])
+        paint = np.column_stack([_iris_colors(angle, turn, 60, drop), np.ones(len(angle))])
         layer = ball.data.attributes.new("iris", "FLOAT_COLOR", "POINT")
         layer.data.foreach_set("color", paint.astype(np.float32).ravel())
         ball.data.materials.append(iris_mat)

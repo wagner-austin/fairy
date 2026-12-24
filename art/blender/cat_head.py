@@ -154,6 +154,7 @@ def drowsy(p: Field, drop: float) -> Field:
         top, _ = lid_edges(u)
         share = ramp(w - top, 0.62, 0.0) * ramp(w - top, -0.25, -0.12)
         share *= (1 - np.clip(np.where(u < 0, -u / CORNER, u / LID), 0, 1) ** 2) * (q[:, 1] > 0)
+        share *= 1 + 0.45 * np.clip(u / LID, -1, 0.5)  # sinking most by the nose it would frown
         share *= ramp(r - radius, 0.0090, 0.0045)
         low = w - drop * share
         moved_to = np.stack([np.sin(u) * np.cos(low), np.cos(u) * np.cos(low), np.sin(low)], axis=1)

@@ -14,7 +14,7 @@ STANCES = {
     "square": Stance(rise=-0.002),
     "leftward": Stance(yaw=48.0, rise=-0.007),
     "rightward": Stance(yaw=-48.0, rise=-0.007),
-    "curled": Stance(curled=True, drowsy=0.09),
+    "curled": Stance(curled=True, drowsy=0.16),
 }
 
 

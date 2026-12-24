@@ -79,6 +79,7 @@ _FORE = Limb(  # shoulder, upper arm, elbow, elbow, wrist, wrist, toes, toes
     ),
 )
 _ARM = (0, -40, -50, 72, 82, 56, 24, 4)
+_NEAR_ARM = (0, -18, -28, 78, 87, 60, 26, 6)  # its elbow stays under her and out of sight
 LIMBS = {
     "hind right": _HIND.lie(
         (112, 102, 98, 98, 98, 96, 94, 92), (35, 70, 74, -48, -48, 84, 88, 14), 12
@@ -86,7 +87,7 @@ LIMBS = {
     "hind left": _HIND.lie(
         (118, 122, 122, 120, 116, 112, 110, 110), (50, 88, 92, -62, -62, 92, 92, 20), 10
     ),
-    "fore right": _FORE.lie((36, 36, 37, 38, 38, 36, 32, 30), _ARM, 0),
+    "fore right": _FORE.lie((36, 36, 37, 38, 34, 22, 12, 8), _NEAR_ARM, 0),
     "fore left": _FORE.lie((38, 38, 35, 31, 24, 15, 8, 4), _ARM, 0),
 }
 # Which way the tail runs from the croup to its tip: round the haunch and along the front.
@@ -200,9 +201,9 @@ def _folds(rest: Field, p: Field, e: Field, head: Field, tail: Field) -> Field:
         strain = mean(e, strain[:, None])[:, 0]
     fold = ramp(strain, 0.10, 0.35)
     # Neck and tail root bend along their whole length, which no single edge gives away.
-    neck = ramp(rest[:, 1], -0.115, -0.150) * ramp(rest[:, 2], 0.215, 0.245)
+    neck = ramp(rest[:, 1], -0.105, -0.140) * ramp(rest[:, 2], 0.170, 0.215)
     root = tail * ramp(tail_lead(rest)[0], 0.40, 0.20)
-    fold = np.maximum(fold, 0.6 * np.maximum(neck, root))
+    fold = np.maximum(fold, np.maximum(0.9 * neck, 0.6 * root))
     return fold * (1 - ramp(head, 0.0, 0.3)) * ramp(rest[:, 2], 0.030, 0.045)
 
 
@@ -232,7 +233,7 @@ def curled(
     up = p[:, 2] - 0.90 * p[:, 1]
     s = np.clip((up - 0.415) / (0.530 - 0.415), 0, 1)
     there, thither = neck.carry(s, p, d)
-    share = (ramp(p[:, 1], -0.105, -0.150) * ramp(up, 0.400, 0.430))[:, None]
+    share = (ramp(p[:, 1], -0.095, -0.160) * ramp(up, 0.345, 0.440))[:, None]
     out += (there - out) * share
     way += (thither - way) * share
     corners = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]], dtype=float)

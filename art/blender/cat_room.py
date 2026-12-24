@@ -26,11 +26,10 @@ GROUPS = ("sun", "sky", "lamp")
 
 
 @contextmanager
-def _layer(name: str) -> Iterator[None]:
-    """Everything made inside goes into one named collection."""
-    root = bpy.context.scene.collection
-    holder = bpy.data.collections.new(name)
-    root.children.link(holder)
+def layer(name: str) -> Iterator[None]:
+    """Everything made inside goes into one named collection, which may be opened again."""
+    if name not in bpy.data.collections:
+        bpy.context.scene.collection.children.link(bpy.data.collections.new(name))
     view = bpy.context.view_layer
     view.active_layer_collection = view.layer_collection.children[name]
     yield
@@ -104,8 +103,10 @@ def _key(cat: bpy.types.Object, seat: Triple) -> None:
         if name != "Top"  # the crown of her head has light enough from the room
     ]
     boxes += [
-        ("Left", "coat", (-1.90, -0.90, 0.90), (2.0, 1.8), 75.0, white),
-        ("Right", "coat", (1.90, -0.90, 0.90), (2.0, 1.8), 75.0, white),
+        ("Left", "coat", (-1.90, -0.90, 0.90), (2.0, 1.8), 65.0, white),
+        ("Right", "coat", (1.90, -0.90, 0.90), (2.0, 1.8), 65.0, white),
+        # From low on the right it finds mouth, chin and throat, which the others leave in shade.
+        ("Low", "coat", (0.95, -1.00, -0.05), (0.8, 0.6), 34.0, white),
         ("Rim", "coat", (-0.35, 1.15, 1.00), (1.1, 0.7), 8.0, cool),
         ("Window", "wet eyes", (-0.45, -1.75, 1.02), (0.60, 0.72), 20.0, white),
     ]
@@ -151,13 +152,13 @@ def _camera(scene: bpy.types.Scene) -> None:
 
 
 def dress_room(scene: bpy.types.Scene, cat: bpy.types.Object, seed: int) -> None:
-    """Replace the studio by the room and lay the cat in her chair."""
+    """Replace the studio by the room and lay the cat, built in the layer ``seat``, in her chair."""
     for obj in list(scene.objects):
         if obj.type == "LIGHT" or obj.name in ("Floor", "LightRig"):
             bpy.data.objects.remove(obj)
     for name in GROUPS:
         bpy.context.view_layer.lightgroups.add(name=name)
-    with _layer("wall"):
+    with layer("wall"):
         shell()
         picture("109314", (SIDE, 0.62, 1.60), (0.62, 0.78), True, (0.0, 0.0, 1.0, 1.0))
         picture("28560", (-1.29, WALL, 1.60), (0.52, 0.70), False, (0.15, 0.0, 0.85, 1.0))
@@ -166,32 +167,24 @@ def dress_room(scene: bpy.types.Scene, cat: bpy.types.Object, seed: int) -> None
             part.lightgroup = "lamp"
         post((-0.56, 0.94, 0), seed)
         tall_plant((1.40, 0.62, 0), 0.98, 0.4)
-    with _layer("window"):
+    with layer("window"):
         windows(seed)
         perch(seed)
         _daylight()
-    with _layer("seat"):
+    with layer("seat"):
         sofa(seed)
         rug((-0.85, 1.55), (-1.9, 0.10), seed)
         seat = (BOWL_CENTER[0], BOWL_CENTER[1] - 0.005, seat_height(BOWL_CENTER) - 0.016)
         body = next(part for part in cat.children if part.name == "Cat skin")
         papasan(BOWL_CENTER, body, seat, seed)
         cat.location = seat
-    with _layer("foreground"):
+    with layer("foreground"):
         table((-0.30, 0.62), (-1.61, -0.88), 0.50)
         stool((-0.76, -0.90, 0), 0.40, 0.17)
         pothos((-0.76, -0.90, 0.40), 0.50, 2.2)
         stool((0.92, -0.86, 0), 0.36, 0.16)
         pothos((0.92, -0.86, 0.36), 0.50, 0.4)
-    for collection in list(cat.users_collection):
-        collection.objects.unlink(cat)
-    seats = bpy.data.collections["seat"]
-    seats.objects.link(cat)
-    for part in cat.children:
-        for collection in list(part.users_collection):
-            collection.objects.unlink(part)
-        seats.objects.link(part)
-    _key(cat, seat)  # after her parts have found their collection, which empties every other one
+    _key(cat, seat)
     _sun_misses(scene, cat)
     _camera(scene)
     scene.view_settings.look = "AgX - Base Contrast"

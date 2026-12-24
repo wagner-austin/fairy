@@ -92,12 +92,14 @@ def main() -> None:
     scene.cycles.use_adaptive_sampling = False  # it stops early on black fur and leaves grain
     scene.render.resolution_x, scene.render.resolution_y = args.width, args.height
     pose = VIEWS[args.views.split(",")[0]][0]
-    cat = build_cat(pose, args.hairs, args.seed)
     if args.scene == "room":
-        from cat_room import dress_room
+        from cat_room import dress_room, layer
 
+        with layer("seat"):
+            cat = build_cat(pose, args.hairs, args.seed)
         dress_room(scene, cat, args.seed)
     else:
+        build_cat(pose, args.hairs, args.seed)
         light_sheet(scene)
     _border(scene, args.crop, args.width, args.height)
     if scene.cycles.device != "GPU" or scene.cycles.use_denoising:
