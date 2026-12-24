@@ -123,6 +123,13 @@ def _rim(center: Vector, radius: float, frame: Field, mat: bpy.types.Material) -
     return obj
 
 
+def claws(skin: Skin) -> bpy.types.Object:
+    """Horn tips that show between the hairs of the toes."""
+    n, steps = skin.claws.shape[:2]
+    radius = np.tile(0.00055 * (1 - 0.85 * np.linspace(0, 1, steps) ** 1.6), (n, 1))
+    return strands("Claws", skin.claws, radius, make_principled("Claw", (0.52, 0.45, 0.39), 0.25))
+
+
 def eyes(place: Matrix) -> list[bpy.types.Object]:
     """Recessed iris, clear cornea and lid margin on either side."""
     made = []
@@ -165,8 +172,8 @@ def whiskers(skin: Skin, seed: int) -> bpy.types.Object:
                 sizes.append(2.3 + 2.9 * back + rng.uniform(-0.6, 0.8))
         for k in range(5):
             roots.append((side * (1.5 + 0.28 * k), -3.6, 5.45 + 0.1 * (k % 2)))
-            ways.append((side * (0.25 + 0.2 * k), -0.45, 1.0 - 0.08 * k))
-            sizes.append(rng.uniform(2.6, 4.6))
+            ways.append((side * (0.25 + 0.2 * k), -0.20, 1.0 - 0.08 * k))
+            sizes.append(rng.uniform(3.4, 5.6))
         for k in range(2):
             roots.append((side * 3.3, -1.7 - 0.4 * k, 2.4))
             ways.append((side, -0.2, -0.12 - 0.2 * k))

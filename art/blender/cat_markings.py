@@ -5,7 +5,16 @@ from __future__ import annotations
 import numpy as np
 from cat_anatomy import HEAD, PAW, TAIL, Skin
 from cat_fields import Field, ramp, waves
-from cat_head import HEAD_SCALE, ear_inside, ear_share, eye_gap, lip_line, tear_duct
+from cat_head import (
+    HEAD_SCALE,
+    above_ear_line,
+    ear_axis,
+    ear_inside,
+    ear_share,
+    eye_gap,
+    lip_line,
+    tear_duct,
+)
 
 CM = 0.01
 
@@ -59,8 +68,8 @@ def _face(p: Field) -> Field:
     base -= 0.18 * ramp(high, 6.4, 7.6) + 0.04 * ramp(p[:, 1], 0.0, 2.4 * CM)
     shade = base + (0.99 - base) * np.clip(mask, 0, 1)
     # Towards the jaw the mask pales into the throat before the head ends.
-    jaw = ramp(high - 0.50 * wide + 0.35 * ragged, 1.15, -0.45) * ramp(wide, 0.4, 2.0)
-    shade += (0.66 - shade) * 0.80 * jaw
+    jaw = ramp(high - 0.50 * wide + 0.35 * ragged, 1.45, -0.20) * ramp(wide, 0.8, 2.2)
+    shade += (0.58 - shade) * 0.85 * jaw
     chin = ramp(high + 0.3 * ragged, 0.95, 0.10) * ramp(wide, 2.4, 1.2)
     shade += (0.82 - shade) * 0.75 * chin
     shade = np.maximum(shade, 0.97 * ramp(eye_gap(p) + 0.05 * ragged, 0.42, 0.10))
@@ -72,15 +81,15 @@ def _trunk(p: Field) -> Field:
     x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
     warp = 0.55 * waves(p, 11, 0.09) + 0.30 * waves(p, 12, 0.035)
     fleck = 0.5 * waves(p, 13, 0.030) + 0.4 * waves(p, 14, 0.016)
-    shade = 0.42 + 0.23 * ramp(y, -0.13, 0.05) + 0.11 * ramp(z, 0.215, 0.170)
+    shade = 0.39 + 0.26 * ramp(y, -0.14, 0.06) + 0.11 * ramp(z, 0.215, 0.170)
     shade += 0.09 + 0.12 * ramp(z, 0.235, 0.315) * ramp(y + 0.012 * warp, -0.140, -0.020)  # saddle
     shade += 0.05 * ramp(x, 0.024, 0.0) * ramp(z, 0.25, 0.31) * ramp(y, -0.05, 0.04)
     withers = ramp(z, 0.265, 0.315) * ramp(y, -0.205, -0.110) * ramp(y, 0.030, -0.080)
-    shade += 0.11 * withers * (0.8 * fleck - 1.4)
+    shade += 0.11 * withers * (0.8 * fleck - 0.5)
     shade += 0.06 * ramp(y, 0.085, 0.145) * ramp(z, 0.285, 0.225)  # the back of the thighs
     # Brown over the croup, with the dark of the tail running up along the spine.
     shade -= 0.15 * ramp(y, 0.0, 0.08) * ramp(y, 0.150, 0.115) * ramp(z, 0.235, 0.275)
-    shade += 0.11 * ramp(x, 0.020, 0.004) * ramp(y, 0.03, 0.13) * ramp(z, 0.235, 0.275)
+    shade += 0.05 * ramp(x, 0.020, 0.004) * ramp(y, 0.03, 0.13) * ramp(z, 0.235, 0.275)
     lean = y + 0.30 * (z - 0.27) + 0.010 * warp
     shade -= 0.17 * np.exp(-(((lean + 0.074) / 0.042) ** 2) - ((z - 0.262) / 0.036) ** 2)
     shade += 0.05 * np.exp(-(((lean - 0.068) / 0.044) ** 2) - ((z - 0.255) / 0.040) ** 2)
@@ -140,8 +149,8 @@ def inner_ear(skin: Skin, normals: Field) -> Field:
     """One in the cup of either ear, found by the way the surface faces."""
     turn = np.array(skin.head)[:3, :3]
     local = normals @ (turn / np.linalg.norm(turn[:, 0]))
-    outward = np.sign(skin.rest[:, 0]) * local[:, 0]
-    facing = ramp(-0.80 * local[:, 1] + 0.60 * outward, 0.05, 0.45)
+    local[:, 0] *= np.sign(skin.rest[:, 0])
+    facing = ramp((local * ear_axis(skin.rest)).sum(axis=1), -0.05, 0.35)
     inside = ear_share(skin.rest) * ear_inside(skin.rest)
     return np.where(skin.part == HEAD, facing * inside, 0.0)
 
@@ -155,12 +164,16 @@ def lengths(rest: Field, part: Field) -> Field:
     leg = 0.0045 + 0.0100 * ramp(z, 0.03, 0.20)
     p = rest / CM / HEAD_SCALE * 1.12
     back = ramp(p[:, 1], -5.6, 1.5)
-    face = 0.0026 + 0.0065 * back
+    face = 0.0034 + 0.0057 * back
     nose = np.linalg.norm((p - (0, -6.6, 2.1)) / (1.3, 1.0, 1.0), axis=1)
     face *= 0.40 + 0.60 * ramp(nose, 0.7, 1.7)
     face += 0.0085 * _bump(rest, (3.4, -0.2, 2.0), (1.8, 2.2, 2.8))  # cheeks lie over the neck
-    face += 0.0085 * _bump(rest, (2.9, -2.1, 5.7), (1.3, 1.3, 0.9))  # tufts before the ear
+    # Tufts stand along the whole foot of the ear and hide the fold it grows from.
+    foot = np.exp(-(((above_ear_line(rest) + 0.0020) / 0.0055) ** 2))
+    foot *= ramp(np.abs(rest[:, 0]), 0.012, 0.020) * ramp(rest[:, 1], 0.002, -0.008)
+    foot *= ramp(np.abs(rest[:, 0]), 0.043, 0.036)
     face += (0.0022 + 0.0028 * ramp(z, 0.102, 0.107) - face) * ear_mask(rest)  # tufted tips
+    face += 0.0090 * foot
     face *= 0.55 + 0.45 * ramp(eye_gap(rest), 0.05, 0.5)
     along = np.linalg.norm(rest - np.array([0, 0.150, 0.288]), axis=1)
     tail = 0.0125 - 0.0015 * ramp(along, 0.02, 0.12)

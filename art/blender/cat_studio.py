@@ -64,8 +64,14 @@ def _catch_light(scene: bpy.types.Scene, rig: bpy.types.Object) -> None:
         others.objects.link(part)
     for link in others.collection_objects:
         link.light_linking.link_state = "EXCLUDE"
+    # Only the box overhead shades the floor, so her shadow gathers under the paws.
+    beside = bpy.data.collections.new("All but wet eyes and floor")
+    for part in [*eyes.objects, bpy.data.objects["Floor"]]:
+        beside.objects.link(part)
+    for link in beside.collection_objects:
+        link.light_linking.link_state = "EXCLUDE"
     for lamp in rig.children:
-        lamp.light_linking.receiver_collection = others
+        lamp.light_linking.receiver_collection = others if lamp.name == "Top" else beside
     data = bpy.data.lights.new("Window", "AREA")
     data.shape, data.size, data.size_y, data.energy = "RECTANGLE", 0.46, 0.66, 34.0
     lamp = bpy.data.objects.new("Window", data)

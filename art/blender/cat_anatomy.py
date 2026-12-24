@@ -42,6 +42,7 @@ class Skin:
     flow: Field
     part: Field
     head: Matrix
+    claws: Field  # posed points of shape (claw, step, 3), from the toe outwards
 
 
 def _mesh(name: str, v: Field, f: Field) -> bpy.types.Object:
@@ -112,7 +113,7 @@ def _slender(v: Field) -> Field:
     p[:, 0] *= 1 - 0.18 * ramp(p[:, 1], 0.0, 0.08) * ramp(p[:, 2], 0.13, 0.19)
     # Seen from the front the shoulder is widest high up and slimmer at the elbow.
     slope = ramp(p[:, 2], 0.200, 0.275)
-    p[:, 0] *= 1 + ramp(-p[:, 1], 0.05, 0.12) * ramp(p[:, 2], 0.10, 0.16) * (0.095 * slope - 0.035)
+    p[:, 0] *= 1 + ramp(-p[:, 1], 0.05, 0.12) * ramp(p[:, 2], 0.10, 0.16) * (0.080 * slope - 0.035)
     p[:, 2] -= 0.013 * ramp(p[:, 1], 0.080, 0.150) * ramp(p[:, 2], 0.20, 0.27)  # rounded croup
     upper = ramp(-p[:, 1], 0.080, 0.125) * ramp(p[:, 2], 0.05, 0.09)
     p[:, 1] += (p[:, 1] + 0.148) * 0.26 * upper * (1 - ramp(p[:, 2], 0.14, 0.19))
@@ -131,8 +132,8 @@ def _neck() -> tuple[Field, Field]:
     sections = np.array(
         [  # throat y and z, nape y and z, half width
             (-0.172, 0.178, -0.072, 0.314, 0.058),
-            (-0.206, 0.218, -0.086, 0.328, 0.064),
-            (-0.218, 0.258, -0.102, 0.343, 0.059),
+            (-0.206, 0.218, -0.086, 0.328, 0.067),
+            (-0.218, 0.258, -0.102, 0.343, 0.061),
             (-0.223, 0.284, -0.119, 0.358, 0.051),
             (-0.229, 0.306, -0.140, 0.377, 0.044),
             (-0.232, 0.326, -0.164, 0.392, 0.042),
@@ -166,6 +167,32 @@ def _neck_flow(p: Field, chest: Matrix, nape: Matrix, high: Field) -> Field:
     return down @ np.array(chest)[:3, :3].T * (1 - high) + down @ np.array(nape)[:3, :3].T * high
 
 
+def _toe_places(bones: list[Bone]) -> list[tuple[str, Field, float]]:
+    """Bone, middle and height of the four toe pads of every paw on the standing cat."""
+    return [
+        (
+            bone.name,
+            np.array(bone.end) + np.array([across * 0.0084, 0.010 + back, 0.0022]),
+            tall,
+        )
+        for bone in bones
+        if bone.name.endswith("3") and bone.name[:4] in ("hind", "fore")
+        for across, back, tall in (
+            (-1.5, 0.007, 0.0112),
+            (-0.5, 0.0, 0.0122),
+            (0.5, 0.0, 0.0122),
+            (1.5, 0.007, 0.0112),
+        )
+    ]
+
+
+def _claws(bones: list[Bone], moves: dict[str, Matrix]) -> Field:
+    """A drawn-in claw on each toe, of which only the tip leaves the fur."""
+    hook = np.array([(0, -0.0100, 0.0002), (0, -0.0145, 0.0004), (0, -0.0176, -0.0010)])
+    path = curve(np.concatenate([hook, [(0, -0.0190, -0.0034)]]), np.linspace(0, 3, 10))
+    return np.array([moved(moves[name], path + middle) for name, middle, _ in _toe_places(bones)])
+
+
 def _toes(bones: list[Bone], moves: dict[str, Matrix]) -> list[tuple[Field, Field, Field]]:
     """Four toe pads a paw, following the last bone of its limb."""
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1)
@@ -174,14 +201,9 @@ def _toes(bones: list[Bone], moves: dict[str, Matrix]) -> list[tuple[Field, Fiel
     f = np.array([p.vertices[:] for p in ball.data.polygons])
     bpy.data.objects.remove(ball)
     result = []
-    for bone in bones:
-        if not bone.name.endswith("3") or bone.name[:4] not in ("hind", "fore"):
-            continue
-        tip = np.array(bone.end)
-        for k, (across, back) in enumerate(((-1.5, 0.007), (-0.5, 0), (0.5, 0), (1.5, 0.007))):
-            size = np.array([0.0078, 0.0165, 0.0122 if k in (1, 2) else 0.0112])
-            p = v * size + tip + np.array([across * 0.0084, 0.010 + back, 0.0022])
-            result.append((moved(moves[bone.name], p), f, p))
+    for name, middle, tall in _toe_places(bones):
+        p = v * np.array([0.0078, 0.0165, tall]) + middle
+        result.append((moved(moves[name], p), f, p))
     return result
 
 
@@ -256,7 +278,7 @@ def build_skin(pose: Pose, voxel: float = 0.0012) -> Skin:
         lead = unit(v - v.mean(axis=0) + np.array([0.0036, -0.0048, -0.0012]))
         pieces.add("toe", v, f, p, lead, np.full(len(v), PAW))
     obj = _fuse(pieces.objects, voxel)
-    return Skin(obj, *_recall(obj, pieces.memory), place)
+    return Skin(obj, *_recall(obj, pieces.memory), place, _claws(bones, moves))
 
 
 def _add_trunk(pieces: _Pieces, bones: list[Bone], moves: dict[str, Matrix], pose: Pose) -> None:
@@ -404,6 +426,9 @@ def relax(skin: Skin, rounds: int = 14) -> None:
         p += pull() * melt * 0.6
     for _ in range(420):  # the neck flows into the shoulders without a crease
         p += pull() * joint[:, None] * 0.8
+    root = np.exp(-(((q - np.array([0, 0.150, 0.258])) / 0.030) ** 2).sum(axis=1)) * (1 - head)
+    for _ in range(80):  # and the tail grows out of the rump without a notch below it
+        p += pull() * root[:, None] * 0.8
     face = head * ramp(-q[:, 1], -0.018, 0.012) * (1 - np.maximum(on_ear, top))
     amount = np.where(skin.part == PAW, 0.50, 1.0) * (1 - face)
     lid = head * ramp(eye_gap(q), 0.30, 0.10)  # voxel steps would show along the open eye

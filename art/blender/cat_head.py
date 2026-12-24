@@ -18,8 +18,8 @@ LID = 0.64  # from the pupil to the outer corner of the open eye, in radians on 
 CORNER = 0.72  # and to the inner corner
 # Left ear: where its front edge leaves the crown, where it ends on the cheek, and its tip.
 EAR_IN = np.array([0.0138, -0.035, 0.0755])
-EAR_OUT = np.array([0.0462, -0.011, 0.0525])
-EAR_TIP = np.array([0.0475, -0.024, 0.1070])
+EAR_OUT = np.array([0.0446, -0.009, 0.0525])
+EAR_TIP = np.array([0.0470, -0.027, 0.1090])
 # Along the midline, by height: how far the sculpt's face moves back, and how wide that reaches.
 _FACE = np.array(
     [
@@ -44,12 +44,16 @@ def _blob(p: Field, center: tuple[float, float, float], size: tuple[float, float
     return np.exp(-(q**2).sum(axis=1))
 
 
-def ear_share(p: Field) -> Field:
-    """How far a head point belongs to an ear: above the line on which the ear stands."""
-    wide = np.abs(p[:, 0])
+def above_ear_line(p: Field) -> Field:
+    """Height in metres over the line on which the ear stands."""
     fall = (EAR_OUT[2] - EAR_IN[2]) / (EAR_OUT[0] - EAR_IN[0])
-    line = EAR_IN[2] + fall * (np.clip(wide, 0, EAR_OUT[0]) - EAR_IN[0])
-    on_line = ramp(p[:, 2] - line, 0.0005, 0.0060) * ramp(wide, 0.0093, 0.0148)
+    return p[:, 2] - EAR_IN[2] - fall * (np.clip(np.abs(p[:, 0]), 0, EAR_OUT[0]) - EAR_IN[0])
+
+
+def ear_share(p: Field) -> Field:
+    """How far a head point belongs to an ear."""
+    wide = np.abs(p[:, 0])
+    on_line = ramp(above_ear_line(p), 0.0005, 0.0060) * ramp(wide, 0.0093, 0.0148)
     front = (np.stack([wide, p[:, 1], p[:, 2]], axis=1) - EAR_IN) @ _opening()
     # The shell is this deep; the skull and nape behind it are not ear.
     return on_line * ramp(front, 0.0045, 0.0015) * ramp(front, -0.0290, -0.0210)
@@ -161,20 +165,32 @@ def crown() -> tuple[Field, Field]:
 
 def _ear_width(rise: Field) -> Field:
     """Half width of an ear from its base at nought to its rounded tip at one."""
-    return np.maximum((1 - rise**1.42) ** 0.72, 0.05)
+    return np.maximum((1 - rise**1.55) ** 0.64, 0.05)
 
 
-def ear_inside(p: Field) -> Field:
-    """One in the middle of the cup, falling to nought at its black edge."""
+def ear_place(p: Field) -> tuple[Field, Field]:
+    """Place across the ear, minus one to one from inner to outer edge, and up to its tip."""
     middle, half = (EAR_IN + EAR_OUT) / 2, (EAR_OUT - EAR_IN) / 2
     rel = np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], axis=1) - middle
     tall = EAR_TIP - middle
     axes = np.stack([half, tall, np.cross(half, tall)], axis=1)
     along, height, _ = np.linalg.solve(axes, rel.T)
-    width = _ear_width(np.clip(height, 0, 1))
-    deep = np.where(along < 0, 0.80, 0.22)  # dark hair thins out slowly from the inner edge
-    cup = ramp(1 - np.abs(along) / width, 0.02, deep) * ramp(1 - height, 0.03, 0.34)
+    return along / _ear_width(np.clip(height, 0, 1)), height
+
+
+def ear_inside(p: Field) -> Field:
+    """One in the middle of the cup, falling to nought at its black edge."""
+    across, height = ear_place(p)
+    deep = np.where(across < 0, 0.62, 0.10)  # dark hair thins out slowly from the inner edge
+    cup = ramp(1 - np.abs(across), 0.02, deep) * ramp(1 - height, 0.03, 0.16)
     return cup * ramp(height, 0.02, 0.20)  # hair closes over the line on which the ear stands
+
+
+def ear_axis(p: Field) -> Field:
+    """From the wall of a cup towards its hollow middle; ``x`` counts away from the midline."""
+    across, _ = ear_place(p)
+    half = unit(EAR_OUT - EAR_IN)
+    return unit(0.55 * _opening() - np.clip(across, -1, 1)[:, None] * half)
 
 
 def _open_eyes(p: Field) -> Field:

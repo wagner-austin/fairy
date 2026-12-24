@@ -6,10 +6,10 @@ import bpy
 import numpy as np
 from bear_groom import Groom, K
 from bear_mesh import H
-from cat_anatomy import HEAD, PAW, TAIL, Skin, across_joint
+from cat_anatomy import BODY, HEAD, PAW, TAIL, Skin, across_joint
 from cat_fibres import nearest
 from cat_fields import Field, ramp, unit, waves
-from cat_head import tear_duct
+from cat_head import EAR_IN, EAR_OUT, ear_place, tear_duct
 from cat_markings import bare, darkness, inner_ear, lengths
 
 WISP = 0.0014  # metres between the tips that neighbouring hairs share
@@ -279,6 +279,12 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     tone -= np.where(groom.single, 0.34 * ramp(shade[rows], 0.94, 0.62), 0)
     tone += np.where(groom.single, 0.0, 0.045)
     groom.metres = np.where(groom.single, groom.metres * 1.18, groom.metres)
+    # Off the sleek flank a few hairs stand up and soften her outline.
+    y, z = skin.rest[rows, 1], skin.rest[rows, 2]
+    flank = (skin.part[rows] == BODY) * ramp(y, -0.13, -0.07) * ramp(z, 0.17, 0.21)
+    flank *= ramp(y, 0.13, 0.09)
+    stands = (~groom.under) & (rng.random(groom.n) < 0.16)
+    groom.lay = groom.lay * np.where(stands, 1 + 1.5 * (1 - flank), 1)
     fibre = np.where(groom.single, 1.05 + 0.25 * groom.rnd, 0.95 + 0.08 * groom.rnd)
     t = np.linspace(0, 1, K + 1)
     thick = np.where(groom.under, 0.000060, np.where(groom.single, 0.000150, 0.000082))
@@ -292,7 +298,30 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
         seal=np.clip(tone, 0, 1),
         fibre=fibre,
     )
-    return [fur, _ear_tufts(skin, p, normal, cup, seed)]
+    return [fur, _ear_tufts(skin, p, normal, cup, seed), _ear_fans(skin, p, normal, seed)]
+
+
+def _ear_fans(skin: Skin, p: Field, normal: Field, seed: int) -> bpy.types.Object:
+    """Fine brown hairs that sweep from the inner edge of each ear across its cup."""
+    rng = np.random.default_rng(seed + 22)
+    across, height = ear_place(skin.rest)
+    here = inner_ear(skin, normal) > 0.02
+    weight = here * ramp(across, 0.10, -0.55) * ramp(height, 0.95, 0.70)
+    pick = rng.choice(len(p), 1500, p=weight / weight.sum())
+    n = len(pick)
+    turn = np.array(skin.head)[:3, :3]
+    way = np.tile(unit(EAR_OUT - EAR_IN) + (0, 0, 0.55), (n, 1))
+    way += rng.normal(size=(n, 3)) * 0.13
+    way[:, 0] *= np.sign(skin.rest[pick, 0])
+    way = unit(way @ (turn / np.linalg.norm(turn[:, 0])).T)
+    up = normal[pick]
+    way = unit(way - up * (way * up).sum(axis=1, keepdims=True))
+    size = rng.uniform(0.006, 0.013, n)[:, None, None]
+    t = np.linspace(0, 1, K + 1)[None, :, None]
+    lift = up[:, None] * (0.42 * t - 0.12 * t**2)
+    points = p[pick][:, None] + (way[:, None] * t + lift) * size
+    radius = np.tile(0.000050 * (1 - 0.85 * np.linspace(0, 1, K + 1) ** 1.5), (n, 1))
+    return strands("Ear fans", points, radius, hair_material("Ear fans", (0.25, 0.17, 0.12)))
 
 
 def _ear_tufts(skin: Skin, p: Field, normal: Field, cup: Field, seed: int) -> bpy.types.Object:
