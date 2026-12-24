@@ -157,7 +157,7 @@ def tail_path(p: Field, raw: bool = False) -> tuple[Field, Field]:
     behind = np.flatnonzero((p[:, 1] > 0.140) & (p[:, 2] > 0.055))
     for _ in range(4):
         at, foot = _along(p[behind], path)
-        near = np.linalg.norm(p[behind] - foot, axis=1) < (0.026 if raw else 0.018)
+        near = np.linalg.norm(p[behind] - foot, axis=1) < (0.026 if raw else 0.021)
         row = np.round(at[near]).astype(int)
         count = np.bincount(row, minlength=len(path))
         middle = (
@@ -169,7 +169,7 @@ def tail_path(p: Field, raw: bool = False) -> tuple[Field, Field]:
         path = np.where(good[:, None], middle, path)
         path[1:-1] = 0.25 * path[:-2] + 0.5 * path[1:-1] + 0.25 * path[2:]
     at, foot = _along(p, path)
-    wide = (0.031, 0.025) if raw else (0.022, 0.017)
+    wide = (0.031, 0.025) if raw else (0.029, 0.022)
     share = ramp(np.linalg.norm(p - foot, axis=1), *wide) * ramp(at, 2.5, 8.0)
     return path, share * (p[:, 1] > 0.140)
 

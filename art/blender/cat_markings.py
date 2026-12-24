@@ -26,7 +26,7 @@ from cat_sculpt import tail_lead, tail_path
 from cat_skin import Skin
 
 CM = 0.01
-TONES = "15b3d2bab9ebc120559a261dff45a7569e6e6e98d3214d82d846cdde1617affe"
+TONES = "d94261168310aee4326dbeb7f09869efa6fc561cb2e5dfd43b919e1051d84dad"
 
 
 def _bump(p: Field, center: tuple[float, float, float], size: tuple[float, float, float]) -> Field:
@@ -91,8 +91,8 @@ def _face(p: Field) -> Field:
     jaw = ramp(high - 0.50 * wide + 0.35 * ragged, 1.45, -0.20) * ramp(wide, 0.8, 2.2)
     shade += (0.74 - shade) * 0.80 * jaw
     # Lip and chin are warm tan under the black of the nose.
-    chin = ramp(high + 0.3 * ragged, 1.30, 0.70) * ramp(wide, 2.4, 1.0)
-    shade += (0.78 - shade) * 0.90 * chin
+    chin = ramp(high + 0.3 * ragged, 1.30, 0.55) * ramp(wide, 2.4, 1.0)
+    shade += (0.66 - shade) * 0.92 * chin
     # Brown skin tones show through the thin hair below each eye.
     below = _bump(p, (1.65, -4.4, 3.42), (0.95, 2.2, 0.24))
     shade -= 0.24 * below * (1 + 0.8 * ragged)
@@ -103,15 +103,19 @@ def _face(p: Field) -> Field:
     return np.maximum(shade, ear * ear_mask(p))
 
 
+def flat_back(p: Field) -> Field:
+    """One along the level top of the back, which from behind is seen along its hairs."""
+    level = np.exp(-(((p[:, 1] + 0.050) / 0.065) ** 4)) * ramp(p[:, 2], 0.290, 0.315)
+    return level * ramp(np.abs(p[:, 0]), 0.060, 0.030)
+
+
 def _trunk(p: Field) -> Field:
     x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
     warp = 0.55 * waves(p, 11, 0.09) + 0.30 * waves(p, 12, 0.035)
     fleck = 0.5 * waves(p, 13, 0.030) + 0.4 * waves(p, 14, 0.016)
     shade = 0.50 + 0.17 * ramp(y, -0.17, 0.05) + 0.10 * ramp(z, 0.240, 0.185)
     shade += 0.10 * ramp(z, 0.255, 0.325) * ramp(y + 0.012 * warp, -0.135, -0.020)  # saddle
-    # Over the withers one looks into the ends of the coat, which would read as a black band.
-    crest = np.exp(-(((y + 0.140) / 0.034) ** 2)) * ramp(z, 0.290, 0.320) * ramp(x, 0.062, 0.030)
-    shade -= 0.24 * crest
+    shade -= 0.24 * flat_back(p)
     # Ghost tabby: broken bars that never quite close.
     lean = y + 0.30 * (z - 0.27) + 0.010 * warp
     bars = 0.5 * np.sin(2 * np.pi * lean / 0.040 + 1.4 * warp)
@@ -162,9 +166,12 @@ def darkness(skin: Skin) -> Field:
     ragged = 0.016 * waves(p, 15, 0.022) + 0.010 * waves(p, 16, 0.010)
     along = np.linalg.norm(p - path[4], axis=1) * ramp(p[:, 1], 0.140, 0.165) + ragged
     trunk += (0.99 - trunk) * ramp(along, 0.004, 0.060) * skin.tail
+    # The black of the tail spreads softly over the croup from which it grows.
+    root = np.linalg.norm((p - path[6]) / (0.030, 0.040, 0.040), axis=1) + 8 * ragged
+    trunk += (0.94 - trunk) * 0.92 * np.exp(-(np.maximum(root, 0) ** 2))
     shade = trunk + (_face(q) - trunk) * skin.head
     ear = skin.head * ear_mask(q)
-    return np.clip(shade + _measured(p) * (1 - ear), 0, 1)
+    return np.clip(shade + _measured(p) * (1 - ear) * (1 - 0.9 * skin.tail), 0, 1)
 
 
 def bare(skin: Skin) -> Field:

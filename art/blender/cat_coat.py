@@ -9,7 +9,7 @@ from bear_mesh import H
 from cat_fibres import nearest
 from cat_fields import Field, ramp, unit, waves
 from cat_head import EAR_IN, EAR_OUT, ear_place, ear_share, tear_duct
-from cat_markings import bare, darkness, inner_ear, lengths
+from cat_markings import bare, darkness, flat_back, inner_ear, lengths
 from cat_nose import leather
 from cat_skin import Skin, normals, points
 
@@ -284,6 +284,7 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     # Lying quite flat, the coat of the back would turn black where one looks along its hairs.
     back = ramp(skin.stand[rows, 1], -0.185, -0.130) * (1 - head) * (1 - leg) * (1 - tail)
     groom.lay = 0.125 + 0.035 * head + 0.100 * back * ramp(skin.stand[rows, 2], 0.22, 0.30)
+    groom.lay += 0.20 * flat_back(skin.stand[rows]) * (1 - head)
     rng = np.random.default_rng(seed + 9)
     tone = shade[rows] + rng.normal(0, 0.018, groom.n) + np.where(groom.under, 0.06, 0.0)
     leads, wisp = groom.wisps()
