@@ -78,6 +78,7 @@ def _trunk(p: Field) -> Field:
     withers = ramp(z, 0.265, 0.315) * ramp(y, -0.205, -0.110) * ramp(y, 0.030, -0.080)
     shade += 0.11 * withers * (0.8 * fleck - 1.4)
     shade += 0.06 * ramp(y, 0.085, 0.145) * ramp(z, 0.285, 0.225)  # the back of the thighs
+    shade -= 0.17 * ramp(y, 0.0, 0.08) * ramp(z, 0.235, 0.275)  # brown over the croup
     lean = y + 0.30 * (z - 0.27) + 0.010 * warp
     shade -= 0.17 * np.exp(-(((lean + 0.074) / 0.042) ** 2) - ((z - 0.262) / 0.036) ** 2)
     shade += 0.05 * np.exp(-(((lean - 0.068) / 0.044) ** 2) - ((z - 0.255) / 0.040) ** 2)
@@ -103,9 +104,9 @@ def _trunk(p: Field) -> Field:
 def _legs(p: Field) -> Field:
     warp = 0.6 * waves(p, 21, 0.05) + 0.4 * waves(p, 22, 0.018)
     late = 0.030 * ramp(p[:, 1], -0.09, 0.0)  # the thigh keeps its colour down to the hock
-    drop = ramp(p[:, 2] + late + 0.012 * warp, 0.205, 0.080)
+    drop = ramp(p[:, 2] + late + 0.012 * warp, 0.215, 0.050)
     bars = ramp(np.sin(2 * np.pi * p[:, 2] / 0.030 + 1.6 * warp), 0.0, 0.8)
-    top = 0.70 + 0.10 * ramp(p[:, 1], -0.05, 0.05)
+    top = 0.74 + 0.06 * ramp(p[:, 1], -0.05, 0.05)
     return top + (0.99 - top) * drop + 0.10 * (bars - 0.3) * (1 - drop) + 0.03 * warp
 
 

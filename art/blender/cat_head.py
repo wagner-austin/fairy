@@ -51,7 +51,8 @@ def ear_share(p: Field) -> Field:
     line = EAR_IN[2] + fall * (np.clip(wide, 0, EAR_OUT[0]) - EAR_IN[0])
     on_line = ramp(p[:, 2] - line, 0.0005, 0.0060) * ramp(wide, 0.0093, 0.0148)
     front = (np.stack([wide, p[:, 1], p[:, 2]], axis=1) - EAR_IN) @ _opening()
-    return on_line * ramp(front, 0.0045, 0.0015)
+    # The shell is this deep; the skull and nape behind it are not ear.
+    return on_line * ramp(front, 0.0045, 0.0015) * ramp(front, -0.0290, -0.0210)
 
 
 def _opening() -> Field:
@@ -172,7 +173,8 @@ def ear_inside(p: Field) -> Field:
     along, height, _ = np.linalg.solve(axes, rel.T)
     width = _ear_width(np.clip(height, 0, 1))
     deep = np.where(along < 0, 0.80, 0.22)  # dark hair thins out slowly from the inner edge
-    return ramp(1 - np.abs(along) / width, 0.02, deep) * ramp(1 - height, 0.03, 0.34)
+    cup = ramp(1 - np.abs(along) / width, 0.02, deep) * ramp(1 - height, 0.03, 0.34)
+    return cup * ramp(height, 0.02, 0.20)  # hair closes over the line on which the ear stands
 
 
 def _open_eyes(p: Field) -> Field:

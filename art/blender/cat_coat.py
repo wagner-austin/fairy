@@ -188,7 +188,7 @@ def _skin_material() -> bpy.types.Material:
         tree.links.new(last, mix.inputs[6])
         last = mix.outputs[2]
     tree.links.new(last, shader.inputs["Base Color"])
-    satin = _math(tree, "MULTIPLY_ADD", 0.35)  # nose leather shines softly, skin does not
+    satin = _math(tree, "MULTIPLY_ADD", 0.18)  # nose leather shines softly, skin does not
     satin.inputs[2].default_value = 0.20
     tree.links.new(source.outputs["Fac"], satin.inputs[0])
     tree.links.new(satin.outputs["Value"], shader.inputs["Specular IOR Level"])
