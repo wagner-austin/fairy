@@ -1,8 +1,7 @@
 # Companion art playbook
 
 Planning task `ebaead61`, 2026-12-21; architecture and queue: [PLAN.md](PLAN.md).
-This is the repeatable production procedure for future Hannah squirrel, Emma
-cat and Bear work, not a claim that their new studios or packs already exist.
+This is the production procedure for the Hannah squirrel, Emma cat and Bear.
 Use the existing fairy art owners; do not clone a studio or verifier per animal.
 
 ## Privacy boundary
@@ -11,8 +10,7 @@ Use the existing fairy art owners; do not clone a studio or verifier per animal.
 the agent workflow. Never open, enumerate, describe, embed, hash, copy or upload
 personal photo content. Never send it to AGY, Codex, image generation, a render
 host, logs, board, wiki, Git, contact sheets or provenance. Do not symlink it
-into a project or include its parent in a sync command. This planning pass
-does not access those directories. Use procedural stand-ins and non-sensitive
+into a project or include its parent in a sync command. Use procedural stand-ins and non-sensitive
 art direction supplied by the operator. If a design would require personal
 photos, stop that design step and ask for non-sensitive direction; the rest of
 the pipeline remains usable without them. Public runtime assets contain only
@@ -102,9 +100,41 @@ blender -b assets/balloons/merry-christmas.blend -t 8 --python-exit-code 1 --pyt
 
 The preview path writes one frame, not a full sprite set/manifest/studio scene.
 `--letters-only` and `--preview` are mutually exclusive. Bear supports explicit
-`--samples`, `--views` and `--clips`; new companion one-frame preview support
-must share production builders and be wired before use, not simulated by an
-unrelated test script. Do not invent squirrel/cat command flags in advance.
+`--samples`, `--views` and `--clips`. New companion previews must share the
+production builders.
+
+### Emma seated model
+
+Review the [room](emma-preview/room.png), [front](emma-preview/front.png)
+and [side](emma-preview/side.png) at source `e2e54d184a22dbe7b075c7248f1a2866e54144a9`.
+These are static pose studies. The adjustable model uses Bear's remeshing,
+surface groom and shader with a seal-point color field. The tail must intersect
+the haunch. Check the gap between the forepaws, whisker clearance, ear tips and
+tail crop before approving a rigged pose. A turn and a planted moving paw
+still need review before an animation run.
+
+From the repository root with Blender 5.0.1 on PATH, use new output directories.
+
+```bash
+date -u
+blender --version
+blender -b --factory-startup -t 5 --python-exit-code 1 --python art/blender/cat_preview.py -- --device cpu --out /tmp/emma-front --view front
+blender -b --factory-startup -t 5 --python-exit-code 1 --python art/blender/cat_preview.py -- --device cpu --out /tmp/emma-side --view side
+blender -b --factory-startup -t 5 --python-exit-code 1 --python art/blender/cat_preview.py -- --device cpu --out /tmp/emma-room --room --save
+sha256sum docs/emma-preview/*.png assets/balloon-sources/studio_small_03_1k.hdr
+```
+
+The preview uses 480,000 hairs, seed 7, 16 CPU Cycles samples with Open Image
+Denoise, AgX Base Contrast at exposure 0 and the 85 mm f/8 camera pulled back
+by 13% to include the tail. Output is opaque at 640×640 or 1120×640 in the room.
+The white rig lights the neutral views. The room uses the black studio rig with
+cool window and warm lamp accents. Both pack Greg Zaal’s CC0 Studio Small 03
+at strength 0.34 with no rotation after checking the hash in
+`assets/balloon-sources/source.json`. Only `--save` writes the editable scene.
+The room has one camera angle. Combining `--room --view side` must fail
+before creating the output directory.
+
+### Approval and promotion
 
 Record preview acceptance against exact source SHA, output hashes, command and
 settings on the art task. Codex Astra QA checks geometry, material and consumer
@@ -161,8 +191,7 @@ handles silhouette/material/model polish, reflection diagnosis, QA of shared
 contracts and failure cases, and the final source/preview comparison. Keep
 changes small enough to review one cause at a time. A shared verifier/owner
 change gets independent review; nobody substitutes their own passing preview
-for the liaison's recorded aesthetic acceptance. This plan starts neither
-worker, uses no Claude implementation staffing, and delegates no photo access.
+for the operator’s or liaison’s recorded aesthetic acceptance.
 
 Handoff packet: source revision, non-sensitive art direction, exact commands,
 tool/device versions, HDRI license/hash, settings/seed, preview hashes and
