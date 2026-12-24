@@ -42,7 +42,7 @@ def _face(p: Field) -> Field:
     lines = 0.9 * waves(along, 33, 0.46 * CM) + 0.6 * waves(along, 37, 0.24 * CM)
     reach = 1.45 - 0.52 * np.clip(high - 4.0, 0, 1.8) + 0.24 * lines * ramp(high, 4.0, 5.2)
     blaze = 1.8 * np.exp(-((wide / np.maximum(reach, 0.30)) ** 2)) * front
-    blaze *= 1 - ramp(high + 0.42 * lines + 0.9 * ragged, 5.4, 9.2)
+    blaze *= 1 - ramp(high + 0.42 * lines + 0.9 * ragged, 4.7, 7.4)
     forehead = 0.60 * ramp(lines, -0.9, 1.1) * front * ramp(high, 4.4, 5.2)
     forehead *= ramp(high + ragged, 9.2, 6.4) * ramp(wide, 2.9, 1.0)
     socket = 2.2 * _bump(p, (1.70, -3.9, 3.5), (1.55, 2.2, 0.90))
@@ -56,7 +56,7 @@ def _face(p: Field) -> Field:
     base += 0.30 * np.exp(-((wide / 2.3) ** 2)) * front * ramp(high + ragged, 8.0, 5.2)
     base -= 0.12 * _bump(p, (1.9, -3.0, 5.3), (1.1, 1.8, 0.65))
     base -= 0.20 * _bump(p, (2.9, -2.3, 5.6), (1.0, 1.6, 0.80))
-    base -= 0.26 * ramp(high, 6.4, 7.6) + 0.10 * ramp(p[:, 1], 0.0, 2.4 * CM)
+    base -= 0.18 * ramp(high, 6.4, 7.6) + 0.04 * ramp(p[:, 1], 0.0, 2.4 * CM)
     shade = base + (0.99 - base) * np.clip(mask, 0, 1)
     # Towards the jaw the mask pales into the throat before the head ends.
     jaw = ramp(high - 0.50 * wide + 0.35 * ragged, 1.15, -0.45) * ramp(wide, 0.4, 2.0)
@@ -87,8 +87,9 @@ def _trunk(p: Field) -> Field:
     shade += 0.07 * bars * flank * np.clip(0.9 + 0.5 * fleck, 0, 1.6)
     front = ramp(-y, 0.10, 0.17)
     shade += 0.15 * front * ramp(x, 0.022, 0.060) * ramp(z, 0.30, 0.24)
-    shade -= 0.19 * front * ramp(x, 0.030, 0.004) * ramp(z, 0.17, 0.21)
-    shade -= 0.22 * ramp(z, 0.285, 0.370)  # nape and throat run pale up to the crown
+    shade -= 0.05 * front * ramp(x, 0.030, 0.004) * ramp(z, 0.17, 0.21)
+    # Sides of the neck run pale up to the crown; the nape between them keeps its brown.
+    shade -= 0.20 * ramp(z, 0.285, 0.370) * (0.15 + 0.85 * ramp(x, 0.012, 0.036))
     collar = ramp(np.sin(2 * np.pi * (z + 0.30 * x) / 0.030 + 1.3 * warp), 0.0, 0.9)
     collar *= 1 - 0.65 * ramp(y, -0.205, -0.170)  # faint once it has come round the neck
     shade += 0.080 * collar * front * np.clip(0.9 + 0.3 * fleck, 0, 1.5)
@@ -146,6 +147,8 @@ def lengths(rest: Field, part: Field) -> Field:
     """Guard hair length in metres."""
     z = rest[:, 2]
     trunk = 0.0165 + 0.002 * ramp(z, 0.21, 0.17)
+    trunk -= 0.0070 * ramp(-rest[:, 1], 0.09, 0.16)  # short and dense on neck and chest
+    trunk -= 0.0045 * ramp(rest[:, 1], 0.05, 0.12)
     leg = 0.0045 + 0.0100 * ramp(z, 0.03, 0.20)
     p = rest / CM / HEAD_SCALE * 1.12
     back = ramp(p[:, 1], -5.6, 1.5)

@@ -109,7 +109,8 @@ def _slender(v: Field) -> Field:
     belly = ramp(-p[:, 2], -0.225, -0.165) * ramp(p[:, 1], -0.100, -0.020)
     belly *= 1 - ramp(p[:, 1], 0.0, 0.05)
     p[:, 2] -= 0.024 * belly
-    p[:, 0] *= 1 - 0.11 * ramp(p[:, 1], 0.0, 0.08) * ramp(p[:, 2], 0.13, 0.19)
+    p[:, 0] *= 1 - 0.18 * ramp(p[:, 1], 0.0, 0.08) * ramp(p[:, 2], 0.13, 0.19)
+    p[:, 2] -= 0.013 * ramp(p[:, 1], 0.080, 0.150) * ramp(p[:, 2], 0.20, 0.27)  # rounded croup
     p[:, 0] *= 1 - 0.05 * ramp(-p[:, 1], 0.06, 0.11) * ramp(p[:, 2], 0.10, 0.16)
     upper = ramp(-p[:, 1], 0.080, 0.125) * ramp(p[:, 2], 0.05, 0.09)
     p[:, 1] += (p[:, 1] + 0.148) * 0.26 * upper * (1 - ramp(p[:, 2], 0.14, 0.19))
@@ -127,11 +128,11 @@ def _neck() -> tuple[Field, Field]:
     """A neck from inside the chest into the skull, as closed oval sections."""
     sections = np.array(
         [  # throat y and z, nape y and z, half width
-            (-0.172, 0.178, -0.072, 0.314, 0.052),
-            (-0.206, 0.218, -0.086, 0.328, 0.058),
-            (-0.218, 0.258, -0.102, 0.343, 0.055),
-            (-0.223, 0.284, -0.119, 0.358, 0.050),
-            (-0.229, 0.306, -0.140, 0.377, 0.046),
+            (-0.172, 0.178, -0.072, 0.314, 0.057),
+            (-0.206, 0.218, -0.086, 0.328, 0.064),
+            (-0.218, 0.258, -0.102, 0.343, 0.062),
+            (-0.223, 0.284, -0.119, 0.358, 0.056),
+            (-0.229, 0.306, -0.140, 0.377, 0.049),
             (-0.232, 0.326, -0.164, 0.392, 0.042),
         ]
     )
@@ -157,7 +158,9 @@ def _neck() -> tuple[Field, Field]:
 def _neck_flow(p: Field, chest: Matrix, nape: Matrix, high: Field) -> Field:
     """Down the throat and back over the nape, carried by the two bones the neck hangs on."""
     over = ramp(p[:, 1], -0.19, -0.15)[:, None]
-    down = unit(np.array([0, 0.45, -1.0]) + np.array([0, 0.75, 0.35]) * over)
+    down = np.array([0, 0.45, -1.0]) + np.array([0, 0.75, 0.35]) * over
+    down[:, 0] = 0.75 * np.sign(p[:, 0]) * ramp(np.abs(p[:, 0]), 0.001, 0.014) * (1 - over[:, 0])
+    down = unit(down)
     return down @ np.array(chest)[:3, :3].T * (1 - high) + down @ np.array(nape)[:3, :3].T * high
 
 
@@ -192,7 +195,15 @@ def _flow(bones: list[Bone], weights: Field, rest: Field) -> Field:
     flow[:, 2] -= 0.38 * trunk * flank
     chest = trunk * ramp(-rest[:, 1], 0.14, 0.18)
     flow[:, 2] -= 0.9 * chest * ramp(0.27 - rest[:, 2], 0.0, 0.05)
-    return unit(flow)
+    # The coat parts along the breastbone and the croup and fans out to either side.
+    beside = np.sign(rest[:, 0]) * ramp(np.abs(rest[:, 0]), 0.001, 0.014)
+    croup = trunk * ramp(rest[:, 1], 0.04, 0.11)
+    flow[:, 0] += beside * (0.75 * chest + 0.35 * croup)
+    # Over the withers it runs straight back, whichever leg pulls on the skin there.
+    tail = weights[:, [b.name.startswith("tail") for b in bones]].sum(axis=1)
+    over = ramp(rest[:, 2], 0.250, 0.290) * ramp(rest[:, 1], -0.20, -0.15) * (1 - tail)
+    back = unit(np.stack([0.30 * beside, np.ones(len(rest)), np.full(len(rest), -0.15)], axis=1))
+    return unit(unit(flow) * (1 - over[:, None]) + back * over[:, None])
 
 
 def _head_matrix(bones: dict[str, Matrix], pose: Pose) -> Matrix:

@@ -11,7 +11,7 @@ from mathutils import Vector
 
 # name: place seen from the camera, watts, width, height, colour
 BOXES = {
-    "Key": ((-0.95, -1.35, 1.45), 32.0, 1.50, 1.50, (1.0, 0.985, 0.965)),
+    "Key": ((-0.95, -1.35, 1.45), 40.0, 1.10, 1.10, (1.0, 0.985, 0.965)),
     "Top": ((0.10, 0.35, 1.90), 12.0, 1.60, 1.40, (1.0, 0.99, 0.98)),
     "Fill": ((1.35, -1.05, 0.55), 9.0, 1.20, 1.20, (0.97, 0.985, 1.0)),
 }
@@ -33,7 +33,9 @@ def light_sheet(scene: bpy.types.Scene) -> None:
         lamp.rotation_euler = (target - Vector(place)).to_track_quat("-Z", "Y").to_euler()
         lamp.parent = rig
     _catch_light(scene, rig)
-    scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.50
+    scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.46
+    # A white room mirrored in pupils, nose and dark hair would lift every black to grey.
+    scene.world.cycles_visibility.glossy = False
     floor = bpy.data.objects["Floor"]
     _wash(scene, floor)
     floor.is_shadow_catcher = True

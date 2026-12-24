@@ -17,8 +17,8 @@ HEAD_SCALE = 1.12
 LID = 0.64  # from the pupil to the outer corner of the open eye, in radians on the ball
 CORNER = 0.72  # and to the inner corner
 # Left ear: where its front edge leaves the crown, where it ends on the cheek, and its tip.
-EAR_IN = np.array([0.0170, -0.035, 0.0780])
-EAR_OUT = np.array([0.0480, -0.011, 0.0555])
+EAR_IN = np.array([0.0138, -0.035, 0.0755])
+EAR_OUT = np.array([0.0462, -0.011, 0.0525])
 EAR_TIP = np.array([0.0475, -0.024, 0.1070])
 # Along the midline, by height: how far the sculpt's face moves back, and how wide that reaches.
 _FACE = np.array(
@@ -49,7 +49,7 @@ def ear_share(p: Field) -> Field:
     wide = np.abs(p[:, 0])
     fall = (EAR_OUT[2] - EAR_IN[2]) / (EAR_OUT[0] - EAR_IN[0])
     line = EAR_IN[2] + fall * (np.clip(wide, 0, EAR_OUT[0]) - EAR_IN[0])
-    on_line = ramp(p[:, 2] - line, 0.0005, 0.0060) * ramp(wide, 0.0125, 0.0180)
+    on_line = ramp(p[:, 2] - line, 0.0005, 0.0060) * ramp(wide, 0.0093, 0.0148)
     front = (np.stack([wide, p[:, 1], p[:, 2]], axis=1) - EAR_IN) @ _opening()
     return on_line * ramp(front, 0.0045, 0.0015)
 
@@ -70,7 +70,8 @@ def head_points(v: Field) -> Field:
     p[:, 1] = np.where(p[:, 1] > 0.026, 0.026 + (p[:, 1] - 0.026) * 0.35, p[:, 1])
     p[:, 0] += side * 0.0125 * _blob(p, (0.034, -0.012, 0.040), (0.016, 0.022, 0.018))
     # Below the ears the sides close in towards the crown.
-    round_off = 0.0470 * np.sqrt(np.clip(1 - ((p[:, 2] - 0.036) / 0.047) ** 2, 0.02, 1))
+    p[:, 0] += side * 0.0060 * _blob(p, (0.040, -0.010, 0.050), (0.014, 0.022, 0.013))
+    round_off = 0.0510 * np.sqrt(np.clip(1 - ((p[:, 2] - 0.036) / 0.051) ** 2, 0.02, 1))
     beyond = np.maximum(np.abs(p[:, 0]) - round_off, 0) * (p[:, 2] > 0.026)
     p[:, 0] -= side * 0.90 * beyond
     muzzle = np.exp(-(((p[:, 1] + 0.055) / 0.020) ** 2 + ((p[:, 2] - 0.017) / 0.014) ** 2))
@@ -99,7 +100,12 @@ def _straight_nose(p: Field) -> Field:
     front = ramp(-p[:, 1], 0.026, 0.050)
     p[:, 1] += back * np.exp(-((p[:, 0] / wide) ** 2)) * front
     snout = ramp(-p[:, 1], 0.036, 0.056) * ramp(p[:, 2], 0.044, 0.030)
-    p[:, 0] *= 1 - 0.18 * snout
+    p[:, 0] *= 1 - 0.13 * snout
+    # Whisker pads swell on both sides of the lip, over a chin that is broad and blunt.
+    pad = _blob(p, (0.0125, -0.058, 0.0105), (0.0085, 0.013, 0.0070))
+    chin = _blob(p, (0.0090, -0.050, -0.0030), (0.0090, 0.014, 0.0065))
+    p[:, 0] += np.sign(p[:, 0]) * (0.0036 * pad + 0.0032 * chin)
+    p[:, 1] -= 0.0030 * pad + 0.0012 * chin
     p[:, 2] -= 0.0030 * ramp(-p[:, 1], 0.026, 0.050) * ramp(p[:, 2], 0.046, 0.032)
     return _nose_pad(p)
 
