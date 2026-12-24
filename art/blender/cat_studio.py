@@ -50,11 +50,13 @@ def _wash(scene: bpy.types.Scene, floor: bpy.types.Object) -> None:
     """Light the floor alone and without shadows, so hers lies on it as faintly as in the sheets."""
     ground = bpy.data.collections.new("Seamless floor")
     ground.objects.link(floor)
-    data = bpy.data.lights.new("Wash", "SUN")
-    data.energy, data.angle, data.use_shadow = 8.0, 1.0, False
-    lamp = bpy.data.objects.new("Wash", data)
-    scene.collection.objects.link(lamp)
-    lamp.light_linking.receiver_collection = ground
+    for name, energy in (("Wash", 8.0), ("Side wash", 0.0)):
+        data = bpy.data.lights.new(name, "SUN")
+        data.energy, data.angle, data.use_shadow = energy, 1.0, False
+        lamp = bpy.data.objects.new(name, data)
+        scene.collection.objects.link(lamp)
+        lamp.light_linking.receiver_collection = ground
+    data.cycles.max_bounces = 0  # seen on the floor, but not thrown back up at her
 
 
 def _catch_light(scene: bpy.types.Scene, rig: bpy.types.Object) -> None:
@@ -88,7 +90,7 @@ def turn_lights(degrees: float) -> None:
     # From the side the eyes look past the camera, so their window stands ahead of her.
     window, side = bpy.data.objects["Window"], math.sin(math.radians(degrees))
     # All of her length shades the floor there, which the sheets keep nearly white.
-    bpy.data.lights["Wash"].energy = 8.0 + 9.0 * abs(side)
+    bpy.data.lights["Side wash"].energy = 9.0 * abs(side)
     window.location = (0.16 * (1 - abs(side)) - 1.50 * side, -1.75 + 0.60 * abs(side), 1.02)
     way = Vector((-0.25 * side, -0.25 * (1 - abs(side)), 0.35)) - window.location
     window.rotation_euler = way.to_track_quat("-Z", "Y").to_euler()
