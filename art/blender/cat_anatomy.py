@@ -111,7 +111,6 @@ def _slender(v: Field) -> Field:
     p[:, 2] -= 0.024 * belly
     p[:, 0] *= 1 - 0.18 * ramp(p[:, 1], 0.0, 0.08) * ramp(p[:, 2], 0.13, 0.19)
     p[:, 2] -= 0.013 * ramp(p[:, 1], 0.080, 0.150) * ramp(p[:, 2], 0.20, 0.27)  # rounded croup
-    p[:, 0] *= 1 - 0.05 * ramp(-p[:, 1], 0.06, 0.11) * ramp(p[:, 2], 0.10, 0.16)
     upper = ramp(-p[:, 1], 0.080, 0.125) * ramp(p[:, 2], 0.05, 0.09)
     p[:, 1] += (p[:, 1] + 0.148) * 0.26 * upper * (1 - ramp(p[:, 2], 0.14, 0.19))
     for front, middle in ((True, -0.155), (False, 0.035)):
@@ -128,11 +127,11 @@ def _neck() -> tuple[Field, Field]:
     """A neck from inside the chest into the skull, as closed oval sections."""
     sections = np.array(
         [  # throat y and z, nape y and z, half width
-            (-0.172, 0.178, -0.072, 0.314, 0.057),
+            (-0.172, 0.178, -0.072, 0.314, 0.058),
             (-0.206, 0.218, -0.086, 0.328, 0.064),
-            (-0.218, 0.258, -0.102, 0.343, 0.062),
-            (-0.223, 0.284, -0.119, 0.358, 0.056),
-            (-0.229, 0.306, -0.140, 0.377, 0.049),
+            (-0.218, 0.258, -0.102, 0.343, 0.059),
+            (-0.223, 0.284, -0.119, 0.358, 0.051),
+            (-0.229, 0.306, -0.140, 0.377, 0.044),
             (-0.232, 0.326, -0.164, 0.392, 0.042),
         ]
     )
@@ -202,7 +201,7 @@ def _flow(bones: list[Bone], weights: Field, rest: Field) -> Field:
     # Over the withers it runs straight back, whichever leg pulls on the skin there.
     tail = weights[:, [b.name.startswith("tail") for b in bones]].sum(axis=1)
     over = ramp(rest[:, 2], 0.250, 0.290) * ramp(rest[:, 1], -0.20, -0.15) * (1 - tail)
-    back = unit(np.stack([0.30 * beside, np.ones(len(rest)), np.full(len(rest), -0.15)], axis=1))
+    back = unit(np.stack([0.80 * beside, np.ones(len(rest)), np.full(len(rest), -0.15)], axis=1))
     return unit(unit(flow) * (1 - over[:, None]) + back * over[:, None])
 
 
@@ -400,6 +399,8 @@ def relax(skin: Skin, rounds: int = 14) -> None:
     melt = np.maximum.reduce([joint, throat, 0.40 * top, 0.85 * temple])[:, None]
     for _ in range(170):
         p += pull() * melt * 0.6
+    for _ in range(420):  # the neck flows into the shoulders without a crease
+        p += pull() * joint[:, None] * 0.8
     face = head * ramp(-q[:, 1], -0.018, 0.012) * (1 - np.maximum(on_ear, top))
     amount = np.where(skin.part == PAW, 0.50, 1.0) * (1 - face)
     lid = head * ramp(eye_gap(q), 0.30, 0.10)  # voxel steps would show along the open eye

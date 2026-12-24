@@ -42,7 +42,7 @@ def _face(p: Field) -> Field:
     lines = 0.9 * waves(along, 33, 0.46 * CM) + 0.6 * waves(along, 37, 0.24 * CM)
     reach = 1.45 - 0.52 * np.clip(high - 4.0, 0, 1.8) + 0.24 * lines * ramp(high, 4.0, 5.2)
     blaze = 1.8 * np.exp(-((wide / np.maximum(reach, 0.30)) ** 2)) * front
-    blaze *= 1 - ramp(high + 0.42 * lines + 0.9 * ragged, 4.7, 7.4)
+    blaze *= 1 - ramp(high + 0.42 * lines + 0.9 * ragged, 5.2, 8.0)
     forehead = 0.60 * ramp(lines, -0.9, 1.1) * front * ramp(high, 4.4, 5.2)
     forehead *= ramp(high + ragged, 9.2, 6.4) * ramp(wide, 2.9, 1.0)
     socket = 2.2 * _bump(p, (1.70, -3.9, 3.5), (1.55, 2.2, 0.90))
@@ -76,10 +76,10 @@ def _trunk(p: Field) -> Field:
     shade += 0.09 + 0.12 * ramp(z, 0.235, 0.315) * ramp(y + 0.012 * warp, -0.140, -0.020)  # saddle
     shade += 0.05 * ramp(x, 0.024, 0.0) * ramp(z, 0.25, 0.31) * ramp(y, -0.05, 0.04)
     withers = ramp(z, 0.265, 0.315) * ramp(y, -0.205, -0.110) * ramp(y, 0.030, -0.080)
-    shade += 0.11 * withers * (0.8 * fleck - 0.55)
-    shade += 0.07 * ramp(y, 0.085, 0.145) * ramp(z, 0.285, 0.225)  # the back of the thighs
+    shade += 0.11 * withers * (0.8 * fleck - 1.4)
+    shade += 0.06 * ramp(y, 0.085, 0.145) * ramp(z, 0.285, 0.225)  # the back of the thighs
     lean = y + 0.30 * (z - 0.27) + 0.010 * warp
-    shade -= 0.21 * np.exp(-(((lean + 0.074) / 0.042) ** 2) - ((z - 0.262) / 0.036) ** 2)
+    shade -= 0.17 * np.exp(-(((lean + 0.074) / 0.042) ** 2) - ((z - 0.262) / 0.036) ** 2)
     shade += 0.05 * np.exp(-(((lean - 0.068) / 0.044) ** 2) - ((z - 0.255) / 0.040) ** 2)
     # Ghost tabby: broken bars that never quite close.
     bars = 0.5 * np.sin(2 * np.pi * lean / 0.046 + 1.8 * warp)
@@ -89,13 +89,13 @@ def _trunk(p: Field) -> Field:
     shade += 0.15 * front * ramp(x, 0.022, 0.060) * ramp(z, 0.30, 0.24)
     shade -= 0.05 * front * ramp(x, 0.030, 0.004) * ramp(z, 0.17, 0.21)
     # Sides of the neck run pale up to the crown; the nape between them keeps its brown.
-    shade -= 0.20 * ramp(z, 0.285, 0.370) * (0.15 + 0.85 * ramp(x, 0.012, 0.036))
+    shade -= 0.20 * ramp(z, 0.285, 0.370) * (ramp(x, 0.012, 0.036) - 0.90 * ramp(y, -0.20, -0.16))
     collar = ramp(np.sin(2 * np.pi * (z + 0.30 * x) / 0.030 + 1.3 * warp), 0.0, 0.9)
     collar *= 1 - 0.65 * ramp(y, -0.205, -0.170)  # faint once it has come round the neck
     shade += 0.080 * collar * front * np.clip(0.9 + 0.3 * fleck, 0, 1.5)
     shade += 0.025 * warp + 0.045 * fleck * (1 - 0.6 * front)
     # The black behind each ear runs on over the side of the neck.
-    gap = np.hypot((y + 0.166) / 0.025, (z - 0.384) / 0.035) + 0.04 * warp + 0.04 * fleck
+    gap = np.hypot((y + 0.174) / 0.018, (z - 0.374) / 0.032) + 0.10 * warp + 0.10 * fleck
     patch = ramp(gap, 1.60, 0.40) * ramp(x, 0.018, 0.034)
     return shade + (np.maximum(shade, 0.97) - shade) * patch
 
@@ -103,7 +103,7 @@ def _trunk(p: Field) -> Field:
 def _legs(p: Field) -> Field:
     warp = 0.6 * waves(p, 21, 0.05) + 0.4 * waves(p, 22, 0.018)
     late = 0.030 * ramp(p[:, 1], -0.09, 0.0)  # the thigh keeps its colour down to the hock
-    drop = ramp(p[:, 2] + late + 0.012 * warp, 0.205, 0.040)
+    drop = ramp(p[:, 2] + late + 0.012 * warp, 0.205, 0.080)
     bars = ramp(np.sin(2 * np.pi * p[:, 2] / 0.030 + 1.6 * warp), 0.0, 0.8)
     top = 0.70 + 0.10 * ramp(p[:, 1], -0.05, 0.05)
     return top + (0.99 - top) * drop + 0.10 * (bars - 0.3) * (1 - drop) + 0.03 * warp
@@ -156,7 +156,7 @@ def lengths(rest: Field, part: Field) -> Field:
     nose = np.linalg.norm((p - (0, -6.6, 2.1)) / (1.3, 1.0, 1.0), axis=1)
     face *= 0.40 + 0.60 * ramp(nose, 0.7, 1.7)
     face += 0.0085 * _bump(rest, (3.4, -0.2, 2.0), (1.8, 2.2, 2.8))  # cheeks lie over the neck
-    face += 0.0050 * _bump(rest, (2.9, -2.2, 6.0), (1.1, 1.3, 0.9))  # tufts before the ear
+    face += 0.0085 * _bump(rest, (2.9, -2.1, 5.7), (1.3, 1.3, 0.9))  # tufts before the ear
     face += (0.0022 + 0.0028 * ramp(z, 0.102, 0.107) - face) * ear_mask(rest)  # tufted tips
     face *= 0.55 + 0.45 * ramp(eye_gap(rest), 0.05, 0.5)
     along = np.linalg.norm(rest - np.array([0, 0.150, 0.288]), axis=1)

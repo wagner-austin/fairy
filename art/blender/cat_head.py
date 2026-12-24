@@ -105,7 +105,7 @@ def _straight_nose(p: Field) -> Field:
     pad = _blob(p, (0.0125, -0.058, 0.0105), (0.0085, 0.013, 0.0070))
     chin = _blob(p, (0.0090, -0.050, -0.0030), (0.0090, 0.014, 0.0065))
     p[:, 0] += np.sign(p[:, 0]) * (0.0036 * pad + 0.0032 * chin)
-    p[:, 1] -= 0.0030 * pad + 0.0012 * chin
+    p[:, 1] += 0.0012 * pad  # in profile the lip stays behind the nose
     p[:, 2] -= 0.0030 * ramp(-p[:, 1], 0.026, 0.050) * ramp(p[:, 2], 0.046, 0.032)
     return _nose_pad(p)
 
@@ -171,7 +171,7 @@ def ear_inside(p: Field) -> Field:
     axes = np.stack([half, tall, np.cross(half, tall)], axis=1)
     along, height, _ = np.linalg.solve(axes, rel.T)
     width = _ear_width(np.clip(height, 0, 1))
-    deep = np.where(along < 0, 0.95, 0.34)  # dark hair thins out slowly from the inner edge
+    deep = np.where(along < 0, 0.80, 0.22)  # dark hair thins out slowly from the inner edge
     return ramp(1 - np.abs(along) / width, 0.02, deep) * ramp(1 - height, 0.03, 0.34)
 
 

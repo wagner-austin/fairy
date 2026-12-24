@@ -52,12 +52,15 @@ def _iris_colors(polar: Field, turn: Field, seed: int) -> Field:
     fibres = np.clip(fibres / 7.0, -1.6, 1.6)
     s = polar / IRIS
     # Slate blue threads round the pupil open into a pale icy ring towards the edge.
-    inner, middle = np.array([0.135, 0.185, 0.280]), np.array([0.285, 0.355, 0.455])
+    inner, middle = np.array([0.140, 0.172, 0.240]), np.array([0.300, 0.348, 0.418])
     rim = np.array([0.15, 0.19, 0.25])
     thread = 0.03 * np.sin(23 * turn) + 0.03 * np.sin(41 * turn + 1.7) + 0.07 * fibres
     color = inner + (middle - inner) * ramp(s + thread, 0.42, 0.84)[:, None]
     color = color + (rim - color) * ramp(s, 0.86, 0.98)[:, None]
-    color *= (1 + 0.17 * fibres * ramp(s, 0.2, 0.45))[:, None]
+    # Fine crossing folds break the threads up, so the ring reads as tissue and not as rays.
+    beats, rows = rng.integers(18, 64, 24), rng.normal(0, 26, 24)
+    folds = np.cos(np.outer(turn, beats) + np.outer(s, rows) + rng.uniform(0, 6.28, 24)).sum(axis=1)
+    color *= (1 + (0.09 * fibres + 0.035 * folds) * ramp(s, 0.2, 0.45))[:, None]
     # The upper lid and its hair keep the light off the top of the iris.
     color *= (0.42 + 0.72 * ramp(np.sin(polar) * np.sin(turn), 0.36, -0.12))[:, None]
     color += (np.array([0.010, 0.012, 0.016]) - color) * ramp(s, 0.96, 1.02)[:, None]
@@ -109,7 +112,7 @@ def _rim(center: Vector, radius: float, frame: Field, mat: bpy.types.Material) -
     d = np.stack([np.sin(u) * np.cos(w), np.cos(u) * np.cos(w), np.sin(w)], axis=1)
     path = d @ frame.T * (radius + 0.0009) + np.array(center)
     curve = bpy.data.curves.new("Lid margin", "CURVE")
-    curve.dimensions, curve.bevel_depth, curve.bevel_resolution = "3D", 0.00022, 4
+    curve.dimensions, curve.bevel_depth, curve.bevel_resolution = "3D", 0.00032, 4
     line = curve.splines.new("POLY")
     line.points.add(len(path) - 1)
     line.points.foreach_set("co", np.column_stack([path, np.ones(len(path))]).ravel())

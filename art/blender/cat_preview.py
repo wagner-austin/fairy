@@ -88,6 +88,7 @@ def main() -> None:
     )
     scene = bpy.context.scene
     scene.cycles.seed = args.seed
+    scene.cycles.use_adaptive_sampling = False  # it stops early on black fur and leaves grain
     scene.render.resolution_x, scene.render.resolution_y = args.width, args.height
     pose = VIEWS[args.views.split(",")[0]][0]
     cat = build_cat(pose, args.hairs, args.seed)
