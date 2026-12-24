@@ -52,8 +52,8 @@ def _iris_colors(polar: Field, turn: Field, seed: int) -> Field:
     fibres = np.clip(fibres / 7.0, -1.6, 1.6)
     s = polar / IRIS
     # Slate blue threads round the pupil open into a pale icy ring towards the edge.
-    inner, middle = np.array([0.115, 0.146, 0.212]), np.array([0.262, 0.308, 0.380])
-    rim = np.array([0.15, 0.19, 0.25])
+    inner, middle = np.array([0.115, 0.146, 0.212]), np.array([0.330, 0.372, 0.428])
+    rim = np.array([0.310, 0.350, 0.390])
     thread = 0.03 * np.sin(23 * turn) + 0.03 * np.sin(41 * turn + 1.7) + 0.07 * fibres
     color = inner + (middle - inner) * ramp(s + thread, 0.42, 0.84)[:, None]
     color = color + (rim - color) * ramp(s, 0.86, 0.98)[:, None]
@@ -63,7 +63,7 @@ def _iris_colors(polar: Field, turn: Field, seed: int) -> Field:
     color *= (1 + (0.09 * fibres + 0.035 * folds) * ramp(s, 0.2, 0.45))[:, None]
     # The upper lid and its hair keep the light off the top of the iris.
     color *= (0.42 + 0.72 * ramp(np.sin(polar) * np.sin(turn), 0.36, -0.12))[:, None]
-    color += (np.array([0.010, 0.012, 0.016]) - color) * ramp(s, 0.96, 1.02)[:, None]
+    color += (np.array([0.010, 0.012, 0.016]) - color) * ramp(s, 0.975, 1.03)[:, None]
     white = np.array([0.045, 0.026, 0.024])
     color += (white - color) * ramp(s, 1.03, 1.12)[:, None]
     x, z = np.sin(polar) * np.cos(turn), np.sin(polar) * np.sin(turn)

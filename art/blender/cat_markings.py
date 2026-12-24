@@ -50,10 +50,12 @@ def _face(p: Field) -> Field:
     along = p * np.array([1.0, 0.16, 0.16])
     lines = 0.9 * waves(along, 33, 0.46 * CM) + 0.6 * waves(along, 37, 0.24 * CM)
     reach = 1.45 - 0.52 * np.clip(high - 4.0, 0, 1.8) + 0.24 * lines * ramp(high, 4.0, 5.2)
-    blaze = 1.8 * np.exp(-((wide / np.maximum(reach, 0.30)) ** 2)) * front
+    blaze = np.exp(-((wide / np.maximum(reach, 0.30)) ** 2)) * front
+    blaze *= (1.8 - 1.0 * ramp(high, 4.4, 5.6)) * (1 + 0.45 * lines * ramp(high, 4.6, 5.6))
     blaze *= 1 - ramp(high + 0.60 * lines + 0.9 * ragged, 5.4, 8.4)
-    forehead = 0.78 * ramp(lines, -0.9, 1.1) * front * ramp(high, 4.4, 5.2)
-    forehead *= ramp(high + ragged, 9.2, 6.4) * ramp(wide, 2.9, 1.0)
+    # There it opens into a fan of dark strands with the brown of the brows between them.
+    forehead = (0.62 + 0.38 * np.clip(lines, -1.2, 1.0)) * front * ramp(high, 4.2, 5.2)
+    forehead *= ramp(high + 0.4 * lines + ragged, 8.2, 6.0) * ramp(wide + 0.3 * ragged, 2.5, 0.7)
     socket = 2.2 * _bump(p, (1.75, -3.9, 3.7), (1.60, 2.2, 1.05)) * (1 + 0.6 * ragged)
     under = 1.9 * _bump(p, (2.2, -3.6, 2.8), (1.55, 2.4, 1.00))
     outer = 1.3 * _bump(p, (3.3, -2.2, 3.2), (1.15, 1.7, 0.80))
@@ -65,7 +67,7 @@ def _face(p: Field) -> Field:
     base += 0.30 * np.exp(-((wide / 2.3) ** 2)) * front * ramp(high + ragged, 8.0, 5.2)
     base -= 0.12 * _bump(p, (1.9, -3.0, 5.3), (1.1, 1.8, 0.65))
     base -= 0.20 * _bump(p, (2.9, -2.3, 5.6), (1.0, 1.6, 0.80))
-    base -= 0.18 * ramp(high, 6.4, 7.6) + 0.04 * ramp(p[:, 1], 0.0, 2.4 * CM)
+    base -= 0.25 * ramp(high, 6.4, 7.4) + 0.04 * ramp(p[:, 1], 0.0, 2.4 * CM)
     shade = base + (0.99 - base) * np.clip(mask, 0, 1)
     # Towards the jaw the mask pales into the throat before the head ends.
     jaw = ramp(high - 0.50 * wide + 0.35 * ragged, 1.45, -0.20) * ramp(wide, 0.8, 2.2)
@@ -76,7 +78,7 @@ def _face(p: Field) -> Field:
     below = _bump(p, (1.65, -4.4, 3.42), (0.95, 2.2, 0.24))
     shade -= 0.15 * below * (1 + 0.8 * ragged)
     shade = np.maximum(shade, 0.97 * ramp(eye_gap(p) + 0.05 * ragged, 0.42, 0.10))
-    shade -= 0.30 * tear_duct(p, 0.0060)
+    shade -= 0.38 * tear_duct(p, 0.0070)
     return np.maximum(shade, 0.98 * ear_mask(p))
 
 
@@ -104,7 +106,7 @@ def _trunk(p: Field) -> Field:
     shade += 0.15 * front * ramp(x, 0.022, 0.060) * ramp(z, 0.30, 0.24)
     shade -= 0.05 * front * ramp(x, 0.030, 0.004) * ramp(z, 0.17, 0.21)
     # Sides of the neck run pale up to the crown; the nape between them keeps its brown.
-    shade -= 0.20 * ramp(z, 0.285, 0.370) * (ramp(x, 0.012, 0.036) - 0.90 * ramp(y, -0.20, -0.16))
+    shade -= 0.25 * ramp(z, 0.285, 0.370) * (ramp(x, 0.012, 0.036) - 0.45 * ramp(y, -0.20, -0.16))
     collar = ramp(np.sin(2 * np.pi * (z + 0.30 * x) / 0.030 + 1.3 * warp), 0.0, 0.9)
     collar *= 1 - 0.65 * ramp(y, -0.205, -0.170)  # faint once it has come round the neck
     shade += 0.080 * collar * front * np.clip(0.9 + 0.3 * fleck, 0, 1.5)
