@@ -56,12 +56,20 @@ def _face(p: Field) -> Field:
     blaze *= 1 - ramp(high + 0.60 * lines + 0.9 * ragged, 5.4, 8.4)
     # There it opens into a fan of dark strands with the brown of the brows between them.
     forehead = (0.62 + 0.42 * np.clip(lines, -1.3, 0.9)) * front * ramp(high, 4.2, 5.0)
-    forehead *= ramp(high - 0.18 * lines, 8.3, 6.0) * ramp(wide - 0.25 * lines, 3.0, 0.7)
+    forehead *= ramp(high - 0.22 * lines, 8.5, 6.7) * ramp(wide - 0.25 * lines, 3.0, 0.7)
+    # From the inner foot of each ear a black spur runs onto the crown.
+    spur = 1.2 * _bump(p, (1.75, -3.2, 6.9), (0.62, 1.5, 0.55)) * (1 + 0.4 * lines)
     socket = 2.2 * _bump(p, (1.75, -3.9, 3.7), (1.60, 2.2, 1.05)) * (1 + 0.6 * ragged)
     under = 1.9 * _bump(p, (2.2, -3.6, 2.8), (1.55, 2.4, 1.00))
     outer = 1.3 * _bump(p, (3.3, -2.2, 3.2), (1.15, 1.7, 0.80))
     mask = _union(
-        muzzle, blaze, socket, forehead, under * (1 + 0.7 * ragged), outer * (1 + 1.2 * ragged)
+        muzzle,
+        blaze,
+        socket,
+        forehead,
+        spur,
+        under * (1 + 0.7 * ragged),
+        outer * (1 + 1.2 * ragged),
     )
     base = 0.58 + 0.10 * ragged
     base += 0.33 * _bump(p, (2.9, -2.1, 2.2), (2.7, 3.0, 2.4))  # brown runs out over the cheeks
@@ -94,7 +102,7 @@ def _trunk(p: Field) -> Field:
     shade += 0.09 + 0.12 * ramp(z, 0.235, 0.315) * ramp(y + 0.012 * warp, -0.115, -0.010)  # saddle
     shade += 0.03 * ramp(x, 0.024, 0.0) * ramp(z, 0.25, 0.31) * ramp(y, -0.05, 0.04)
     withers = ramp(z, 0.265, 0.315) * ramp(y, -0.120, -0.045) * ramp(y, 0.040, -0.040)
-    shade -= 0.10 * withers * (1 + 0.3 * fleck)  # brown leads into the dark of the back
+    shade -= 0.17 * withers * (1 + 0.3 * fleck)  # brown leads into the dark of the back
     shade -= 0.11 * ramp(y, 0.095, 0.145) * ramp(z, 0.275, 0.225)  # the back of the thighs
     # Brown over the croup, with the dark of the tail running up along the spine.
     shade -= 0.14 * ramp(y, 0.0, 0.08) * ramp(y, 0.190, 0.120) * ramp(z, 0.235, 0.262)
@@ -106,7 +114,7 @@ def _trunk(p: Field) -> Field:
     flank = ramp(z, 0.165, 0.205) * ramp(-y, 0.12, 0.05)
     shade += 0.10 * bars * flank * np.clip(0.9 + 0.5 * fleck, 0, 1.6)
     front = ramp(-y, 0.10, 0.17)
-    shade += 0.15 * front * ramp(x, 0.022, 0.060) * ramp(z, 0.30, 0.24)
+    shade += 0.10 * front * ramp(x, 0.022, 0.060) * ramp(z, 0.30, 0.24)
     shade -= 0.05 * front * ramp(x, 0.030, 0.004) * ramp(z, 0.17, 0.21)
     # Sides of the neck run pale up to the crown; the nape between them keeps its brown.
     aside = 0.25 * ramp(z, 0.285, 0.370) * ramp(y, -0.212, -0.182)  # but not under the jaw
@@ -144,7 +152,7 @@ def darkness(rest: Field, part: Field) -> Field:
     shade = np.where(part == HEAD, _face(rest), body + (legs - body) * limb)
     along = np.linalg.norm(rest - np.array([0, 0.150, 0.276]), axis=1) * ramp(y, 0.135, 0.160)
     along += 0.016 * waves(rest, 15, 0.022) + 0.010 * waves(rest, 16, 0.010)
-    tail = body + (0.99 - body) * ramp(along, -0.004, 0.048)
+    tail = body + (0.99 - body) * ramp(along, 0.012, 0.064)
     shade += (1 - shade) * toe_groove(rest, part)
     return np.clip(np.where(part == TAIL, tail, shade), 0, 1)
 

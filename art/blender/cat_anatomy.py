@@ -125,7 +125,7 @@ def _slender(v: Field) -> Field:
     # The buttocks stand out behind, under the root of the tail.
     seat = ramp(p[:, 1], 0.085, 0.130) * ramp(p[:, 2], 0.125, 0.185) * ramp(p[:, 2], 0.285, 0.250)
     beside = ramp(np.abs(p[:, 0]), 0.010, 0.022) * ramp(p[:, 2], 0.180, 0.205)
-    p[:, 1] += (0.015 + 0.009 * beside) * seat * ramp(p[:, 1], 0.170, 0.150)
+    p[:, 1] += (0.012 + 0.003 * beside) * seat * ramp(p[:, 1], 0.170, 0.150)
     # The tail leaves the body thick and tapers from there.
     root = ramp(p[:, 1], 0.142, 0.162) * ramp(p[:, 1], 0.225, 0.170)
     root *= ramp(np.abs(p[:, 0]), 0.034, 0.024) * (np.abs(p[:, 2] - 0.280) < 0.040)

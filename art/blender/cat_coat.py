@@ -17,7 +17,7 @@ STOPS = (
     (0.00, (0.640, 0.480, 0.320)),
     (0.28, (0.430, 0.288, 0.175)),
     (0.52, (0.190, 0.110, 0.060)),
-    (0.76, (0.052, 0.028, 0.0160)),
+    (0.76, (0.054, 0.0275, 0.0148)),
     (1.00, (0.0062, 0.0046, 0.0042)),
 )
 
@@ -178,7 +178,7 @@ def _skin_material() -> bpy.types.Material:
     dim.inputs["Scale"].default_value = 0.62
     tree.links.new(colors.outputs["Color"], dim.inputs[0])
     last = dim.outputs["Vector"]
-    for attribute, color in (("cup", (0.086, 0.047, 0.031)), ("bare", (0.0060, 0.0046, 0.0044))):
+    for attribute, color in (("cup", (0.070, 0.036, 0.023)), ("bare", (0.0060, 0.0046, 0.0044))):
         source = tree.nodes.new("ShaderNodeAttribute")
         source.attribute_name = attribute
         mix = tree.nodes.new("ShaderNodeMix")
@@ -261,7 +261,7 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     fold = np.clip(1 + 0.22 * waves(skin.rest, 51, 0.009), 0.4, 1.4)
     across, _ = ear_place(skin.rest)
     cup = cup * fold * (0.12 + 0.88 * ramp(skin.rest[:, 2], 0.056, 0.086))  # dark down in the cup
-    cup *= 0.18 + 0.82 * ramp(across, -0.45, 0.55)  # and warmest where light falls through it
+    cup *= 0.12 + 0.88 * ramp(across, -0.15, 0.80)  # and warmest where light falls through it
     mesh.attributes["cup"].data.foreach_set("value", np.maximum(cup, duct).astype(np.float32))
     fields = {"P": p / H, "mask": dense * np.where(naked > 0.5, 0, seen), "length": size}
     groom = Short(skin.obj, fields, count, seed)
@@ -281,18 +281,20 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     # The mask stays black; on legs, tail and the backs of the ears brown hairs show.
     brown = np.where(np.isin(skin.part[rows], (PAW, TAIL)), 0.10, 0.08 * ear_share(skin.rest[rows]))
     pale = brown + (0.42 - brown) * ramp(shade[rows], 0.94, 0.60)
-    pale *= np.where(skin.part[rows] == HEAD, 0.60, 1.0)  # the face is calmer than the flank
+    y, z = skin.rest[rows, 1], skin.rest[rows, 2]
+    # The face is calm; from the shoulder back the single hairs stand out clear and long.
+    clear = (skin.part[rows] == BODY) * ramp(y, -0.14, -0.08)
+    pale *= np.where(skin.part[rows] == HEAD, 0.60, 1.0 + 0.25 * clear)
     tone -= np.where(groom.single, pale, 0)
-    tone += np.where(groom.single, 0.0, 0.045)
-    # Longer than the rest they would be all one sees where the body turns out of view.
-    groom.metres = np.where(groom.single, groom.metres * 0.96, groom.metres)
+    tone += np.where(groom.single, 0.0, 0.045 + 0.030 * clear)
+    # Much longer than the rest they would be all one sees where the body turns out of view.
+    groom.metres = np.where(groom.single, groom.metres * (0.96 + 0.16 * clear), groom.metres)
     # A few long hairs leave the tip of each ear.
     tip = ear_share(skin.rest[rows]) * ramp(skin.rest[rows, 2], 0.1045, 0.1070)
     tip *= (skin.part[rows] == HEAD) * (groom.rnd < 0.022)
     groom.metres = np.where(tip > 0.5, 0.0085, groom.metres)
     tone = np.where(tip > 0.5, 1.0, tone)
     # Off the sleek flank a few hairs stand up and soften her outline.
-    y, z = skin.rest[rows, 1], skin.rest[rows, 2]
     flank = (skin.part[rows] == BODY) * ramp(y, -0.13, -0.07) * ramp(z, 0.17, 0.21)
     flank *= ramp(y, 0.13, 0.09)
     stands = (~groom.under) & (rng.random(groom.n) < 0.16)
@@ -335,7 +337,7 @@ def _ear_fans(skin: Skin, p: Field, normal: Field, seed: int) -> bpy.types.Objec
     lift = up[:, None] * (0.42 * t - 0.12 * t**2)
     points = p[pick][:, None] + (way[:, None] * t + lift) * size
     radius = np.tile(0.000050 * (1 - 0.85 * np.linspace(0, 1, K + 1) ** 1.5), (n, 1))
-    return strands("Ear fans", points, radius, hair_material("Ear fans", (0.080, 0.052, 0.037)))
+    return strands("Ear fans", points, radius, hair_material("Ear fans", (0.046, 0.029, 0.020)))
 
 
 def _ear_tufts(skin: Skin, p: Field, normal: Field, cup: Field, seed: int) -> bpy.types.Object:
