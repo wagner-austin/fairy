@@ -132,7 +132,15 @@ comb bends them close to the body. The preview uses seed 7, 16 Cycles
 samples and Open Image Denoise. Neutral studies use AgX Medium High Contrast,
 a 10 W rim light and a camera-visible white sweep. The compositor blends
 13% of the original with 87% of the guided denoise to retain strand detail.
-The room uses AgX Base Contrast and full denoising. Studio Small 03 by
+The room uses AgX Medium High Contrast, exposure +0.18 and full denoising.
+Afternoon sun through the slats complements the lamp and a cool window fill.
+The padded chair carries another 320,000 curled fibres. The [room source
+inventory](../assets/room-sources/README.md) lists the potted plants, archival
+prints and PBR maps for the upholstery, joinery and floor. Run
+`sha256sum -c assets/room-sources/sources.sha256` before rendering.
+The Blender glTF importer loads the foliage with its original materials.
+Keep all source maps and editable models out of the web bundle.
+Studio Small 03 by
 Greg Zaal (CC0) is packed after the hash check against
 `assets/balloon-sources/source.json`. Its strength is 0.21 in the neutral
 views and 0.14 in the room. Only `--save` writes the editable scene.
