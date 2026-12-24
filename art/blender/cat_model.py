@@ -1,21 +1,28 @@
-"""Assemble Emma: skin, coat, eyes and whiskers under one handle."""
+"""Assemble the cat: skin, coat, nose, eyes and whiskers under one handle."""
 
 from __future__ import annotations
 
 import bpy
-from cat_anatomy import build_skin, relax
 from cat_coat import coat
-from cat_features import claws, creases, eyes, whiskers
-from cat_skeleton import POSES
+from cat_features import creases, eyes, whiskers
+from cat_nose import nose
+from cat_skin import Stance, build_skin
+from mathutils import Matrix
+
+STANCES = {
+    "facing": Stance(rise=-0.006),
+    "square": Stance(rise=-0.002),
+    "leftward": Stance(yaw=48.0, rise=-0.007),
+    "rightward": Stance(yaw=-48.0, rise=-0.007),
+}
 
 
-def build_cat(pose: str, hairs: int, seed: int) -> bpy.types.Object:
-    """Build the posed cat on ``z = 0`` and return the empty that carries her."""
-    skin = build_skin(POSES[pose])
-    relax(skin)
-    parts = [skin.obj, *coat(skin, hairs, seed), *eyes(skin.head)]
-    parts += [creases(skin), whiskers(skin, seed), claws(skin)]
-    handle = bpy.data.objects.new("Emma", None)
+def build_cat(stance: str, hairs: int, seed: int) -> bpy.types.Object:
+    """Build the standing cat on ``z = 0`` and return the empty that carries her."""
+    skin = build_skin(STANCES[stance])
+    parts = [skin.obj, *coat(skin, hairs, seed), *eyes(Matrix(skin.frame.tolist()))]
+    parts += [nose(skin.skull[skin.head > 0.5], skin.frame), creases(skin), whiskers(skin, seed)]
+    handle = bpy.data.objects.new("Cat", None)
     bpy.context.collection.objects.link(handle)
     for part in parts:
         part.parent = handle

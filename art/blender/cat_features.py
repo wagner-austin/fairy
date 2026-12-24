@@ -7,10 +7,11 @@ import math
 import bpy
 import numpy as np
 from bear_mesh import make_principled
-from cat_anatomy import HEAD, Skin
 from cat_coat import hair_material, strands
 from cat_fields import Field, curve, ramp
 from cat_head import CORNER, LID, eye_centers, eye_frame, lid_edges
+from cat_skin import Skin
+from cat_skin import points as skin_points
 from mathutils import Matrix, Vector
 
 IRIS = 0.70
@@ -52,8 +53,8 @@ def _iris_colors(polar: Field, turn: Field, seed: int) -> Field:
     fibres = np.clip(fibres / 7.0, -1.6, 1.6)
     s = polar / IRIS
     # Slate blue threads round the pupil open into a pale icy ring towards the edge.
-    inner, middle = np.array([0.115, 0.146, 0.212]), np.array([0.330, 0.372, 0.428])
-    rim = np.array([0.310, 0.350, 0.390])
+    inner, middle = np.array([0.112, 0.143, 0.208]), np.array([0.460, 0.508, 0.566])
+    rim = np.array([0.430, 0.474, 0.515])
     thread = 0.03 * np.sin(23 * turn) + 0.03 * np.sin(41 * turn + 1.7) + 0.07 * fibres
     color = inner + (middle - inner) * ramp(s + thread, 0.42, 0.84)[:, None]
     color = color + (rim - color) * ramp(s, 0.86, 0.98)[:, None]
@@ -62,7 +63,7 @@ def _iris_colors(polar: Field, turn: Field, seed: int) -> Field:
     folds = np.cos(np.outer(turn, beats) + np.outer(s, rows) + rng.uniform(0, 6.28, 24)).sum(axis=1)
     color *= (1 + (0.09 * fibres + 0.035 * folds) * ramp(s, 0.2, 0.45))[:, None]
     # The upper lid and its hair keep the light off the top of the iris.
-    color *= (0.26 + 0.78 * ramp(np.sin(polar) * np.sin(turn), 0.44, -0.30))[:, None]
+    color *= (0.15 + 0.89 * ramp(np.sin(polar) * np.sin(turn), 0.40, -0.36))[:, None]
     color *= (1 - 0.45 * ramp(s, 0.84, 0.97))[:, None]  # and it darkens towards its edge
     color += (np.array([0.010, 0.012, 0.016]) - color) * ramp(s, 0.955, 1.02)[:, None]
     white = np.array([0.045, 0.026, 0.024])
@@ -97,7 +98,7 @@ def _cornea_material() -> bpy.types.Material:
     fresnel.inputs["IOR"].default_value = 1.42
     clear = tree.nodes.new("ShaderNodeBsdfTransparent")
     gloss = tree.nodes.new("ShaderNodeBsdfGlossy")
-    gloss.inputs["Roughness"].default_value = 0.075
+    gloss.inputs["Roughness"].default_value = 0.020
     tree.links.new(fresnel.outputs["Fac"], mix.inputs["Fac"])
     tree.links.new(clear.outputs["BSDF"], mix.inputs[1])
     tree.links.new(gloss.outputs["BSDF"], mix.inputs[2])
@@ -124,32 +125,34 @@ def _rim(center: Vector, radius: float, frame: Field, mat: bpy.types.Material) -
     return obj
 
 
-def claws(skin: Skin) -> bpy.types.Object:
-    """Horn tips that show between the hairs of the toes."""
-    n, steps = skin.claws.shape[:2]
-    radius = np.tile(0.00055 * (1 - 0.85 * np.linspace(0, 1, steps) ** 1.6), (n, 1))
-    return strands("Claws", skin.claws, radius, make_principled("Claw", (0.52, 0.45, 0.39), 0.25))
+def _tear(center: Vector, radius: float, frame: Field) -> bpy.types.Object:
+    """The film of tears that gathers on the lower lid and catches a thin line of light."""
+    u = np.linspace(-0.92 * CORNER, 0.90 * LID, 70)
+    _, low = lid_edges(u)
+    w = low + 0.022
+    d = np.stack([np.sin(u) * np.cos(w), np.cos(u) * np.cos(w), np.sin(w)], axis=1)
+    path = d @ frame.T * (radius * 1.012) + np.array(center)
+    thick = 0.00020 * np.sin(np.linspace(0.06, np.pi - 0.06, len(u))) ** 0.5
+    mat = make_principled("Tear film", (0.55, 0.52, 0.50), 0.04)
+    shader = mat.node_tree.nodes["Principled BSDF"]
+    shader.inputs["Transmission Weight"].default_value = 1.0
+    shader.inputs["IOR"].default_value = 1.34
+    return strands("Cornea tear", path[None], thick[None], mat)
 
 
 def creases(skin: Skin) -> bpy.types.Object:
-    """Nostrils, the cleft below the nose and the mouth, finer than the skin's own mesh.
+    """The cleft below the nose and the mouth, finer than the skin's own mesh.
 
     Each is a dark thread laid on the skin through points in head millimetres (across, up)
     with its half width there.
     """
-    nostril = [(2.5, 18.7, 0.3), (3.3, 19.3, 1.5), (4.9, 20.2, 1.0), (6.9, 20.9, 0.05)]
-    mouth = [(0.0, 11.9, 0.36), (2.6, 10.9, 0.36), (6.0, 9.0, 0.30), (9.8, 6.6, 0.05)]
-    lines = [
-        [(side * x, z, r) for x, z, r in line] for line in (nostril, mouth) for side in (-1, 1)
-    ]
-    lines.append([(0.0, 19.0, 0.08), (0.0, 16.5, 0.20), (0.0, 14.0, 0.24), (0.0, 11.9, 0.34)])
-    front = np.flatnonzero((skin.part == HEAD) & (skin.rest[:, 1] < -0.036))
-    rest = skin.rest[front]
-    mesh = skin.obj.data
-    co = np.empty(len(mesh.vertices) * 3)
-    mesh.vertices.foreach_get("co", co)
-    co = co.reshape(-1, 3)[front]
-    head = np.array(skin.head)[:3, :3]
+    mouth = [(0.0, 11.9, 0.30), (2.6, 10.9, 0.34), (6.0, 9.0, 0.28), (9.8, 6.6, 0.05)]
+    lines = [[(side * x, z, r) for x, z, r in mouth] for side in (-1, 1)]
+    lines.append([(0.0, 16.6, 0.10), (0.0, 15.2, 0.18), (0.0, 13.6, 0.20), (0.0, 11.9, 0.28)])
+    front = np.flatnonzero((skin.head > 0.5) & (skin.skull[:, 1] < -0.036))
+    rest = skin.skull[front]
+    co = skin_points(skin.obj)[front]
+    head = skin.frame[:3, :3]
     points, radius = [], []
     for line in lines:
         path = curve(np.array(line), np.linspace(0, 3, 28)) * 0.001
@@ -169,7 +172,7 @@ def eyes(place: Matrix) -> list[bpy.types.Object]:
     """Recessed iris, clear cornea and lid margin on either side."""
     made = []
     iris_mat, cornea_mat = _iris_material(), _cornea_material()
-    wet = make_principled("Lid margin", (0.0035, 0.0024, 0.0022), 0.70)
+    wet = make_principled("Lid margin", (0.0060, 0.0040, 0.0036), 0.26)
     for side, (center, radius) in zip((-1.0, 1.0), eye_centers(), strict=True):
         frame = np.array(eye_frame(side))
         polar = np.linspace(0, 1.45, 150)
@@ -185,7 +188,7 @@ def eyes(place: Matrix) -> list[bpy.types.Object]:
         bulge = radius * (1 + 0.045 * np.clip(1 - (polar / 0.85) ** 2, 0, 1) ** 1.5)
         cornea, _, _ = _dome("Cornea", bulge, frame, center, 1.45)
         cornea.data.materials.append(cornea_mat)
-        made += [ball, cornea, _rim(center, radius, frame, wet)]
+        made += [ball, cornea, _rim(center, radius, frame, wet), _tear(center, radius, frame)]
     for obj in made:
         obj.matrix_world = place
     return made
@@ -194,8 +197,8 @@ def eyes(place: Matrix) -> list[bpy.types.Object]:
 def whiskers(skin: Skin, seed: int) -> bpy.types.Object:
     """White vibrissae in four staggered rows, with brow and cheek hairs."""
     rng = np.random.default_rng(seed + 33)
-    head = np.flatnonzero(skin.part == HEAD)
-    rest = skin.rest[head]
+    head = np.flatnonzero(skin.head > 0.5)
+    rest = skin.skull[head]
     roots, ways, sizes = [], [], []
     for side in (-1.0, 1.0):
         for row in range(4):
@@ -216,16 +219,16 @@ def whiskers(skin: Skin, seed: int) -> bpy.types.Object:
     points = []
     steps = 24
     t = np.linspace(0, 1, steps)
-    turn = np.array(skin.head)[:3, :3]
+    turn = skin.frame[:3, :3]
     for root, way, size in zip(roots, ways, sizes, strict=True):
         near = head[np.argmin(((rest - np.array(root) * 0.01) ** 2).sum(axis=1))]
         start = np.array(skin.obj.data.vertices[near].co)
         aim = np.array(way) / np.linalg.norm(way)
-        droop = np.array([0, 0.12, -0.58]) + rng.normal(0, 0.07, 3)
+        droop = np.array([0, 0.10, -0.34]) + rng.normal(0, 0.07, 3)
         path = (aim * t[:, None] + droop * (t**2.2)[:, None]) * size * 0.01
         points.append(start + path @ turn.T)
     n = len(points)
-    radius = np.tile(0.000150 * (1 - 0.94 * t**1.3), (n, 1))
-    mat = hair_material("Whiskers", (0.93, 0.92, 0.90))
+    radius = np.tile(0.000175 * (1 - 0.94 * t**1.3), (n, 1))
+    mat = hair_material("Whiskers", (0.98, 0.975, 0.96))
     mat.node_tree.nodes["Principled Hair BSDF"].inputs["Roughness"].default_value = 0.22
     return strands("Whiskers", np.array(points), radius, mat)

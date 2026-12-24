@@ -113,7 +113,7 @@ def dress_room(scene: bpy.types.Scene, cat: bpy.types.Object, seed: int) -> None
         sofa(seed)
         rug((-0.85, 1.55), (-1.9, 0.10), seed)
         seat = (BOWL_CENTER[0], BOWL_CENTER[1] - 0.005, seat_height(BOWL_CENTER) - 0.012)
-        body = next(part for part in cat.children if part.name == "Emma skin")
+        body = next(part for part in cat.children if part.name == "Cat skin")
         papasan(BOWL_CENTER, body, seat, seed)
         cat.location = seat
     with _layer("foreground"):

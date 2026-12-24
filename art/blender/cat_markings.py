@@ -1,12 +1,18 @@
-"""Seal point markings, hair lengths and bare skin, all authored on the standing cat."""
+"""Seal point markings, hair lengths and bare skin, all authored on the standing cat.
+
+The drawing below carries the edges, bars and flecks. How dark each region is overall comes from
+``CAT_TONES``, a private table of corrections measured on her sheets a centimetre or two apart.
+"""
 
 from __future__ import annotations
 
+import hashlib
+import os
+from pathlib import Path
+
 import numpy as np
-from cat_anatomy import HEAD, PAW, TAIL, Skin, toe_groove
 from cat_fields import Field, ramp, waves
 from cat_head import (
-    HEAD_SCALE,
     above_ear_line,
     ear_axis,
     ear_inside,
@@ -16,8 +22,11 @@ from cat_head import (
     lip_line,
     tear_duct,
 )
+from cat_sculpt import tail_lead, tail_path
+from cat_skin import Skin
 
 CM = 0.01
+TONES = "15b3d2bab9ebc120559a261dff45a7569e6e6e98d3214d82d846cdde1617affe"
 
 
 def _bump(p: Field, center: tuple[float, float, float], size: tuple[float, float, float]) -> Field:
@@ -80,13 +89,14 @@ def _face(p: Field) -> Field:
     shade = base + (0.99 - base) * np.clip(mask, 0, 1)
     # Towards the jaw the mask pales into the throat before the head ends.
     jaw = ramp(high - 0.50 * wide + 0.35 * ragged, 1.45, -0.20) * ramp(wide, 0.8, 2.2)
-    shade += (0.78 - shade) * 0.75 * jaw
+    shade += (0.74 - shade) * 0.80 * jaw
+    # Lip and chin are warm tan under the black of the nose.
     chin = ramp(high + 0.3 * ragged, 1.30, 0.70) * ramp(wide, 2.4, 1.0)
-    shade += (0.90 - shade) * 0.90 * chin
+    shade += (0.78 - shade) * 0.90 * chin
     # Brown skin tones show through the thin hair below each eye.
     below = _bump(p, (1.65, -4.4, 3.42), (0.95, 2.2, 0.24))
-    shade -= 0.15 * below * (1 + 0.8 * ragged)
-    shade = np.maximum(shade, 0.97 * ramp(eye_gap(p) + 0.05 * ragged, 0.30, 0.08))
+    shade -= 0.24 * below * (1 + 0.8 * ragged)
+    shade = np.maximum(shade, 0.97 * ramp(eye_gap(p) + 0.04 * ragged, 0.17, 0.05))
     shade -= 0.26 * tear_duct(p, 0.0040)
     across, _ = ear_place(p)
     ear = 0.98 - 0.07 * ear_share(p) * ramp(1 - np.abs(across), 0.05, 0.45)  # brown shines through
@@ -97,45 +107,23 @@ def _trunk(p: Field) -> Field:
     x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
     warp = 0.55 * waves(p, 11, 0.09) + 0.30 * waves(p, 12, 0.035)
     fleck = 0.5 * waves(p, 13, 0.030) + 0.4 * waves(p, 14, 0.016)
-    shade = 0.41 + 0.17 * ramp(y, -0.14, 0.05) + 0.11 * ramp(z, 0.215, 0.170)
-    # The shoulder is brown too, so the back does not begin with an edge behind it.
-    shoulder = ramp(y, -0.190, -0.150) * ramp(y, 0.030, -0.030) * ramp(z, 0.160, 0.205)
-    shade += 0.10 * shoulder * ramp(x, 0.018, 0.042)
-    shade += 0.09 + 0.12 * ramp(z, 0.235, 0.315) * ramp(y + 0.012 * warp, -0.115, -0.010)  # saddle
-    shade += 0.03 * ramp(x, 0.024, 0.0) * ramp(z, 0.25, 0.31) * ramp(y, -0.05, 0.04)
-    withers = ramp(z, 0.265, 0.315) * ramp(y, -0.120, -0.045) * ramp(y, 0.040, -0.040)
-    shade -= 0.23 * withers * (1 + 0.3 * fleck)  # brown leads into the dark of the back
-    shade -= 0.11 * ramp(y, 0.095, 0.145) * ramp(z, 0.275, 0.225)  # the back of the thighs
-    # Brown over the croup, with the dark of the tail running up along the spine.
-    shade -= 0.17 * ramp(y, -0.04, 0.05) * ramp(y, 0.190, 0.120) * ramp(z, 0.262, 0.292)
-    lean = y + 0.30 * (z - 0.27) + 0.010 * warp
-    reach = np.where(lean < -0.074, 0.026, 0.052)  # the pale patch fades slowly into the back
-    shade -= 0.16 * np.exp(-(((lean + 0.074) / reach) ** 2) - ((z - 0.258) / 0.034) ** 2)
-    shade += 0.15 * np.exp(-(((lean - 0.100) / 0.046) ** 2) - ((z - 0.250) / 0.040) ** 2)
+    shade = 0.50 + 0.17 * ramp(y, -0.17, 0.05) + 0.10 * ramp(z, 0.240, 0.185)
+    shade += 0.10 * ramp(z, 0.255, 0.325) * ramp(y + 0.012 * warp, -0.135, -0.020)  # saddle
+    # Over the withers one looks into the ends of the coat, which would read as a black band.
+    crest = np.exp(-(((y + 0.140) / 0.034) ** 2)) * ramp(z, 0.290, 0.320) * ramp(x, 0.062, 0.030)
+    shade -= 0.24 * crest
     # Ghost tabby: broken bars that never quite close.
+    lean = y + 0.30 * (z - 0.27) + 0.010 * warp
     bars = 0.5 * np.sin(2 * np.pi * lean / 0.040 + 1.4 * warp)
-    flank = ramp(z, 0.165, 0.205) * ramp(-y, 0.180, 0.130) * ramp(x, 0.010, 0.034)
-    shade += 0.13 * bars * flank * np.clip(0.9 + 0.5 * fleck, 0, 1.6)
-    front = ramp(-y, 0.10, 0.17)
-    shade += 0.10 * front * ramp(x, 0.022, 0.060) * ramp(z, 0.30, 0.24)
-    shade -= 0.05 * front * ramp(x, 0.030, 0.004) * ramp(z, 0.17, 0.21)
-    # Sides of the neck run pale up to the crown; the nape between them keeps its brown.
-    aside = 0.25 * ramp(z, 0.285, 0.370) * ramp(y, -0.212, -0.182)  # but not under the jaw
-    shade -= aside * (ramp(x, 0.004, 0.036) - 0.22 * ramp(y, -0.20, -0.16))
+    flank = ramp(z, 0.175, 0.215) * ramp(-y, 0.200, 0.150) * ramp(x, 0.010, 0.034)
+    shade += 0.11 * bars * flank * np.clip(0.9 + 0.5 * fleck, 0, 1.6)
+    front = ramp(-y, 0.12, 0.19)
     collar = ramp(np.sin(2 * np.pi * (z + 0.30 * x) / 0.030 + 1.3 * warp), 0.0, 0.9)
-    collar *= 1 - 0.65 * ramp(y, -0.205, -0.170)  # faint once it has come round the neck
     shade += 0.080 * collar * front * np.clip(0.9 + 0.3 * fleck, 0, 1.5)
-    shade += 0.020 * warp + 0.022 * fleck * (1 - 0.6 * front)
-    # The brown of the jaw runs down over the throat, so no edge parts the face from the neck.
-    throat = ramp(z, 0.258, 0.322) * ramp(y, -0.165, -0.200) * ramp(x, 0.060, 0.028)
-    shade += 0.17 * throat * (1 + 0.25 * fleck)
-    # The black behind each ear runs on over the side of the neck.
-    gap = np.hypot((y + 0.176) / 0.018, (z - 0.380) / 0.038) + 0.14 * warp + 0.14 * fleck
-    patch = ramp(gap, 1.85, 0.30) * ramp(x, 0.018, 0.034)
-    return shade + (np.maximum(shade, 0.97) - shade) * patch
+    return shade + 0.025 * warp + 0.026 * fleck * (1 - 0.5 * front)
 
 
-def _legs(p: Field) -> Field:
+def _limbs(p: Field) -> Field:
     warp = 0.6 * waves(p, 21, 0.05) + 0.4 * waves(p, 22, 0.018)
     late = 0.030 * ramp(p[:, 1], -0.09, 0.0)  # the thigh keeps its colour down to the hock
     drop = ramp(p[:, 2] + late + 0.012 * warp, 0.205, 0.040)
@@ -144,69 +132,86 @@ def _legs(p: Field) -> Field:
     return top + (0.925 - top) * drop + 0.11 * (bars - 0.3) * (1 - drop) + 0.03 * warp
 
 
-def darkness(rest: Field, part: Field) -> Field:
+def _measured(p: Field) -> Field:
+    """The correction at each point: a smooth blend of the nearest table entries."""
+    named = os.environ.get("CAT_TONES", "")
+    path = Path(named)
+    if not named or not path.is_file():
+        raise RuntimeError(f"CAT_TONES names no file ({named!r}); the table {TONES} is private")
+    found = hashlib.sha256(path.read_bytes()).hexdigest()
+    if found != TONES:
+        raise RuntimeError(f"{path} has sha256 {found}, not {TONES}")
+    table = np.load(path)
+    spots, values, reach = table["at"], table["change"], float(table["reach"])
+    out = np.zeros(len(p))
+    for part in np.array_split(np.arange(len(p)), max(1, len(p) // 4000)):
+        far = ((p[part][:, None] - spots[None]) ** 2).sum(axis=2)
+        w = np.exp(-far / (2 * reach**2)) + 1e-9
+        out[part] = (w @ values) / w.sum(axis=1)
+    return out
+
+
+def darkness(skin: Skin) -> Field:
     """Zero is the palest throat and one is the seal of nose, ears, paws and tail."""
-    x, y, z = np.abs(rest[:, 0]), rest[:, 1], rest[:, 2]
-    body, legs = _trunk(rest), _legs(rest)
-    limb = np.maximum(ramp(-y, 0.085, 0.120), ramp(y, -0.030, 0.020))
-    limb *= np.where(y > -0.03, ramp(x, 0.002, 0.012), ramp(x, 0.008, 0.026))
-    limb *= ramp(z, 0.245, 0.165)
-    limb = np.where(part == PAW, np.maximum(limb, ramp(z, 0.215, 0.140)), limb)
-    shade = np.where(part == HEAD, _face(rest), body + (legs - body) * limb)
-    along = np.linalg.norm(rest - np.array([0, 0.150, 0.276]), axis=1) * ramp(y, 0.135, 0.160)
-    along += 0.016 * waves(rest, 15, 0.022) + 0.010 * waves(rest, 16, 0.010)
-    tail = body + (0.99 - body) * ramp(along, 0.012, 0.064)
-    shade += (1 - shade) * toe_groove(rest, part)
-    return np.clip(np.where(part == TAIL, tail, shade), 0, 1)
+    p, q = skin.stand, skin.skull
+    inward = ramp(np.abs(p[:, 0]), 0.0, 0.02)
+    limb = np.maximum(skin.leg, 0.85 * ramp(p[:, 2], 0.215, 0.140) * inward)
+    trunk = _trunk(p)
+    trunk += (_limbs(p) - trunk) * limb
+    path, _ = tail_path(p)
+    ragged = 0.016 * waves(p, 15, 0.022) + 0.010 * waves(p, 16, 0.010)
+    along = np.linalg.norm(p - path[4], axis=1) * ramp(p[:, 1], 0.140, 0.165) + ragged
+    trunk += (0.99 - trunk) * ramp(along, 0.004, 0.060) * skin.tail
+    shade = trunk + (_face(q) - trunk) * skin.head
+    ear = skin.head * ear_mask(q)
+    return np.clip(shade + _measured(p) * (1 - ear), 0, 1)
 
 
-def bare(rest: Field, part: Field) -> Field:
-    """One on nose leather and the lid margin."""
-    p = rest / CM
-    reach = 0.16 + 0.56 * ramp(p[:, 2], 1.45, 1.85)  # leather narrows down to the lip
-    nose = ramp(np.abs(p[:, 0]) - reach, 0.06, -0.02) * ramp(p[:, 1], -5.70, -5.95)
-    nose *= ramp(p[:, 2], 1.40, 1.55) * ramp(p[:, 2] + 0.25 * np.abs(p[:, 0]), 2.74, 2.44)
-    lids = 0.55 * ramp(eye_gap(rest), 0.040, 0.018)  # moist, but no mirror like the nose
-    cleft = 0.8 * lip_line(rest, 0.7) * ramp(np.abs(p[:, 0]), 1.05, 0.50)
-    return np.where(part == HEAD, np.maximum.reduce([nose, lids, cleft]), 0.0)
+def bare(skin: Skin) -> Field:
+    """One on the lid margin and in the cleft of the lips."""
+    q = skin.skull
+    lids = 0.55 * ramp(eye_gap(q), 0.040, 0.018)
+    cleft = 0.8 * lip_line(q, 0.7) * ramp(np.abs(q[:, 0]) / CM, 1.05, 0.50)
+    return np.maximum(lids, cleft) * (skin.head > 0.5)
 
 
 def inner_ear(skin: Skin, normals: Field) -> Field:
     """One in the cup of either ear, found by the way the surface faces."""
-    turn = np.array(skin.head)[:3, :3]
+    turn = skin.frame[:3, :3]
     local = normals @ (turn / np.linalg.norm(turn[:, 0]))
-    local[:, 0] *= np.sign(skin.rest[:, 0])
-    facing = ramp((local * ear_axis(skin.rest)).sum(axis=1), -0.45, -0.05)
-    inside = ear_share(skin.rest) * ear_inside(skin.rest)
-    return np.where(skin.part == HEAD, facing * inside, 0.0)
+    local[:, 0] *= np.sign(skin.skull[:, 0])
+    facing = ramp((local * ear_axis(skin.skull)).sum(axis=1), -0.45, -0.05)
+    return facing * ear_share(skin.skull) * ear_inside(skin.skull) * (skin.head > 0.5)
 
 
-def lengths(rest: Field, part: Field) -> Field:
-    """Guard hair length in metres."""
-    z = rest[:, 2]
-    trunk = 0.0130 + 0.002 * ramp(z, 0.21, 0.17)
-    trunk -= 0.0045 * ramp(-rest[:, 1], 0.09, 0.16)  # short and dense on neck and chest
-    trunk -= 0.0015 * ramp(rest[:, 1], 0.05, 0.12)
-    leg = 0.0023 + 0.0021 * ramp(z, 0.022, 0.040) + 0.0062 * ramp(z, 0.03, 0.16)
-    leg *= 1 - 0.75 * toe_groove(rest, part)
-    p = rest / CM / HEAD_SCALE * 1.12
-    back = ramp(p[:, 1], -5.6, 1.5)
-    face = 0.0034 + 0.0057 * back
+def _face_lengths(q: Field) -> Field:
+    p = q / CM
+    face = 0.0036 + 0.0062 * ramp(p[:, 1], -5.6, 1.5)
     nose = np.linalg.norm((p - (0, -6.6, 2.1)) / (1.3, 1.0, 1.0), axis=1)
-    face *= 0.40 + 0.60 * ramp(nose, 0.7, 1.7)
-    face += 0.0085 * _bump(rest, (3.4, -0.2, 2.0), (1.8, 2.2, 2.8))  # cheeks lie over the neck
+    face *= 0.34 + 0.66 * ramp(nose, 0.7, 1.9)
+    face += 0.0060 * _bump(q, (3.4, -0.2, 2.0), (1.8, 2.2, 2.8))  # cheeks lie over the neck
     # Tufts stand along the whole foot of the ear and hide the fold it grows from.
-    foot = np.exp(-(((above_ear_line(rest) + 0.0020) / 0.0055) ** 2))
-    foot *= ramp(np.abs(rest[:, 0]), 0.012, 0.020) * ramp(rest[:, 1], 0.002, -0.008)
-    foot *= ramp(np.abs(rest[:, 0]), 0.044, 0.039)
-    across, _ = ear_place(rest)
+    foot = np.exp(-(((above_ear_line(q) + 0.0020) / 0.0055) ** 2))
+    foot *= ramp(np.abs(q[:, 0]), 0.012, 0.020) * ramp(q[:, 1], 0.002, -0.008)
+    foot *= ramp(np.abs(q[:, 0]), 0.044, 0.039)
+    across, _ = ear_place(q)
+    z = q[:, 2]
     ear = 0.0007 + 0.0030 * ramp(1 - np.abs(across), 0.02, 0.25) * ramp(z, 0.102, 0.094)
-    face += (ear + 0.0008 * ramp(z, 0.1040, 0.1070) - face) * ear_mask(rest)
+    face += (ear + 0.0008 * ramp(z, 0.1040, 0.1070) - face) * ear_mask(q)
     face += 0.0090 * foot
-    face *= 1 - 0.65 * lip_line(rest, 1.5)  # hair stops short of the lips
-    face *= 0.55 + 0.45 * ramp(eye_gap(rest), 0.05, 0.5)
-    along = np.linalg.norm(rest - np.array([0, 0.150, 0.295]), axis=1)
-    tail = 0.0125 - 0.0015 * ramp(along, 0.02, 0.12)
-    result = np.where(part == HEAD, face, trunk)
-    result = np.where(part == PAW, np.minimum(leg, trunk), result)
-    return np.where(part == TAIL, tail, result)
+    face *= 1 - 0.65 * lip_line(q, 1.5)  # hair stops short of the lips
+    return face * (0.60 + 0.40 * ramp(eye_gap(q), 0.04, 0.35))
+
+
+def lengths(skin: Skin) -> Field:
+    """Guard hair length in metres."""
+    y, z = skin.stand[:, 1], skin.stand[:, 2]
+    trunk = 0.0145 + 0.002 * ramp(z, 0.23, 0.19)
+    trunk -= 0.0035 * ramp(-y, 0.11, 0.18) + 0.0015 * ramp(y, 0.06, 0.13)
+    leg = 0.0023 + 0.0030 * ramp(z, 0.020, 0.040) + 0.0070 * ramp(z, 0.03, 0.15)
+    trunk += (np.minimum(leg, trunk) - trunk) * skin.leg
+    # Long hairs that start before the tip of the tail meet beyond it in a point.
+    down, _ = tail_lead(skin.stand)
+    trunk += (0.0135 + 0.0085 * ramp(down, 0.70, 0.90) - trunk) * skin.tail
+    trunk += (0.0060 - trunk) * skin.tail * ramp(down, 0.965, 0.995)
+    return trunk + (_face_lengths(skin.skull) - trunk) * skin.head
