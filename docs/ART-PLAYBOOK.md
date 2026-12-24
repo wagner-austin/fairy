@@ -103,15 +103,13 @@ The preview path writes one frame, not a full sprite set/manifest/studio scene.
 `--samples`, `--views` and `--clips`. New companion previews must share the
 production builders.
 
-### Emma seated model
+### Emma model review
 
-Review the [room](emma-preview/room.png), [front](emma-preview/front.png)
-and [side](emma-preview/side.png) at source `e2e54d184a22dbe7b075c7248f1a2866e54144a9`.
-These are static pose studies. The adjustable model uses Bear's remeshing,
-surface groom and shader with a seal-point color field. The tail must intersect
-the haunch. Check the gap between the forepaws, whisker clearance, ear tips and
-tail crop before approving a rigged pose. A turn and a planted moving paw
-still need review before an animation run.
+The [seated sketch](emma-preview/front.png) at `e2e54d1` is historical.
+Review the current standing profile, front and rear against the generated
+turnaround, then inspect the reclining pose with the window and lamp on.
+Check the muzzle, gaze, direction of hair growth, toe contact and tail crop.
+These are static poses. A turn and a planted moving paw still need review.
 
 From the repository root with Blender 5.0.1 on PATH, use new output directories.
 
@@ -124,13 +122,28 @@ blender -b --factory-startup -t 5 --python-exit-code 1 --python art/blender/cat_
 sha256sum docs/emma-preview/*.png assets/balloon-sources/studio_small_03_1k.hdr
 ```
 
-The preview uses 480,000 hairs, seed 7, 16 CPU Cycles samples with Open Image
-Denoise, AgX Base Contrast at exposure 0 and the 85 mm f/8 camera pulled back
-by 13% to include the tail. Output is opaque at 640×640 or 1120×640 in the room.
-The white rig lights the neutral views. The room uses the black studio rig with
-cool window and warm lamp accents. Both pack Greg Zaal’s CC0 Studio Small 03
-at strength 0.34 with no rotation after checking the hash in
-`assets/balloon-sources/source.json`. Only `--save` writes the editable scene.
+Use `--view opposite` for the right-facing profile and `--view back` for
+the rear. The neutral views use the white rig and an orthographic camera
+at 1024×1024. The cat turns its head toward the viewer in the profiles.
+The 1280×720 room uses an 80 mm f/5.6 camera, a 36 mm vertical sensor
+and a black studio rig with separate lights for window and lamp.
+Bear’s root sampler and surface attachment carry 1,450,000 hairs. A custom
+comb bends them close to the body. The preview uses seed 7, 16 Cycles
+samples and Open Image Denoise. Neutral studies use AgX Medium High Contrast,
+a 10 W rim light and a camera-visible white sweep. The compositor blends
+13% of the original with 87% of the guided denoise to retain strand detail.
+The room uses AgX Base Contrast and full denoising. Studio Small 03 by
+Greg Zaal (CC0) is packed after the hash check against
+`assets/balloon-sources/source.json`. Its strength is 0.21 in the neutral
+views and 0.14 in the room. Only `--save` writes the editable scene.
+
+The commands above use procedural pigmentation. For a private color study,
+append `--pigment LEFT RIGHT FRONT BACK` with four operator-supplied
+2048×2048 **generated** views in that order. The sampler uses fixed
+landmarks for this turnaround and assigns a scalar along the seal color
+ramp to each vertex and hair root. The sampler discards the images before
+saving. Keep the inputs, resulting blends and color studies outside Git
+and public assets. Never point this option at personal photos.
 The room has one camera angle. Combining `--room --view side` must fail
 before creating the output directory.
 

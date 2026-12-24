@@ -59,9 +59,11 @@ verifier with positive and negative acceptance-boundary tests. See
 The operator authorized Emma at `emma.austinwagner.org` on `5ed61b53`.
 Goal `fairy-companions` (`045c1272`) owns this queue. Bear goal `f3e11dee`
 retains its original edge, load and poke criteria. Hannah remains paused.
-Start with a seated seal-point cat in a window-lit room on Bear’s Cycles
-pipeline (`bc64bea9`). Use procedural inputs only. Review front, side and
-room previews under [ART-PLAYBOOK.md](ART-PLAYBOOK.md) before producing clips.
+The seated sketch (`bc64bea9`) led to a standing turnaround and a reclining
+pose on Bear’s Cycles pipeline (`76081821`). Match the adult cat in the
+operator’s generated turnaround. Keep the optional pigment study local.
+Review proportions, facial detail and the furnished room under
+[ART-PLAYBOOK.md](ART-PLAYBOOK.md) before producing clips.
 Keep the joint tasks below scoped to Emma until Hannah is authorized.
 
 The Bear page defaults to woodland, birthday off, an empty asset version,
