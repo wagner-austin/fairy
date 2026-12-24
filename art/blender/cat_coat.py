@@ -257,7 +257,7 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     if not mesh.uv_layers:
         mesh.uv_layers.new(name="Skin")
     dense = np.clip(0.0140 / size, 0.85, 2.6)
-    seen = (1 - naked) * (1 - cup) * (1 - 0.85 * duct)
+    seen = (1 - naked) * (1 - cup) * (1 - 0.45 * duct)
     fold = np.clip(1 + 0.22 * waves(skin.rest, 51, 0.009), 0.4, 1.4)
     across, _ = ear_place(skin.rest)
     cup = cup * fold * (0.12 + 0.88 * ramp(skin.rest[:, 2], 0.056, 0.086))  # dark down in the cup
@@ -281,13 +281,14 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     # The mask stays black; on legs, tail and the backs of the ears brown hairs show.
     brown = np.where(np.isin(skin.part[rows], (PAW, TAIL)), 0.10, 0.08 * ear_share(skin.rest[rows]))
     pale = brown + (0.42 - brown) * ramp(shade[rows], 0.94, 0.60)
+    pale *= np.where(skin.part[rows] == HEAD, 0.60, 1.0)  # the face is calmer than the flank
     tone -= np.where(groom.single, pale, 0)
     tone += np.where(groom.single, 0.0, 0.045)
     # Longer than the rest they would be all one sees where the body turns out of view.
     groom.metres = np.where(groom.single, groom.metres * 0.96, groom.metres)
     # A few long hairs leave the tip of each ear.
     tip = ear_share(skin.rest[rows]) * ramp(skin.rest[rows, 2], 0.1045, 0.1070)
-    tip *= (skin.part[rows] == HEAD) * (groom.rnd < 0.05)
+    tip *= (skin.part[rows] == HEAD) * (groom.rnd < 0.022)
     groom.metres = np.where(tip > 0.5, 0.0085, groom.metres)
     tone = np.where(tip > 0.5, 1.0, tone)
     # Off the sleek flank a few hairs stand up and soften her outline.

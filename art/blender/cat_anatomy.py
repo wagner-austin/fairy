@@ -127,9 +127,10 @@ def _slender(v: Field) -> Field:
     beside = ramp(np.abs(p[:, 0]), 0.010, 0.022) * ramp(p[:, 2], 0.180, 0.205)
     p[:, 1] += (0.015 + 0.009 * beside) * seat * ramp(p[:, 1], 0.170, 0.150)
     # The tail leaves the body thick and tapers from there.
-    root = ramp(p[:, 1], 0.138, 0.160) * ramp(p[:, 1], 0.225, 0.170) * (p[:, 2] > 0.215)
-    p[:, 0] *= 1 + 0.35 * root
-    p[:, 2] += (p[:, 2] - 0.262) * 0.35 * root
+    root = ramp(p[:, 1], 0.142, 0.162) * ramp(p[:, 1], 0.225, 0.170)
+    root *= ramp(np.abs(p[:, 0]), 0.034, 0.024) * (np.abs(p[:, 2] - 0.262) < 0.040)
+    p[:, 0] *= 1 + 0.30 * root
+    p[:, 2] += np.minimum(p[:, 2] - 0.262, 0) * 0.45 * root
     upper = ramp(-p[:, 1], 0.080, 0.125) * ramp(p[:, 2], 0.05, 0.09)
     p[:, 1] += (p[:, 1] + 0.148) * 0.06 * upper * (1 - ramp(p[:, 2], 0.14, 0.19))
     # Below the thigh the sculpt's hind legs are columns: draw them in to slender hocks.
