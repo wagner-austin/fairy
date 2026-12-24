@@ -25,6 +25,10 @@ reproductions, 843 pixels wide, named by object number.
 
 - [16568](https://www.artic.edu/artworks/16568), Water Lilies, Claude Monet
 - [28560](https://www.artic.edu/artworks/28560), The Bedroom, Vincent van Gogh
+- [14586](https://www.artic.edu/artworks/14586), The Poet's Garden, Vincent van
+  Gogh
+- [51719](https://www.artic.edu/artworks/51719), Winter: Cat on a Cushion,
+  Théophile-Alexandre Pierre Steinlen
 - [109314](https://www.artic.edu/artworks/109314), Fishing in Spring, the Pont
   de Clichy, Vincent van Gogh
 
