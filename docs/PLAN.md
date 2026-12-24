@@ -59,11 +59,11 @@ verifier with positive and negative acceptance-boundary tests. See
 The operator authorized Emma at `emma.austinwagner.org` on `5ed61b53`.
 Goal `fairy-companions` (`045c1272`) owns this queue. Bear goal `f3e11dee`
 retains its original edge, load and poke criteria. Hannah remains paused.
-The operator approved the standing cat on `c1f49f0f`, which replaced the sketch
-(`bc64bea9`) and the first room (`76081821`). The same task lays her curled in
-the furnished room on Bear’s Cycles pipeline. Her sculpt and coat tones are
-private inputs with pinned hashes. Review pose, facial detail and room under
-[ART-PLAYBOOK.md](ART-PLAYBOOK.md) before producing clips.
+The operator approved the standing cat and the still picture of her curled in
+the furnished room on `c1f49f0f`. They replace the sketch (`bc64bea9`) and the
+first room (`76081821`). Her sculpt and coat tones are private inputs with
+pinned hashes; [ART-PLAYBOOK.md](ART-PLAYBOOK.md) has the commands. Nothing of
+her moves yet. Review motion at low samples (`193648e7`) before producing clips.
 Keep the joint tasks below scoped to Emma until Hannah is authorized.
 
 The Bear page defaults to woodland, birthday off, an empty asset version,
