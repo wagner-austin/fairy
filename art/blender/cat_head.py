@@ -127,21 +127,21 @@ def _nose_pad(p: Field) -> Field:
     p[near, 1] += (calm - p[near, 1]) * hold
     # The tip leads, two wings close it on the sides and the lip falls back beneath it.
     p[:, 1] -= 0.0030 * _blob(p, (0.0, -0.066, 0.0232), (0.0080, 0.020, 0.0048))
-    p[:, 1] -= 0.0014 * _blob(p, (0.0072, -0.064, 0.0200), (0.0024, 0.020, 0.0030))
+    p[:, 1] -= 0.0014 * _blob(p, (0.0064, -0.064, 0.0200), (0.0022, 0.020, 0.0030))
     p[:, 1] += 0.0016 * _blob(p, (0.0, -0.066, 0.0150), (0.0090, 0.020, 0.0020))
-    drop = 0.30 * (wide - 0.0052)  # nostrils: commas that rise towards the cheek
+    drop = 0.30 * (wide - 0.0046)  # nostrils: commas that rise towards the cheek
     slit = np.stack([p[:, 0], p[:, 1], p[:, 2] - drop], axis=1)
-    p[:, 1] += 0.0062 * _blob(slit, (0.0052, -0.066, 0.0188), (0.0024, 0.020, 0.0015))
-    p[:, 1] += 0.0026 * lip_line(p)
+    p[:, 1] += 0.0062 * _blob(slit, (0.0046, -0.066, 0.0188), (0.0022, 0.020, 0.0015))
+    p[:, 1] += 0.0036 * lip_line(p, 1.2)
     return p
 
 
-def lip_line(p: Field) -> Field:
+def lip_line(p: Field, spread: float = 1.0) -> Field:
     """One along the cleft under the nose and the two lines of the mouth it parts into."""
     wide = np.abs(p[:, 0])
     drop = p[:, 2] - (0.0128 - 0.42 * wide)
-    mouth = np.exp(-((drop / 0.0010) ** 2)) * ramp(wide, 0.0130, 0.0040)
-    cleft = np.exp(-((wide / 0.0008) ** 2)) * ramp(p[:, 2], 0.0120, 0.0130)
+    mouth = np.exp(-((drop / (0.0010 * spread)) ** 2)) * ramp(wide, 0.0130, 0.0040)
+    cleft = np.exp(-((wide / (0.0008 * spread)) ** 2)) * ramp(p[:, 2], 0.0120, 0.0130)
     cleft *= ramp(p[:, 2], 0.0180, 0.0165)
     return np.maximum(mouth, cleft) * ramp(-p[:, 1], 0.036, 0.044)
 

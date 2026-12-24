@@ -71,7 +71,7 @@ def _face(p: Field) -> Field:
     shade = base + (0.99 - base) * np.clip(mask, 0, 1)
     # Towards the jaw the mask pales into the throat before the head ends.
     jaw = ramp(high - 0.50 * wide + 0.35 * ragged, 1.45, -0.20) * ramp(wide, 0.8, 2.2)
-    shade += (0.64 - shade) * 0.80 * jaw
+    shade += (0.72 - shade) * 0.75 * jaw
     chin = ramp(high + 0.3 * ragged, 1.30, 0.70) * ramp(wide, 2.4, 1.0)
     shade += (0.76 - shade) * 0.80 * chin
     # Brown skin tones show through the thin hair below each eye.
@@ -120,10 +120,10 @@ def _trunk(p: Field) -> Field:
 def _legs(p: Field) -> Field:
     warp = 0.6 * waves(p, 21, 0.05) + 0.4 * waves(p, 22, 0.018)
     late = 0.030 * ramp(p[:, 1], -0.09, 0.0)  # the thigh keeps its colour down to the hock
-    drop = ramp(p[:, 2] + late + 0.012 * warp, 0.215, 0.050)
+    drop = ramp(p[:, 2] + late + 0.012 * warp, 0.205, 0.040)
     bars = ramp(np.sin(2 * np.pi * p[:, 2] / 0.030 + 1.6 * warp), 0.0, 0.8)
-    top = 0.74 + 0.06 * ramp(p[:, 1], -0.05, 0.05)
-    return top + (0.99 - top) * drop + 0.10 * (bars - 0.3) * (1 - drop) + 0.03 * warp
+    top = 0.71 + 0.09 * ramp(p[:, 1], -0.05, 0.05)
+    return top + (0.955 - top) * drop + 0.10 * (bars - 0.3) * (1 - drop) + 0.03 * warp
 
 
 def darkness(rest: Field, part: Field) -> Field:
@@ -142,7 +142,7 @@ def darkness(rest: Field, part: Field) -> Field:
 def bare(rest: Field, part: Field) -> Field:
     """One on nose leather and the lid margin."""
     p = rest / CM
-    reach = 0.16 + 0.66 * ramp(p[:, 2], 1.45, 1.85)  # leather narrows down to the lip
+    reach = 0.16 + 0.56 * ramp(p[:, 2], 1.45, 1.85)  # leather narrows down to the lip
     nose = ramp(np.abs(p[:, 0]) - reach, 0.06, -0.02) * ramp(p[:, 1], -5.70, -5.95)
     nose *= ramp(p[:, 2], 1.40, 1.55) * ramp(p[:, 2] + 0.25 * np.abs(p[:, 0]), 2.74, 2.44)
     lids = ramp(eye_gap(rest), 0.050, 0.022)
@@ -179,6 +179,7 @@ def lengths(rest: Field, part: Field) -> Field:
     foot *= ramp(np.abs(rest[:, 0]), 0.044, 0.039)
     face += (0.0022 + 0.0028 * ramp(z, 0.102, 0.107) - face) * ear_mask(rest)  # tufted tips
     face += 0.0090 * foot
+    face *= 1 - 0.60 * lip_line(rest, 2.4)  # hair stops short of the lips
     face *= 0.55 + 0.45 * ramp(eye_gap(rest), 0.05, 0.5)
     along = np.linalg.norm(rest - np.array([0, 0.150, 0.288]), axis=1)
     tail = 0.0125 - 0.0015 * ramp(along, 0.02, 0.12)

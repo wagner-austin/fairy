@@ -276,7 +276,7 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     tone += streak * (1 - shade[rows] ** 2)
     # What the eye reads as fur are single pale guard hairs, a pixel wide, over a calm ground.
     groom.single = (~groom.under) & (rng.random(groom.n) < 0.085)
-    tone -= np.where(groom.single, 0.34 * ramp(shade[rows], 0.94, 0.62), 0)
+    tone -= np.where(groom.single, 0.10 + 0.24 * ramp(shade[rows], 0.94, 0.62), 0)
     tone += np.where(groom.single, 0.0, 0.045)
     groom.metres = np.where(groom.single, groom.metres * 1.18, groom.metres)
     # Off the sleek flank a few hairs stand up and soften her outline.

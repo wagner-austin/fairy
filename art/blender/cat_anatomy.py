@@ -195,7 +195,13 @@ def _claws(bones: list[Bone], moves: dict[str, Matrix]) -> Field:
     """A drawn-in claw on each toe, of which only the tip leaves the fur."""
     hook = np.array([(0, -0.0100, 0.0002), (0, -0.0145, 0.0004), (0, -0.0176, -0.0010)])
     path = curve(np.concatenate([hook, [(0, -0.0190, -0.0034)]]), np.linspace(0, 3, 10))
-    return np.array([moved(moves[name], path + middle) for name, middle, _ in _toe_places(bones)])
+    made = []
+    for k, (name, middle, _) in enumerate(_toe_places(bones)):
+        # No two are drawn in alike, and each leans a little to its own side.
+        drawn, lean = 0.0024 * ((k * 0.618) % 1), 0.0030 * ((k * 0.755) % 1 - 0.5)
+        bend = np.linspace(0, 1, len(path))[:, None] * np.array([lean, 0, 0])
+        made.append(moved(moves[name], path + bend + middle + np.array([0, drawn, 0])))
+    return np.array(made)
 
 
 def _toes(bones: list[Bone], moves: dict[str, Matrix]) -> list[tuple[Field, Field, Field]]:
