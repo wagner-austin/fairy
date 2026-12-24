@@ -9,7 +9,7 @@ import numpy as np
 from bear_mesh import make_principled
 from cat_coat import hair_material, strands
 from cat_fields import Field, curve, ramp
-from cat_head import CORNER, LID, eye_centers, eye_frame, lid_edges
+from cat_head import CORNER, LID, drowsy, eye_centers, eye_frame, lid_edges
 from cat_skin import Skin
 from cat_skin import points as skin_points
 from mathutils import Matrix, Vector
@@ -106,13 +106,15 @@ def _cornea_material() -> bpy.types.Material:
     return mat
 
 
-def _rim(center: Vector, radius: float, frame: Field, mat: bpy.types.Material) -> bpy.types.Object:
+def _rim(
+    center: Vector, radius: float, frame: Field, mat: bpy.types.Material, drop: float
+) -> bpy.types.Object:
     """A thin wet margin along both lids."""
     u = np.concatenate([np.linspace(-CORNER, LID, 60), np.linspace(LID, -CORNER, 60)[1:-1]])
     top, low = lid_edges(u)
     w = np.where(np.arange(len(u)) < 60, top, low)
     d = np.stack([np.sin(u) * np.cos(w), np.cos(u) * np.cos(w), np.sin(w)], axis=1)
-    path = d @ frame.T * (radius + 0.0009) + np.array(center)
+    path = drowsy(d @ frame.T * (radius + 0.0009) + np.array(center), drop)
     data = bpy.data.curves.new("Lid margin", "CURVE")
     data.dimensions, data.bevel_depth, data.bevel_resolution = "3D", 0.00022, 4
     line = data.splines.new("POLY")
@@ -168,8 +170,8 @@ def creases(skin: Skin) -> bpy.types.Object:
     return strands("Creases", np.array(points), np.array(radius), dark)
 
 
-def eyes(place: Matrix) -> list[bpy.types.Object]:
-    """Recessed iris, clear cornea and lid margin on either side."""
+def eyes(place: Matrix, drop: float) -> list[bpy.types.Object]:
+    """Recessed iris, clear cornea and lid margin on either side, the upper lid sunk by ``drop``."""
     made = []
     iris_mat, cornea_mat = _iris_material(), _cornea_material()
     wet = make_principled("Lid margin", (0.0060, 0.0040, 0.0036), 0.26)
@@ -188,7 +190,7 @@ def eyes(place: Matrix) -> list[bpy.types.Object]:
         bulge = radius * (1 + 0.045 * np.clip(1 - (polar / 0.85) ** 2, 0, 1) ** 1.5)
         cornea, _, _ = _dome("Cornea", bulge, frame, center, 1.45)
         cornea.data.materials.append(cornea_mat)
-        made += [ball, cornea, _rim(center, radius, frame, wet), _tear(center, radius, frame)]
+        made += [ball, cornea, _rim(center, radius, frame, wet, drop), _tear(center, radius, frame)]
     for obj in made:
         obj.matrix_world = place
     return made

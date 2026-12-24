@@ -249,9 +249,15 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     """Groom the skin and return the coat with the loose hairs of the ear cups."""
     p, normal = points(skin.obj), normals(skin.obj)
     shade, size = darkness(skin), lengths(skin)
+    flow = skin.flow
     if skin.fold.any():
         # A fold brings markings side by side that lie apart when she stands: there they blend.
         area = areas(skin.obj)
+        trunk = (1 - skin.head) * (1 - skin.leg) * (1 - skin.tail)
+        # So do the hairs' directions, or light would catch one side of the bend and not the other.
+        combed = np.stack([near_mean(p, part, area * trunk, 0.030) for part in flow.T], axis=1)
+        combed -= normal * (combed * normal).sum(axis=1, keepdims=True)
+        flow = unit(flow + (unit(combed) - flow) * trunk[:, None])
         soft = np.clip(2.5 * near_mean(p, skin.fold, area, 0.016), 0, 1)
         soft *= (1 - skin.head) * (1 - skin.tail) * ramp(skin.stand[:, 2], 0.09, 0.15)
         shade += (near_mean(p, shade, area * (1 - skin.tail), 0.016) - shade) * soft
@@ -286,7 +292,7 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     rows = nearest(p, groom.root, 0.0015)
     if (rows < 0).any():
         raise RuntimeError(f"{mesh.name}: hair roots away from the skin")
-    groom.flow, groom.metres = skin.flow[rows], groom.len_fac
+    groom.flow, groom.metres = flow[rows], groom.len_fac
     head, leg, tail = skin.head[rows], skin.leg[rows], skin.tail[rows]
     q = skin.skull[rows]
     # Lying quite flat, the coat of the back would turn black where one looks along its hairs.
@@ -297,9 +303,7 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     tone = shade[rows] + rng.normal(0, 0.018, groom.n) + np.where(groom.under, 0.06, 0.0)
     leads, wisp = groom.wisps()
     # Long streaks along the growth, a few millimetres wide, break the bars into fur.
-    run = groom.root - skin.flow[rows] * (
-        (groom.root * skin.flow[rows]).sum(1, keepdims=True) * 0.8
-    )
+    run = groom.root - groom.flow * ((groom.root * groom.flow).sum(1, keepdims=True) * 0.8)
     streak = 0.09 * (groom.clump_rnd[groom.clump] - 0.5) + rng.normal(0, 0.075, len(leads))[wisp]
     streak += (0.055 * waves(run, 91, 0.010) + 0.045 * waves(run, 92, 0.005)) * (1 - head)
     tone += streak * (1 - shade[rows] ** 2)
@@ -307,7 +311,7 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     groom.single = (~groom.under) & (rng.random(groom.n) < 0.085)
     # The mask stays black; on legs, tail and the backs of the ears brown hairs show.
     face = head * (1 - ear_share(q))
-    brown = 0.08 + 0.09 * leg + 0.06 * tail
+    brown = 0.08 + 0.05 * leg + 0.02 * tail
     pale = brown + (0.42 - 0.18 * leg - brown) * ramp(shade[rows], 0.94, 0.60)
     y, z = skin.stand[rows, 1], skin.stand[rows, 2]
     # The face is calm; from the shoulder back the single hairs stand out clear and long.

@@ -145,7 +145,7 @@ def lit_linen(name: str, color: Triple, glow: Triple, tall: float, bulb: float) 
     # Where it faces the eye one looks through the cloth at the bulb; the sides stay amber.
     rim = tree.nodes.new("ShaderNodeLayerWeight")
     glare = tree.nodes.new("ShaderNodeMapRange")
-    glare.inputs["To Min"].default_value, glare.inputs["To Max"].default_value = 0.48, 0.02
+    glare.inputs["To Min"].default_value, glare.inputs["To Max"].default_value = 0.34, 0.014
     tree.links.new(rim.outputs["Facing"], glare.inputs["Value"])
     tree.links.new(glare.outputs["Result"], seen.inputs["To Max"])
     dimmed = tree.nodes.new("ShaderNodeMath")

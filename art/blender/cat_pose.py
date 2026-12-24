@@ -35,7 +35,7 @@ RUMP = (-0.142, 0.000, 0.080)  # where the first station of the trunk comes to l
 NECK = Chain(  # by the share of the way from the shoulders to the skull
     (0.0, 0.35, 0.70, 1.0),
     ((0, -0.150, 0.270), (0, -0.185, 0.285), (0, -0.215, 0.300), (0, -0.2415, 0.3119)),
-    ((36, 8, 0), (22, 8, 0), (4, 5, 0), (-12, 2, 0)),
+    ((36, 0, 0), (22, -14, 0), (4, -12, 0), (-12, -2, 0)),
 )
 
 
@@ -78,7 +78,7 @@ _FORE = Limb(  # shoulder, upper arm, elbow, elbow, wrist, wrist, toes, toes
         (-0.032, -0.178, 0.012),
     ),
 )
-_ARM = (0, -40, -50, 72, 84, 84, 30, 8)
+_ARM = (0, -40, -50, 72, 82, 56, 24, 4)
 LIMBS = {
     "hind right": _HIND.lie(
         (112, 102, 98, 98, 98, 96, 94, 92), (35, 70, 74, -48, -48, 84, 88, 14), 12

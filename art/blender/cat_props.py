@@ -82,7 +82,7 @@ def lamp(place: Triple, reach: float, height: float) -> list[bpy.types.Object]:
         glass,
     )
     light = bpy.data.lights.new("Lamp light", "POINT")
-    light.color, light.energy, light.shadow_soft_size = (1.0, 0.52, 0.20), 90.0, 0.034
+    light.color, light.energy, light.shadow_soft_size = (1.0, 0.56, 0.24), 190.0, 0.034
     source = link("Lamp light", light)
     source.location = (sx, y, top - 0.20)
     control = bpy.data.objects.new("Lamp", None)
@@ -94,7 +94,7 @@ def lamp(place: Triple, reach: float, height: float) -> list[bpy.types.Object]:
     for owner, path_, level in (
         (light, "energy", light.energy),
         (strength, "default_value", 60.0),
-        (through, "default_value", 3.0),
+        (through, "default_value", 5.0),
     ):
         driver = owner.driver_add(path_).driver
         variable = driver.variables.new()
@@ -141,11 +141,37 @@ def tumbler(loc: Triple) -> None:
     )
     lathe(
         "Mug lid",
-        [(0, 0.224), (0.036, 0.224), (0.040, 0.230), (0.0455, 0.231), (0.0462, 0.220)],
+        [
+            (0, 0.2185),
+            (0.0385, 0.2185),
+            (0.0400, 0.2200),
+            (0.0415, 0.2305),
+            (0.0428, 0.2320),
+            (0.0455, 0.2315),
+            (0.0462, 0.2200),
+        ],
         loc,
         clear,
     )
     x, y, z = loc
+    # The turning disc on the lid, its thumb tab and the rubber ring the straw goes through.
+    lathe(
+        "Mug lid disc",
+        [(0, 0.2215), (0.0300, 0.2215), (0.0312, 0.2205), (0.0312, 0.2185)],
+        loc,
+        solid("Lid disc", (0.045, 0.115, 0.21), 0.30),
+    )
+    block("Lid tab", (x - 0.015, y - 0.006, z + 0.2240), (0.017, 0.008, 0.006), clear, 0.002)
+    turn = np.linspace(0, TAU, 41)
+    ring = np.stack(
+        [
+            x + 0.0125 + 0.0056 * np.cos(turn),
+            y + 0.0026 + 0.0056 * np.sin(turn),
+            0 * turn + z + 0.2222,
+        ],
+        axis=1,
+    )
+    tube("Straw ring", ring, 0.0014, solid("Rubber", (0.03, 0.05, 0.08), 0.6))
     tube("Straw", [(x + 0.006, y, z + 0.10), (x + 0.017, y + 0.004, z + 0.315)], 0.0042, straw)
     t = np.linspace(-0.5, 0.5, 40) * math.pi
     c, s = np.cos(t), np.sin(t)
@@ -228,7 +254,7 @@ def table(x: tuple[float, float], y: tuple[float, float], top: float) -> None:
         block("Book board", (0, 0, 0.0018), (0.245, 0.185, 0.0032), book, 0.0012),
         block("Book board", (0, 0, 0.0262), (0.245, 0.185, 0.0032), book, 0.0012),
         block("Book spine", (-0.1215, 0, 0.014), (0.005, 0.185, 0.027), book, 0.0022),
-        _cover("Book cover", "16568", (0.006, 0, 0.0280), (0.200, 0.150), (0.1, 0.2, 0.9, 0.85)),
+        _cover("Book cover", "14586", (0.006, 0, 0.0280), (0.200, 0.150), (0.0, 0.03, 1.0, 0.98)),
     ]
     parts += [
         block(
@@ -248,7 +274,7 @@ def table(x: tuple[float, float], y: tuple[float, float], top: float) -> None:
     parts = [
         block("Game box", (0, 0, 0.018), (size[0] - 0.004, size[1] - 0.004, 0.036), navy, 0.0012),
         block("Game lid", (0, 0, 0.033), (size[0], size[1], 0.038), navy, 0.0014),
-        _cover("Game art", "28560", (0, 0.016, 0.0523), (0.276, 0.158), (0.05, 0.12, 0.95, 0.80)),
+        _cover("Game art", "51719", (0, 0.016, 0.0523), (0.276, 0.158), (0.05, 0.36, 0.95, 0.98)),
         _lettering("NINE LIVES", 0.030, (0, -0.086, 0.0524), (0, 0, 0), gold),
         _lettering(
             "NINE LIVES", 0.024, (0, -size[1] / 2 - 0.0003, 0.032), (math.pi / 2, 0, 0), gold

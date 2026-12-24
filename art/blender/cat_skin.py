@@ -12,6 +12,7 @@ import bpy
 import numpy as np
 from cat_fields import Field, ramp, unit
 from cat_head import (
+    drowsy,
     ear,
     ear_place,
     ear_pocket,
@@ -40,6 +41,7 @@ class Stance:
     nod: float = 0.0  # degrees, chin up
     rise: float = 0.0  # metres
     curled: bool = False
+    drowsy: float = 0.0  # radians on the ball by which the upper lids have sunk
 
 
 @dataclass(frozen=True)
@@ -240,10 +242,11 @@ def build_skin(stance: Stance) -> Skin:
     e = _edges(obj)
     for _ in range(14):
         flow = unit(flow + 0.6 * (mean(e, flow) - flow))
+    sunk = np.where(head[:, None] > 0.5, (drowsy(q, stance.drowsy) - q) * HEAD_GROW, 0)
     if stance.curled:
-        place, flow, frame, fold = curled(p, flow, tail, head, e)
+        place, flow, frame, fold = curled(p + sunk, flow, tail, head, e)
     else:
-        place, flow, frame = _posed(p, flow, stance)
+        place, flow, frame = _posed(p + sunk, flow, stance)
         fold = np.zeros(len(p))
     obj.data.vertices.foreach_set("co", place.astype(np.float32).ravel())
     obj.data.update()

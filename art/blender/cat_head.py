@@ -144,6 +144,23 @@ def lid_gap(q: Field) -> Field:
     return np.hypot(out, np.maximum(np.maximum(u - LID, -u - CORNER), 0))
 
 
+def drowsy(p: Field, drop: float) -> Field:
+    """Let the upper lids sink by ``drop`` radians on the ball; the brow above follows less."""
+    for side, (center, radius) in zip((-1.0, 1.0), eye_centers(), strict=True):
+        axes = np.array(eye_frame(side))
+        q = (p - np.array(center)) @ axes
+        r = np.maximum(np.linalg.norm(q, axis=1), 1e-9)
+        u, w = np.arctan2(q[:, 0], q[:, 1]), np.arcsin(np.clip(q[:, 2] / r, -1, 1))
+        top, _ = lid_edges(u)
+        share = ramp(w - top, 0.62, 0.0) * ramp(w - top, -0.25, -0.12)
+        share *= (1 - np.clip(np.where(u < 0, -u / CORNER, u / LID), 0, 1) ** 2) * (q[:, 1] > 0)
+        share *= ramp(r - radius, 0.0090, 0.0045)
+        low = w - drop * share
+        moved_to = np.stack([np.sin(u) * np.cos(low), np.cos(u) * np.cos(low), np.sin(low)], axis=1)
+        p = p + ((moved_to * r[:, None] - q) * (share > 0)[:, None]) @ axes.T
+    return p
+
+
 def eye_gap(p: Field) -> Field:
     """Angle in radians between a head point and the nearer open eye, large off the lids."""
     gap = np.full(len(p), 9.0)
