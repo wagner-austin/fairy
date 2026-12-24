@@ -77,7 +77,9 @@ def ear_inside(p: Field) -> Field:
     cup = ramp(1 - np.abs(across), 0.005, deep) * ramp(1 - height, 0.03, 0.13)
     # Hair closes over the line on which the ear stands, but leaves the pocket outside open.
     foot = 0.02 - 0.14 * ramp(across, 0.0, 0.6)
-    return cup * ramp(height, foot, foot + 0.18 - 0.08 * ramp(across, 0.0, 0.6))
+    cup *= ramp(height, foot, foot + 0.18 - 0.08 * ramp(across, 0.0, 0.6))
+    pocket = ramp(across, 0.94, 1.02) * ramp(across, 1.22, 1.12)
+    return np.maximum(cup, 0.8 * pocket * ramp(height, 0.04, 0.10) * ramp(height, 0.36, 0.28))
 
 
 def ear_axis(p: Field) -> Field:
@@ -96,7 +98,8 @@ def open_eyes(p: Field) -> Field:
         # The cheek gives way far down, the bridge of the nose only at the very corner.
         inner = ramp(-np.arctan2(q[:, 0], q[:, 1]), 0.45, 0.90)
         held = 1 - ramp(lid_gap(q) / (1 - 0.62 * inner), 0.16, 0.66)
-        held *= (1 - ramp(r, radius + 0.010, radius + 0.022)) * ramp(q[:, 1], 0.0, 0.003)
+        # The inner end of the brow stands over a centimetre before the ball and gives way as well.
+        held *= (1 - ramp(r, radius + 0.015, radius + 0.026)) * ramp(q[:, 1], 0.0, 0.003)
         sunk = np.minimum(r, radius + 0.0002)
         p = p + (q * ((sunk / np.maximum(r, 1e-9) - 1) * held)[:, None]) @ axes.T
     return p
@@ -222,7 +225,7 @@ def ear(side: float) -> tuple[Field, Field]:
 
 
 def ear_pocket(side: float) -> tuple[Field, Field]:
-    """The small second fold low on the outer edge of an ear, open to the front."""
+    """The small second fold low on the outer edge of an ear: a shallow dish with a raised rim."""
     base = EAR_OUT - EAR_IN
     open_to, outward = _opening(), unit(base)
     s, v = np.linspace(0, 1, 26), np.linspace(0, 1, 16)
@@ -232,9 +235,12 @@ def ear_pocket(side: float) -> tuple[Field, Field]:
     half = np.linalg.norm(base) / 2 * _ear_width(rise)
     full = np.sin(np.pi * np.clip(s, 0.02, 0.98)) ** 0.6
     across = 0.84 * half[:, None] + v[None, :] * (0.16 * half + 0.0042 * full)[:, None]
-    ahead = 0.0026 * np.sin(np.pi * v)[None, :] * full[:, None] - 0.0010
-    front = spine[:, None] + across[..., None] * outward + ahead[..., None] * open_to
-    points, faces = _shell(front, front - 0.0014 * open_to)
+    dish = 0.0016 - 0.0046 * np.sin(np.pi * v) ** 1.4
+    front = spine[:, None] + across[..., None] * outward
+    # The back lies deep in the wall of the cup, so that no gap opens between the two.
+    points, faces = _shell(
+        front + (dish[None, :] * full[:, None])[..., None] * open_to, front - 0.0050 * open_to
+    )
     return points * np.array([side, 1, 1]), faces
 
 
