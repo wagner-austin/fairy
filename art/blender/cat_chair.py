@@ -6,18 +6,19 @@ import math
 
 import bpy
 import numpy as np
-from cat_coat import hair_material, strands
-from cat_fibres import Pile, scatter, tufts
+from cat_coat import dyed_material, strands
+from cat_fibres import Pile, scatter, shades, tufts
 from cat_fields import Field, ramp, waves
 from cat_materials import Mat, Triple, pbr, solid
 from cat_shapes import TAU, sheet, tube
 
-BOWL = 0.58  # radius of the sphere the seat is cut from
+BOWL = 0.53  # radius of the sphere the seat is cut from
 OPEN = math.radians(57)
 TILT = math.radians(38)
-DEEP = 0.125
-HEART = 0.045  # how much fuller the middle of the cushion is, where she lies
-FLEECE = Pile(1_500_000, 0.021, 0.0085, 0.0021, 1.7, 0.42, 0.34, 0.000042, 0.10)
+DEEP = 0.140
+HEART = 0.035  # how much fuller the middle of the cushion is, where she lies
+FLEECE = Pile(850_000, 0.015, 0.0110, 0.0030, 1.3, 0.85, 0.45, 0.000165, 0.10)
+IVORY = (0.80, 0.74, 0.63)
 
 
 def _place(points: Field, center: Triple) -> Field:
@@ -43,7 +44,7 @@ def _plump(s: Field, phi: Field) -> Field:
     wobble = 0.16 * np.sin(2 * phi + 1.0) + 0.07 * np.sin(5 * phi) + 0.10 * np.sin(5 * s + 2 * phi)
     split = 0.56 + 0.035 * np.sin(3 * phi + 0.6) + 0.02 * np.sin(8 * phi)
     ring = np.abs(s - split) * OPEN * BOWL
-    outer = np.abs((phi / TAU * 8 + wobble + 0.25) % 1 - 0.5)
+    outer = np.abs((phi / TAU * 8 + wobble + 0.63) % 1 - 0.5)  # a full lobe lies at the front
     inner = np.abs((phi / TAU * 5 + 0.8 * wobble + 0.1) % 1 - 0.5)
     arc = np.sin(s * OPEN) * BOWL * TAU
     outer = (0.5 - outer) * arc / 8
@@ -63,15 +64,15 @@ def _pad(center: Triple) -> bpy.types.Object:
         s = np.where(v < 0.76, v / 0.76, 1.0)
         plump = _plump(np.minimum(s, 0.985), phi)
         # The outermost lobe swells over the ring, then the skin returns below it.
-        front = DEEP * (0.20 + 0.80 * plump) * (1 + 0.35 * ramp(s, 0.55, 0.9))
+        front = DEEP * (0.08 + 0.92 * plump) * (1 + 0.35 * ramp(s, 0.55, 0.9))
         front = front + HEART * ramp(s, 0.70, 0.30)
         roll = np.clip((s - 0.80) / 0.20, 0, 1)
         front = front * np.sqrt(np.clip(1 - (0.72 * roll) ** 2, 0, 1))
         over = np.clip((v - 0.76) / 0.24, 0, 1)
         front = front * (1 - over) ** 0.8
-        lip = 0.050 * plump * np.sin(np.pi * np.clip(over * 1.35, 0, 1)) * (over > 0)
+        lip = (0.030 + 0.045 * plump) * np.sin(np.pi * np.clip(over * 1.35, 0, 1)) * (over > 0)
         alpha = np.maximum(s * OPEN, 1e-4) * (1 - 0.28 * np.clip((over - 0.55) / 0.45, 0, 1))
-        points = _dome(alpha + lip / BOWL + 0.035 * roll * plump, phi, BOWL - front)
+        points = _dome(alpha + lip / BOWL + roll * (0.045 + 0.055 * plump), phi, BOWL - front)
         crease = waves(points, 71, 0.16) * 0.0040 + waves(points, 72, 0.055) * 0.0022
         return _place(points * (1 + crease / BOWL)[:, None], center)
 
@@ -195,4 +196,5 @@ def papasan(center: Triple, body: bpy.types.Object, seat: Triple, seed: int) -> 
     wool = tufts(roots, FLEECE, seed + 72)
     t = np.linspace(0, 1, wool.shape[1])
     radius = np.tile(FLEECE.radius * (1 - 0.6 * t**2), (len(wool), 1))
-    strands("Chair fleece", wool, radius, hair_material("Ivory fleece", (0.90, 0.85, 0.76)))
+    dye = shades(roots, IVORY, seed + 73)
+    strands("Chair fleece", wool, radius, dyed_material("Ivory fleece"), ink=dye)

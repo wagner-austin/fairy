@@ -49,7 +49,7 @@ def lamp(place: Triple, reach: float, height: float) -> list[bpy.types.Object]:
         (sx, y, top - 0.13),
         iron,
     )
-    linen = lit_linen("Shade linen", (0.75, 0.46, 0.15), (1.0, 0.58, 0.15), tall, 0.55)
+    linen = lit_linen("Shade linen", (0.32, 0.16, 0.045), (1.0, 0.45, 0.06), tall, 0.50)
 
     def drum(u: Field, v: Field) -> Field:
         a = u * TAU

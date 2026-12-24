@@ -9,13 +9,13 @@ import bpy
 import numpy as np
 from cat_cloth import CLOTHS, cloth_mesh
 from cat_coat import dyed_material, hair_material, strands
-from cat_fibres import Pile, scatter, tufts
+from cat_fibres import Pile, nearest, scatter, tufts
 from cat_fields import Field, waves
 from cat_materials import Mat, Triple, painting, pbr
 from cat_print import fleece_print
 from cat_shapes import TAU, block, sheet, tube
 
-NAP = Pile(1_300_000, 0.0042, 0.0032, 0.0006, 1.1, 0.25, 0.42, 0.000032, 0.10)
+NAP = Pile(1_500_000, 0.0058, 0.0042, 0.0009, 1.1, 0.60, 0.55, 0.000095, 0.10)
 FUZZ = Pile(420_000, 0.0021, 0.0040, 0.0006, 1.4, 0.10, 0.75, 0.000018)
 
 
@@ -72,14 +72,22 @@ def carcass(mat: Mat) -> list[bpy.types.Object]:
     return parts
 
 
-def _piping(mat: Mat) -> None:
+def _piping(mat: Mat, over: Field) -> None:
+    """Corded seams round both seat cushions, left out where the cloth ``over`` them lies."""
     for y in (0.115, -0.785):
         a = np.linspace(0, TAU, 200)
         c, s = np.cos(a), np.sin(a)
         x = -1.045 + 0.340 * np.sign(c) * np.abs(c) ** 0.18
         w = y + 0.424 * np.sign(s) * np.abs(s) ** 0.18
         for z in (0.452, 0.316):
-            tube("Piping", np.stack([x, w, 0 * a + z], axis=1), 0.0032, mat, loop=True)
+            seam = np.stack([x, w, 0 * a + z], axis=1)
+            bare = nearest(over, seam, 0.014) < 0
+            if bare.all():
+                tube("Piping", seam, 0.0032, mat, loop=True)
+                continue
+            for run in np.split(np.arange(len(a)), np.flatnonzero(np.diff(bare)) + 1):
+                if bare[run[0]] and len(run) > 1:
+                    tube("Piping", seam[run], 0.0032, mat)
 
 
 def pillow(name: str, loc: Triple, size: float, turn: Triple, mat: Mat) -> bpy.types.Object:
@@ -118,7 +126,8 @@ def pillow(name: str, loc: Triple, size: float, turn: Triple, mat: Mat) -> bpy.t
     return top
 
 
-def _throw(seed: int) -> None:
+def _throw(seed: int) -> Field:
+    """The printed fleece with its nap; returns the points where the cloth lies."""
     long, wide = CLOTHS["throw"][2:]
     ink = fleece_print(2048, round(2048 * wide / long), (long, wide), seed + 3)
     picture = bpy.data.images.new("Throw print", ink.shape[1], ink.shape[0], float_buffer=True)
@@ -139,6 +148,7 @@ def _throw(seed: int) -> None:
     texture = next(node for node in tree.nodes if node.type == "TEX_IMAGE")
     tree.links.new(join.outputs[0], texture.inputs[0])
     throw = cloth_mesh("throw", mat, settled=True)
+    lies = np.array([v.co[:] for v in throw.data.vertices])
     body = throw.modifiers.new("Loft", "SOLIDIFY")
     body.thickness, body.offset = 0.0040, 0
     smooth = throw.modifiers.new("Smooth", "SUBSURF")
@@ -146,17 +156,17 @@ def _throw(seed: int) -> None:
     roots = scatter(throw, NAP.count, seed + 61)
     row = np.clip((roots.uv[:, 0] / long * ink.shape[0]).astype(int), 0, ink.shape[0] - 1)
     col = np.clip((roots.uv[:, 1] / wide * ink.shape[1]).astype(int), 0, ink.shape[1] - 1)
-    dye = ink[row, col] * np.random.default_rng(seed + 62).uniform(0.86, 1.18, len(row))[:, None]
+    dye = ink[row, col] * np.random.default_rng(seed + 62).uniform(0.58, 1.26, len(row))[:, None]
     nap = tufts(roots, NAP, seed + 63, steps=6)
     radius = np.tile(NAP.radius * np.linspace(1, 0.45, 6), (len(nap), 1))
     strands("Throw nap", nap, radius, dyed_material("Dyed nap"), ink=np.clip(dye, 0, 0.95))
+    return lies
 
 
 def sofa(seed: int) -> None:
     """Place the sofa, its throw, pillows and linen fuzz."""
     linen = pbr("Oat linen", "rough_linen", 0.34, (0.56, 0.46, 0.33), 0.9, dyed=True)
     parts = carcass(linen)
-    _piping(linen)
     leg = pbr("Sofa leg", "wood_table", 0.4, (0.45, 0.30, 0.22), 0.4)
     for y in (0.66, -1.6):
         for x in (-0.78, -1.45):
@@ -176,4 +186,4 @@ def sofa(seed: int) -> None:
         strands(
             "Pillow fuzz", hair, np.full(hair.shape[:2], pile.radius), hair_material("Fuzz", color)
         )
-    _throw(seed)
+    _piping(linen, _throw(seed))

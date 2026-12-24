@@ -132,7 +132,8 @@ def fleece_print(height: int, width: int, metres: tuple[float, float], seed: int
         if not len(rows) or not len(cols):
             continue
         b, a = np.meshgrid((rows - top) / dots / size, (cols - left) / dots / size, indexing="ij")
-        turn = rng.uniform(-0.5, 0.5) if paint is _face else rng.uniform(-3.1, 3.1)
+        # The rows run down the throw, so an upright face stands on its head in the array.
+        turn = np.pi + rng.uniform(-0.5, 0.5) if paint is _face else rng.uniform(-3.1, 3.1)
         u, v = a * np.cos(turn) + b * np.sin(turn), -a * np.sin(turn) + b * np.cos(turn)
         color, alpha = paint(u, v, rng)
         patch = canvas[rows[0] : rows[-1] + 1, cols[0] : cols[-1] + 1]

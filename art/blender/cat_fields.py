@@ -35,6 +35,29 @@ def waves(p: Field, seed: int, size: float, count: int = 18) -> Field:
     return np.cos(phase) @ rng.normal(size=count) * math.sqrt(2 / count)
 
 
+def near_mean(p: Field, values: Field, weight: Field, reach: float) -> Field:
+    """Weighted mean of ``values`` in a soft ball of radius ``reach`` round each point."""
+    cell = reach / 2
+    q = (p - p.min(axis=0)) / cell + 4
+    size = np.ceil(q.max(axis=0)).astype(int) + 5
+    low = q.astype(int)
+    part = q - low
+    corners = []
+    for corner in np.ndindex(2, 2, 2):
+        share = np.prod(np.where(corner, part, 1 - part), axis=1)
+        corners.append((np.ravel_multi_index(tuple((low + corner).T), size), share))
+    bell = np.exp(-0.5 * (np.arange(-4, 5) / 2) ** 2)
+
+    def spread(amount: Field) -> Field:
+        grid = sum(np.bincount(at, amount * share, size.prod()) for at, share in corners)
+        grid = grid.reshape(size)
+        for axis in range(3):
+            grid = sum(b * np.roll(grid, k - 4, axis) for k, b in enumerate(bell))
+        return sum(grid.ravel()[at] * share for at, share in corners)
+
+    return spread(values * weight) / np.maximum(spread(weight), 1e-12)
+
+
 def triple(v: Field) -> Triple:
     """A point as plain floats, the way Blender's math types take it."""
     return float(v[0]), float(v[1]), float(v[2])

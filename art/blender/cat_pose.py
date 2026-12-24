@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from cat_fields import Field, Triple, ramp, unit
-from cat_sculpt import HEAD_AT, HEAD_GROW, mean, tail_lead, tail_line
+from cat_sculpt import HEAD_AT, HEAD_GROW, mean, settled, tail_lead, tail_line
 
 Carried = tuple[Field, Field]  # points and directions
 
@@ -29,13 +29,13 @@ class Chain:
 SPINE = Chain(  # by the way forward from the middle of the trunk
     (-0.16, -0.06, 0.04, 0.13),
     ((0, 0.16, 0.245), (0, 0.06, 0.250), (0, -0.04, 0.250), (0, -0.13, 0.255)),
-    ((142, 18, 20), (118, 7, 17), (82, -9, 8), (48, 8, 0)),
+    ((142, 18, 20), (117, 7, 17), (77, -9, 8), (36, 8, 0)),
 )
 RUMP = (-0.142, 0.000, 0.080)  # where the first station of the trunk comes to lie
 NECK = Chain(  # by the share of the way from the shoulders to the skull
     (0.0, 0.35, 0.70, 1.0),
     ((0, -0.150, 0.270), (0, -0.185, 0.285), (0, -0.215, 0.300), (0, -0.2415, 0.3119)),
-    ((48, 8, 0), (29, 8, 0), (6, 5, 0), (-12, 2, 0)),
+    ((36, 8, 0), (22, 8, 0), (4, 5, 0), (-12, 2, 0)),
 )
 
 
@@ -86,8 +86,8 @@ LIMBS = {
     "hind left": _HIND.lie(
         (118, 122, 122, 120, 116, 112, 110, 110), (50, 88, 92, -62, -62, 92, 92, 20), 10
     ),
-    "fore right": _FORE.lie((46, 42, 40, 40, 40, 38, 34, 32), _ARM, 0),
-    "fore left": _FORE.lie((48, 46, 40, 34, 26, 16, 8, 4), _ARM, 0),
+    "fore right": _FORE.lie((36, 36, 37, 38, 38, 36, 32, 30), _ARM, 0),
+    "fore left": _FORE.lie((38, 38, 35, 31, 24, 15, 8, 4), _ARM, 0),
 }
 # Which way the tail runs from the croup to its tip: round the haunch and along the front.
 TAIL = (
@@ -190,27 +190,26 @@ def _rested(p: Field) -> Field:
     return p
 
 
-def _eased(rest: Field, p: Field, e: Field, head: Field) -> Field:
-    """Let the skin settle where a joint has folded or pulled it, as skin over fat does."""
+def _folds(rest: Field, p: Field, e: Field, head: Field, tail: Field) -> Field:
+    """How far a joint has folded or pulled the skin, nought to one, off the head and the paws."""
     was, now = (np.linalg.norm(v[e[:, 0]] - v[e[:, 1]], axis=1) for v in (rest, p))
     pull = np.abs(np.log(np.maximum(now, 1e-5) / np.maximum(was, 1e-5)))
     near = np.maximum(np.bincount(e.ravel(), minlength=len(p)), 1)
     strain = (np.bincount(e[:, 0], pull, len(p)) + np.bincount(e[:, 1], pull, len(p))) / near
     for _ in range(12):
         strain = mean(e, strain[:, None])[:, 0]
-    weight = ramp(strain, 0.10, 0.35) * (1 - ramp(head, 0.0, 0.3)) * ramp(rest[:, 2], 0.030, 0.045)
-    inside = e[(weight[e] > 0).any(axis=1)]
-    names = np.unique(inside)
-    small, q = np.searchsorted(names, inside), p[names]
-    for _ in range(60):
-        q = q + (mean(small, q) - q) * weight[names][:, None]
-    p = p.copy()
-    p[names] = q
-    return p
+    fold = ramp(strain, 0.10, 0.35)
+    # Neck and tail root bend along their whole length, which no single edge gives away.
+    neck = ramp(rest[:, 1], -0.115, -0.150) * ramp(rest[:, 2], 0.215, 0.245)
+    root = tail * ramp(tail_lead(rest)[0], 0.40, 0.20)
+    fold = np.maximum(fold, 0.6 * np.maximum(neck, root))
+    return fold * (1 - ramp(head, 0.0, 0.3)) * ramp(rest[:, 2], 0.030, 0.045)
 
 
-def curled(p: Field, d: Field, tail: Field, head: Field, e: Field) -> tuple[Field, Field, Field]:
-    """Lay the standing points down; returns points, directions and the head's frame."""
+def curled(
+    p: Field, d: Field, tail: Field, head: Field, e: Field
+) -> tuple[Field, Field, Field, Field]:
+    """Lay the standing points down; returns points, directions, the head's frame and the folds."""
     spine = _line(SPINE, np.array(RUMP))
     out, way = spine.carry(-p[:, 1], p, d)
 
@@ -241,4 +240,10 @@ def curled(p: Field, d: Field, tail: Field, head: Field, e: Field) -> tuple[Fiel
     frame = np.eye(4)
     frame[:3, 3] = whole[0]
     frame[:3, :3] = (whole[1:] - whole[0]).T
-    return _rested(_eased(p, _rested(out), e, head)), unit(way), frame
+    # Where a fold has pushed hairs of two directions together, they comb each other smooth.
+    body = ((1 - ramp(head, 0.0, 0.3)) * (1 - tail) * ramp(p[:, 2], 0.045, 0.090))[:, None]
+    for _ in range(90):
+        way = unit(way + 0.8 * body * (mean(e, way) - way))
+    out = _rested(out)
+    fold = _folds(p, out, e, head, tail)
+    return _rested(settled(out, e, fold, 160)), unit(way), frame, fold

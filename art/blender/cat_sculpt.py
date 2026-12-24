@@ -77,20 +77,25 @@ def mean(e: Field, values: Field) -> Field:
     return np.stack(total, axis=1) / degree
 
 
+def settled(values: Field, e: Field, weight: Field, rounds: int) -> Field:
+    """Draw values of shape ``(n, k)`` toward their neighbours' average where ``weight`` says."""
+    inside = e[(weight[e] > 0).any(axis=1)]
+    names = np.unique(inside)
+    small, q, share = np.searchsorted(names, inside), values[names], weight[names][:, None]
+    for _ in range(rounds):
+        q = q + (mean(small, q) - q) * share
+    values = values.copy()
+    values[names] = q
+    return values
+
+
 def _drawn_shut(p: Field, e: Field, patch: Field, rounds: int) -> Field:
     """Fold the ears down onto their feet and let that skin span the skull like a drum."""
     p = p.copy()
     q = to_head(p)
     q[:, 2] = np.where(patch, _ear_line(q), q[:, 2])
     p = q * HEAD_GROW + HEAD_AT
-    near = e[patch[e].any(axis=1)]
-    names = np.unique(near)
-    small = np.searchsorted(names, near)
-    q, move = p[names], patch[names][:, None]
-    for _ in range(rounds):
-        q = q + (mean(small, q) - q) * move
-    p[names] = q
-    return p
+    return settled(p, e, patch, rounds)
 
 
 def _calm(p: Field, e: Field, weight: Field, rounds: int) -> Field:

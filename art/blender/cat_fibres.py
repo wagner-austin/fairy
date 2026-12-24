@@ -8,7 +8,7 @@ from itertools import pairwise
 
 import bpy
 import numpy as np
-from cat_fields import Field, unit
+from cat_fields import Field, unit, waves
 
 THREADS = 6
 
@@ -110,6 +110,15 @@ def scatter(obj: bpy.types.Object, count: int, seed: int, weight: Field | None =
         unit((normal[tv[pick]] * w).sum(axis=1)),
         (uv[tl[pick]] * w).sum(axis=1),
     )
+
+
+def shades(roots: Roots, color: tuple[float, float, float], seed: int) -> Field:
+    """The dye of each strand: neighbours differ, and so do tufts a centimetre apart."""
+    own = np.random.default_rng(seed).uniform(0.58, 1.14, len(roots.point))
+    tuft = (
+        1 + 0.07 * waves(roots.point, seed + 1, 0.022) + 0.05 * waves(roots.point, seed + 2, 0.09)
+    )
+    return np.clip(np.array(color) * (own * tuft)[:, None], 0.02, 0.95)
 
 
 def tufts(roots: Roots, pile: Pile, seed: int, steps: int = 9) -> Field:

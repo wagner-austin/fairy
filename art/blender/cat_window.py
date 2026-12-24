@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 import bpy
 import numpy as np
-from cat_chair import FLEECE
+from cat_chair import FLEECE, IVORY
 from cat_cloth import RAIL, cloth_mesh
-from cat_coat import hair_material, strands
-from cat_fibres import Pile, scatter, tufts
+from cat_coat import dyed_material, strands
+from cat_fibres import scatter, shades, tufts
 from cat_fields import Field
 from cat_materials import Mat, Triple, image, painting, pbr, solid, thin_cloth
 from cat_shapes import TAU, block, link, sheet, tube
@@ -178,10 +179,12 @@ def perch(seed: int) -> None:
         solid("Bolster cloth", (0.66, 0.6, 0.5), 0.95),
         around=True,
     )
-    pile = Pile(420_000, 0.017, 0.0080, 0.0022, 1.8, 0.42, 0.34, 0.000042, 0.08)
-    hair = tufts(scatter(ring, pile.count, seed + 77), pile, seed + 78)
-    radius = np.full(hair.shape[:2], FLEECE.radius)
-    strands("Perch fleece", hair, radius, hair_material("Perch fleece", (0.84, 0.77, 0.64)))
+    pile = replace(FLEECE, count=380_000)
+    roots = scatter(ring, pile.count, seed + 77)
+    hair = tufts(roots, pile, seed + 78)
+    radius = np.full(hair.shape[:2], pile.radius)
+    dye = shades(roots, IVORY, seed + 79)
+    strands("Perch fleece", hair, radius, dyed_material("Perch fleece"), ink=dye)
     for px in (x - a + 0.03, x + a - 0.03):
         block("Perch arm", (px, 1.345, z - 0.022), (0.026, 0.30, 0.030), wood, 0.006)
         block("Perch upright", (px, WALL - 0.012, z - 0.13), (0.030, 0.022, 0.25), wood, 0.005)

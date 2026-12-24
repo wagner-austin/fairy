@@ -54,6 +54,7 @@ class Skin:
     leg: Field
     tail: Field
     frame: Field  # four by four, from the head's own frame to the posed cat
+    fold: Field  # where the pose has folded or pulled the skin, nought to one
 
 
 def mesh_object(name: str, v: Field, f: Field) -> bpy.types.Object:
@@ -85,7 +86,19 @@ def normals(obj: bpy.types.Object) -> Field:
     return n.reshape(-1, 3)
 
 
+def areas(obj: bpy.types.Object) -> Field:
+    """The skin that belongs to each vertex: an even share of every face it is a corner of."""
+    mesh = obj.data
+    corner = np.empty(len(mesh.loops), dtype=np.int32)
+    mesh.loops.foreach_get("vertex_index", corner)
+    size, sides = np.empty(len(mesh.polygons)), np.empty(len(mesh.polygons), dtype=np.int32)
+    mesh.polygons.foreach_get("area", size)
+    mesh.polygons.foreach_get("loop_total", sides)
+    return np.bincount(corner, np.repeat(size / sides, sides), len(mesh.vertices))
+
+
 def _edges(obj: bpy.types.Object) -> Field:
+    """The two vertices of every edge."""
     e = np.empty(len(obj.data.edges) * 2, dtype=np.int32)
     obj.data.edges.foreach_get("vertices", e)
     return e.reshape(-1, 2)
@@ -228,9 +241,10 @@ def build_skin(stance: Stance) -> Skin:
     for _ in range(14):
         flow = unit(flow + 0.6 * (mean(e, flow) - flow))
     if stance.curled:
-        place, flow, frame = curled(p, flow, tail, head, e)
+        place, flow, frame, fold = curled(p, flow, tail, head, e)
     else:
         place, flow, frame = _posed(p, flow, stance)
+        fold = np.zeros(len(p))
     obj.data.vertices.foreach_set("co", place.astype(np.float32).ravel())
     obj.data.update()
-    return Skin(obj, p, q, flow, head, leg, tail, frame)
+    return Skin(obj, p, q, flow, head, leg, tail, frame, fold)

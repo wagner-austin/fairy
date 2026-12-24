@@ -126,7 +126,7 @@ def lit_linen(name: str, color: Triple, glow: Triple, tall: float, bulb: float) 
     fall = tree.nodes.new("ShaderNodeValToRGB")
     fall.color_ramp.interpolation = "EASE"
     low, high = fall.color_ramp.elements
-    low.position, low.color = 0.0, (0.62, 0.62, 0.62, 1)
+    low.position, low.color = 0.0, (0.40, 0.40, 0.40, 1)
     high.position, high.color = 1.0, (0.34, 0.34, 0.34, 1)
     fall.color_ramp.elements.new(bulb).color = (1, 1, 1, 1)
     weave = tree.nodes.new("ShaderNodeTexNoise")
@@ -141,7 +141,13 @@ def lit_linen(name: str, color: Triple, glow: Triple, tall: float, bulb: float) 
     # The eye adapts to a lit shade: the camera sees its colour, the room gets its whole light.
     ray = tree.nodes.new("ShaderNodeLightPath")
     seen = tree.nodes.new("ShaderNodeMapRange")
-    seen.inputs["To Min"].default_value, seen.inputs["To Max"].default_value = 1.0, 0.30
+    seen.inputs["To Min"].default_value = 1.0
+    # Where it faces the eye one looks through the cloth at the bulb; the sides stay amber.
+    rim = tree.nodes.new("ShaderNodeLayerWeight")
+    glare = tree.nodes.new("ShaderNodeMapRange")
+    glare.inputs["To Min"].default_value, glare.inputs["To Max"].default_value = 0.48, 0.02
+    tree.links.new(rim.outputs["Facing"], glare.inputs["Value"])
+    tree.links.new(glare.outputs["Result"], seen.inputs["To Max"])
     dimmed = tree.nodes.new("ShaderNodeMath")
     dimmed.operation = "MULTIPLY"
     axes = tree.nodes.new("ShaderNodeTexCoord")

@@ -20,7 +20,7 @@ from cat_window import SIDE, WALL, perch, picture, shell, windows
 
 EYE: Triple = (0.0, -2.40, 1.10)
 LOOK: Triple = (0.0, 0.0, 0.762)
-BOWL_CENTER: Triple = (0.50, -0.20, 1.055)
+BOWL_CENTER: Triple = (0.47, -0.36, 1.000)
 GROUPS = ("sun", "sky", "lamp")
 
 
@@ -73,27 +73,50 @@ def _daylight() -> None:
         )
         pane.lightgroup = "sky"
     bounce = _area(
-        "Room bounce", (-0.7, -2.9, 2.1), (0.45, 0.1, 0.6), (2.0, 1.3), 150.0, (1.0, 0.87, 0.72)
+        "Room bounce", (-0.7, -2.9, 2.1), (0.45, 0.1, 0.6), (2.0, 1.3), 100.0, (1.0, 0.91, 0.80)
     )
     bounce.lightgroup = "sky"
 
 
 def _key(cat: bpy.types.Object, seat: Triple) -> None:
-    """A soft light by the camera that falls on the cat alone; her dark coat takes in most of it."""
-    x, y, z = seat
-    key = _area(
-        "Cat key",
-        (-0.20, -2.15, 1.75),
-        (x + 0.05, y, z + 0.14),
-        (1.4, 1.0),
-        60.0,
-        (1.0, 0.90, 0.78),
-    )
-    key.lightgroup = "sky"
-    lit = bpy.data.collections.new("Lit by the key")
+    """Three wide panels that light the cat alone; her dark coat takes in most of it.
+
+    One small lamp by the camera would gleam on the hairs that lie across its light and leave the
+    others dark, with a hard edge between them wherever the coat turns.
+    """
+    lit = bpy.data.collections.new("Lit by the keys")
     for part in cat.children:
-        lit.objects.link(part)
-    key.light_linking.receiver_collection = lit
+        if not part.name.startswith("Cornea"):  # her eyes mirror the room and not the panels
+            lit.objects.link(part)
+    for name, place, size, watts in (
+        ("above", (0.3, -1.2, 2.9), (3.0, 2.4), 300.0),
+        ("left", (-1.9, -1.4, 1.3), (2.2, 2.0), 450.0),
+        ("right", (2.4, -1.7, 1.5), (2.2, 2.0), 200.0),
+    ):
+        key = _area(
+            f"Cat key {name}",
+            place,
+            (seat[0] + 0.05, seat[1], seat[2] + 0.14),
+            size,
+            watts,
+            (0.96, 0.97, 1.0),
+        )
+        key.lightgroup = "sky"
+        key.light_linking.receiver_collection = lit
+
+
+def _sun_misses(scene: bpy.types.Scene, cat: bpy.types.Object) -> None:
+    """Spare the sun what stands in the shade of the wall: it would only add grain there."""
+    shaded = bpy.data.collections.new("Out of the sun")
+    names = ("Chair fleece", "Fleece pad", "Wall", "Wall below", "Wall above", "Far side wall")
+    parts = [obj for obj in scene.objects if obj.name.split(".")[0] in names]
+    if len({obj.name.split(".")[0] for obj in parts}) != len(names):
+        raise RuntimeError("a part that the sun misses has another name now")
+    for obj in (*parts, *cat.children):
+        shaded.objects.link(obj)
+    for entry in shaded.collection_objects:
+        entry.light_linking.link_state = "EXCLUDE"
+    scene.objects["Sun"].light_linking.receiver_collection = shaded
 
 
 def _camera(scene: bpy.types.Scene) -> None:
@@ -103,8 +126,8 @@ def _camera(scene: bpy.types.Scene) -> None:
     camera.data.sensor_fit = "HORIZONTAL"
     camera.data.lens, camera.data.sensor_width = 32.0, 36.0
     camera.data.dof.use_dof = True
-    camera.data.dof.focus_distance = 2.22
-    camera.data.dof.aperture_fstop = 9.0
+    camera.data.dof.focus_distance = 2.06
+    camera.data.dof.aperture_fstop = 25.0  # fibres stay sharp from throw to window
 
 
 def dress_room(scene: bpy.types.Scene, cat: bpy.types.Object, seed: int) -> None:
@@ -149,8 +172,9 @@ def dress_room(scene: bpy.types.Scene, cat: bpy.types.Object, seed: int) -> None
             collection.objects.unlink(part)
         seats.objects.link(part)
     _key(cat, seat)  # after her parts have found their collection, which empties every other one
+    _sun_misses(scene, cat)
     _camera(scene)
-    scene.view_settings.look = "AgX - Medium High Contrast"
-    scene.view_settings.exposure = 0.40
+    scene.view_settings.look = "AgX - Base Contrast"
+    scene.view_settings.exposure = 0.55
     # Bounced lamp light that finds the bulb by chance would leave single white pixels.
     scene.cycles.sample_clamp_indirect = 6.0

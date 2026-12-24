@@ -7,11 +7,11 @@ import numpy as np
 from bear_groom import Groom, K
 from bear_mesh import H
 from cat_fibres import nearest
-from cat_fields import Field, ramp, unit, waves
+from cat_fields import Field, near_mean, ramp, unit, waves
 from cat_head import EAR_IN, EAR_OUT, ear_place, ear_share, tear_duct
 from cat_markings import bare, darkness, flat_back, inner_ear, lengths
 from cat_nose import leather
-from cat_skin import Skin, normals, points
+from cat_skin import Skin, areas, normals, points
 
 WISP = 0.0019  # metres between the tips that neighbouring hairs share
 STOPS = (
@@ -114,9 +114,11 @@ def dyed_material(name: str) -> bpy.types.Material:
     """Fibres that carry their own dye in the ``ink`` attribute."""
     mat = hair_material(name, (0.5, 0.5, 0.5))
     tree = mat.node_tree
+    hair = tree.nodes["Principled Hair BSDF"]  # wool and brushed fibre are dull beside fur
+    hair.inputs["Roughness"].default_value, hair.inputs["Radial Roughness"].default_value = 0.6, 0.8
     ink = tree.nodes.new("ShaderNodeAttribute")
     ink.attribute_name = "ink"
-    tree.links.new(ink.outputs["Color"], tree.nodes["Principled Hair BSDF"].inputs["Color"])
+    tree.links.new(ink.outputs["Color"], hair.inputs["Color"])
     return mat
 
 
@@ -247,6 +249,12 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     """Groom the skin and return the coat with the loose hairs of the ear cups."""
     p, normal = points(skin.obj), normals(skin.obj)
     shade, size = darkness(skin), lengths(skin)
+    if skin.fold.any():
+        # A fold brings markings side by side that lie apart when she stands: there they blend.
+        area = areas(skin.obj)
+        soft = np.clip(2.5 * near_mean(p, skin.fold, area, 0.016), 0, 1)
+        soft *= (1 - skin.head) * (1 - skin.tail) * ramp(skin.stand[:, 2], 0.09, 0.15)
+        shade += (near_mean(p, shade, area * (1 - skin.tail), 0.016) - shade) * soft
     naked = bare(skin)
     cup = inner_ear(skin, normal)
     duct = tear_duct(skin.skull) * skin.head
@@ -299,7 +307,7 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     groom.single = (~groom.under) & (rng.random(groom.n) < 0.085)
     # The mask stays black; on legs, tail and the backs of the ears brown hairs show.
     face = head * (1 - ear_share(q))
-    brown = 0.08 + 0.05 * leg + 0.02 * tail
+    brown = 0.08 + 0.09 * leg + 0.06 * tail
     pale = brown + (0.42 - 0.18 * leg - brown) * ramp(shade[rows], 0.94, 0.60)
     y, z = skin.stand[rows, 1], skin.stand[rows, 2]
     # The face is calm; from the shoulder back the single hairs stand out clear and long.
