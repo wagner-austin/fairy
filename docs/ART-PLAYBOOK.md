@@ -106,54 +106,47 @@ production builders.
 ### Emma model review
 
 The [seated sketch](emma-preview/front.png) at `e2e54d1` is historical.
-Review the current standing profile, front and rear against the generated
-turnaround, then inspect the reclining pose with the window and lamp on.
-Check the muzzle, gaze, direction of hair growth, toe contact and tail crop.
+Review the cat in two steps, and start the second only after the first passes:
+
+1. The four sides in the white studio, each beside its generated sheet.
+2. The curled pose in the furnished room.
+
+A read-only critic judges the room. Give it the whole picture, crops at 1:1
+and the earlier findings, and ask for *gone*, *smaller* or *still there*.
+Measure a finding on the sheet before the third attempt to repair it.
+The sheets are private: keep them out of Git, the board and every render host.
 These are static poses. A turn and a planted moving paw still need review.
 
-From the repository root with Blender 5.0.1 on PATH, use new output directories.
+The sculpt and the table of coat tones are private files with pinned hashes,
+described in the [cat sources](../assets/cat-sources/README.md). The build
+refuses by name when one is missing or differs. From the repository root with
+Blender 5.0.1 on PATH and a free NVIDIA GPU, name both files and use new output
+directories.
 
 ```bash
-date -u
-blender --version
-blender -b --factory-startup -t 5 --python-exit-code 1 --python art/blender/cat_preview.py -- --device cpu --out /tmp/emma-front --view front
-blender -b --factory-startup -t 5 --python-exit-code 1 --python art/blender/cat_preview.py -- --device cpu --out /tmp/emma-side --view side
-blender -b --factory-startup -t 5 --python-exit-code 1 --python art/blender/cat_preview.py -- --device cpu --out /tmp/emma-room --room --save
-sha256sum docs/emma-preview/*.png assets/balloon-sources/studio_small_03_1k.hdr
+sha256sum -c assets/room-sources/sources.sha256
+export CAT_SCULPT=/path/to/sculpt.npz CAT_TONES=/path/to/tones.npz
+blender -b --factory-startup -t 6 --python-exit-code 1 --python art/blender/cat_preview.py -- --scene studio --views left --samples 256 --width 2048 --height 2048 --out /tmp/cat-left
+blender -b --factory-startup -t 6 --python-exit-code 1 --python art/blender/cat_preview.py -- --scene room --samples 128 --width 7680 --height 4320 --out /tmp/cat-room
 ```
 
-Use `--view opposite` for the right-facing profile and `--view back` for
-the rear. The neutral views use the white rig and an orthographic camera
-at 1024×1024. The cat turns its head toward the viewer in the profiles.
-The 1280×720 room uses an 80 mm f/5.6 camera, a 36 mm vertical sensor
-and a black studio rig with separate lights for window and lamp.
-Bear’s root sampler and surface attachment carry 1,450,000 hairs. A custom
-comb bends them close to the body. The preview uses seed 7, 16 Cycles
-samples and Open Image Denoise. Neutral studies use AgX Medium High Contrast,
-a 10 W rim light and a camera-visible white sweep. The compositor blends
-13% of the original with 87% of the guided denoise to retain strand detail.
-The room uses AgX Medium High Contrast, exposure +0.18 and full denoising.
-Afternoon sun through the slats complements the lamp and a cool window fill.
-The padded chair carries another 320,000 curled fibres. The [room source
-inventory](../assets/room-sources/README.md) lists the potted plants, archival
-prints and PBR maps for the upholstery, joinery and floor. Run
-`sha256sum -c assets/room-sources/sources.sha256` before rendering.
-The Blender glTF importer loads the foliage with its original materials.
-Keep all source maps and editable models out of the web bundle.
-Studio Small 03 by
-Greg Zaal (CC0) is packed after the hash check against
-`assets/balloon-sources/source.json`. Its strength is 0.21 in the neutral
-views and 0.14 in the room. Only `--save` writes the editable scene.
+- `--views` takes `left`, `right`, `front`, `back` and `portrait` for the
+  standing cat, and `lie` and `face` for the curled one. One run builds one pose.
+- `--crop left,top,right,bottom` renders one part of the frame at final scale.
+- `--save` also writes the editable scene.
+- Each run writes `render.json` with command, device, samples, seed and hashes.
 
-The commands above use procedural pigmentation. For a private color study,
-append `--pigment LEFT RIGHT FRONT BACK` with four operator-supplied
-2048×2048 **generated** views in that order. The sampler uses fixed
-landmarks for this turnaround and assigns a scalar along the seal color
-ramp to each vertex and hair root. The sampler discards the images before
-saving. Keep the inputs, resulting blends and color studies outside Git
-and public assets. Never point this option at personal photos.
-The room has one camera angle. Combining `--room --view side` must fail
-before creating the output directory.
+The render stops if Cycles is not on the GPU or if a denoiser is on. A denoiser
+smears single hairs, so more samples are the only cure for grain.
+
+`cat_model.py` builds one skin for all stances. Colour and length of the hair
+are authored on the standing cat, so they follow her into every pose.
+`cat_pose.py` lays her down by turning trunk, neck, limbs and tail along their
+own middle lines. The [room sources](../assets/room-sources/README.md) list
+plants, prints, surface maps and the solved cloth. The room has the light
+groups `sun`, `sky` and `lamp`, and the collections `foreground`, `seat`,
+`window` and `wall`. The property `glow` on the object `Lamp` drives the floor
+lamp alone. Keep all sources and editable models out of the web bundle.
 
 ### Approval and promotion
 
