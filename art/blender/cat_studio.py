@@ -47,7 +47,7 @@ def _wash(scene: bpy.types.Scene, floor: bpy.types.Object) -> None:
     ground = bpy.data.collections.new("Seamless floor")
     ground.objects.link(floor)
     data = bpy.data.lights.new("Wash", "SUN")
-    data.energy, data.angle, data.use_shadow = 5.0, 1.0, False
+    data.energy, data.angle, data.use_shadow = 8.0, 1.0, False
     lamp = bpy.data.objects.new("Wash", data)
     scene.collection.objects.link(lamp)
     lamp.light_linking.receiver_collection = ground
@@ -65,7 +65,7 @@ def _catch_light(scene: bpy.types.Scene, rig: bpy.types.Object) -> None:
     for lamp in rig.children:
         lamp.light_linking.receiver_collection = others
     data = bpy.data.lights.new("Window", "AREA")
-    data.shape, data.size, data.size_y, data.energy = "RECTANGLE", 0.72, 0.86, 125.0
+    data.shape, data.size, data.size_y, data.energy = "RECTANGLE", 0.46, 0.66, 34.0
     lamp = bpy.data.objects.new("Window", data)
     scene.collection.objects.link(lamp)
     lamp.light_linking.receiver_collection = eyes

@@ -14,12 +14,12 @@ from mathutils import Matrix, Vector
 
 SOURCES = Path(__file__).resolve().parents[2] / "assets" / "cat-sources"
 HEAD_SCALE = 1.12
-LID = 0.66  # from the pupil to the outer corner of the open eye, in radians on the ball
-CORNER = 0.82  # and to the inner corner
+LID = 0.64  # from the pupil to the outer corner of the open eye, in radians on the ball
+CORNER = 0.72  # and to the inner corner
 # Left ear: where its front edge leaves the crown, where it ends on the cheek, and its tip.
 EAR_IN = np.array([0.0170, -0.035, 0.0780])
 EAR_OUT = np.array([0.0480, -0.011, 0.0555])
-EAR_TIP = np.array([0.0475, -0.024, 0.1105])
+EAR_TIP = np.array([0.0475, -0.024, 0.1070])
 # Along the midline, by height: how far the sculpt's face moves back, and how wide that reaches.
 _FACE = np.array(
     [
@@ -76,6 +76,8 @@ def head_points(v: Field) -> Field:
     muzzle = np.exp(-(((p[:, 1] + 0.055) / 0.020) ** 2 + ((p[:, 2] - 0.017) / 0.014) ** 2))
     p[:, 0] *= 1.05 - 0.08 * muzzle
     p[:, 0] += side * 0.0160 * _blob(p, (0.028, -0.018, 0.010), (0.020, 0.026, 0.024))
+    # Full cheeks carry the width of the face down to the level of the mouth.
+    p[:, 0] += side * 0.0080 * _blob(p, (0.034, -0.012, 0.016), (0.020, 0.024, 0.013))
     # The show sculpt is flat-faced: draw nose and mouth forward, away from the eyes.
     ahead = ramp(-p[:, 1], 0.030, 0.060) * ramp(-p[:, 2], -0.050, -0.032)
     p[:, 1] -= 0.0088 * ahead
@@ -99,9 +101,26 @@ def _straight_nose(p: Field) -> Field:
     snout = ramp(-p[:, 1], 0.036, 0.056) * ramp(p[:, 2], 0.044, 0.030)
     p[:, 0] *= 1 - 0.18 * snout
     p[:, 2] -= 0.0030 * ramp(-p[:, 1], 0.026, 0.050) * ramp(p[:, 2], 0.046, 0.032)
-    drop = 0.35 * (np.abs(p[:, 0]) - 0.0055)  # nostrils: commas that rise towards the cheek
+    return _nose_pad(p)
+
+
+def _nose_pad(p: Field) -> Field:
+    """Smooth the sculpt's own nose away and model leather, nostrils, cleft and lips."""
+    wide = np.abs(p[:, 0])
+    near = np.flatnonzero((p[:, 1] < -0.038) & (wide < 0.020) & (np.abs(p[:, 2] - 0.019) < 0.018))
+    x, z = p[near, 0], p[near, 2]
+    gap = (x[:, None] - x[None, :]) ** 2 + (z[:, None] - z[None, :]) ** 2
+    share = np.exp(-gap / 0.0036**2)
+    calm = share @ p[near, 1] / share.sum(axis=1)
+    hold = ramp(wide[near], 0.0135, 0.0085) * ramp(z, 0.0085, 0.0125) * ramp(z, 0.0320, 0.0265)
+    p[near, 1] += (calm - p[near, 1]) * hold
+    # The tip leads, two wings close it on the sides and the lip falls back beneath it.
+    p[:, 1] -= 0.0030 * _blob(p, (0.0, -0.066, 0.0232), (0.0080, 0.020, 0.0048))
+    p[:, 1] -= 0.0014 * _blob(p, (0.0072, -0.064, 0.0200), (0.0024, 0.020, 0.0030))
+    p[:, 1] += 0.0016 * _blob(p, (0.0, -0.066, 0.0150), (0.0090, 0.020, 0.0020))
+    drop = 0.30 * (wide - 0.0052)  # nostrils: commas that rise towards the cheek
     slit = np.stack([p[:, 0], p[:, 1], p[:, 2] - drop], axis=1)
-    p[:, 1] += 0.0050 * _blob(slit, (0.0047, -0.066, 0.0192), (0.0021, 0.010, 0.0014))
+    p[:, 1] += 0.0062 * _blob(slit, (0.0052, -0.066, 0.0188), (0.0024, 0.020, 0.0015))
     p[:, 1] += 0.0026 * lip_line(p)
     return p
 
@@ -133,6 +152,11 @@ def crown() -> tuple[Field, Field]:
     return _shell(center + ball * size, center + ball * size * 0.90)
 
 
+def _ear_width(rise: Field) -> Field:
+    """Half width of an ear from its base at nought to its rounded tip at one."""
+    return np.maximum((1 - rise**1.42) ** 0.72, 0.05)
+
+
 def ear_inside(p: Field) -> Field:
     """One in the middle of the cup, falling to nought at its black edge."""
     middle, half = (EAR_IN + EAR_OUT) / 2, (EAR_OUT - EAR_IN) / 2
@@ -140,7 +164,7 @@ def ear_inside(p: Field) -> Field:
     tall = EAR_TIP - middle
     axes = np.stack([half, tall, np.cross(half, tall)], axis=1)
     along, height, _ = np.linalg.solve(axes, rel.T)
-    width = np.maximum((1 - np.clip(height, 0, 1) ** 1.40) ** 0.78, 0.05)
+    width = _ear_width(np.clip(height, 0, 1))
     deep = np.where(along < 0, 0.95, 0.34)  # dark hair thins out slowly from the inner edge
     return ramp(1 - np.abs(along) / width, 0.02, deep) * ramp(1 - height, 0.03, 0.34)
 
@@ -210,6 +234,16 @@ def eye_gap(p: Field) -> Field:
     return gap
 
 
+def tear_duct(p: Field, reach: float = 0.0026) -> Field:
+    """One on the bare brownish skin at the inner corner of either eye, fading over ``reach``."""
+    near = np.zeros(len(p))
+    for side, (center, radius) in zip((-1.0, 1.0), eye_centers(), strict=True):
+        corner = np.array([-np.sin(CORNER + 0.10), np.cos(CORNER + 0.10), -0.24]) * radius
+        gap = p - np.array(center) - np.array(eye_frame(side)) @ corner
+        near = np.maximum(near, np.exp(-((gap / reach) ** 2).sum(axis=1)))
+    return near
+
+
 def _shell(inner: Field, outer: Field) -> tuple[Field, Field]:
     """Close two grids of points ``(rows, columns, 3)`` into one thin solid."""
     rows, columns = inner.shape[:2]
@@ -251,7 +285,7 @@ def ear(side: float) -> tuple[Field, Field]:
     t = np.linspace(-0.30, 1.0, 54)
     a = np.linspace(-1, 1, 44) * np.pi / 2
     rise = np.clip(t, 0, 1)
-    width = np.maximum((1 - rise**1.40) ** 0.78, 0.05) * (1 + 1.5 * np.minimum(t, 0))
+    width = _ear_width(rise) * (1 + 1.5 * np.minimum(t, 0))
     depth = 0.0170 * (1 - rise) ** 0.70 + 0.0012
     middle = (EAR_IN + EAR_OUT) / 2
     spine = curve(np.array([middle, middle * 0.46 + EAR_TIP * 0.54, EAR_TIP]), rise * 2)

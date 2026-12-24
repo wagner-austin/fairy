@@ -13,7 +13,7 @@ from cat_fields import Field, ramp
 from cat_head import CORNER, LID, eye_centers, eye_frame, lid_edges
 from mathutils import Matrix, Vector
 
-IRIS = 0.62
+IRIS = 0.70
 
 
 def _dome(
@@ -51,18 +51,23 @@ def _iris_colors(polar: Field, turn: Field, seed: int) -> Field:
         fibres += rng.normal() * np.sin(beat * turn + rng.uniform(0, 6.28) + 5 * polar * (k % 3))
     fibres = np.clip(fibres / 7.0, -1.6, 1.6)
     s = polar / IRIS
-    inner, middle = np.array([0.36, 0.42, 0.51]), np.array([0.25, 0.32, 0.43])
-    rim = np.array([0.12, 0.16, 0.24])
-    color = inner + (middle - inner) * ramp(s, 0.35, 0.70)[:, None]
-    color = color + (rim - color) * ramp(s, 0.74, 0.95)[:, None]
-    color *= (1 + 0.20 * fibres * ramp(s, 0.2, 0.45))[:, None]
-    color += (np.array([0.010, 0.012, 0.016]) - color) * ramp(s, 0.93, 1.0)[:, None]
+    # Slate blue threads round the pupil open into a pale icy ring towards the edge.
+    inner, middle = np.array([0.135, 0.185, 0.280]), np.array([0.285, 0.355, 0.455])
+    rim = np.array([0.15, 0.19, 0.25])
+    thread = 0.03 * np.sin(23 * turn) + 0.03 * np.sin(41 * turn + 1.7) + 0.07 * fibres
+    color = inner + (middle - inner) * ramp(s + thread, 0.42, 0.84)[:, None]
+    color = color + (rim - color) * ramp(s, 0.86, 0.98)[:, None]
+    color *= (1 + 0.17 * fibres * ramp(s, 0.2, 0.45))[:, None]
+    # The upper lid and its hair keep the light off the top of the iris.
+    color *= (0.42 + 0.72 * ramp(np.sin(polar) * np.sin(turn), 0.36, -0.12))[:, None]
+    color += (np.array([0.010, 0.012, 0.016]) - color) * ramp(s, 0.96, 1.02)[:, None]
     white = np.array([0.045, 0.026, 0.024])
     color += (white - color) * ramp(s, 1.03, 1.12)[:, None]
     x, z = np.sin(polar) * np.cos(turn), np.sin(polar) * np.sin(turn)
     oval = np.hypot(x / 0.31, z / 0.35)
-    color *= ramp(oval, 0.90, 1.06)[:, None]
-    return np.clip(color, 0.0012, 1)
+    # Deep in the pupil a little warm light comes back from the eye's own ground.
+    deep = np.array([0.0095, 0.0050, 0.0036]) * ramp(z, 0.30, -0.25)[:, None] + 0.0010
+    return np.clip(deep + (color - deep) * ramp(oval, 0.92, 1.05)[:, None], 0.001, 1)
 
 
 def _iris_material() -> bpy.types.Material:
@@ -88,7 +93,7 @@ def _cornea_material() -> bpy.types.Material:
     fresnel.inputs["IOR"].default_value = 1.42
     clear = tree.nodes.new("ShaderNodeBsdfTransparent")
     gloss = tree.nodes.new("ShaderNodeBsdfGlossy")
-    gloss.inputs["Roughness"].default_value = 0.012
+    gloss.inputs["Roughness"].default_value = 0.075
     tree.links.new(fresnel.outputs["Fac"], mix.inputs["Fac"])
     tree.links.new(clear.outputs["BSDF"], mix.inputs[1])
     tree.links.new(gloss.outputs["BSDF"], mix.inputs[2])
@@ -104,7 +109,7 @@ def _rim(center: Vector, radius: float, frame: Field, mat: bpy.types.Material) -
     d = np.stack([np.sin(u) * np.cos(w), np.cos(u) * np.cos(w), np.sin(w)], axis=1)
     path = d @ frame.T * (radius + 0.0009) + np.array(center)
     curve = bpy.data.curves.new("Lid margin", "CURVE")
-    curve.dimensions, curve.bevel_depth, curve.bevel_resolution = "3D", 0.00032, 4
+    curve.dimensions, curve.bevel_depth, curve.bevel_resolution = "3D", 0.00022, 4
     line = curve.splines.new("POLY")
     line.points.add(len(path) - 1)
     line.points.foreach_set("co", np.column_stack([path, np.ones(len(path))]).ravel())
@@ -119,7 +124,7 @@ def eyes(place: Matrix) -> list[bpy.types.Object]:
     """Recessed iris, clear cornea and lid margin on either side."""
     made = []
     iris_mat, cornea_mat = _iris_material(), _cornea_material()
-    wet = make_principled("Lid margin", (0.010, 0.007, 0.007), 0.46)
+    wet = make_principled("Lid margin", (0.0035, 0.0024, 0.0022), 0.70)
     for side, (center, radius) in zip((-1.0, 1.0), eye_centers(), strict=True):
         frame = np.array(eye_frame(side))
         polar = np.linspace(0, 1.45, 150)

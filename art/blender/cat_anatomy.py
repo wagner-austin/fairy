@@ -334,27 +334,48 @@ def _recall(
     return out_rest, unit(out_flow), out_part
 
 
+def _edges(mesh: bpy.types.Mesh) -> Field:
+    e = np.empty(len(mesh.edges) * 2, dtype=np.int32)
+    mesh.edges.foreach_get("vertices", e)
+    return e.reshape(-1, 2)
+
+
+def _mean(e: Field, values: Field) -> Field:
+    """The average of each vertex's neighbours, for values of shape ``(n, k)``."""
+    n = len(values)
+    degree = np.maximum(np.bincount(e.ravel(), minlength=n), 1)[:, None]
+    total = [
+        np.bincount(e[:, 0], v[e[:, 1]], n) + np.bincount(e[:, 1], v[e[:, 0]], n) for v in values.T
+    ]
+    return np.stack(total, axis=1) / degree
+
+
+def across_joint(skin: Skin, values: Field) -> Field:
+    """Blend values of shape ``(n, k)`` where head and neck meet, so that no line shows."""
+    e = _edges(skin.obj.data)
+    head = skin.part == HEAD
+    near = np.zeros((len(head), 1))
+    near[e[head[e[:, 0]] != head[e[:, 1]]].ravel()] = 1
+    for _ in range(90):
+        near = _mean(e, near)
+    near = np.clip(near / 0.045, 0, 1) * (1 - head * ear_share(skin.rest))[:, None]
+    for _ in range(140):
+        values = values + (_mean(e, values) - values) * near * 0.8
+    return values
+
+
 def relax(skin: Skin, rounds: int = 14) -> None:
     """Melt the voxel steps and the neck joint without softening lids, nose or toes."""
     mesh = skin.obj.data
     n = len(mesh.vertices)
     p = np.empty(n * 3)
     mesh.vertices.foreach_get("co", p)
-    p = p.reshape(n, 3)
-    e = np.empty(len(mesh.edges) * 2, dtype=np.int32)
-    mesh.edges.foreach_get("vertices", e)
-    e = e.reshape(-1, 2)
-    degree = np.bincount(e.ravel(), minlength=n)[:, None]
+    p = across_joint(skin, p.reshape(n, 3))
+    skin.flow[:] = unit(across_joint(skin, skin.flow))
+    e = _edges(mesh)
 
     def pull() -> Field:
-        total = np.stack(
-            [
-                np.bincount(e[:, 0], p[e[:, 1], k], n) + np.bincount(e[:, 1], p[e[:, 0], k], n)
-                for k in range(3)
-            ],
-            axis=1,
-        )
-        return total / np.maximum(degree, 1) - p
+        return _mean(e, p) - p
 
     q, head = skin.rest, skin.part == HEAD
     on_ear = head * ear_share(q)

@@ -6,10 +6,11 @@ import bpy
 import numpy as np
 from bear_groom import Groom, K
 from bear_mesh import H
-from cat_anatomy import HEAD, Skin
+from cat_anatomy import HEAD, Skin, across_joint
 from cat_fibres import nearest
 from cat_fields import Field, ramp, unit, waves
-from cat_markings import bare, darkness, ear_mask, inner_ear, lengths
+from cat_head import tear_duct
+from cat_markings import bare, darkness, inner_ear, lengths
 
 WISP = 0.0014  # metres between the tips that neighbouring hairs share
 STOPS = (
@@ -36,6 +37,7 @@ class Short(Groom):
     flow: Field
     metres: Field
     lay: Field
+    single: Field  # true on the pale guard hairs that stand apart from their wisp
 
     def wisps(self) -> tuple[Field, Field]:
         """Hairs that lead a wisp about a millimetre wide, and the wisp of every hair."""
@@ -67,6 +69,7 @@ class Short(Groom):
         gather = np.where(self.under, 0.26, 0.54 + 0.32 * self.rnd) * ramp(
             self.metres, 0.003, 0.010
         )
+        gather *= np.where(self.single, 0.45, 1.0)
         toward = 0.12 * (self.root[self.guide][self.clump] - self.root)
         toward += 0.88 * (self.root[wisps][wisp] - self.root)
         toward -= normal * (toward * normal).sum(axis=1, keepdims=True)
@@ -230,11 +233,16 @@ def strands(
 def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     """Groom the skin and return the coat with the loose hairs of the ear cups."""
     p, normal = _surface(skin.obj)
-    shade = darkness(skin.rest, skin.part)
+    shade = across_joint(skin, darkness(skin.rest, skin.part)[:, None])[:, 0]
     naked = bare(skin.rest, skin.part)
     cup = inner_ear(skin, normal)
+    duct = tear_duct(skin.rest) * (skin.part == HEAD)
     mesh = skin.obj.data
-    for key, value in (("seal", shade), ("bare", naked), ("cup", cup)):
+    for key, value in (
+        ("seal", shade),
+        ("bare", naked * (1 - duct)),
+        ("cup", np.maximum(cup, duct)),
+    ):
         mesh.attributes.new(key, "FLOAT", "POINT").data.foreach_set(
             "value", value.astype(np.float32)
         )
@@ -242,10 +250,9 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     mesh.materials.append(_skin_material())
     if not mesh.uv_layers:
         mesh.uv_layers.new(name="Skin")
-    size = lengths(skin.rest, skin.part)
-    dense = np.clip(0.0105 / size, 0.85, 2.6)
-    ears = ear_mask(skin.rest) * (skin.part == HEAD)
-    seen = (1 - naked) * (1 - 0.97 * cup)
+    size = across_joint(skin, lengths(skin.rest, skin.part)[:, None])[:, 0]
+    dense = np.clip(0.0140 / size, 0.85, 2.6)
+    seen = (1 - naked) * (1 - 0.97 * cup) * (1 - 0.85 * duct)
     cup = cup * (0.40 + 0.60 * ramp(skin.rest[:, 2], 0.066, 0.092))  # darker down in the cup
     fields = {"P": p / H, "mask": dense * np.where(naked > 0.5, 0, seen), "length": size}
     groom = Short(skin.obj, fields, count, seed)
@@ -253,20 +260,22 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     if (rows < 0).any():
         raise RuntimeError(f"{mesh.name}: hair roots away from the skin")
     groom.flow, groom.metres = skin.flow[rows], groom.len_fac
-    flat = 0.29 - 0.03 * (skin.part == HEAD) - 0.05 * ears
+    flat = 0.19 + 0.02 * (skin.part == HEAD)
     groom.lay = flat[rows]
     rng = np.random.default_rng(seed + 9)
     tone = shade[rows] + rng.normal(0, 0.018, groom.n) + np.where(groom.under, 0.06, 0.0)
     leads, wisp = groom.wisps()
-    streak = 0.12 * (groom.clump_rnd[groom.clump] - 0.5) + rng.normal(0, 0.060, len(leads))[wisp]
+    streak = 0.10 * (groom.clump_rnd[groom.clump] - 0.5) + rng.normal(0, 0.050, len(leads))[wisp]
     tone += streak * (1 - shade[rows] ** 2)
-    pale = (~groom.under) & (rng.random(groom.n) < 0.11)  # single long hairs with light tips
-    tone -= np.where(pale, 0.30 * (1 - shade[rows] ** 3), 0)
-    groom.metres = np.where(pale, groom.metres * 1.15, groom.metres)
-    fibre = np.where(groom.under, 0.96, 0.84 + 0.36 * groom.rnd)
+    # What the eye reads as fur are single pale guard hairs, a pixel wide, over a calm ground.
+    groom.single = (~groom.under) & (rng.random(groom.n) < 0.085)
+    tone -= np.where(groom.single, 0.34 * (1 - shade[rows] ** 9), 0)
+    tone += np.where(groom.single, 0.0, 0.045)
+    groom.metres = np.where(groom.single, groom.metres * 1.18, groom.metres)
+    fibre = np.where(groom.single, 1.05 + 0.25 * groom.rnd, 0.95 + 0.08 * groom.rnd)
     t = np.linspace(0, 1, K + 1)
-    thick = np.where(groom.under, 0.000045, np.where(pale, 0.000098, 0.000080))
-    thick *= np.clip(size[rows] / 0.008, 0.55, 1.0)
+    thick = np.where(groom.under, 0.000060, np.where(groom.single, 0.000150, 0.000082))
+    thick *= np.clip(size[rows] / 0.012, 0.50, 1.0)
     radius = thick[:, None] * (1 - 0.86 * t**1.6)[None, :]
     fur = strands(
         "Emma coat",
@@ -283,7 +292,7 @@ def _ear_tufts(skin: Skin, p: Field, normal: Field, cup: Field, seed: int) -> bp
     rng = np.random.default_rng(seed + 21)
     side = np.abs(skin.rest[:, 0])
     inner = cup * ramp(side, 0.044, 0.030) * ramp(skin.rest[:, 2], 0.088, 0.070)
-    pick = rng.choice(len(p), 700, p=inner / inner.sum())
+    pick = rng.choice(len(p), 180, p=inner / inner.sum())
     n = len(pick)
     up = np.array([0.0, -0.25, 0.75])
     outward = np.sign(skin.rest[pick, 0])[:, None] * np.array([1.0, 0, 0])
@@ -295,6 +304,6 @@ def _ear_tufts(skin: Skin, p: Field, normal: Field, cup: Field, seed: int) -> bp
         p[pick][:, None]
         + (way[:, None] * t[None, :, None] + sag * (t**2)[None, :, None]) * (size[:, None, None])
     )
-    radius = np.tile(0.000042 * (1 - 0.85 * t**1.5), (n, 1))
+    radius = np.tile(0.000065 * (1 - 0.85 * t**1.5), (n, 1))
     mat = hair_material("Ear furnishings", (0.60, 0.49, 0.37))
     return strands("Ear furnishings", points, radius, mat)

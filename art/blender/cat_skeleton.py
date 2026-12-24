@@ -40,14 +40,14 @@ class Pose:
 
 _RUMP = (0.0, 0.172, 0.285)
 POSES = {
-    "curled": Pose(True, (-0.150, 0.020, 0.082), 90, (5, -3, -6)),
+    "curled": Pose(True, (-0.150, 0.020, 0.082), 90, (4, -3, 4)),
     "square": Pose(False, _RUMP, 0, (0, 0, 3), 0, (0, 0, 0.010), 2.4),
-    "facing": Pose(False, _RUMP, 0, (0, 0, 3), 0, (0, 0, 0.010), 4.2),  # tail out past the hip
+    "facing": Pose(False, _RUMP, 0, (0, 0, 3), 0, (0, 0, 0.0125), 4.2),  # tail out past the hip
     "leftward": Pose(False, _RUMP, 0, (49, 0, -1), 1, (0, -0.024, 0.003)),
     "rightward": Pose(False, _RUMP, 0, (-49, 0, -1), -1, (0, -0.024, 0.003)),
 }
 _FLAT = ("foreR2", "foreR3", "foreL2", "foreL3", "hindR3", "hindL3")  # aimed by the sole
-_FRONT_UP = ("foreR1", "foreL1", "hindR2", "hindL2")
+_FRONT_UP = ("foreR1", "foreL1", "hindR1", "hindL1", "hindR2", "hindL2")
 
 
 def _toward(a: Triple, b: Triple) -> Triple:
@@ -64,11 +64,11 @@ def _spine() -> list[Bone]:
         NAPE,
     ]
     curled: list[Triple] = [
-        (0.80, 0.42, 0.40),
-        (0.94, 0.30, 0.13),
-        (0.98, -0.12, 0.04),
-        (0.84, -0.50, 0.08),
-        (0.55, -0.62, 0.46),
+        (0.72, 0.52, 0.36),
+        (0.90, 0.40, 0.12),
+        (0.95, -0.22, 0.03),
+        (0.66, -0.74, 0.08),
+        (0.14, -0.26, 0.95),  # the neck rises from the chest as it does when she stands
     ]
     return [
         Bone(
@@ -134,10 +134,10 @@ def _limbs(step: int) -> list[Bone]:
     fore = ((0.05, -0.155, 0.200), (0.05, -0.128, 0.140), (0.052, -0.146, 0.045))
     fore += ((0.052, -0.170, 0.016), (0.052, -0.184, 0.012))
     poses: dict[str, tuple[Triple, Triple, Triple, Triple]] = {
-        "hindR": ((0.82, -0.52, -0.10), (-0.80, -0.42, -0.36), (0.95, -0.30, -0.03), (1, -0.1, 0)),
+        "hindR": ((0.84, -0.48, -0.06), (-0.70, -0.52, -0.42), (0.93, -0.36, -0.03), (1, -0.2, 0)),
         "hindL": ((0.93, 0.02, -0.30), (-0.93, -0.10, -0.30), (0.96, -0.20, 0.0), (1, -0.2, 0)),
-        "foreR": ((-0.66, -0.34, -0.16), (0.90, -0.42, 0.03), (0.96, -0.28, 0.0), (0.98, -0.2, 0)),
-        "foreL": ((-0.45, 0.25, -0.25), (0.80, -0.58, 0.02), (0.50, -0.86, 0.0), (0.35, -0.93, 0)),
+        "foreR": ((-0.55, 0.30, -0.45), (0.55, -0.83, 0.02), (0.72, -0.69, 0.0), (0.85, -0.52, 0)),
+        "foreL": ((-0.30, 0.55, -0.45), (0.30, -0.95, 0.02), (0.02, -1.00, 0.0), (-0.25, -0.97, 0)),
     }
     # Standing, a leg reaches ahead, trails a step behind, or stands between the two.
     sole, wrist = (0.30, -0.95, -0.38), ((0, -0.024, -0.029), (0, -1, -0.3))
@@ -170,10 +170,10 @@ def skeleton(pose: Pose) -> list[Bone]:
     return _spine() + _tail(pose.swing) + _limbs(pose.step)
 
 
-def _sole_down(standing: Vector, curled: Vector) -> Matrix:
-    """Turn a lower limb so its front, which faces ahead on the standing cat, faces up."""
+def _sole_down(standing: Vector, curled: Vector, foot: Vector) -> Matrix:
+    """Turn a lower limb so that its joints hinge level and the ``foot`` lies on its sole."""
     axes = []
-    for way, across in ((standing, Vector((1, 0, 0))), (curled, Vector((0, 0, 1)).cross(curled))):
+    for way, across in ((standing, Vector((1, 0, 0))), (curled, Vector((0, 0, 1)).cross(foot))):
         d = way.normalized()
         side = (across - d * across.dot(d)).normalized()
         axes.append(Matrix((side, d, d.cross(side))).transposed())
@@ -202,9 +202,10 @@ def transforms(bones: list[Bone], pose: Pose) -> dict[str, Matrix]:
         way = Vector(bone.curled if pose.curled else bone.standing)
         rotation = (parent @ (end - start)).rotation_difference(way).to_matrix() @ parent
         if pose.curled and bone.name in _FLAT:
-            rotation = _sole_down(Vector((0, -1, 0)), way)
+            rotation = _sole_down(Vector((0, -1, 0)), way, way)
         elif pose.curled and bone.name in _FRONT_UP:
-            rotation = _sole_down(end - start, way)
+            foot = next(Vector(b.curled) for b in bones if b.name == f"{bone.name[:5]}2")
+            rotation = _sole_down(end - start, way, foot)
         rotations[bone.name] = rotation
         head = Vector(pose.root) if bone.parent in ("", "root") else done[bone.parent] @ start
         along = (end - start).normalized()

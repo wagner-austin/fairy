@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 from cat_anatomy import HEAD, PAW, TAIL, Skin
 from cat_fields import Field, ramp, waves
-from cat_head import HEAD_SCALE, ear_inside, ear_share, eye_gap, lip_line
+from cat_head import HEAD_SCALE, ear_inside, ear_share, eye_gap, lip_line, tear_duct
 
 CM = 0.01
 
@@ -27,7 +27,7 @@ def ear_mask(p: Field) -> Field:
     wide = np.abs(p[:, 0]) / CM
     ragged = 0.08 * waves(p, 35, 0.8 * CM) + 0.05 * waves(p, 36, 0.3 * CM)
     gap = np.hypot((p[:, 1] / CM - 0.3) / 2.40, (p[:, 2] / CM - 5.9) / 3.10) + ragged
-    behind = ramp(gap, 1.25, 0.62) * ramp(wide, 2.0, 3.2) * ramp(p[:, 1] / CM, -1.70, -1.00)
+    behind = ramp(gap, 1.45, 0.50) * ramp(wide, 2.0, 3.2) * ramp(p[:, 1] / CM, -1.70, -1.00)
     return np.maximum(ear_share(p), behind)
 
 
@@ -37,12 +37,10 @@ def _face(p: Field) -> Field:
     ragged = 0.24 * waves(p, 31, 0.9 * CM) + 0.14 * waves(p, 32, 0.35 * CM)
     high = p[:, 2] / CM
     muzzle = 2.4 * _bump(p, (0.4, -5.8, 2.3), (2.3, 2.6, 1.9))
-    # Hair by hair the blaze frays into fine lines that run up over the forehead.
-    drift = 0.16 * waves(p, 33, 2.6 * CM)
-    lines = np.cos(2 * np.pi * (wide + drift) / 0.42) + 0.7 * np.cos(
-        2 * np.pi * (wide - drift) / 0.27
-    )
-    reach = 1.55 - 0.26 * np.maximum(high - 4.6, 0) + 0.26 * lines * ramp(high, 4.2, 5.6)
+    # Hair by hair the blaze frays into uneven lines that run up over the forehead.
+    along = p * np.array([1.0, 0.16, 0.16])
+    lines = 0.9 * waves(along, 33, 0.46 * CM) + 0.6 * waves(along, 37, 0.24 * CM)
+    reach = 1.45 - 0.52 * np.clip(high - 4.0, 0, 1.8) + 0.24 * lines * ramp(high, 4.0, 5.2)
     blaze = 1.8 * np.exp(-((wide / np.maximum(reach, 0.30)) ** 2)) * front
     blaze *= 1 - ramp(high + 0.42 * lines + 0.9 * ragged, 5.4, 9.2)
     forehead = 0.60 * ramp(lines, -0.9, 1.1) * front * ramp(high, 4.4, 5.2)
@@ -60,8 +58,13 @@ def _face(p: Field) -> Field:
     base -= 0.20 * _bump(p, (2.9, -2.3, 5.6), (1.0, 1.6, 0.80))
     base -= 0.26 * ramp(high, 6.4, 7.6) + 0.10 * ramp(p[:, 1], 0.0, 2.4 * CM)
     shade = base + (0.99 - base) * np.clip(mask, 0, 1)
-    shade -= 0.20 * _bump(p, (0, -4.4, 0.2), (2.6, 2.6, 0.9))
+    # Towards the jaw the mask pales into the throat before the head ends.
+    jaw = ramp(high - 0.50 * wide + 0.35 * ragged, 1.15, -0.45) * ramp(wide, 0.4, 2.0)
+    shade += (0.52 - shade) * 0.80 * jaw
+    chin = ramp(high + 0.3 * ragged, 0.95, 0.10) * ramp(wide, 2.4, 1.2)
+    shade += (0.68 - shade) * 0.75 * chin
     shade = np.maximum(shade, 0.97 * ramp(eye_gap(p) + 0.05 * ragged, 0.42, 0.10))
+    shade -= 0.30 * tear_duct(p, 0.0060)
     return np.maximum(shade, 0.98 * ear_mask(p))
 
 
@@ -70,11 +73,11 @@ def _trunk(p: Field) -> Field:
     warp = 0.55 * waves(p, 11, 0.09) + 0.30 * waves(p, 12, 0.035)
     fleck = 0.5 * waves(p, 13, 0.030) + 0.4 * waves(p, 14, 0.016)
     shade = 0.42 + 0.23 * ramp(y, -0.13, 0.05) + 0.11 * ramp(z, 0.215, 0.170)
-    shade += 0.09 + 0.13 * ramp(z, 0.235, 0.315) * ramp(y + 0.012 * warp, -0.140, -0.080)  # saddle
-    shade += 0.05 * ramp(x, 0.024, 0.0) * ramp(z, 0.25, 0.31) * ramp(y, -0.14, -0.05)
+    shade += 0.09 + 0.12 * ramp(z, 0.235, 0.315) * ramp(y + 0.012 * warp, -0.140, -0.020)  # saddle
+    shade += 0.05 * ramp(x, 0.024, 0.0) * ramp(z, 0.25, 0.31) * ramp(y, -0.05, 0.04)
     withers = ramp(z, 0.265, 0.315) * ramp(y, -0.205, -0.110) * ramp(y, 0.030, -0.080)
-    shade += 0.15 * withers * (0.75 + 0.6 * fleck)
-    shade -= 0.02 * ramp(y, 0.085, 0.135) * ramp(x, 0.012, 0.030)
+    shade += 0.11 * withers * (0.70 + 0.7 * fleck)
+    shade += 0.07 * ramp(y, 0.085, 0.145) * ramp(z, 0.285, 0.225)  # the back of the thighs
     lean = y + 0.30 * (z - 0.27) + 0.010 * warp
     shade -= 0.30 * np.exp(-(((lean + 0.074) / 0.032) ** 2) - ((z - 0.268) / 0.032) ** 2)
     shade += 0.05 * np.exp(-(((lean - 0.068) / 0.044) ** 2) - ((z - 0.255) / 0.040) ** 2)
@@ -92,7 +95,7 @@ def _trunk(p: Field) -> Field:
     shade += 0.025 * warp + 0.045 * fleck * (1 - 0.6 * front)
     # The black behind each ear runs on over the side of the neck.
     gap = np.hypot((y + 0.166) / 0.025, (z - 0.384) / 0.035) + 0.04 * warp + 0.04 * fleck
-    patch = ramp(gap, 1.35, 0.55) * ramp(x, 0.018, 0.034)
+    patch = ramp(gap, 1.60, 0.40) * ramp(x, 0.018, 0.034)
     return shade + (np.maximum(shade, 0.97) - shade) * patch
 
 
@@ -101,7 +104,8 @@ def _legs(p: Field) -> Field:
     late = 0.030 * ramp(p[:, 1], -0.09, 0.0)  # the thigh keeps its colour down to the hock
     drop = ramp(p[:, 2] + late + 0.012 * warp, 0.215, 0.070)
     bars = ramp(np.sin(2 * np.pi * p[:, 2] / 0.030 + 1.6 * warp), 0.0, 0.8)
-    return 0.69 + 0.30 * drop + 0.09 * bars * (1 - drop) + 0.03 * warp
+    top = 0.70 + 0.10 * ramp(p[:, 1], -0.05, 0.05)
+    return top + (0.99 - top) * drop + 0.10 * (bars - 0.3) * (1 - drop) + 0.03 * warp
 
 
 def darkness(rest: Field, part: Field) -> Field:
@@ -109,7 +113,8 @@ def darkness(rest: Field, part: Field) -> Field:
     x, y, z = np.abs(rest[:, 0]), rest[:, 1], rest[:, 2]
     body, legs = _trunk(rest), _legs(rest)
     limb = np.maximum(ramp(-y, 0.085, 0.120), ramp(y, -0.030, 0.020)) * ramp(x, 0.008, 0.026)
-    limb = np.where(part == PAW, 1.0, limb) * ramp(z, 0.245, 0.165)
+    limb *= ramp(z, 0.245, 0.165)
+    limb = np.where(part == PAW, np.maximum(limb, ramp(z, 0.215, 0.140)), limb)
     shade = np.where(part == HEAD, _face(rest), body + (legs - body) * limb)
     along = np.linalg.norm(rest - np.array([0, 0.150, 0.288]), axis=1)
     tail = body + (0.99 - body) * ramp(along, 0.015, 0.080)
@@ -119,11 +124,12 @@ def darkness(rest: Field, part: Field) -> Field:
 def bare(rest: Field, part: Field) -> Field:
     """One on nose leather and the lid margin."""
     p = rest / CM
-    reach = 0.22 + 0.48 * ramp(p[:, 2], 1.45, 1.95)  # leather narrows down to the lip
+    reach = 0.16 + 0.66 * ramp(p[:, 2], 1.45, 1.85)  # leather narrows down to the lip
     nose = ramp(np.abs(p[:, 0]) - reach, 0.06, -0.02) * ramp(p[:, 1], -5.70, -5.95)
     nose *= ramp(p[:, 2], 1.40, 1.55) * ramp(p[:, 2] + 0.25 * np.abs(p[:, 0]), 2.74, 2.44)
     lids = ramp(eye_gap(rest), 0.050, 0.022)
-    return np.where(part == HEAD, np.maximum(np.maximum(nose, lids), 0.7 * lip_line(rest)), 0.0)
+    cleft = 0.8 * lip_line(rest) * ramp(np.abs(p[:, 0]), 0.30, 0.12)
+    return np.where(part == HEAD, np.maximum.reduce([nose, lids, cleft]), 0.0)
 
 
 def inner_ear(skin: Skin, normals: Field) -> Field:
@@ -139,16 +145,16 @@ def inner_ear(skin: Skin, normals: Field) -> Field:
 def lengths(rest: Field, part: Field) -> Field:
     """Guard hair length in metres."""
     z = rest[:, 2]
-    trunk = 0.0112 + 0.003 * ramp(z, 0.21, 0.17)
-    leg = 0.0032 + 0.0080 * ramp(z, 0.05, 0.20)
+    trunk = 0.0165 + 0.002 * ramp(z, 0.21, 0.17)
+    leg = 0.0045 + 0.0100 * ramp(z, 0.03, 0.20)
     p = rest / CM / HEAD_SCALE * 1.12
     back = ramp(p[:, 1], -5.6, 1.5)
     face = 0.0026 + 0.0065 * back
     nose = np.linalg.norm((p - (0, -6.6, 2.1)) / (1.3, 1.0, 1.0), axis=1)
     face *= 0.40 + 0.60 * ramp(nose, 0.7, 1.7)
-    face += 0.0030 * _bump(rest, (3.4, -0.4, 2.0), (1.2, 1.9, 2.2))
+    face += 0.0085 * _bump(rest, (3.4, -0.2, 2.0), (1.8, 2.2, 2.8))  # cheeks lie over the neck
     face += 0.0050 * _bump(rest, (2.9, -2.2, 6.0), (1.1, 1.3, 0.9))  # tufts before the ear
-    face += (0.0022 - face) * ear_mask(rest)
+    face += (0.0022 + 0.0028 * ramp(z, 0.102, 0.107) - face) * ear_mask(rest)  # tufted tips
     face *= 0.55 + 0.45 * ramp(eye_gap(rest), 0.05, 0.5)
     along = np.linalg.norm(rest - np.array([0, 0.150, 0.288]), axis=1)
     tail = 0.0125 - 0.0015 * ramp(along, 0.02, 0.12)
