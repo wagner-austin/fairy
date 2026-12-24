@@ -145,6 +145,9 @@ def _slender(v: Field) -> Field:
         p[:, 0] += (side - p[:, 0]) * (0.18 + 0.14 * ramp(p[:, 2], 0.042, 0.026)) * low
         p[:, 2] -= p[:, 2] * 0.24 * low
         p[:, 1] += (middle - p[:, 1]) * 0.18 * low
+    # Above it the wrist stays nearly as wide as the leg.
+    wrist = (p[:, 1] < -0.10) * ramp(p[:, 2], 0.026, 0.040) * ramp(p[:, 2], 0.100, 0.066)
+    p[:, 0] += (p[:, 0] - np.sign(p[:, 0]) * 0.051) * 0.12 * wrist
     # The heel of the front paw does not stand out behind the wrist.
     heel = (p[:, 1] < -0.10) * (p[:, 1] > -0.150) * ramp(p[:, 2], 0.042, 0.016)
     p[:, 1] += (-0.150 - p[:, 1]) * 0.36 * heel
@@ -236,7 +239,7 @@ def _claws(bones: list[Bone], moves: dict[str, Matrix]) -> Field:
 def _planted(p: Field, standing: bool) -> Field:
     """Standing weight spreads soles and toes flat on the floor."""
     if standing:
-        p[:, 2] = np.where(p[:, 2] < 0.003, 0.003 + (p[:, 2] - 0.003) * 0.06, p[:, 2])
+        p[:, 2] = np.where(p[:, 2] < 0.0012, 0.0012 + (p[:, 2] - 0.0012) * 0.06, p[:, 2])
     return p
 
 

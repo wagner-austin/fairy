@@ -48,14 +48,14 @@ def _face(p: Field) -> Field:
     high = p[:, 2] / CM
     muzzle = 2.4 * _bump(p, (0.4, -5.8, 2.3), (2.3, 2.6, 1.9))
     # Hair by hair the blaze frays into uneven lines that run up over the forehead.
-    along = p * np.array([1.0, 0.05, 0.05])
-    lines = 0.9 * waves(along, 33, 0.31 * CM) + 0.6 * waves(along, 37, 0.17 * CM)
+    along = p * np.array([1.0, 0.07, 0.07])
+    lines = 0.7 * waves(along, 33, 0.24 * CM) + 0.8 * waves(along, 37, 0.12 * CM)
     reach = 1.45 - 0.52 * np.clip(high - 4.0, 0, 1.8) + 0.24 * lines * ramp(high, 4.0, 5.2)
     blaze = np.exp(-((wide / np.maximum(reach, 0.30)) ** 2)) * front
     blaze *= (1.8 - 1.0 * ramp(high, 4.4, 5.6)) * (1 + 0.45 * lines * ramp(high, 4.6, 5.6))
     blaze *= 1 - ramp(high + 0.60 * lines + 0.9 * ragged, 5.4, 8.4)
     # There it opens into a fan of dark strands with the brown of the brows between them.
-    forehead = (0.62 + 0.42 * np.clip(lines, -1.3, 0.9)) * front * ramp(high, 4.2, 5.0)
+    forehead = (0.64 + 0.26 * np.clip(lines, -1.3, 0.9)) * front * ramp(high, 4.2, 5.0)
     forehead *= ramp(high - 0.22 * lines, 8.5, 6.7) * ramp(wide - 0.25 * lines, 3.0, 0.7)
     # From the inner foot of each ear a black spur runs onto the crown.
     spur = 1.2 * _bump(p, (1.75, -3.2, 6.9), (0.62, 1.5, 0.55)) * (1 + 0.4 * lines)
@@ -107,7 +107,7 @@ def _trunk(p: Field) -> Field:
     shade -= 0.23 * withers * (1 + 0.3 * fleck)  # brown leads into the dark of the back
     shade -= 0.11 * ramp(y, 0.095, 0.145) * ramp(z, 0.275, 0.225)  # the back of the thighs
     # Brown over the croup, with the dark of the tail running up along the spine.
-    shade -= 0.07 * ramp(y, 0.0, 0.08) * ramp(y, 0.190, 0.120) * ramp(z, 0.235, 0.262)
+    shade -= 0.17 * ramp(y, -0.04, 0.05) * ramp(y, 0.190, 0.120) * ramp(z, 0.262, 0.292)
     lean = y + 0.30 * (z - 0.27) + 0.010 * warp
     reach = np.where(lean < -0.074, 0.026, 0.052)  # the pale patch fades slowly into the back
     shade -= 0.16 * np.exp(-(((lean + 0.074) / reach) ** 2) - ((z - 0.258) / 0.034) ** 2)

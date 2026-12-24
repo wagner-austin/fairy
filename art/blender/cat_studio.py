@@ -87,6 +87,8 @@ def turn_lights(degrees: float) -> None:
     bpy.data.objects["LightRig"].rotation_euler = (0, 0, math.radians(degrees))
     # From the side the eyes look past the camera, so their window stands ahead of her.
     window, side = bpy.data.objects["Window"], math.sin(math.radians(degrees))
+    # All of her length shades the floor there, which the sheets keep nearly white.
+    bpy.data.lights["Wash"].energy = 8.0 + 9.0 * abs(side)
     window.location = (0.16 * (1 - abs(side)) - 1.50 * side, -1.75 + 0.60 * abs(side), 1.02)
     way = Vector((-0.25 * side, -0.25 * (1 - abs(side)), 0.35)) - window.location
     window.rotation_euler = way.to_track_quat("-Z", "Y").to_euler()

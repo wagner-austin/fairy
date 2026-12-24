@@ -15,8 +15,8 @@ from cat_markings import bare, darkness, inner_ear, lengths
 WISP = 0.0014  # metres between the tips that neighbouring hairs share
 STOPS = (
     (0.00, (0.640, 0.500, 0.365)),
-    (0.28, (0.430, 0.303, 0.203)),
-    (0.52, (0.190, 0.113, 0.067)),
+    (0.28, (0.430, 0.298, 0.194)),
+    (0.52, (0.190, 0.110, 0.061)),
     (0.76, (0.052, 0.028, 0.0165)),
     (1.00, (0.0062, 0.0046, 0.0042)),
 )
