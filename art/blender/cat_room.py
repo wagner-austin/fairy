@@ -1,4 +1,4 @@
-"""Window, reading lamp and velvet seat for evaluating Emma under mixed light."""
+"""Cozy lamp and window study in physical 3D, lit with independent Cycles sources."""
 
 from __future__ import annotations
 
@@ -6,126 +6,180 @@ import math
 import random
 
 import bpy
-from bear_mesh import make_principled
+from bear_mesh import H, make_principled
+from cat_furnishings import TAU, Mat, block, line, plant, puff, rod, table, wash
 from cat_model import Point
+from cat_textiles import drapes, papasan, sofa
+from mathutils import Vector
 
 
-def _block(loc: Point, size: Point, mat: bpy.types.Material, bevel: float = 0.004) -> None:
-    bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
-    obj = bpy.context.object
-    obj.dimensions = size
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    edge = obj.modifiers.new("Soft edge", "BEVEL")
-    edge.width, edge.segments = bevel, 4
-    obj.data.materials.append(mat)
-
-
-def _lit(name: str, color: Point, power: float) -> bpy.types.Material:
-    mat = make_principled(name, color, 0.65)
-    shader = mat.node_tree.nodes["Principled BSDF"]
-    shader.inputs["Emission Color"].default_value = (*color, 1)
-    shader.inputs["Emission Strength"].default_value = power
+def _lit(name: str, color: Point, strength: float) -> Mat:
+    mat = wash(name, color)
+    node = mat.node_tree.nodes["Principled BSDF"]
+    node.inputs["Emission Color"].default_value = (*color, 1)
+    node.inputs["Emission Strength"].default_value = strength
     return mat
 
 
-def _window(wood: bpy.types.Material) -> None:
-    rng = random.Random(2711)
-    dusk = _lit("Dusk", (0.008, 0.032, 0.107), 0.76)
-    _block((-0.34, 0.62, 0.42), (1.17, 0.04, 0.86), dusk)
-    lights = [_lit("Honey", (1, 0.52, 0.13), 7), _lit("Ice", (0.38, 0.75, 1), 3)]
-    for _ in range(60):
-        bpy.ops.mesh.primitive_uv_sphere_add(
-            segments=12,
-            ring_count=8,
-            radius=rng.uniform(0.001, 0.006),
-            location=(rng.uniform(-0.69, 0.15), 0.56, rng.uniform(0.08, 0.55)),
-        )
-        bpy.context.object.data.materials.append(rng.choice(lights))
-    for x in (-0.49, -0.22, 0.05):
-        _block((x, 0.353, 0.375), (0.016, 0.035, 0.75), wood)
-    for z in (0.096, 0.4):
-        _block((-0.33, 0.35, z), (0.92, 0.046, 0.019), wood)
-    _block((-0.33, 0.33, 0.088), (0.94, 0.101, 0.024), wood)
+def _window(wood: Mat) -> None:
+    plaster = wash("Ochre lime plaster", (0.687, 0.482, 0.299), 11)
+    trim = wash("Trim", (0.792, 0.689, 0.53))
+    block((-1.78, 0.932, 1.1), (2.5, 0.12, 2.24), plaster)
+    block((2.03, 0.932, 1.1), (2.22, 0.12, 2.24), plaster)
+    block((0.195, 0.932, 0.345), (1.46, 0.12, 0.69), plaster)
+    block((0, 0.834, 0.054), (5, 0.061, 0.108), trim)
+    block((0.195, 1.07, 1.455), (1.58, 0.03, 1.64), _lit("Skylight", (0.52, 0.72, 1), 2.47))
+    for x in (-0.56, 0.196, 0.936):
+        block((x, 0.855, 1.365), (0.059, 0.107, 1.43), trim)
+    block((0.195, 0.8, 0.717), (1.63, 0.2, 0.049), trim)
+    for i in range(33):
+        slat = block((0.186, 0.866, 0.763 + 0.039 * i), (1.464, 0.053, 0.006), trim, 0.002)
+        slat.rotation_euler.x = 0.56
+    for x in (-0.427, 0.036, 0.349, 0.814):
+        rod((x, 0.821, 0.753), (x, 0.821, 1.97), 0.002, trim)
+    block((-0.212, 0.592, 0.785), (0.629, 0.307, 0.035), wood)
+    puff(
+        (-0.212, 0.59, 0.815),
+        (0.331, 0.163, 0.058),
+        wash("Sheepskin", (0.82, 0.72, 0.555), 46, 0.33),
+    )
+    for x in (-0.446, 0.012):
+        rod((x, 0.805, 0.564), (x, 0.498, 0.769), 0.016, wood)
+    drapes()
 
 
-def _books() -> None:
-    paper = make_principled("Deckle", (0.62, 0.43, 0.23), 0.87)
-    foil = make_principled("Gilt", (0.8, 0.47, 0.1), 0.29)
-    foil.node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = 0.56
-    for i, (x, width, color) in enumerate(
+def _lamp(steel: Mat, brass: Mat) -> None:
+    x, y = -0.81, 0.35
+    rod((x, y, 0.006), (x, y, 0.039), 0.129, steel)
+    rod((x, y, 0.038), (x, y, 1.307), 0.013, steel)
+    arc = [
         (
-            (-0.34, 0.29, (0.04, 0.125, 0.111)),
-            (-0.32, 0.258, (0.182, 0.025, 0.018)),
-            (-0.35, 0.23, (0.03, 0.054, 0.102)),
+            x + 0.072 * (1 - math.cos(i * math.pi / 40)),
+            y,
+            1.307 + 0.072 * math.sin(i * math.pi / 40),
         )
-    ):
-        z = 0.024 + 0.048 * i
-        binding = make_principled("Cloth", color, 0.63, sheen=0.16)
-        _block((x, 0.14, z), (width - 0.013, 0.14, 0.039), paper)
-        for edge in (-1, 1):
-            _block((x, 0.14, z + edge * 0.021), (width, 0.15, 0.006), binding)
-        _block((x, 0.068, z), (width, 0.018, 0.048), binding, 0.008)
-        for inset in (0.024, 0.03, width - 0.024, width - 0.03):
-            _block((x - width / 2 + inset, 0.0588, z), (0.002, 0.001, 0.036), foil)
-
-
-def _lamp() -> None:
-    brass = make_principled("Brass", (0.49, 0.228, 0.059), 0.25)
-    brass.node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = 0.82
-    for z, radius, height in (
-        (0.011, 0.081, 0.022),
-        (0.029, 0.044, 0.014),
-        (0.184, 0.008, 0.33),
-        (0.24, 0.019, 0.038),
-    ):
-        bpy.ops.mesh.primitive_cylinder_add(
-            vertices=64, radius=radius, depth=height, location=(0.322, 0.21, z)
-        )
-        obj = bpy.context.object
-        obj.data.materials.append(brass)
-        obj.modifiers.new("Round", "BEVEL").width = 0.002
+        for i in range(21)
+    ]
+    line([*arc, (-0.613, y, 1.379)], 0.013, steel)
+    rod((-0.614, y, 1.319), (-0.614, y, 1.388), 0.018, brass)
     bpy.ops.mesh.primitive_cone_add(
-        vertices=144,
-        radius1=0.128,
-        radius2=0.078,
-        depth=0.144,
+        vertices=128,
+        radius1=0.151,
+        radius2=0.141,
+        depth=0.216,
         end_fill_type="NOTHING",
-        location=(0.322, 0.21, 0.34),
+        location=(-0.614, y, 1.221),
     )
     shade = bpy.context.object
-    for v in shade.data.vertices:
-        if round(math.atan2(v.co.y, v.co.x) * 72 / math.pi) % 2:
-            v.co.xy *= 0.95
-    shade.data.materials.append(_lit("Linen", (1, 0.44, 0.113), 1.6))
-    bpy.ops.object.light_add(type="POINT", location=(0.322, 0.21, 0.293))
-    bulb = bpy.context.object.data
-    bulb.energy, bulb.color, bulb.shadow_soft_size = 6.5, (1, 0.46, 0.158), 0.044
+    shade.name = "Warm parchment"
+    shade.data.materials.append(_lit("Lampshade", (1.0, 0.504, 0.127), 3.75))
+    puff((-0.614, y, 1.14), (0.048,) * 3, _lit("Opal", (1, 0.69, 0.31), 9))
+    for z, r in ((1.113, 0.151), (1.329, 0.141)):
+        line(
+            [
+                (-0.614 + r * math.cos(i * TAU / 72), y + r * math.sin(i * TAU / 72), z)
+                for i in range(72)
+            ],
+            0.004,
+            brass,
+            True,
+        )
+    bpy.ops.object.light_add(type="POINT", location=(-0.614, y, 1.068))
+    bulb = bpy.context.object
+    bulb.name = "Reading light"
+    bulb.data.energy, bulb.data.color, bulb.data.shadow_soft_size = 21, (1, 0.58, 0.231), 0.093
 
 
-def dress_room(scene: bpy.types.Scene) -> None:
-    """Fit the same front pose and ground contact to the wide room composition."""
-    scene.render.resolution_x = 1120
-    bpy.data.objects["Floor"].hide_render = True
-    wood = make_principled("Walnut", (0.112, 0.043, 0.021), 0.48)
-    paint = make_principled("Juniper", (0.026, 0.083, 0.079), 0.8)
-    _block((0.425, 0.401, 0.33), (0.71, 0.064, 0.79), paint)
-    _block((0, 0.399, 0.015), (1.6, 0.041, 0.15), wood)
-    _block((0, 0.058, -0.04), (1.4, 0.83, 0.071), wood)
-    _block(
-        (0, -0.032, -0.042),
-        (0.895, 0.566, 0.084),
-        make_principled("Velvet", (0.133, 0.025, 0.029), 0.87, sheen=0.17),
-        0.041,
+def _paintings(wood: Mat) -> None:
+    mats = [
+        wash("Landscape", c, 12)
+        for c in (
+            (0.49, 0.615, 0.635),
+            (0.27, 0.394, 0.327),
+            (0.093, 0.217, 0.145),
+            (0.82, 0.331, 0.105),
+            (0.17, 0.25, 0.14),
+        )
+    ]
+    for x, z, w in ((-1.16, 1.293, 0.424), (-1.745, 1.18, 0.488), (1.57, 1.37, 0.385)):
+        block((x, 0.842, z), (w, 0.06, w * 1.21), wood)
+        block((x, 0.802, z), (w * 0.89, 0.026, w * 1.1), wash("Mount", (0.894, 0.775, 0.604)))
+        block((x, 0.781, z), (w * 0.78, 0.016, w * 0.967), mats[0])
+        for i in range(3):
+            puff(
+                (x + (i - 1) * 0.088 * w, 0.767 - i * 0.006, z - (0.24 + i * 0.06) * w),
+                (w * 0.288, 0.006, w * 0.131),
+                mats[(1, 2, 4)[i]],
+            ).rotation_euler.y = 0.09 * (-1) ** i
+        puff((x + w * 0.105, 0.763, z + w * 0.156), (0.082 * w, 0.006, 0.082 * w), mats[3])
+
+
+def dress_room(scene: bpy.types.Scene, cat: bpy.types.Object) -> None:
+    """Compose the curled cat on the cushion with practical foreground occlusion."""
+    rng = random.Random(137)
+    scene.render.resolution_x, scene.render.resolution_y = 1280, 720
+    camera = scene.camera
+    camera.location = (0.064, -3.96, 1.197)
+    camera.rotation_euler = (
+        (Vector((0.087, 0, 0.757)) - camera.location).to_track_quat("-Z", "Y").to_euler()
     )
-    _window(wood)
-    _books()
-    _lamp()
-    for name, watts, color in (
-        ("StripL", 28, (0.54, 0.74, 1)),
-        ("StripR", 28, (1, 0.51, 0.21)),
-        ("Hair", 12, (1, 0.69, 0.39)),
-        ("Key", 38, (1, 0.82, 0.68)),
-        ("Fill", 9, (1, 0.72, 0.45)),
+    camera.data.lens, camera.data.dof.focus_distance, camera.data.dof.aperture_fstop = 80, 3.74, 5.6
+    scene.view_settings.exposure = 0.44
+    scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.14
+    for name, loc, power, size, color in (
+        ("Key", (-1.14, -2, 2.09), 54, 2.4, (1, 0.799, 0.575)),
+        ("Fill", (1.4, -1.7, 1.3), 28, 1.7, (1, 0.91, 0.786)),
+        ("StripL", (-0.274, 0.699, 1.35), 19, 0.68, (0.787, 0.863, 1)),
+        ("StripR", (0.584, 0.699, 1.35), 23, 0.68, (0.787, 0.863, 1)),
+        ("Hair", (0.13, -0.14, 2.48), 16, 1.31, (1, 0.882, 0.652)),
     ):
-        lamp = bpy.data.objects[name].data
-        lamp.energy, lamp.color = watts, color
+        light = bpy.data.objects[name]
+        light.location = loc
+        light.rotation_euler = (
+            (Vector((0.345, -0.03, 0.534)) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+        )
+        light.data.energy, light.data.size, light.data.color = power, size, color
+        if light.data.shape == "RECTANGLE":
+            light.data.size_y = 0.8
+    wood = wash("Teak", (0.269, 0.116, 0.043), 8)
+    steel = make_principled("Bronze", (0.074, 0.037, 0.026), 0.34)
+    brass = make_principled("Aged brass", (0.528, 0.211, 0.047), 0.276)
+    for metal in (brass, steel):
+        metal.node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = 0.793
+    for i in range(-14, 15):
+        block(
+            (i * 0.158, 0, -0.019),
+            (0.157, 4, 0.038),
+            wash("Oak", (rng.uniform(0.33, 0.47), 0.188, 0.066), 12),
+            0.002,
+        )
+    block((0, -0.74, 0.011), (2.52, 1, 0.022), wash("Kilim", (0.49, 0.169, 0.115), 26))
+    _window(wood)
+    _lamp(steel, brass)
+    sofa()
+    _paintings(wood)
+    seat = papasan(wood, steel)
+    cat.scale = (1.36,) * 3
+    cat.location = (0.572, -0.145, seat - 0.37 * cat.scale.z * H)
+    cat.rotation_euler.z = 0.31
+    plant(1.366, 0.374, 0, 1.196, rng)
+    plant(1.103, -0.707, 0.022, 0.637, rng)
+    plant(-1.076, -0.772, 0.022, 0.714, rng)
+    table(wood, brass)
+    block((-0.541, 0.331, 0.033), (0.206, 0.238, 0.06), wood)
+    sisal = wash("Sisal", (0.509, 0.303, 0.132), 38)
+    rod((-0.541, 0.331, 0.062), (-0.541, 0.331, 0.414), 0.039, sisal)
+    line(
+        [
+            (
+                -0.541 + 0.039 * math.cos(i * TAU / 20),
+                0.331 + 0.039 * math.sin(i * TAU / 20),
+                0.062 + i * 0.00052,
+            )
+            for i in range(672)
+        ],
+        0.005,
+        sisal,
+    )
+    line([(-0.541, 0.331, 0.39), (-0.468, 0.319, 0.271)], 0.003, wood)
+    puff((-0.468, 0.319, 0.258), (0.026,) * 3, sisal)
