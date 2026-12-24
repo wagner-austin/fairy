@@ -1,229 +1,377 @@
-"""Cat cross sections in the square profile study, with depth running away from camera."""
+"""Emma's continuous skin: two licensed sculpts posed, joined and remeshed.
+
+Every vertex of the finished skin keeps its place on the standing cat (``rest``), its hair
+direction (``flow``) and its part, so markings and comb are authored on the standing animal.
+"""
 
 from __future__ import annotations
 
 import math
-from functools import partial
+from dataclasses import dataclass
 
 import bmesh
 import bpy
 import numpy as np
-from bear_mesh import H, _add_part, _remeshed
-from mathutils import Vector
+from cat_fields import Field, curve, moved, ramp, unit
+from cat_head import (
+    HEAD_SCALE,
+    SOURCES,
+    crown,
+    ear,
+    ear_share,
+    eye_gap,
+    head_flow,
+    head_points,
+    lids,
+)
+from cat_skeleton import NAPE, Bone, Pose, skeleton, transforms
+from mathutils import Matrix, Vector
+from mathutils.kdtree import KDTree
 
-Point = tuple[float, float, float]
-Section = tuple[float, float, float, float, float]
-HEIGHT = 1240
-
-
-def position(x: float, y: float, row: float) -> Point:
-    """Convert landmark, depth and image row into Bear studio height units."""
-    return ((x - 1024) / HEIGHT, y / HEIGHT, (1660 - row) / HEIGHT)
-
-
-def landmark(yaw: float, x: float, y: float, row: float) -> Point:
-    """Place a feature relative to the turned skull."""
-    return position(
-        351 + x * math.cos(yaw) - y * math.sin(yaw), x * math.sin(yaw) + y * math.cos(yaw), row
-    )
-
-
-def _loft(bm: bmesh.types.BMesh, sections: list[Section], vertical: bool) -> None:
-    # Interpolate the radii along the spine or a limb before joining the sections.
-    keys = np.asarray(sections)
-    rings = []
-    for j in range(len(keys) - 1):
-        a, b, c, d = keys[max(0, j - 1)], keys[j], keys[j + 1], keys[min(j + 2, len(keys) - 1)]
-        for k in range(5 if j == len(keys) - 2 else 4):
-            t = k / 4
-            x, y, z, r, w = b + (t / 2) * (
-                (c - a) + t * ((2 * a - 5 * b + 4 * c - d) + t * (3 * b - 3 * c + d - a))
-            )
-            ring = []
-            for i in range(40):
-                angle = math.tau * i / 40
-                u = r * math.cos(angle)
-                p = position(x + u * vertical, y + w * math.sin(angle), z + u * (not vertical))
-                ring.append(bm.verts.new(Vector(p) * H))
-            rings.append(ring)
-    for i in range(1, len(rings)):
-        for m in range(40):
-            bm.faces.new((rings[i - 1][m - 1], rings[i - 1][m], rings[i][m], rings[i][m - 1]))
-    bm.faces.new(rings[0])
-    bm.faces.new(rings[-1][::-1])
-    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+HEAD_GROW = 1.20  # against the standing trunk
+HEAD_JOINT = np.array([0.0, 0.021, 0.047]) * HEAD_SCALE
+BODY, HEAD, TAIL, PAW = 0, 1, 2, 3
 
 
-def _paw(bm: bmesh.types.BMesh, x: float, y: float) -> None:
-    _add_part(bm, position(x, y, 1626), (0.044, 0.042, 0.029))
-    for j in (-1.5, -0.5, 0.5, 1.5):
-        _add_part(bm, position(x - 44 + 6 * j * j, y + 22 * j, 1628), (0.027, 0.012, 0.027))
+@dataclass(frozen=True)
+class Skin:
+    """The finished surface and what each vertex remembers of the standing cat."""
+
+    obj: bpy.types.Object
+    rest: Field
+    flow: Field
+    part: Field
+    head: Matrix
 
 
-def _stand(bm: bmesh.types.BMesh) -> None:
-    _loft(
-        bm,
-        [
-            (412, 0, 953, 14, 12),
-            (448, 0, 938, 103, 96),
-            (551, 0, 938, 201, 159),
-            (699, 0, 976, 238, 181),
-            (813, 0, 985, 241, 177),
-            (939, 0, 975, 241, 166),
-            (1088, 0, 973, 241, 161),
-            (1225, 0, 978, 233, 177),
-            (1381, 0, 979, 201, 168),
-            (1491, 0, 974, 142, 116),
-            (1548, 0, 980, 24, 25),
-        ],
-        False,
-    )
-    for near in (True, False):
-        s = -1 if near else 1
-        x = 701 if near else 580
-        y = 114 * s
-        _loft(
-            bm,
-            [
-                (651, 42 * s, 811, 46, 33),
-                (665, 98 * s, 956, 136, 77),
-                (x - 6, 114 * s, 1102, 112, 79),
-                (x + 25, y, 1237, 77, 63),
-                (x + 24, y, 1304, 62, 52),
-                (x + 9, y, 1458, 43, 43),
-                (x + 1, y, 1554, 41, 39),
-                (x - 16, y, 1614, 44, 44),
-                (x - 20, y, 1634, 21, 22),
-            ],
-            True,
-        )
-        _paw(bm, x - 21, y)
-        x = 1415 if near else 1260
-        _loft(
-            bm,
-            [
-                (1330, s * 44, 852, 64, 38),
-                (x - 43, s * 91, 955, 142, 88),
-                (x - 56, s * 109, 1074, 160, 97),
-                (x - 64, y, 1197, 134, 90),
-                (x - 13, y, 1296, 97, 74),
-                (x + 72, y, 1387, 70, 56),
-                (x + 106, y, 1429, 49, 46),
-                (x + 106, y, 1469, 40, 39),
-                (x + (56 if near else 7), y, 1590, 42, 37),
-                (x + (36 if near else -24), y, 1631, 40, 29),
-            ],
-            True,
-        )
-        _paw(bm, x + (42 if near else -22), y)
-
-
-def _rest(bm: bmesh.types.BMesh) -> None:
-    _loft(
-        bm,
-        [
-            (424, 0, 938, 55, 65),
-            (519, 0, 911, 157, 164),
-            (611, 0, 945, 209, 179),
-            (719, 0, 965, 220, 196),
-            (846, 0, 984, 214, 214),
-            (973, -12, 988, 211, 211),
-            (1143, -23, 1002, 212, 208),
-            (1292, -42, 997, 118, 135),
-        ],
-        False,
-    )
-    _add_part(bm, position(1174, -37, 1006), (0.197, 0.193, 0.172))
-    _add_part(bm, position(1056, -179, 1060), (0.217, 0.104, 0.111))
-    _add_part(bm, position(570, 0, 998), (0.179, 0.157, 0.155))
-    for s in (-1, 1):
-        _add_part(bm, position(465, s * 96, 1124), (0.159, 0.052, 0.059))
-        _add_part(bm, position(310, s * 96, 1149), (0.062, 0.049, 0.04))
-
-
-def _ear(u: Vector) -> Vector:
-    t = (u.z + 1) / 2
-    return Vector((u.x + 1.06 * min(u.x, 0) ** 2, u.y * (1.59 - 1.34 * t), u.z))
-
-
-def skin(rest: bool, yaw: float) -> bpy.types.Object:
-    """Unite shoulder blades, legs, rib cage, neck and jaw into a groomable skin."""
-    bm = bmesh.new()
-    if rest:
-        _rest(bm)
-    else:
-        _stand(bm)
-    _loft(
-        bm,
-        [
-            (402, 0, 552, 49, 56),
-            (422, 0, 620, 120, 104),
-            (468, 0, 713, 191, 129),
-            (519, 0, 815, 196, 143),
-            (560, 0, 943, 172, 153),
-            (604, 0, 1040, 123, 115),
-            (625, 0, 1124, 51, 52),
-        ],
-        True,
-    )
-    face = partial(landmark, yaw)
-    turn = math.degrees(yaw)
-    _add_part(bm, face(2, 0, 655), (0.133, 0.141, 0.12), (0, 0, turn))
-    _add_part(bm, face(-101, 0, 722), (0.074, 0.073, 0.069), (0, 19, turn))
-    _add_part(bm, face(-117, 0, 786), (0.05, 0.048, 0.036), (0, 0, turn))
-    _add_part(bm, face(-153, 0, 699), (0.026, 0.032, 0.055), (0, 28, turn))
-    for s in (-1, 1):
-        _add_part(bm, face(-44, 73 * s, 695), (0.079, 0.077, 0.073), (0, 0, turn))
-        _add_part(bm, face(-136, 36 * s, 764), (0.046, 0.046, 0.039), (0, 0, turn))
-        _add_part(
-            bm, face(-17, 119 * s, 512), (0.04, 0.067, 0.092), (-21 * s, -8, turn - 34 * s), _ear
-        )
-    obj = _remeshed(bm, "Emma")
-    if rest:
-        smooth = obj.modifiers.new("Shoulder transition", "SMOOTH")
-        smooth.factor, smooth.iterations = 0.71, 18
-        group = obj.vertex_groups.new(name="Scruff")
-        group.add([v.index for v in obj.data.vertices if v.co.x > -0.145], 1.0, "REPLACE")
-        smooth.vertex_group = group.name
-        bpy.ops.object.modifier_apply(modifier=smooth.name)
-    for v in obj.data.vertices:
-        row = 1660 - v.co.z * HEIGHT / H
-        if not rest:
-            v.co.y *= 1 - 0.118 * max(0, min(1, (row - 747) / 180))
-            if row > 1180 and v.co.x > 0:
-                v.co.y *= 1 + 0.34 * min(1, (row - 1180) / 200)
-        v.co.z = max(v.co.z, (0.37 if rest else 0.003) * H)
+def _mesh(name: str, v: Field, f: Field) -> bpy.types.Object:
+    mesh = bpy.data.meshes.new(name)
+    mesh.vertices.add(len(v))
+    mesh.vertices.foreach_set("co", v.astype(np.float32).ravel())
+    mesh.loops.add(len(f) * 3)
+    mesh.loops.foreach_set("vertex_index", f.astype(np.int32).ravel())
+    mesh.polygons.add(len(f))
+    mesh.polygons.foreach_set("loop_start", np.arange(0, len(f) * 3, 3, dtype=np.int32))
+    mesh.update(calc_edges=True)
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
     return obj
 
 
-def tail(rest: bool) -> bpy.types.Object:
-    """Taper from the sacrum toward a rounded tip."""
+def _weights(obj: bpy.types.Object, bones: list[Bone]) -> Field:
+    """Blender's bone heat on the closed standing sculpt, normalised per vertex."""
+    data = bpy.data.armatures.new("Emma bones")
+    rig = bpy.data.objects.new("Emma bones", data)
+    bpy.context.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    for bone in bones:
+        edit = data.edit_bones.new(bone.name)
+        edit.head, edit.tail = bone.start, bone.end
+        if bone.parent in data.edit_bones:
+            edit.parent = data.edit_bones[bone.parent]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+    weights = np.zeros((len(obj.data.vertices), len(bones)))
+    names = {g.index: i for i, b in enumerate(bones) for g in obj.vertex_groups if g.name == b.name}
+    for vertex in obj.data.vertices:
+        for group in vertex.groups:
+            weights[vertex.index, names[group.group]] = group.weight
+    total = weights.sum(axis=1)
+    if (total < 1e-4).mean() > 0.001:
+        raise RuntimeError("bone heat left vertices of the sculpt without weights")
+    bpy.data.objects.remove(rig)
+    return weights / np.maximum(total, 1e-9)[:, None]
+
+
+def _stiffen(weights: Field, bones: list[Bone], rest: Field) -> None:
+    """Hand the bottom of every paw to its last bone, so the foot moves as one block."""
+    low = 1 - ramp(rest[:, 2], 0.020, 0.042)
+    order = [bone.name for bone in bones]
+    for foot in [name for name in order if name[:4] in ("hind", "fore") and name[5] == "3"]:
+        for i in "12":
+            above = order.index(foot[:5] + i)
+            given = weights[:, above] * low
+            weights[:, above] -= given
+            weights[:, order.index(foot)] += given
+
+
+def _slender(v: Field) -> Field:
+    """Take in the sculpt's lion ruff, deepen its belly and trim its columnar paws."""
+    p = v.copy()
+    ruff = ramp(-p[:, 1], 0.135, 0.205) * ramp(p[:, 2], 0.17, 0.25)
+    p[:, 0] *= 1 - 0.34 * ruff
+    p[:, 2] += (0.272 - p[:, 2]) * 0.40 * ruff
+    belly = ramp(-p[:, 2], -0.225, -0.165) * ramp(p[:, 1], -0.100, -0.020)
+    belly *= 1 - ramp(p[:, 1], 0.0, 0.05)
+    p[:, 2] -= 0.024 * belly
+    p[:, 0] *= 1 - 0.11 * ramp(p[:, 1], 0.0, 0.08) * ramp(p[:, 2], 0.13, 0.19)
+    p[:, 0] *= 1 - 0.05 * ramp(-p[:, 1], 0.06, 0.11) * ramp(p[:, 2], 0.10, 0.16)
+    upper = ramp(-p[:, 1], 0.080, 0.125) * ramp(p[:, 2], 0.05, 0.09)
+    p[:, 1] += (p[:, 1] + 0.148) * 0.26 * upper * (1 - ramp(p[:, 2], 0.14, 0.19))
+    for front, middle in ((True, -0.155), (False, 0.035)):
+        limb = (p[:, 1] < -0.10) if front else (p[:, 1] > -0.03)
+        low = limb * (1 - ramp(p[:, 2], 0.05, 0.11))
+        side = np.sign(p[:, 0]) * 0.051
+        p[:, 0] += (side - p[:, 0]) * 0.18 * low
+        p[:, 2] -= p[:, 2] * 0.24 * low
+        p[:, 1] += (middle - p[:, 1]) * 0.18 * low
+    return p
+
+
+def _neck() -> tuple[Field, Field]:
+    """A neck from inside the chest into the skull, as closed oval sections."""
+    sections = np.array(
+        [  # throat y and z, nape y and z, half width
+            (-0.172, 0.178, -0.072, 0.314, 0.052),
+            (-0.206, 0.218, -0.086, 0.328, 0.058),
+            (-0.218, 0.258, -0.102, 0.343, 0.055),
+            (-0.223, 0.284, -0.119, 0.358, 0.050),
+            (-0.229, 0.306, -0.140, 0.377, 0.046),
+            (-0.232, 0.326, -0.164, 0.392, 0.042),
+        ]
+    )
+    rows, spokes = 41, 96
+    ring = curve(sections, np.linspace(0, 5, rows))
+    a = np.linspace(0, 2 * np.pi, spokes, endpoint=False)
+    middle, reach = (ring[:, 0:2] + ring[:, 2:4]) / 2, (ring[:, 0:2] - ring[:, 2:4]) / 2
+    side = np.sin(a)[None, :] * ring[:, 4:5]
+    depth = np.cos(a)[None, :, None]
+    wall = middle[:, None] + reach[:, None] * depth
+    v = np.concatenate([side[..., None], wall], axis=2).reshape(-1, 3)
+    ends = np.array([(0, *middle[0]), (0, *middle[-1])])
+    i, j = np.meshgrid(np.arange(rows - 1), np.arange(spokes), indexing="ij")
+    p, q = (i * spokes + j).ravel(), (i * spokes + (j + 1) % spokes).ravel()
+    n, k = len(v), np.arange(spokes)
+    top = (rows - 1) * spokes
+    f = [np.stack([p, q, q + spokes], axis=1), np.stack([p, q + spokes, p + spokes], axis=1)]
+    f.append(np.stack([np.full(spokes, n), (k + 1) % spokes, k], axis=1))
+    f.append(np.stack([np.full(spokes, n + 1), top + k, top + (k + 1) % spokes], axis=1))
+    return np.concatenate([v, ends]), np.concatenate(f)
+
+
+def _neck_flow(p: Field, chest: Matrix, nape: Matrix, high: Field) -> Field:
+    """Down the throat and back over the nape, carried by the two bones the neck hangs on."""
+    over = ramp(p[:, 1], -0.19, -0.15)[:, None]
+    down = unit(np.array([0, 0.45, -1.0]) + np.array([0, 0.75, 0.35]) * over)
+    return down @ np.array(chest)[:3, :3].T * (1 - high) + down @ np.array(nape)[:3, :3].T * high
+
+
+def _toes(bones: list[Bone], moves: dict[str, Matrix]) -> list[tuple[Field, Field, Field]]:
+    """Four toe pads a paw, following the last bone of its limb."""
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1)
+    ball = bpy.context.object
+    v = np.array([x.co[:] for x in ball.data.vertices])
+    f = np.array([p.vertices[:] for p in ball.data.polygons])
+    bpy.data.objects.remove(ball)
+    result = []
+    for bone in bones:
+        if not bone.name.endswith("3") or bone.name[:4] not in ("hind", "fore"):
+            continue
+        tip = np.array(bone.end)
+        for k, (across, back) in enumerate(((-1.5, 0.007), (-0.5, 0), (0.5, 0), (1.5, 0.007))):
+            size = np.array([0.0078, 0.0165, 0.0122 if k in (1, 2) else 0.0112])
+            p = v * size + tip + np.array([across * 0.0084, 0.010 + back, 0.0022])
+            result.append((moved(moves[bone.name], p), f, p))
+    return result
+
+
+def _flow(bones: list[Bone], weights: Field, rest: Field) -> Field:
+    """Growth direction on the standing cat: tailward on the trunk, tipward elsewhere."""
+    way = []
+    for bone in bones:
+        d = np.array(bone.end) - np.array(bone.start)
+        way.append(-d if bone.name.startswith("spine") else d)
+    flow = weights @ unit(np.array(way))
+    trunk = weights[:, [b.name.startswith("spine") for b in bones]].sum(axis=1)
+    flank = ramp(np.abs(rest[:, 0]), 0.015, 0.06)
+    flow[:, 2] -= 0.38 * trunk * flank
+    chest = trunk * ramp(-rest[:, 1], 0.14, 0.18)
+    flow[:, 2] -= 0.9 * chest * ramp(0.27 - rest[:, 2], 0.0, 0.05)
+    return unit(flow)
+
+
+def _head_matrix(bones: dict[str, Matrix], pose: Pose) -> Matrix:
+    """Set the skull on the last neck joint, facing the viewer in either pose."""
+    joint = bones["spine4"] @ Vector(NAPE) + Vector(pose.reach)
+    turn = Matrix.Identity(3)
+    for degrees, axis in zip(pose.skull, "ZYX", strict=True):
+        turn = turn @ Matrix.Rotation(math.radians(degrees), 3, axis)
+    grown = (turn * HEAD_GROW).to_4x4()
+    return Matrix.Translation(joint) @ grown @ Matrix.Translation(-Vector(HEAD_JOINT))
+
+
+class _Pieces:
+    """Solids waiting for the union, each with what its points remember."""
+
+    def __init__(self) -> None:
+        self.objects: list[bpy.types.Object] = []
+        self.memory: list[tuple[Field, Field, Field, Field]] = []
+
+    def add(self, name: str, v: Field, f: Field, rest: Field, flow: Field, part: Field) -> None:
+        self.objects.append(_mesh(f"Emma {name}", v, f))
+        self.memory.append((v, rest, flow, part))
+
+
+def build_skin(pose: Pose, voxel: float = 0.0012) -> Skin:
+    """Pose, join and remesh; the head's rest coordinates are its own scaled frame."""
+    bones = skeleton(pose)
+    moves = transforms(bones, pose)
+    pieces = _Pieces()
+    _add_trunk(pieces, bones, moves, pose)
+    neck, ring = _neck()
+    high = ramp(neck[:, 2], 0.24, 0.33)[:, None]
+    chest, nape = moves["spine3"], moves["spine4"]
+    column = moved(chest, neck) * (1 - high) + (moved(nape, neck) + np.array(pose.reach)) * high
+    lie = _neck_flow(neck, chest, nape, high)
+    pieces.add("neck", column, ring, neck, lie, np.full(len(neck), BODY))
+
+    skull = np.load(SOURCES / "head.npz")
+    place = _head_matrix(moves, pose)
+    turn = np.array(place)[:3, :3]
+    parts = [("skull", head_points(skull["v"]), skull["f"]), ("crown", *crown())]
+    for side in (-1.0, 1.0):
+        parts += [("lid", v, f) for v, f in lids(side)]
+        parts.append(("ear", *ear(side)))
+    for name, v, f in parts:
+        pieces.add(name, moved(place, v), f, v, head_flow(v) @ turn.T, np.full(len(v), HEAD))
+    for v, f, p in _toes(bones, moves):
+        lead = unit(v - v.mean(axis=0) + np.array([0.0036, -0.0048, -0.0012]))
+        pieces.add("toe", v, f, p, lead, np.full(len(v), PAW))
+    obj = _fuse(pieces.objects, voxel)
+    return Skin(obj, *_recall(obj, pieces.memory), place)
+
+
+def _add_trunk(pieces: _Pieces, bones: list[Bone], moves: dict[str, Matrix], pose: Pose) -> None:
+    source = np.load(SOURCES / "body.npz")
+    rest, faces = _slender(source["v"].astype(float)), source["f"]
+    body = _mesh("Emma body", rest, faces)
+    weights = _weights(body, bones)
+    bpy.data.objects.remove(body)
+    _stiffen(weights, bones, rest)
+    posed, flow = np.zeros_like(rest), np.zeros_like(rest)
+    grown = _flow(bones, weights, rest)
+    for i, bone in enumerate(bones):
+        m = np.array(moves[bone.name])
+        posed += weights[:, i : i + 1] * moved(moves[bone.name], rest)
+        flow += weights[:, i : i + 1] * (grown @ m[:3, :3].T)
+    if not pose.curled:  # standing weight spreads each sole flat on the floor
+        flat = 0.003 + (posed[:, 2] - 0.003) * 0.06
+        posed[:, 2] = np.where(posed[:, 2] < 0.003, flat, posed[:, 2])
+    keep = ~((rest[:, 1] < -0.198) & (rest[:, 2] > 0.21))
+    tail = weights[:, [b.name.startswith("tail") for b in bones]].sum(axis=1) > 0.5
+    paw = weights[:, [b.name[:4] in ("hind", "fore") for b in bones]].sum(axis=1) > 0.6
+    part = np.where(tail, TAIL, np.where(paw, PAW, BODY))
+    index = np.cumsum(keep) - 1
+    kept = index[faces[keep[faces].all(axis=1)]]
+    pieces.add("trunk", posed[keep], kept, rest[keep], flow[keep], part[keep])
+    _close(pieces.objects[-1])
+
+
+def _close(obj: bpy.types.Object) -> None:
+    """Cap the cut neck with a fan and prove the trunk is a solid with outward normals."""
     bm = bmesh.new()
-    if rest:
-        for j in range(58):
-            t = j / 57
-            a = 4.43 * t - 0.29
-            center = position(
-                912 + 460 * math.cos(a),
-                -22 - 278 * math.sin(a),
-                1142 - 160 * (1 - t) ** 5 - 56 * t**8,
-            )
-            _add_part(bm, center, (0.036 - 0.012 * t,) * 3)
-    else:
-        _loft(
-            bm,
+    bm.from_mesh(obj.data)
+    loose = [v for v in bm.verts if not v.link_faces]
+    bmesh.ops.delete(bm, geom=loose, context="VERTS")
+    for _ in range(4):
+        tabs = [f for f in bm.faces if sum(e.is_boundary for e in f.edges) > 1]
+        bmesh.ops.delete(bm, geom=tabs, context="FACES")
+    border = [e for e in bm.edges if e.is_boundary]
+    middle = sum((e.verts[0].co for e in border), Vector()) / len(border)
+    hub = bm.verts.new(middle)
+    for edge in border:
+        bm.faces.new((edge.verts[1], edge.verts[0], hub))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    volume = bm.calc_volume(signed=True)
+    if volume < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    if any(e.is_boundary for e in bm.edges) or abs(volume) < 0.002:
+        raise RuntimeError(f"the trunk did not close: volume {volume:.5f} m3")
+    bm.to_mesh(obj.data)
+    bm.free()
+
+
+def _fuse(pieces: list[bpy.types.Object], voxel: float) -> bpy.types.Object:
+    bpy.ops.object.select_all(action="DESELECT")
+    for piece in pieces:
+        piece.select_set(True)
+    obj = pieces[0]
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.join()
+    obj.name = "Emma skin"
+    remesh = obj.modifiers.new("Union", "REMESH")
+    remesh.mode, remesh.voxel_size, remesh.adaptivity = "VOXEL", voxel, 0
+    remesh.use_smooth_shade = True
+    bpy.ops.object.modifier_apply(modifier="Union")
+    return obj
+
+
+def _recall(
+    obj: bpy.types.Object, memory: list[tuple[Field, Field, Field, Field]]
+) -> tuple[Field, Field, Field]:
+    """Copy rest place, flow and part from the nearest source points of the same facing."""
+    posed, rest, flow, part = (np.concatenate(column) for column in zip(*memory, strict=True))
+    tree = KDTree(len(posed))
+    for i, p in enumerate(posed):
+        tree.insert(p, i)
+    tree.balance()
+    mesh = obj.data
+    n = len(mesh.vertices)
+    out_rest, out_flow, out_part = np.zeros((n, 3)), np.zeros((n, 3)), np.zeros(n, dtype=int)
+    for i, vertex in enumerate(mesh.vertices):
+        near = tree.find_n(vertex.co, 4)
+        first = part[near[0][1]]
+        same = [(j, 1 / (gap + 2e-4)) for _, j, gap in near if part[j] == first]
+        w = np.array([s[1] for s in same])
+        w /= w.sum()
+        pick = [s[0] for s in same]
+        out_rest[i], out_flow[i], out_part[i] = w @ rest[pick], w @ flow[pick], first
+    return out_rest, unit(out_flow), out_part
+
+
+def relax(skin: Skin, rounds: int = 14) -> None:
+    """Melt the voxel steps and the neck joint without softening lids, nose or toes."""
+    mesh = skin.obj.data
+    n = len(mesh.vertices)
+    p = np.empty(n * 3)
+    mesh.vertices.foreach_get("co", p)
+    p = p.reshape(n, 3)
+    e = np.empty(len(mesh.edges) * 2, dtype=np.int32)
+    mesh.edges.foreach_get("vertices", e)
+    e = e.reshape(-1, 2)
+    degree = np.bincount(e.ravel(), minlength=n)[:, None]
+
+    def pull() -> Field:
+        total = np.stack(
             [
-                (1344, 0, 940, 33, 36),
-                (1442, 0, 881, 41, 40),
-                (1537, 5, 937, 64, 37),
-                (1597, 8, 1020, 93, 34),
-                (1654, 12, 1186, 100, 33),
-                (1712, -5, 1311, 63, 31),
-                (1790, -51, 1376, 38, 30),
-                (1860, -121, 1408, 29, 28),
-                (1922, -195, 1416, 23, 23),
-                (1957, -242, 1420, 4, 4),
+                np.bincount(e[:, 0], p[e[:, 1], k], n) + np.bincount(e[:, 1], p[e[:, 0], k], n)
+                for k in range(3)
             ],
-            False,
+            axis=1,
         )
-    return _remeshed(bm, "Tail")
+        return total / np.maximum(degree, 1) - p
+
+    q, head = skin.rest, skin.part == HEAD
+    on_ear = head * ear_share(q)
+    joint = (skin.part == BODY) * ramp(-q[:, 1], 0.07, 0.12) * ramp(q[:, 2], 0.15, 0.20)
+    throat = head * ramp(q[:, 1], -0.012, 0.012) * ramp(q[:, 2], 0.066, 0.050)
+    # The sphynx sculpt is wrinkled over the skull, which a coat would show as knobs.
+    top = head * ramp(q[:, 2], 0.055, 0.064) * (1 - on_ear)
+    temple = np.exp(-(((np.abs(q[:, 0]) - 0.034) / 0.013) ** 2) - ((q[:, 2] - 0.062) / 0.013) ** 2)
+    temple *= head * ramp(-q[:, 1], -0.022, -0.002) * ramp(-q[:, 1], 0.045, 0.030) * (1 - on_ear)
+    melt = np.maximum.reduce([joint, throat, 0.40 * top, 0.85 * temple])[:, None]
+    for _ in range(170):
+        p += pull() * melt * 0.6
+    face = head * ramp(-q[:, 1], -0.018, 0.012) * (1 - np.maximum(on_ear, top))
+    amount = np.where(skin.part == PAW, 0.50, 1.0) * (1 - face)
+    lid = head * ramp(eye_gap(q), 0.30, 0.10)  # voxel steps would show along the open eye
+    amount = np.clip(np.maximum(amount, 0.6 * lid), 0.06, 1)[:, None]
+    for i in range(rounds * 2):
+        p += pull() * amount * (0.6 if i % 2 == 0 else -0.52)
+    mesh.vertices.foreach_set("co", p.astype(np.float32).ravel())
+    mesh.update()

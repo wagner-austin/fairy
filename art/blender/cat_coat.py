@@ -1,173 +1,300 @@
-"""Smooth point markings and short, swept guard hairs on the studio surface."""
+"""Emma's short coat: fine undercoat and guard hairs on the Bear's root sampler."""
 
 from __future__ import annotations
 
-import math
-
 import bpy
 import numpy as np
-from bear_groom import Groom, K, _unit, build_fur, fur_material
-from bear_mesh import H, make_principled
-from cat_anatomy import HEIGHT
-from cat_pigment import Pigment
-from numpy.typing import NDArray
+from bear_groom import Groom, K
+from bear_mesh import H
+from cat_anatomy import HEAD, Skin
+from cat_fibres import nearest
+from cat_fields import Field, ramp, unit, waves
+from cat_markings import bare, darkness, ear_mask, inner_ear, lengths
 
-Field = NDArray[np.float64]
-
-
-def _coords(p: Field, yaw: float) -> tuple[Field, Field, Field, Field]:
-    dx = p[:, 0] * HEIGHT + 673
-    depth = p[:, 1] * HEIGHT
-    return (
-        dx + 351,
-        dx * math.cos(yaw) + depth * math.sin(yaw),
-        np.abs(depth * math.cos(yaw) - dx * math.sin(yaw)),
-        1660 - p[:, 2] * HEIGHT,
-    )
+WISP = 0.0014  # metres between the tips that neighbouring hairs share
+STOPS = (
+    (0.00, (0.640, 0.480, 0.320)),
+    (0.28, (0.430, 0.288, 0.175)),
+    (0.52, (0.190, 0.110, 0.060)),
+    (0.76, (0.052, 0.028, 0.0160)),
+    (1.00, (0.0062, 0.0046, 0.0042)),
+)
 
 
-class Sleek(Groom):
-    """Guide the coat from the nose to the crown, down the limbs and along the spine."""
+def _surface(obj: bpy.types.Object) -> tuple[Field, Field]:
+    mesh = obj.data
+    n = len(mesh.vertices)
+    p, normal = np.empty(n * 3), np.empty(n * 3)
+    mesh.vertices.foreach_get("co", p)
+    mesh.vertex_normals.foreach_get("vector", normal)
+    return p.reshape(n, 3), normal.reshape(n, 3)
 
-    tail = False
+
+class Short(Groom):
+    """Sleek strands that leave the skin at an angle and lie down along the growth."""
+
+    flow: Field
+    metres: Field
+    lay: Field
+
+    def wisps(self) -> tuple[Field, Field]:
+        """Hairs that lead a wisp about a millimetre wide, and the wisp of every hair."""
+        count = int(self.surface_area / WISP**2)
+        leads = np.random.default_rng(self.seed + 4).choice(self.n, size=count, replace=False)
+        rows = nearest(self.root[leads], self.root, 3 * WISP)
+        alone = np.flatnonzero(rows < 0)  # the few hairs inside an ear lead themselves
+        rows[alone] = len(leads) + np.arange(len(alone))
+        return np.concatenate([leads, alone]), rows
 
     def comb(self, boil: int = 0) -> Field:
-        """Bend rapidly at the root, preserving fine, almost parallel tips."""
-        phase = boil * 0.04
-        p = self.root[self.guide] / H
-        x, _, _, row = _coords(p, 0)
-        if self.tail:
-            base = np.column_stack(
-                (np.ones(len(p)), p[:, 1] * 0.1, -2.6 * np.exp(-(((x - 1635) / 114) ** 2)))
-            )
-        else:
-            leg = np.clip((row - 1010) / 265, 0, 1)
-            base = np.column_stack(
-                (
-                    1 - 0.95 * leg,
-                    p[:, 1] * 1.9,
-                    -0.27 - 1.4 * leg + 0.29 * np.cos(x / 103 + row / 85),
-                )
-            )
-            head = np.clip((553 - x) / 124, 0, 1)[:, None]
-            base = base * (1 - head) + head * np.column_stack(
-                ((x - 136) / 145, p[:, 1] * 10, (709 - row) / 74)
-            )
-        n = self.normal[self.guide]
-        base[:, 2] += 0.13 * np.sin(x / 56 + row / 31 + phase)
-        tangent = _unit(base - n * (base * n).sum(axis=1, keepdims=True))
-        direction = tangent[self.clump] + 0.092 * self.frizz_dir
+        """Strand control points with shape ``(n, K + 1, 3)``."""
+        if boil:
+            raise ValueError("Emma's still has one groom; boil belongs to her clips")
         normal = self.normal
-        direction = _unit(direction - normal * (direction * normal).sum(axis=1, keepdims=True))
-        length = 0.047 * H * self.len_fac * np.where(self.under, self.len_rnd / 0.62, self.len_rnd)
-        result = np.empty((self.n, K + 1, 3), dtype=np.float32)
-        for i in range(K + 1):
-            t = i / K
-            lift = 0.155 * (1 - math.exp(-9 * t)) + (0.065 + 0.115 * self.rnd) * t
-            result[:, i, :] = self.root + length[:, None] * (
-                direction * t + 0.032 * t * t * self.frizz_dir + normal * lift[:, None]
-            )
-        return result
-
-
-def _seal(p: Field, yaw: float) -> Field:
-    x, a, b, row = _coords(p, yaw)
-    head = np.clip((550 - x) / 127, 0, 1) * np.clip((923 - row) / 144, 0, 1)
-    bridge = np.exp(-((b / 51) ** 2 + ((row - 672) / 145) ** 2))
-    cheek = np.exp(-(((row - 695) / 59) ** 2 + ((a + 102) / 117) ** 2))
-    mask = np.clip(0.34 + 0.62 * bridge + 0.57 * cheek + 0.52 * np.clip((-a - 90) / 68, 0, 1), 0, 1)
-    ears = np.clip((b - 56) / 47, 0, 1) * np.clip((633 - row) / 67, 0, 1)
-    ears = np.maximum(ears, np.clip((564 - row) / 73, 0, 1) * np.clip((b - 38) / 36, 0, 1))
-    saddle = np.clip((1190 - row) / 426, 0, 1)
-    body = 0.31 + 0.17 * np.clip((x - 589) / 676, 0, 1) + 0.236 * saddle
-    body -= 0.12 * np.exp(-(((x - 441) / 170) ** 2 + ((row - 872) / 182) ** 2))
-    body += 0.57 * np.clip((row - 1144) / 376, 0, 1)
-    return np.clip(np.maximum(body * (1 - head) + head * mask, ears), 0, 1)
-
-
-def coat(
-    obj: bpy.types.Object, count: int, tail: bool, yaw: float, pigment: Pigment | None
-) -> None:
-    """Attach the surface groom with per-follicle pigmentation and tapered fibres."""
-    bpy.context.view_layer.objects.active = obj
-    bpy.ops.object.shade_smooth()
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.01)
-    bpy.ops.object.mode_set(mode="OBJECT")
-    mesh = obj.data
-    coords = np.array([v.co[:] for v in mesh.vertices])
-    mesh.attributes.new("rest_position", "FLOAT_VECTOR", "POINT").data.foreach_set(
-        "vector", coords.ravel()
-    )
-    p = coords / H
-    x, a, b, row = _coords(p, yaw)
-    length = np.full(len(p), 0.36)
-    if not tail:
-        length = 0.51 - 0.37 * np.clip((row - 1103) / 332, 0, 1)
-        length -= 0.36 * np.clip((574 - x) / 204, 0, 1)
-        length -= 0.13 * np.clip((671 - row) / 123, 0, 1)
-        length[(a < -83) & (np.abs(b - 81) < 41) & (np.abs(row - 654) < 38)] = 0.027
-    fields = {"P": p, "mask": np.clip(p[:, 2] * 80, 0, 1), "length": np.maximum(length, 0.035)}
-    groom = Sleek(obj, fields, count)
-    groom.tail = tail
-    base = make_principled("Undercoat", (0.5, 0.35, 0.21), 0.88)
-    base.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.11
-    mesh.materials.append(base)
-    hair = fur_material()
-    hair.name = "Seal point"
-    for node in hair.node_tree.nodes:
-        if node.type == "BSDF_PRINCIPLED":
-            node.inputs["Sheen Weight"].default_value = 0.024
-            node.inputs["Specular IOR Level"].default_value = 0.09
-        if node.type == "BSDF_HAIR_PRINCIPLED":
-            node.inputs["Roughness"].default_value = 0.275
-            node.inputs["Coat"].default_value = 0.21
-        if node.type == "MIX_SHADER":
-            node.inputs["Fac"].default_value = 0.83
-    fur = build_fur(obj, groom, hair)
-    radius = fur.data.attributes["radius"].data
-    diameters = np.empty(len(radius), dtype=np.float32)
-    radius.foreach_get("value", diameters)
-    radius.foreach_set("value", diameters * 0.68)
-    fur.name = obj.name + " guard hairs"
-    for mat, data, domain, points in (
-        (base, mesh, "POINT", p),
-        (hair, fur.data, "CURVE", groom.root / H),
-    ):
-        shade = (
-            0.84 + 0.15 * np.clip((points[:, 0] * HEIGHT - 356) / 172, 0, 1)
-            if tail
-            else _seal(points, yaw)
+        swirl = np.stack([waves(self.root, 40 + i, 0.050) for i in range(3)], axis=1) * 0.16
+        swirl += np.stack([waves(self.root, 50 + i, 0.014) for i in range(3)], axis=1) * 0.13
+        lock = np.random.default_rng(self.seed + 5).normal(size=(len(self.guide), 3)) * 0.13
+        wisps, wisp = self.wisps()
+        rng = np.random.default_rng(self.seed + 6)
+        way = self.flow + swirl + lock[self.clump] + self.frizz_dir * 0.04
+        way += rng.normal(size=(len(wisps), 3))[wisp] * 0.09
+        way = unit(way - normal * (way * normal).sum(axis=1, keepdims=True))
+        size = self.metres * np.where(self.under, 0.62, 1.0) * (0.80 + 0.30 * self.rnd)
+        size *= 0.82 + 0.36 * self.clump_rnd[self.clump]
+        tilt = self.lay * np.where(self.under, 1.10, 0.92 + 0.18 * self.rnd)
+        tilt *= 0.80 + 0.40 * self.clump_rnd[self.clump]
+        tilt = np.where(self.stray, tilt * 1.5, tilt)
+        gather = np.where(self.under, 0.26, 0.54 + 0.32 * self.rnd) * ramp(
+            self.metres, 0.003, 0.010
         )
-        if pigment is not None and not tail:
-            shade = pigment.tint(points, yaw, shade)
-        if not tail:
-            px, local, across, row = _coords(points, yaw)
-            legs = np.clip((row - 1185) / 282, 0, 1)
-            shade = np.maximum(shade, 0.93 * legs)
-            toes = np.clip((521 - px) / 158, 0, 1) * np.clip((row - 1042) / 68, 0, 1)
-            shade = np.maximum(shade, 0.95 * toes)
-            shade += 0.064 * np.exp(-(((px - 1030) / 520) ** 2 + ((row - 826) / 344) ** 2))
-            ear = np.clip((584 - row) / 96, 0, 1) * np.clip((across - 54) / 35, 0, 1)
-            shade = np.maximum(shade, ear * 0.94)
-            fold = np.exp(-(((across - 132) / 33) ** 2 + ((row - 507) / 43) ** 2))
-            shade -= 0.17 * fold * np.clip(-local / 45, 0, 1)
-            shade = np.clip(shade, 0, 1)
-        data.attributes.new("seal", "FLOAT", domain).data.foreach_set("value", shade)
-        tree = mat.node_tree
-        attr = tree.nodes.new("ShaderNodeAttribute")
-        attr.attribute_name = "seal"
-        ramp = tree.nodes.new("ShaderNodeValToRGB")
-        ramp.color_ramp.elements[0].color = (0.54, 0.373, 0.234, 1)
-        ramp.color_ramp.elements[1].color = (0.011, 0.006, 0.004, 1)
-        ramp.color_ramp.elements.new(0.48).color = (0.114, 0.069, 0.043, 1)
-        ramp.color_ramp.elements.new(0.79).color = (0.027, 0.014, 0.009, 1)
-        tree.links.new(attr.outputs["Fac"], ramp.inputs["Fac"])
-        if mat == base:
-            dest = tree.nodes["Principled BSDF"].inputs["Base Color"]
-        else:
-            old = next(n for n in tree.nodes if n.type == "VALTORGB" and n != ramp)
-            dest = old.outputs["Color"].links[0].to_socket
-            tree.nodes.remove(old)
-        tree.links.new(ramp.outputs["Color"], dest)
+        toward = 0.12 * (self.root[self.guide][self.clump] - self.root)
+        toward += 0.88 * (self.root[wisps][wisp] - self.root)
+        toward -= normal * (toward * normal).sum(axis=1, keepdims=True)
+        points = np.empty((self.n, K + 1, 3), dtype=np.float32)
+        here = self.root.copy()
+        points[:, 0] = here
+        for i in range(K):
+            t = (i + 0.5) / K
+            angle = tilt * (1.0 - 0.66 * t**0.7)
+            here = (
+                here
+                + (way * np.cos(angle)[:, None] + normal * np.sin(angle)[:, None])
+                * (size / K)[:, None]
+            )
+            end = (i + 1) / K
+            bend = (
+                np.where(self.under, 0.045, 0.018)
+                * size
+                * np.sin(end * (4.0 + 5.0 * self.rnd) + 6.28 * self.rnd)
+            )
+            points[:, i + 1] = (
+                here
+                + toward * (gather * end**1.7)[:, None]
+                + self.frizz_dir * (bend * end)[:, None]
+            )
+        return points
+
+
+def _ramp_node(tree: bpy.types.NodeTree, attribute: str) -> bpy.types.Node:
+    source = tree.nodes.new("ShaderNodeAttribute")
+    source.attribute_name = attribute
+    colors = tree.nodes.new("ShaderNodeValToRGB")
+    elements = colors.color_ramp.elements
+    elements[0].position, elements[0].color = STOPS[0][0], (*STOPS[0][1], 1)
+    elements[1].position, elements[1].color = STOPS[-1][0], (*STOPS[-1][1], 1)
+    for position, color in STOPS[1:-1]:
+        elements.new(position).color = (*color, 1)
+    tree.links.new(source.outputs["Fac"], colors.inputs["Fac"])
+    return colors
+
+
+def _math(tree: bpy.types.NodeTree, operation: str, b: float) -> bpy.types.Node:
+    node = tree.nodes.new("ShaderNodeMath")
+    node.operation = operation
+    node.inputs[1].default_value = b
+    return node
+
+
+def dyed_material(name: str) -> bpy.types.Material:
+    """Fibres that carry their own dye in the ``ink`` attribute."""
+    mat = hair_material(name, (0.5, 0.5, 0.5))
+    tree = mat.node_tree
+    ink = tree.nodes.new("ShaderNodeAttribute")
+    ink.attribute_name = "ink"
+    tree.links.new(ink.outputs["Color"], tree.nodes["Principled Hair BSDF"].inputs["Color"])
+    return mat
+
+
+def hair_material(name: str, fixed: tuple[float, float, float] | None = None) -> bpy.types.Material:
+    """Principled Hair with pigment per follicle, paler tips and varied fibres."""
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    tree = mat.node_tree
+    tree.nodes.clear()
+    hair = tree.nodes.new("ShaderNodeBsdfHairPrincipled")
+    hair.parametrization = "COLOR"
+    hair.inputs["Roughness"].default_value = 0.30
+    hair.inputs["Radial Roughness"].default_value = 0.42
+    hair.inputs["Coat"].default_value = 0.0
+    hair.inputs["IOR"].default_value = 1.34
+    hair.inputs["Random Roughness"].default_value = 0.25
+    out = tree.nodes.new("ShaderNodeOutputMaterial")
+    tree.links.new(hair.outputs["BSDF"], out.inputs["Surface"])
+    if fixed is not None:
+        hair.inputs["Color"].default_value = (*fixed, 1)
+        return mat
+    colors = _ramp_node(tree, "seal")
+    fibre = tree.nodes.new("ShaderNodeAttribute")
+    fibre.attribute_name = "fibre"
+    info = tree.nodes.new("ShaderNodeHairInfo")
+    root = tree.nodes.new("ShaderNodeMapRange")
+    root.inputs["To Min"].default_value = 0.72
+    root.inputs["To Max"].default_value = 1.30
+    both = tree.nodes.new("ShaderNodeMath")
+    both.operation = "MULTIPLY"
+    scale = tree.nodes.new("ShaderNodeVectorMath")
+    scale.operation = "SCALE"
+    tree.links.new(info.outputs["Intercept"], root.inputs["Value"])
+    tree.links.new(root.outputs["Result"], both.inputs[0])
+    tree.links.new(fibre.outputs["Fac"], both.inputs[1])
+    tree.links.new(colors.outputs["Color"], scale.inputs[0])
+    tree.links.new(both.outputs["Value"], scale.inputs["Scale"])
+    tree.links.new(scale.outputs["Vector"], hair.inputs["Color"])
+    return mat
+
+
+def _skin_material() -> bpy.types.Material:
+    """Skin below the hair, nose leather, lid margins and the pink cup of the ear."""
+    mat = bpy.data.materials.new("Emma skin")
+    mat.use_nodes = True
+    tree = mat.node_tree
+    shader = tree.nodes["Principled BSDF"]
+    colors = _ramp_node(tree, "seal")
+    dim = tree.nodes.new("ShaderNodeVectorMath")
+    dim.operation = "SCALE"
+    dim.inputs["Scale"].default_value = 0.62
+    tree.links.new(colors.outputs["Color"], dim.inputs[0])
+    last = dim.outputs["Vector"]
+    for attribute, color in (("cup", (0.066, 0.033, 0.023)), ("bare", (0.0060, 0.0046, 0.0044))):
+        source = tree.nodes.new("ShaderNodeAttribute")
+        source.attribute_name = attribute
+        mix = tree.nodes.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        mix.inputs[7].default_value = (*color, 1)
+        tree.links.new(source.outputs["Fac"], mix.inputs[0])
+        tree.links.new(last, mix.inputs[6])
+        last = mix.outputs[2]
+    tree.links.new(last, shader.inputs["Base Color"])
+    shader.inputs["Specular IOR Level"].default_value = 0.20
+    gloss = _math(tree, "MULTIPLY_ADD", -0.42)
+    gloss.inputs[2].default_value = 0.74
+    tree.links.new(source.outputs["Fac"], gloss.inputs[0])
+    tree.links.new(gloss.outputs["Value"], shader.inputs["Roughness"])
+    shader.inputs["Subsurface Weight"].default_value = 0.12
+    shader.inputs["Subsurface Radius"].default_value = (0.004, 0.0015, 0.001)
+    grain = tree.nodes.new("ShaderNodeTexVoronoi")
+    grain.inputs["Scale"].default_value = 1500
+    bump = tree.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.35
+    bump.inputs["Distance"].default_value = 0.0002
+    tree.links.new(grain.outputs["Distance"], bump.inputs["Height"])
+    tree.links.new(bump.outputs["Normal"], shader.inputs["Normal"])
+    return mat
+
+
+def strands(
+    name: str, points: Field, radius: Field, mat: bpy.types.Material, **curve: Field
+) -> bpy.types.Object:
+    """Write ``(n, k, 3)`` points as native hair curves with scalar or RGB curve attributes."""
+    n, k = points.shape[:2]
+    data = bpy.data.hair_curves.new(name)
+    data.add_curves([k] * n)
+    data.attributes["position"].data.foreach_set("vector", points.astype(np.float32).ravel())
+    data.attributes.new("radius", "FLOAT", "POINT").data.foreach_set(
+        "value", radius.astype(np.float32).ravel()
+    )
+    for key, value in curve.items():
+        if value.ndim == 2:
+            rgba = np.column_stack([value, np.ones(n)]).astype(np.float32)
+            data.attributes.new(key, "FLOAT_COLOR", "CURVE").data.foreach_set("color", rgba.ravel())
+            continue
+        data.attributes.new(key, "FLOAT", "CURVE").data.foreach_set(
+            "value", value.astype(np.float32)
+        )
+    data.materials.append(mat)
+    obj = bpy.data.objects.new(name, data)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
+def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
+    """Groom the skin and return the coat with the loose hairs of the ear cups."""
+    p, normal = _surface(skin.obj)
+    shade = darkness(skin.rest, skin.part)
+    naked = bare(skin.rest, skin.part)
+    cup = inner_ear(skin, normal)
+    mesh = skin.obj.data
+    for key, value in (("seal", shade), ("bare", naked), ("cup", cup)):
+        mesh.attributes.new(key, "FLOAT", "POINT").data.foreach_set(
+            "value", value.astype(np.float32)
+        )
+    mesh.materials.clear()
+    mesh.materials.append(_skin_material())
+    if not mesh.uv_layers:
+        mesh.uv_layers.new(name="Skin")
+    size = lengths(skin.rest, skin.part)
+    dense = np.clip(0.0105 / size, 0.85, 2.6)
+    ears = ear_mask(skin.rest) * (skin.part == HEAD)
+    seen = (1 - naked) * (1 - 0.97 * cup)
+    cup = cup * (0.40 + 0.60 * ramp(skin.rest[:, 2], 0.066, 0.092))  # darker down in the cup
+    fields = {"P": p / H, "mask": dense * np.where(naked > 0.5, 0, seen), "length": size}
+    groom = Short(skin.obj, fields, count, seed)
+    rows = nearest(p, groom.root, 0.0015)
+    if (rows < 0).any():
+        raise RuntimeError(f"{mesh.name}: hair roots away from the skin")
+    groom.flow, groom.metres = skin.flow[rows], groom.len_fac
+    flat = 0.29 - 0.03 * (skin.part == HEAD) - 0.05 * ears
+    groom.lay = flat[rows]
+    rng = np.random.default_rng(seed + 9)
+    tone = shade[rows] + rng.normal(0, 0.018, groom.n) + np.where(groom.under, 0.06, 0.0)
+    leads, wisp = groom.wisps()
+    streak = 0.12 * (groom.clump_rnd[groom.clump] - 0.5) + rng.normal(0, 0.060, len(leads))[wisp]
+    tone += streak * (1 - shade[rows] ** 2)
+    pale = (~groom.under) & (rng.random(groom.n) < 0.11)  # single long hairs with light tips
+    tone -= np.where(pale, 0.30 * (1 - shade[rows] ** 3), 0)
+    groom.metres = np.where(pale, groom.metres * 1.15, groom.metres)
+    fibre = np.where(groom.under, 0.96, 0.84 + 0.36 * groom.rnd)
+    t = np.linspace(0, 1, K + 1)
+    thick = np.where(groom.under, 0.000045, np.where(pale, 0.000098, 0.000080))
+    thick *= np.clip(size[rows] / 0.008, 0.55, 1.0)
+    radius = thick[:, None] * (1 - 0.86 * t**1.6)[None, :]
+    fur = strands(
+        "Emma coat",
+        groom.comb(),
+        radius,
+        hair_material("Seal point hair"),
+        seal=np.clip(tone, 0, 1),
+        fibre=fibre,
+    )
+    return [fur, _ear_tufts(skin, p, normal, cup, seed)]
+
+
+def _ear_tufts(skin: Skin, p: Field, normal: Field, cup: Field, seed: int) -> bpy.types.Object:
+    rng = np.random.default_rng(seed + 21)
+    side = np.abs(skin.rest[:, 0])
+    inner = cup * ramp(side, 0.044, 0.030) * ramp(skin.rest[:, 2], 0.088, 0.070)
+    pick = rng.choice(len(p), 700, p=inner / inner.sum())
+    n = len(pick)
+    up = np.array([0.0, -0.25, 0.75])
+    outward = np.sign(skin.rest[pick, 0])[:, None] * np.array([1.0, 0, 0])
+    way = unit(normal[pick] * 0.55 + up + outward * 0.20 + rng.normal(size=(n, 3)) * 0.16)
+    size = rng.uniform(0.010, 0.027, n)
+    t = np.linspace(0, 1, K + 1)
+    sag = np.array([0, -0.15, -0.35])
+    points = (
+        p[pick][:, None]
+        + (way[:, None] * t[None, :, None] + sag * (t**2)[None, :, None]) * (size[:, None, None])
+    )
+    radius = np.tile(0.000042 * (1 - 0.85 * t**1.5), (n, 1))
+    mat = hair_material("Ear furnishings", (0.60, 0.49, 0.37))
+    return strands("Ear furnishings", points, radius, mat)
