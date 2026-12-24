@@ -74,7 +74,7 @@ def _face(p: Field) -> Field:
     jaw = ramp(high - 0.50 * wide + 0.35 * ragged, 1.45, -0.20) * ramp(wide, 0.8, 2.2)
     shade += (0.78 - shade) * 0.75 * jaw
     chin = ramp(high + 0.3 * ragged, 1.30, 0.70) * ramp(wide, 2.4, 1.0)
-    shade += (0.77 - shade) * 0.85 * chin
+    shade += (0.82 - shade) * 0.85 * chin
     # Brown skin tones show through the thin hair below each eye.
     below = _bump(p, (1.65, -4.4, 3.42), (0.95, 2.2, 0.24))
     shade -= 0.15 * below * (1 + 0.8 * ragged)
@@ -92,10 +92,10 @@ def _trunk(p: Field) -> Field:
     fleck = 0.5 * waves(p, 13, 0.030) + 0.4 * waves(p, 14, 0.016)
     shade = 0.41 + 0.23 * ramp(y, -0.14, 0.05) + 0.11 * ramp(z, 0.215, 0.170)
     shade += 0.09 + 0.12 * ramp(z, 0.235, 0.315) * ramp(y + 0.012 * warp, -0.115, -0.010)  # saddle
-    shade += 0.05 * ramp(x, 0.024, 0.0) * ramp(z, 0.25, 0.31) * ramp(y, -0.05, 0.04)
+    shade += 0.03 * ramp(x, 0.024, 0.0) * ramp(z, 0.25, 0.31) * ramp(y, -0.05, 0.04)
     withers = ramp(z, 0.265, 0.315) * ramp(y, -0.120, -0.045) * ramp(y, 0.040, -0.040)
-    shade += 0.09 * withers * (1 + 0.3 * fleck)  # the dark of the back begins at the withers
-    shade -= 0.05 * ramp(y, 0.095, 0.145) * ramp(z, 0.265, 0.225)  # the back of the thighs
+    shade += 0.02 * withers * (1 + 0.3 * fleck)  # the dark of the back begins at the withers
+    shade -= 0.11 * ramp(y, 0.095, 0.145) * ramp(z, 0.275, 0.225)  # the back of the thighs
     # Brown over the croup, with the dark of the tail running up along the spine.
     shade -= 0.14 * ramp(y, 0.0, 0.08) * ramp(y, 0.190, 0.120) * ramp(z, 0.235, 0.262)
     lean = y + 0.30 * (z - 0.27) + 0.010 * warp
@@ -117,7 +117,7 @@ def _trunk(p: Field) -> Field:
     shade += 0.020 * warp + 0.022 * fleck * (1 - 0.6 * front)
     # The brown of the jaw runs down over the throat, so no edge parts the face from the neck.
     throat = ramp(z, 0.258, 0.322) * ramp(y, -0.165, -0.200) * ramp(x, 0.060, 0.028)
-    shade += 0.24 * throat * (1 + 0.25 * fleck)
+    shade += 0.17 * throat * (1 + 0.25 * fleck)
     # The black behind each ear runs on over the side of the neck.
     gap = np.hypot((y + 0.176) / 0.018, (z - 0.380) / 0.038) + 0.14 * warp + 0.14 * fleck
     patch = ramp(gap, 1.85, 0.30) * ramp(x, 0.018, 0.034)
@@ -144,7 +144,7 @@ def darkness(rest: Field, part: Field) -> Field:
     shade = np.where(part == HEAD, _face(rest), body + (legs - body) * limb)
     along = np.linalg.norm(rest - np.array([0, 0.150, 0.257]), axis=1)
     along += 0.016 * waves(rest, 15, 0.022) + 0.010 * waves(rest, 16, 0.010)
-    tail = body + (0.99 - body) * ramp(along, 0.004, 0.075)
+    tail = body + (0.99 - body) * ramp(along, -0.004, 0.048)
     shade += (1 - shade) * toe_groove(rest, part)
     return np.clip(np.where(part == TAIL, tail, shade), 0, 1)
 
@@ -156,7 +156,7 @@ def bare(rest: Field, part: Field) -> Field:
     nose = ramp(np.abs(p[:, 0]) - reach, 0.06, -0.02) * ramp(p[:, 1], -5.70, -5.95)
     nose *= ramp(p[:, 2], 1.40, 1.55) * ramp(p[:, 2] + 0.25 * np.abs(p[:, 0]), 2.74, 2.44)
     lids = ramp(eye_gap(rest), 0.050, 0.022)
-    cleft = 0.9 * lip_line(rest) * ramp(np.abs(p[:, 0]), 1.25, 0.70)
+    cleft = 0.8 * lip_line(rest, 0.7) * ramp(np.abs(p[:, 0]), 1.05, 0.50)
     return np.where(part == HEAD, np.maximum.reduce([nose, lids, cleft]), 0.0)
 
 

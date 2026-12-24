@@ -139,7 +139,7 @@ def hair_material(name: str, fixed: tuple[float, float, float] | None = None) ->
     hair.inputs["Roughness"].default_value = 0.30
     hair.inputs["Radial Roughness"].default_value = 0.42
     hair.inputs["Coat"].default_value = 0.0
-    hair.inputs["IOR"].default_value = 1.34
+    hair.inputs["IOR"].default_value = 1.29
     hair.inputs["Random Roughness"].default_value = 0.25
     out = tree.nodes.new("ShaderNodeOutputMaterial")
     tree.links.new(hair.outputs["BSDF"], out.inputs["Surface"])
@@ -152,7 +152,7 @@ def hair_material(name: str, fixed: tuple[float, float, float] | None = None) ->
     info = tree.nodes.new("ShaderNodeHairInfo")
     root = tree.nodes.new("ShaderNodeMapRange")
     root.inputs["To Min"].default_value = 0.72
-    root.inputs["To Max"].default_value = 1.30
+    root.inputs["To Max"].default_value = 1.14
     both = tree.nodes.new("ShaderNodeMath")
     both.operation = "MULTIPLY"
     scale = tree.nodes.new("ShaderNodeVectorMath")
@@ -178,7 +178,7 @@ def _skin_material() -> bpy.types.Material:
     dim.inputs["Scale"].default_value = 0.62
     tree.links.new(colors.outputs["Color"], dim.inputs[0])
     last = dim.outputs["Vector"]
-    for attribute, color in (("cup", (0.092, 0.047, 0.030)), ("bare", (0.0060, 0.0046, 0.0044))):
+    for attribute, color in (("cup", (0.086, 0.047, 0.031)), ("bare", (0.0060, 0.0046, 0.0044))):
         source = tree.nodes.new("ShaderNodeAttribute")
         source.attribute_name = attribute
         mix = tree.nodes.new("ShaderNodeMix")
@@ -283,7 +283,8 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     pale = brown + (0.42 - brown) * ramp(shade[rows], 0.94, 0.60)
     tone -= np.where(groom.single, pale, 0)
     tone += np.where(groom.single, 0.0, 0.045)
-    groom.metres = np.where(groom.single, groom.metres * 1.18, groom.metres)
+    # Longer than the rest they would be all one sees where the body turns out of view.
+    groom.metres = np.where(groom.single, groom.metres * 0.96, groom.metres)
     # A few long hairs leave the tip of each ear.
     tip = ear_share(skin.rest[rows]) * ramp(skin.rest[rows, 2], 0.1045, 0.1070)
     tip *= (skin.part[rows] == HEAD) * (groom.rnd < 0.05)
@@ -316,7 +317,8 @@ def _ear_fans(skin: Skin, p: Field, normal: Field, seed: int) -> bpy.types.Objec
     rng = np.random.default_rng(seed + 22)
     across, height = ear_place(skin.rest)
     here = inner_ear(skin, normal) > 0.02
-    weight = here * (0.12 + 0.88 * ramp(across, 0.10, -0.55)) * ramp(height, 0.95, 0.70)
+    weight = here * (0.25 + 0.75 * ramp(across, 0.10, -0.55)) * ramp(height, 0.95, 0.70)
+    weight *= ramp(across, 0.80, 0.60)  # on the outer rim they would stand off the ear
     pick = rng.choice(len(p), 2200, p=weight / weight.sum())
     n = len(pick)
     turn = np.array(skin.head)[:3, :3]

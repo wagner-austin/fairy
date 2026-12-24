@@ -123,8 +123,8 @@ def _slender(v: Field) -> Field:
         lean = p[:, 1] - place - 0.30 * (p[:, 2] - 0.20)
         p[:, 0] *= 1 + swell * flank * np.exp(-((lean / (0.013 if swell < 0 else 0.030)) ** 2))
     # The buttocks stand out behind, under the root of the tail.
-    seat = ramp(p[:, 1], 0.085, 0.130) * ramp(p[:, 2], 0.125, 0.185) * ramp(p[:, 2], 0.262, 0.235)
-    p[:, 1] += 0.012 * seat * ramp(p[:, 1], 0.165, 0.145)
+    seat = ramp(p[:, 1], 0.085, 0.130) * ramp(p[:, 2], 0.125, 0.185) * ramp(p[:, 2], 0.285, 0.250)
+    p[:, 1] += 0.015 * seat * ramp(p[:, 1], 0.170, 0.150)
     upper = ramp(-p[:, 1], 0.080, 0.125) * ramp(p[:, 2], 0.05, 0.09)
     p[:, 1] += (p[:, 1] + 0.148) * 0.06 * upper * (1 - ramp(p[:, 2], 0.14, 0.19))
     # Below the thigh the sculpt's hind legs are columns: draw them in to slender hocks.
@@ -150,8 +150,8 @@ def _neck() -> tuple[Field, Field]:
             (-0.206, 0.218, -0.086, 0.324, 0.067),
             (-0.218, 0.258, -0.102, 0.337, 0.058),
             (-0.223, 0.284, -0.119, 0.352, 0.052),
-            (-0.229, 0.306, -0.140, 0.373, 0.051),
-            (-0.232, 0.326, -0.164, 0.390, 0.050),
+            (-0.229, 0.306, -0.138, 0.378, 0.051),
+            (-0.232, 0.326, -0.156, 0.402, 0.049),
         ]
     )
     rows, spokes = 41, 96
@@ -471,7 +471,7 @@ def relax(skin: Skin, rounds: int = 14) -> None:
     for _ in range(80):  # and the tail grows out of the rump without a notch below it
         p += pull() * root[:, None] * 0.8
     rump = (skin.part == BODY) * ramp(q[:, 1], 0.085, 0.120) * ramp(q[:, 2], 0.170, 0.205)
-    for _ in range(110):  # and croup and buttocks make one round
+    for _ in range(220):  # and croup and buttocks make one round
         p += pull() * rump[:, None] * 0.8
     across, _ = ear_place(q)
     rim = on_ear * ramp(1 - np.abs(across), 0.10, 0.02)

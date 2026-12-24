@@ -19,7 +19,7 @@ CORNER = 0.76  # and to the inner corner
 # Left ear: where its front edge leaves the crown, where it ends on the cheek, and its tip.
 EAR_IN = np.array([0.0138, -0.035, 0.0755])
 EAR_OUT = np.array([0.0446, -0.009, 0.0525])
-EAR_TIP = np.array([0.0480, -0.021, 0.1078])
+EAR_TIP = np.array([0.0484, -0.020, 0.1096])
 # Along the midline, by height: how far the sculpt's face moves back, and how wide that reaches.
 _FACE = np.array(
     [
