@@ -115,7 +115,7 @@ def _slender(v: Field) -> Field:
     # Seen from the front the shoulder is widest high up and slimmer at the elbow.
     slope = ramp(p[:, 2], 0.200, 0.275)
     p[:, 0] *= 1 + ramp(-p[:, 1], 0.05, 0.12) * ramp(p[:, 2], 0.10, 0.16) * (0.130 * slope - 0.040)
-    croup = 0.021 * ramp(p[:, 1], 0.085, 0.165) + 0.012 * ramp(p[:, 1], 0.105, 0.150)
+    croup = 0.021 * ramp(p[:, 1], 0.090, 0.165) + 0.012 * ramp(p[:, 1], 0.125, 0.160)
     p[:, 2] -= croup * ramp(p[:, 2], 0.20, 0.27)  # it falls away before the tail begins
     # Shoulder and thigh stand out from the ribs, with a hollow before and behind them.
     flank = ramp(p[:, 2], 0.140, 0.170) * ramp(p[:, 2], 0.265, 0.225)

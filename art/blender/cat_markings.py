@@ -74,7 +74,7 @@ def _face(p: Field) -> Field:
     jaw = ramp(high - 0.50 * wide + 0.35 * ragged, 1.45, -0.20) * ramp(wide, 0.8, 2.2)
     shade += (0.78 - shade) * 0.75 * jaw
     chin = ramp(high + 0.3 * ragged, 1.30, 0.70) * ramp(wide, 2.4, 1.0)
-    shade += (0.84 - shade) * 0.80 * chin
+    shade += (0.77 - shade) * 0.85 * chin
     # Brown skin tones show through the thin hair below each eye.
     below = _bump(p, (1.65, -4.4, 3.42), (0.95, 2.2, 0.24))
     shade -= 0.15 * below * (1 + 0.8 * ragged)
@@ -100,7 +100,7 @@ def _trunk(p: Field) -> Field:
     shade -= 0.14 * ramp(y, 0.0, 0.08) * ramp(y, 0.190, 0.120) * ramp(z, 0.235, 0.262)
     lean = y + 0.30 * (z - 0.27) + 0.010 * warp
     shade -= 0.17 * np.exp(-(((lean + 0.074) / 0.042) ** 2) - ((z - 0.262) / 0.036) ** 2)
-    shade += 0.09 * np.exp(-(((lean - 0.068) / 0.044) ** 2) - ((z - 0.255) / 0.040) ** 2)
+    shade += 0.15 * np.exp(-(((lean - 0.068) / 0.044) ** 2) - ((z - 0.255) / 0.040) ** 2)
     # Ghost tabby: broken bars that never quite close.
     bars = 0.5 * np.sin(2 * np.pi * lean / 0.040 + 1.4 * warp)
     flank = ramp(z, 0.165, 0.205) * ramp(-y, 0.12, 0.05)
@@ -156,7 +156,7 @@ def bare(rest: Field, part: Field) -> Field:
     nose = ramp(np.abs(p[:, 0]) - reach, 0.06, -0.02) * ramp(p[:, 1], -5.70, -5.95)
     nose *= ramp(p[:, 2], 1.40, 1.55) * ramp(p[:, 2] + 0.25 * np.abs(p[:, 0]), 2.74, 2.44)
     lids = ramp(eye_gap(rest), 0.050, 0.022)
-    cleft = 0.8 * lip_line(rest) * ramp(np.abs(p[:, 0]), 0.30, 0.12)
+    cleft = 0.9 * lip_line(rest) * ramp(np.abs(p[:, 0]), 1.25, 0.70)
     return np.where(part == HEAD, np.maximum.reduce([nose, lids, cleft]), 0.0)
 
 

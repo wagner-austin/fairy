@@ -288,6 +288,7 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     tip = ear_share(skin.rest[rows]) * ramp(skin.rest[rows, 2], 0.1045, 0.1070)
     tip *= (skin.part[rows] == HEAD) * (groom.rnd < 0.05)
     groom.metres = np.where(tip > 0.5, 0.0085, groom.metres)
+    tone = np.where(tip > 0.5, 1.0, tone)
     # Off the sleek flank a few hairs stand up and soften her outline.
     y, z = skin.rest[rows, 1], skin.rest[rows, 2]
     flank = (skin.part[rows] == BODY) * ramp(y, -0.13, -0.07) * ramp(z, 0.17, 0.21)
