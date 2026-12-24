@@ -279,8 +279,9 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     # What the eye reads as fur are single pale guard hairs, a pixel wide, over a calm ground.
     groom.single = (~groom.under) & (rng.random(groom.n) < 0.085)
     # The mask stays black; on legs, tail and the backs of the ears brown hairs show.
-    face = (skin.part[rows] == HEAD) * (1 - ear_share(skin.rest[rows]))
-    brown = np.where(np.isin(skin.part[rows], (PAW, TAIL)), 0.10, 0.08)
+    paw = skin.part[rows] == PAW
+    short = (skin.part[rows] == HEAD) * (1 - ear_share(skin.rest[rows])) + 1.6 * paw
+    brown = np.where(paw, 0.17, np.where(skin.part[rows] == TAIL, 0.10, 0.08))
     pale = brown + (0.42 - brown) * ramp(shade[rows], 0.94, 0.60)
     y, z = skin.rest[rows, 1], skin.rest[rows, 2]
     # The face is calm; from the shoulder back the single hairs stand out clear and long.
@@ -290,7 +291,7 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     tone += np.where(groom.single, 0.0, 0.045 + 0.030 * clear)
     # Much longer than the rest they would be all one sees where the body turns out of view.
     groom.metres = np.where(
-        groom.single, groom.metres * (0.96 + 0.16 * clear + 0.25 * face), groom.metres
+        groom.single, groom.metres * (0.96 + 0.16 * clear + 0.25 * short), groom.metres
     )
     # A few long hairs leave the tip of each ear.
     tip = ear_share(skin.rest[rows]) * ramp(skin.rest[rows, 2], 0.1045, 0.1070)
@@ -305,8 +306,8 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     fibre = np.where(groom.single, 1.05 + 0.25 * groom.rnd, 0.95 + 0.08 * groom.rnd)
     t = np.linspace(0, 1, K + 1)
     thick = np.where(groom.under, 0.000060, np.where(groom.single, 0.000150, 0.000082))
-    # On the short hair of the face only the single ones are wide enough to be told apart.
-    thick *= np.clip(size[rows] / 0.012, 0.50 + 0.30 * face * groom.single, 1.0)
+    # On the short hair of face and paws only the single ones are wide enough to be told apart.
+    thick *= np.clip(size[rows] / 0.012, 0.50 + 0.30 * np.minimum(short, 1) * groom.single, 1.0)
     radius = thick[:, None] * (1 - 0.86 * t**1.6)[None, :]
     fur = strands(
         "Emma coat",

@@ -184,7 +184,7 @@ def lengths(rest: Field, part: Field) -> Field:
     trunk = 0.0130 + 0.002 * ramp(z, 0.21, 0.17)
     trunk -= 0.0045 * ramp(-rest[:, 1], 0.09, 0.16)  # short and dense on neck and chest
     trunk -= 0.0015 * ramp(rest[:, 1], 0.05, 0.12)
-    leg = 0.0022 + 0.0012 * ramp(z, 0.012, 0.030) + 0.0076 * ramp(z, 0.03, 0.20)
+    leg = 0.0032 + 0.0016 * ramp(z, 0.012, 0.030) + 0.0062 * ramp(z, 0.03, 0.16)
     leg *= 1 - 0.55 * toe_groove(rest, part)
     p = rest / CM / HEAD_SCALE * 1.12
     back = ramp(p[:, 1], -5.6, 1.5)
