@@ -49,7 +49,7 @@ def _face(p: Field) -> Field:
     muzzle = 2.4 * _bump(p, (0.4, -5.8, 2.3), (2.3, 2.6, 1.9))
     # Hair by hair the blaze frays into uneven lines that run up over the forehead.
     along = p * np.array([1.0, 0.16, 0.16])
-    lines = 0.9 * waves(along, 33, 0.46 * CM) + 0.6 * waves(along, 37, 0.24 * CM)
+    lines = 0.9 * waves(along, 33, 0.31 * CM) + 0.6 * waves(along, 37, 0.17 * CM)
     reach = 1.45 - 0.52 * np.clip(high - 4.0, 0, 1.8) + 0.24 * lines * ramp(high, 4.0, 5.2)
     blaze = np.exp(-((wide / np.maximum(reach, 0.30)) ** 2)) * front
     blaze *= (1.8 - 1.0 * ramp(high, 4.4, 5.6)) * (1 + 0.45 * lines * ramp(high, 4.6, 5.6))
@@ -79,7 +79,7 @@ def _face(p: Field) -> Field:
     below = _bump(p, (1.65, -4.4, 3.42), (0.95, 2.2, 0.24))
     shade -= 0.15 * below * (1 + 0.8 * ragged)
     shade = np.maximum(shade, 0.97 * ramp(eye_gap(p) + 0.05 * ragged, 0.30, 0.08))
-    shade -= 0.38 * tear_duct(p, 0.0070)
+    shade -= 0.26 * tear_duct(p, 0.0060)
     shade -= 0.07 * _bump(p, (0.95, -5.6, 1.35), (0.60, 1.2, 0.50))  # so the lips read dark
     across, _ = ear_place(p)
     ear = 0.98 - 0.07 * ear_share(p) * ramp(1 - np.abs(across), 0.05, 0.45)  # brown shines through
@@ -94,12 +94,12 @@ def _trunk(p: Field) -> Field:
     shade += 0.09 + 0.12 * ramp(z, 0.235, 0.315) * ramp(y + 0.012 * warp, -0.115, -0.010)  # saddle
     shade += 0.03 * ramp(x, 0.024, 0.0) * ramp(z, 0.25, 0.31) * ramp(y, -0.05, 0.04)
     withers = ramp(z, 0.265, 0.315) * ramp(y, -0.120, -0.045) * ramp(y, 0.040, -0.040)
-    shade += 0.02 * withers * (1 + 0.3 * fleck)  # the dark of the back begins at the withers
+    shade -= 0.05 * withers * (1 + 0.3 * fleck)  # brown leads into the dark of the back
     shade -= 0.11 * ramp(y, 0.095, 0.145) * ramp(z, 0.275, 0.225)  # the back of the thighs
     # Brown over the croup, with the dark of the tail running up along the spine.
     shade -= 0.14 * ramp(y, 0.0, 0.08) * ramp(y, 0.190, 0.120) * ramp(z, 0.235, 0.262)
     lean = y + 0.30 * (z - 0.27) + 0.010 * warp
-    shade -= 0.17 * np.exp(-(((lean + 0.074) / 0.042) ** 2) - ((z - 0.262) / 0.036) ** 2)
+    shade -= 0.13 * np.exp(-(((lean + 0.074) / 0.042) ** 2) - ((z - 0.262) / 0.036) ** 2)
     shade += 0.15 * np.exp(-(((lean - 0.068) / 0.044) ** 2) - ((z - 0.255) / 0.040) ** 2)
     # Ghost tabby: broken bars that never quite close.
     bars = 0.5 * np.sin(2 * np.pi * lean / 0.040 + 1.4 * warp)
@@ -165,7 +165,7 @@ def inner_ear(skin: Skin, normals: Field) -> Field:
     turn = np.array(skin.head)[:3, :3]
     local = normals @ (turn / np.linalg.norm(turn[:, 0]))
     local[:, 0] *= np.sign(skin.rest[:, 0])
-    facing = ramp((local * ear_axis(skin.rest)).sum(axis=1), -0.05, 0.35)
+    facing = ramp((local * ear_axis(skin.rest)).sum(axis=1), -0.45, -0.05)
     inside = ear_share(skin.rest) * ear_inside(skin.rest)
     return np.where(skin.part == HEAD, facing * inside, 0.0)
 

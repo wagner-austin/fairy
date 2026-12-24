@@ -139,7 +139,7 @@ def hair_material(name: str, fixed: tuple[float, float, float] | None = None) ->
     hair.inputs["Roughness"].default_value = 0.30
     hair.inputs["Radial Roughness"].default_value = 0.42
     hair.inputs["Coat"].default_value = 0.0
-    hair.inputs["IOR"].default_value = 1.29
+    hair.inputs["IOR"].default_value = 1.33
     hair.inputs["Random Roughness"].default_value = 0.25
     out = tree.nodes.new("ShaderNodeOutputMaterial")
     tree.links.new(hair.outputs["BSDF"], out.inputs["Surface"])
@@ -328,7 +328,8 @@ def _ear_fans(skin: Skin, p: Field, normal: Field, seed: int) -> bpy.types.Objec
     way = unit(way @ (turn / np.linalg.norm(turn[:, 0])).T)
     up = normal[pick]
     way = unit(way - up * (way * up).sum(axis=1, keepdims=True))
-    size = rng.uniform(0.006, 0.013, n)[:, None, None]
+    room = np.clip((0.85 - across[pick]) / 1.2, 0.15, 1.0)  # none reaches past the outer edge
+    size = (rng.uniform(0.006, 0.013, n) * room)[:, None, None]
     t = np.linspace(0, 1, K + 1)[None, :, None]
     lift = up[:, None] * (0.42 * t - 0.12 * t**2)
     points = p[pick][:, None] + (way[:, None] * t + lift) * size
