@@ -284,7 +284,7 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     flank = (skin.part[rows] == BODY) * ramp(y, -0.13, -0.07) * ramp(z, 0.17, 0.21)
     flank *= ramp(y, 0.13, 0.09)
     stands = (~groom.under) & (rng.random(groom.n) < 0.16)
-    groom.lay = groom.lay * np.where(stands, 1 + 1.5 * (1 - flank), 1)
+    groom.lay = groom.lay * np.where(stands, 1 + 1.2 * (1 - flank), 1)
     fibre = np.where(groom.single, 1.05 + 0.25 * groom.rnd, 0.95 + 0.08 * groom.rnd)
     t = np.linspace(0, 1, K + 1)
     thick = np.where(groom.under, 0.000060, np.where(groom.single, 0.000150, 0.000082))
@@ -310,7 +310,7 @@ def _ear_fans(skin: Skin, p: Field, normal: Field, seed: int) -> bpy.types.Objec
     pick = rng.choice(len(p), 1500, p=weight / weight.sum())
     n = len(pick)
     turn = np.array(skin.head)[:3, :3]
-    way = np.tile(unit(EAR_OUT - EAR_IN) + (0, 0, 0.55), (n, 1))
+    way = np.tile(unit(EAR_OUT - EAR_IN) + np.array([0, 0, 0.55]), (n, 1))
     way += rng.normal(size=(n, 3)) * 0.13
     way[:, 0] *= np.sign(skin.rest[pick, 0])
     way = unit(way @ (turn / np.linalg.norm(turn[:, 0])).T)

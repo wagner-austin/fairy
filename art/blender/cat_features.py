@@ -190,7 +190,7 @@ def whiskers(skin: Skin, seed: int) -> bpy.types.Object:
         path = (aim * t[:, None] + droop * (t**2.2)[:, None]) * size * 0.01
         points.append(start + path @ turn.T)
     n = len(points)
-    radius = np.tile(0.000115 * (1 - 0.94 * t**1.3), (n, 1))
+    radius = np.tile(0.000150 * (1 - 0.94 * t**1.3), (n, 1))
     mat = hair_material("Whiskers", (0.93, 0.92, 0.90))
     mat.node_tree.nodes["Principled Hair BSDF"].inputs["Roughness"].default_value = 0.22
     return strands("Whiskers", np.array(points), radius, mat)

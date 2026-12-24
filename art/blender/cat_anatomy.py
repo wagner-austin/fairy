@@ -113,10 +113,10 @@ def _slender(v: Field) -> Field:
     p[:, 0] *= 1 - 0.18 * ramp(p[:, 1], 0.0, 0.08) * ramp(p[:, 2], 0.13, 0.19)
     # Seen from the front the shoulder is widest high up and slimmer at the elbow.
     slope = ramp(p[:, 2], 0.200, 0.275)
-    p[:, 0] *= 1 + ramp(-p[:, 1], 0.05, 0.12) * ramp(p[:, 2], 0.10, 0.16) * (0.080 * slope - 0.035)
-    p[:, 2] -= 0.013 * ramp(p[:, 1], 0.080, 0.150) * ramp(p[:, 2], 0.20, 0.27)  # rounded croup
+    p[:, 0] *= 1 + ramp(-p[:, 1], 0.05, 0.12) * ramp(p[:, 2], 0.10, 0.16) * (0.090 * slope - 0.040)
+    p[:, 2] -= 0.021 * ramp(p[:, 1], 0.065, 0.150) * ramp(p[:, 2], 0.20, 0.27)  # rounded croup
     upper = ramp(-p[:, 1], 0.080, 0.125) * ramp(p[:, 2], 0.05, 0.09)
-    p[:, 1] += (p[:, 1] + 0.148) * 0.26 * upper * (1 - ramp(p[:, 2], 0.14, 0.19))
+    p[:, 1] += (p[:, 1] + 0.148) * 0.06 * upper * (1 - ramp(p[:, 2], 0.14, 0.19))
     for front, middle in ((True, -0.155), (False, 0.035)):
         limb = (p[:, 1] < -0.10) if front else (p[:, 1] > -0.03)
         low = limb * (1 - ramp(p[:, 2], 0.05, 0.11))
@@ -133,8 +133,8 @@ def _neck() -> tuple[Field, Field]:
         [  # throat y and z, nape y and z, half width
             (-0.172, 0.178, -0.072, 0.314, 0.058),
             (-0.206, 0.218, -0.086, 0.328, 0.067),
-            (-0.218, 0.258, -0.102, 0.343, 0.061),
-            (-0.223, 0.284, -0.119, 0.358, 0.051),
+            (-0.218, 0.258, -0.102, 0.343, 0.058),
+            (-0.223, 0.284, -0.119, 0.358, 0.048),
             (-0.229, 0.306, -0.140, 0.377, 0.044),
             (-0.232, 0.326, -0.164, 0.392, 0.042),
         ]
@@ -426,7 +426,7 @@ def relax(skin: Skin, rounds: int = 14) -> None:
         p += pull() * melt * 0.6
     for _ in range(420):  # the neck flows into the shoulders without a crease
         p += pull() * joint[:, None] * 0.8
-    root = np.exp(-(((q - np.array([0, 0.150, 0.258])) / 0.030) ** 2).sum(axis=1)) * (1 - head)
+    root = np.exp(-(((q - np.array([0, 0.150, 0.250])) / 0.030) ** 2).sum(axis=1)) * (1 - head)
     for _ in range(80):  # and the tail grows out of the rump without a notch below it
         p += pull() * root[:, None] * 0.8
     face = head * ramp(-q[:, 1], -0.018, 0.012) * (1 - np.maximum(on_ear, top))

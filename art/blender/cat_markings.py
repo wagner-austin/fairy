@@ -69,9 +69,12 @@ def _face(p: Field) -> Field:
     shade = base + (0.99 - base) * np.clip(mask, 0, 1)
     # Towards the jaw the mask pales into the throat before the head ends.
     jaw = ramp(high - 0.50 * wide + 0.35 * ragged, 1.45, -0.20) * ramp(wide, 0.8, 2.2)
-    shade += (0.58 - shade) * 0.85 * jaw
-    chin = ramp(high + 0.3 * ragged, 0.95, 0.10) * ramp(wide, 2.4, 1.2)
-    shade += (0.82 - shade) * 0.75 * chin
+    shade += (0.64 - shade) * 0.80 * jaw
+    chin = ramp(high + 0.3 * ragged, 1.30, 0.70) * ramp(wide, 2.4, 1.0)
+    shade += (0.76 - shade) * 0.80 * chin
+    # Brown skin tones show through the thin hair below each eye.
+    below = _bump(p, (1.75, -4.4, 3.05), (1.00, 2.2, 0.30))
+    shade -= 0.20 * below * (1 + 0.8 * ragged)
     shade = np.maximum(shade, 0.97 * ramp(eye_gap(p) + 0.05 * ragged, 0.42, 0.10))
     shade -= 0.30 * tear_duct(p, 0.0060)
     return np.maximum(shade, 0.98 * ear_mask(p))
@@ -85,10 +88,10 @@ def _trunk(p: Field) -> Field:
     shade += 0.09 + 0.12 * ramp(z, 0.235, 0.315) * ramp(y + 0.012 * warp, -0.140, -0.020)  # saddle
     shade += 0.05 * ramp(x, 0.024, 0.0) * ramp(z, 0.25, 0.31) * ramp(y, -0.05, 0.04)
     withers = ramp(z, 0.265, 0.315) * ramp(y, -0.205, -0.110) * ramp(y, 0.030, -0.080)
-    shade += 0.11 * withers * (0.8 * fleck - 0.5)
+    shade += 0.13 * withers * (1 + 0.5 * fleck)  # the dark of the back begins at the withers
     shade += 0.06 * ramp(y, 0.085, 0.145) * ramp(z, 0.285, 0.225)  # the back of the thighs
     # Brown over the croup, with the dark of the tail running up along the spine.
-    shade -= 0.15 * ramp(y, 0.0, 0.08) * ramp(y, 0.150, 0.115) * ramp(z, 0.235, 0.275)
+    shade -= 0.20 * ramp(y, 0.0, 0.08) * ramp(y, 0.150, 0.115) * ramp(z, 0.230, 0.265)
     shade += 0.05 * ramp(x, 0.020, 0.004) * ramp(y, 0.03, 0.13) * ramp(z, 0.235, 0.275)
     lean = y + 0.30 * (z - 0.27) + 0.010 * warp
     shade -= 0.17 * np.exp(-(((lean + 0.074) / 0.042) ** 2) - ((z - 0.262) / 0.036) ** 2)
@@ -129,7 +132,7 @@ def darkness(rest: Field, part: Field) -> Field:
     limb *= ramp(z, 0.245, 0.165)
     limb = np.where(part == PAW, np.maximum(limb, ramp(z, 0.215, 0.140)), limb)
     shade = np.where(part == HEAD, _face(rest), body + (legs - body) * limb)
-    along = np.linalg.norm(rest - np.array([0, 0.150, 0.277]), axis=1)
+    along = np.linalg.norm(rest - np.array([0, 0.150, 0.269]), axis=1)
     tail = body + (0.99 - body) * ramp(along, -0.010, 0.045)
     return np.clip(np.where(part == TAIL, tail, shade), 0, 1)
 
@@ -171,7 +174,7 @@ def lengths(rest: Field, part: Field) -> Field:
     # Tufts stand along the whole foot of the ear and hide the fold it grows from.
     foot = np.exp(-(((above_ear_line(rest) + 0.0020) / 0.0055) ** 2))
     foot *= ramp(np.abs(rest[:, 0]), 0.012, 0.020) * ramp(rest[:, 1], 0.002, -0.008)
-    foot *= ramp(np.abs(rest[:, 0]), 0.043, 0.036)
+    foot *= ramp(np.abs(rest[:, 0]), 0.044, 0.039)
     face += (0.0022 + 0.0028 * ramp(z, 0.102, 0.107) - face) * ear_mask(rest)  # tufted tips
     face += 0.0090 * foot
     face *= 0.55 + 0.45 * ramp(eye_gap(rest), 0.05, 0.5)

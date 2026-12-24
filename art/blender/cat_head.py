@@ -19,7 +19,7 @@ CORNER = 0.72  # and to the inner corner
 # Left ear: where its front edge leaves the crown, where it ends on the cheek, and its tip.
 EAR_IN = np.array([0.0138, -0.035, 0.0755])
 EAR_OUT = np.array([0.0446, -0.009, 0.0525])
-EAR_TIP = np.array([0.0470, -0.027, 0.1090])
+EAR_TIP = np.array([0.0468, -0.024, 0.1062])
 # Along the midline, by height: how far the sculpt's face moves back, and how wide that reaches.
 _FACE = np.array(
     [
@@ -159,7 +159,7 @@ def crown() -> tuple[Field, Field]:
     )
     ball[..., 2] *= np.where(ball[..., 2] < 0, 0.35, 1)
     center = np.array([0, 0.006, 0.036])
-    size = np.array([0.0400, 0.0330, 0.0420])
+    size = np.array([0.0400, 0.0330, 0.0402])
     return _shell(center + ball * size, center + ball * size * 0.90)
 
 
