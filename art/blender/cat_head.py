@@ -14,12 +14,12 @@ from mathutils import Matrix, Vector
 
 SOURCES = Path(__file__).resolve().parents[2] / "assets" / "cat-sources"
 HEAD_SCALE = 1.12
-LID = 0.64  # from the pupil to the outer corner of the open eye, in radians on the ball
-CORNER = 0.72  # and to the inner corner
+LID = 0.70  # from the pupil to the outer corner of the open eye, in radians on the ball
+CORNER = 0.80  # and to the inner corner
 # Left ear: where its front edge leaves the crown, where it ends on the cheek, and its tip.
 EAR_IN = np.array([0.0138, -0.035, 0.0755])
 EAR_OUT = np.array([0.0446, -0.009, 0.0525])
-EAR_TIP = np.array([0.0468, -0.024, 0.1062])
+EAR_TIP = np.array([0.0474, -0.019, 0.1105])
 # Along the midline, by height: how far the sculpt's face moves back, and how wide that reaches.
 _FACE = np.array(
     [
@@ -165,7 +165,7 @@ def crown() -> tuple[Field, Field]:
 
 def _ear_width(rise: Field) -> Field:
     """Half width of an ear from its base at nought to its rounded tip at one."""
-    return np.maximum((1 - rise**1.55) ** 0.64, 0.05)
+    return np.maximum((1 - rise**1.45) ** 0.74, 0.05)
 
 
 def ear_place(p: Field) -> tuple[Field, Field]:
@@ -234,8 +234,8 @@ def lid_edges(u: Field) -> tuple[Field, Field]:
     """Upper and lower lid margin in radians over the horizontal angle ``u``."""
     s = np.clip(np.where(u < 0, -u / CORNER, u / LID), 0, 1)
     sink = 0.20 * np.where(u < 0, s, 0) ** 2.5  # the inner corner dips into the tear duct
-    top = 0.36 * (1 - s**2.8) ** 0.85 - sink
-    return top, -0.52 * (1 - s**2.4) ** 0.85 - sink
+    top = 0.335 * (1 - s**2.2) ** 0.95 - sink
+    return top, -0.495 * (1 - s**2.0) ** 0.95 - sink
 
 
 def lid_gap(q: Field) -> Field:
@@ -317,7 +317,7 @@ def ear(side: float) -> tuple[Field, Field]:
     edge = np.sin(a)[None, :, None] * base / 2
     back = -np.cos(a)[None, :, None] * open_to
     inner = spine[:, None] + edge * width[:, None, None] + back * depth[:, None, None]
-    thick = 0.0020 * unit(edge / np.linalg.norm(base) * 2 + back)
+    thick = 0.0016 * unit(edge / np.linalg.norm(base) * 2 + back)
     outer = inner + thick
     # Two folds rise from the bottom of the cup, the longer one along its outer side.
     for place, wide, high, end in ((1.0, 0.17, 0.0085, 0.62), (0.30, 0.17, 0.0075, 0.40)):

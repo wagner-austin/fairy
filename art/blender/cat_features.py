@@ -112,7 +112,7 @@ def _rim(center: Vector, radius: float, frame: Field, mat: bpy.types.Material) -
     d = np.stack([np.sin(u) * np.cos(w), np.cos(u) * np.cos(w), np.sin(w)], axis=1)
     path = d @ frame.T * (radius + 0.0009) + np.array(center)
     curve = bpy.data.curves.new("Lid margin", "CURVE")
-    curve.dimensions, curve.bevel_depth, curve.bevel_resolution = "3D", 0.00032, 4
+    curve.dimensions, curve.bevel_depth, curve.bevel_resolution = "3D", 0.00022, 4
     line = curve.splines.new("POLY")
     line.points.add(len(path) - 1)
     line.points.foreach_set("co", np.column_stack([path, np.ones(len(path))]).ravel())

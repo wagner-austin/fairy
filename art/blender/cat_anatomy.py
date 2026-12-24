@@ -115,6 +115,9 @@ def _slender(v: Field) -> Field:
     slope = ramp(p[:, 2], 0.200, 0.275)
     p[:, 0] *= 1 + ramp(-p[:, 1], 0.05, 0.12) * ramp(p[:, 2], 0.10, 0.16) * (0.090 * slope - 0.040)
     p[:, 2] -= 0.021 * ramp(p[:, 1], 0.085, 0.165) * ramp(p[:, 2], 0.20, 0.27)  # rounded croup
+    # The buttocks stand out behind, under the root of the tail.
+    seat = ramp(p[:, 1], 0.085, 0.130) * ramp(p[:, 2], 0.125, 0.185) * ramp(p[:, 2], 0.262, 0.235)
+    p[:, 1] += 0.012 * seat * ramp(p[:, 1], 0.165, 0.145)
     upper = ramp(-p[:, 1], 0.080, 0.125) * ramp(p[:, 2], 0.05, 0.09)
     p[:, 1] += (p[:, 1] + 0.148) * 0.06 * upper * (1 - ramp(p[:, 2], 0.14, 0.19))
     # Below the thigh the sculpt's hind legs are columns: draw them in to slender hocks.
@@ -140,8 +143,8 @@ def _neck() -> tuple[Field, Field]:
             (-0.206, 0.218, -0.086, 0.328, 0.067),
             (-0.218, 0.258, -0.102, 0.343, 0.058),
             (-0.223, 0.284, -0.119, 0.358, 0.048),
-            (-0.229, 0.306, -0.140, 0.377, 0.044),
-            (-0.232, 0.326, -0.164, 0.392, 0.042),
+            (-0.229, 0.306, -0.140, 0.374, 0.044),
+            (-0.232, 0.326, -0.164, 0.386, 0.042),
         ]
     )
     rows, spokes = 41, 96
@@ -189,6 +192,14 @@ def _toe_places(bones: list[Bone]) -> list[tuple[str, Field, float]]:
             (1.5, 0.007, 0.0112),
         )
     ]
+
+
+def toe_groove(rest: Field, part: Field) -> Field:
+    """One in the furrows between the toes and beside the outer ones."""
+    side, y = np.abs(rest[:, 0]) - 0.051, rest[:, 1]
+    away = np.abs(side[:, None] - np.array([-0.0084, 0.0, 0.0084])).min(axis=1)
+    ahead = np.maximum(ramp(y, -0.166, -0.174), ramp(y, 0.022, 0.012) * ramp(y, -0.08, -0.05))
+    return (part == PAW) * np.exp(-((away / 0.0014) ** 2)) * ahead * ramp(rest[:, 2], 0.030, 0.020)
 
 
 def _claws(bones: list[Bone], moves: dict[str, Matrix]) -> Field:
@@ -446,5 +457,10 @@ def relax(skin: Skin, rounds: int = 14) -> None:
     amount = np.clip(np.maximum(amount, 0.6 * lid), 0.06, 1)[:, None]
     for i in range(rounds * 2):
         p += pull() * amount * (0.6 if i % 2 == 0 else -0.52)
+    mesh.vertices.foreach_set("co", p.astype(np.float32).ravel())
+    mesh.update()
+    normal = np.empty(n * 3)
+    mesh.vertex_normals.foreach_get("vector", normal)
+    p -= normal.reshape(n, 3) * 0.0020 * toe_groove(q, skin.part)[:, None]
     mesh.vertices.foreach_set("co", p.astype(np.float32).ravel())
     mesh.update()
