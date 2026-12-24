@@ -25,6 +25,7 @@ from cat_head import (
     open_eyes,
 )
 from cat_nose import under_leather
+from cat_pose import curled
 from cat_sculpt import HEAD_AT, HEAD_GROW, head_share, mean, tail_lead, tail_path, to_head, trimmed
 
 VOXEL = 0.0010
@@ -33,11 +34,12 @@ NECK = np.array([0.0, -0.205, 0.315])  # she turns her head about the upright th
 
 @dataclass(frozen=True)
 class Stance:
-    """How a standing view differs from the sculpt: the head's turn, nod and rise."""
+    """How a view differs from the sculpt: the standing head's turn, nod and rise, or lying down."""
 
     yaw: float = 0.0  # degrees to her left
     nod: float = 0.0  # degrees, chin up
     rise: float = 0.0  # metres
+    curled: bool = False
 
 
 @dataclass(frozen=True)
@@ -225,7 +227,10 @@ def build_skin(stance: Stance) -> Skin:
     e = _edges(obj)
     for _ in range(14):
         flow = unit(flow + 0.6 * (mean(e, flow) - flow))
-    place, flow, frame = _posed(p, flow, stance)
+    if stance.curled:
+        place, flow, frame = curled(p, flow, tail, head, e)
+    else:
+        place, flow, frame = _posed(p, flow, stance)
     obj.data.vertices.foreach_set("co", place.astype(np.float32).ravel())
     obj.data.update()
     return Skin(obj, p, q, flow, head, leg, tail, frame)

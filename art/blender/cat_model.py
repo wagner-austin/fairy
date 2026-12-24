@@ -14,11 +14,12 @@ STANCES = {
     "square": Stance(rise=-0.002),
     "leftward": Stance(yaw=48.0, rise=-0.007),
     "rightward": Stance(yaw=-48.0, rise=-0.007),
+    "curled": Stance(curled=True),
 }
 
 
 def build_cat(stance: str, hairs: int, seed: int) -> bpy.types.Object:
-    """Build the standing cat on ``z = 0`` and return the empty that carries her."""
+    """Build the cat on ``z = 0`` in one of her stances and return the empty that carries her."""
     skin = build_skin(STANCES[stance])
     parts = [skin.obj, *coat(skin, hairs, seed), *eyes(Matrix(skin.frame.tolist()))]
     parts += [nose(skin.skull[skin.head > 0.5], skin.frame), creases(skin), whiskers(skin, seed)]

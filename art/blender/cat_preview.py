@@ -22,8 +22,8 @@ VIEWS = {
     "front": ("facing", (0.0, 0.0, 0.219), 5.0, 0.0, 1.45, 0.555),
     "back": ("square", (0.0, 0.0, 0.222), 5.0, 180.0, 2.20, 0.540),
     "portrait": ("facing", (0.0, -0.28, 0.362), 5.0, 0.0, 1.17, 0.190),
-    "lie": ("curled", (0.0, -0.01, 0.105), 14.0, 0.0, 1.45, 0.614),
-    "face": ("curled", (0.128, -0.085, 0.165), 6.0, 0.0, 0.62, 0.263),
+    "lie": ("curled", (0.015, -0.01, 0.135), 14.0, 0.0, 1.45, 0.500),
+    "face": ("curled", (0.166, -0.080, 0.182), 6.0, 0.0, 1.17, 0.200),
 }
 
 
@@ -93,8 +93,6 @@ def main() -> None:
     scene.render.resolution_x, scene.render.resolution_y = args.width, args.height
     pose = VIEWS[args.views.split(",")[0]][0]
     cat = build_cat(pose, args.hairs, args.seed)
-    if pose == "curled":
-        cat.location.z = 0.021
     if args.scene == "room":
         from cat_room import dress_room
 

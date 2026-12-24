@@ -111,6 +111,47 @@ def glowing(name: str, color: Triple, strength: float) -> Mat:
     return mat
 
 
+def lit_linen(name: str, color: Triple, glow: Triple, tall: float, bulb: float) -> Mat:
+    """Lampshade linen lit from within, brightest at the ``bulb``'s share of its height.
+
+    The cloth itself emits what a bulb would send through it. Cycles then samples the shade as a
+    light, where it would otherwise find the bulb behind the cloth only by chance.
+    """
+    mat = make_principled(name, color, 0.9)
+    node, tree = shader(mat), mat.node_tree
+    node.inputs["Emission Color"].default_value = (*glow, 1)
+    split = tree.nodes.new("ShaderNodeSeparateXYZ")
+    height = tree.nodes.new("ShaderNodeMath")
+    height.operation, height.inputs[1].default_value = "DIVIDE", tall
+    fall = tree.nodes.new("ShaderNodeValToRGB")
+    fall.color_ramp.interpolation = "EASE"
+    low, high = fall.color_ramp.elements
+    low.position, low.color = 0.0, (0.62, 0.62, 0.62, 1)
+    high.position, high.color = 1.0, (0.34, 0.34, 0.34, 1)
+    fall.color_ramp.elements.new(bulb).color = (1, 1, 1, 1)
+    weave = tree.nodes.new("ShaderNodeTexNoise")
+    weave.inputs["Scale"].default_value, weave.inputs["Detail"].default_value = 900, 2
+    threads = tree.nodes.new("ShaderNodeMapRange")
+    threads.inputs["To Min"].default_value, threads.inputs["To Max"].default_value = 0.72, 1.28
+    level = tree.nodes.new("ShaderNodeMath")
+    level.operation = "MULTIPLY"
+    power = tree.nodes.new("ShaderNodeMath")
+    power.name = power.label = "Power"
+    power.operation = "MULTIPLY"
+    axes = tree.nodes.new("ShaderNodeTexCoord")
+    link = tree.links.new
+    link(axes.outputs["UV"], split.inputs[0])
+    link(axes.outputs["UV"], weave.inputs["Vector"])
+    link(split.outputs["Y"], height.inputs[0])
+    link(height.outputs[0], fall.inputs["Fac"])
+    link(weave.outputs["Fac"], threads.inputs["Value"])
+    link(fall.outputs["Color"], level.inputs[0])
+    link(threads.outputs["Result"], level.inputs[1])
+    link(level.outputs[0], power.inputs[0])
+    link(power.outputs[0], node.inputs["Emission Strength"])
+    return mat
+
+
 def thin_cloth(name: str, color: Triple, through: float, holes: float) -> Mat:
     """Woven cloth that scatters light through and leaks some between its threads."""
     mat = bpy.data.materials.new(name)

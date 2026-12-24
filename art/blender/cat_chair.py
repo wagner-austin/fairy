@@ -191,4 +191,4 @@ def papasan(center: Triple, body: bpy.types.Object, seat: Triple, seed: int) -> 
     wool = tufts(roots, FLEECE, seed + 72)
     t = np.linspace(0, 1, wool.shape[1])
     radius = np.tile(FLEECE.radius * (1 - 0.6 * t**2), (len(wool), 1))
-    strands("Chair fleece", wool, radius, hair_material("Ivory fleece", (0.86, 0.80, 0.69)))
+    strands("Chair fleece", wool, radius, hair_material("Ivory fleece", (0.90, 0.85, 0.76)))

@@ -15,11 +15,11 @@ from cat_materials import (
     Triple,
     glowing,
     image,
+    lit_linen,
     painting,
     pbr,
     shader,
     solid,
-    thin_cloth,
 )
 from cat_shapes import TAU, block, lathe, link, sheet, tube
 from mathutils import Euler, Vector
@@ -49,7 +49,7 @@ def lamp(place: Triple, reach: float, height: float) -> list[bpy.types.Object]:
         (sx, y, top - 0.13),
         iron,
     )
-    linen = thin_cloth("Shade linen", (0.80, 0.56, 0.31), 0.55, 0.0)
+    linen = lit_linen("Shade linen", (0.80, 0.62, 0.40), (1.0, 0.60, 0.27), tall, 0.55)
 
     def drum(u: Field, v: Field) -> Field:
         a = u * TAU
@@ -90,7 +90,12 @@ def lamp(place: Triple, reach: float, height: float) -> list[bpy.types.Object]:
     bpy.context.collection.objects.link(control)
     control.location = (x, y, 0)
     strength = shader(glass).inputs["Emission Strength"]
-    for owner, path_, level in ((light, "energy", light.energy), (strength, "default_value", 60.0)):
+    through = linen.node_tree.nodes["Power"].inputs[1]
+    for owner, path_, level in (
+        (light, "energy", light.energy),
+        (strength, "default_value", 60.0),
+        (through, "default_value", 7.0),
+    ):
         driver = owner.driver_add(path_).driver
         variable = driver.variables.new()
         variable.name = "glow"

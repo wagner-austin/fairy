@@ -181,9 +181,14 @@ def _even(path: Field) -> Field:
     return path
 
 
+def tail_line(p: Field) -> Field:
+    """The smoothed middle line of the hanging tail from inside the croup to its tip."""
+    return _even(tail_path(p)[0])
+
+
 def tail_lead(p: Field) -> tuple[Field, Field]:
     """How far down the tail each point lies, nought to one, and the way to its tip from there."""
-    path = _even(tail_path(p)[0])
+    path = tail_line(p)
     at, _ = _along(p, path)
     lead = np.gradient(path, axis=0)
     lead /= np.linalg.norm(lead, axis=1, keepdims=True)
