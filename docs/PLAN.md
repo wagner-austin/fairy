@@ -56,19 +56,20 @@ verifier with positive and negative acceptance-boundary tests. See
 
 ### Phase 2: shared companions and living scenes
 
-Planning task `ebaead61`, 2026-12-21. **Planned, paused and unstaffed**: this
-pass authorizes docs and queue filing only. Hannah receives a squirrel at
-`hannah.austinwagner.org`, Emma a cat at `emma.austinwagner.org`; the same engine
-backports to Bear and is lifted into corvis-tv. Production art follows
-[ART-PLAYBOOK.md](ART-PLAYBOOK.md). No implementation workers start in this pass.
+The operator authorized Emma at `emma.austinwagner.org` on `5ed61b53`.
+Goal `fairy-companions` (`045c1272`) owns this queue. Bear goal `f3e11dee`
+retains its original edge, load and poke criteria. Hannah remains paused.
+Start with a seated seal-point cat in a window-lit room on Bear’s Cycles
+pipeline (`bc64bea9`). Use procedural inputs only. Review front, side and
+room previews under [ART-PLAYBOOK.md](ART-PLAYBOOK.md) before producing clips.
+Keep the joint tasks below scoped to Emma until Hannah is authorized.
 
-**Goal decision:** open a dedicated Phase 2 goal at implementation kickoff;
-retain `f3e11dee` revision 1's bear edge/load/poke criteria unchanged. Queued
-tasks temporarily link to its load-preservation criterion. `5ed61b53` moves
-them to the new goal with explicit companion, scene, privacy and performance
-criteria. The current goal already attaches this plan as `planPath`, and MCPs
-`wiki/index.md` lists it under Active Plans by Goal Room. Its owner updates the
-index at kickoff; this pass does not edit the shared MCPs checkout.
+The Bear page defaults to woodland, birthday off, an empty asset version,
+the theme’s plate folder and no reporter. Keep explicit hosted overrides.
+Emma selects her own room and asset root, with balloons and audio off.
+Never substitute the Bear pack on error. Accept a local preview only after
+browser boot and missing-pack tests. Public release needs approved art, the
+device measurements below and a served check with a rollback target.
 
 #### Primary-source inventory
 
@@ -170,16 +171,16 @@ must not regress from recorded baselines. New pages inherit these targets but
 remain unmeasured. Missed targets produce bounded tuning tasks, not silent
 acceptance reductions.
 
-#### Ordered, unclaimed implementation queue
+#### Implementation dependencies
 
-All slices are 20–45 minutes, at most two packages/repos, linked to the three
-existing corvis-tv tasks. Dependencies are board waits-on edges. Filing does
-not authorize staffing. Code slices require normal package checks and positive/
+The shared slices link to the three existing corvis-tv tasks. Emma modeling
+can proceed independently of their runtime work. Code slices require normal package checks and positive/
 negative entrypoint tests; owner/verifier changes get independent review.
 
 | Task | Deliverable / scope / estimate | Waits on |
 | --- | --- | --- |
-| `5ed61b53` | Dedicated goal + consumer contract; fairy docs; 20–30 min | Operator implementation kickoff |
+| `5ed61b53` | Dedicated goal and consumer contract | Emma kickoff |
+| `bc64bea9` | Emma model and studio review frames | Emma kickoff |
 | `820cac99` | Bear registry entrypoint; fairy/app; 35–45 min | `5ed61b53`, `b65f001d` |
 | `73e3dead` | One depth-aware rain/solid; fairy/app + art; 35–45 min | `820cac99`, `83e33ef5` |
 | `8c415fb6` | Lit layer, grain/parallax/sway; fairy/app; 35–45 min | `820cac99` |
