@@ -14,8 +14,8 @@ from mathutils import Matrix, Vector
 
 EYE = (0.0164, -0.0286, 0.0444)  # centre of the left ball
 EYE_RADIUS = 0.0134
-LID = 0.67  # from the pupil to the outer corner of the open eye, in radians on the ball
-CORNER = 0.76  # and to the inner corner
+LID = 0.62  # from the pupil to the outer corner of the open eye, in radians on the ball
+CORNER = 0.71  # and to the inner corner
 # Left ear: where its front edge leaves the crown, where it ends on the cheek, and its tip.
 EAR_IN = np.array([0.0158, -0.034, 0.0742])
 EAR_OUT = np.array([0.0446, -0.009, 0.0525])
@@ -125,8 +125,8 @@ def lid_edges(u: Field) -> tuple[Field, Field]:
     """Upper and lower lid margin in radians over the horizontal angle ``u``."""
     s = np.clip(np.where(u < 0, -u / CORNER, u / LID), 0, 1)
     sink = 0.20 * np.where(u < 0, s, 0) ** 2.5  # the inner corner dips into the tear duct
-    top = 0.385 * (1 - s**2.6) ** 0.88 - sink
-    return top, -0.515 * (1 - s**2.3) ** 0.88 - sink
+    top = 0.440 * (1 - s**2.6) ** 0.88 - sink
+    return top, -0.545 * (1 - s**2.3) ** 0.88 - sink
 
 
 def lid_gap(q: Field) -> Field:
@@ -181,7 +181,7 @@ def lids(side: float) -> list[tuple[Field, Field]]:
     frame = np.array(eye_frame(side))
     u = np.linspace(-1.10, 1.10, 72)
     made = []
-    for edge, end, thick in zip(lid_edges(u), (1.10, -1.10), (0.0031, 0.0017), strict=True):
+    for edge, end, thick in zip(lid_edges(u), (1.10, -1.10), (0.0026, 0.0015), strict=True):
         t = np.linspace(0, 1, 26)[None, :]
         w = edge[:, None] * (1 - t) + end * t
         lon = np.repeat(u[:, None], 26, axis=1)
@@ -218,6 +218,23 @@ def ear(side: float) -> tuple[Field, Field]:
         )
         inner = inner + fold[..., None] * open_to
     points, faces = _shell(inner, outer)
+    return points * np.array([side, 1, 1]), faces
+
+
+def ear_pocket(side: float) -> tuple[Field, Field]:
+    """The small second fold low on the outer edge of an ear, open to the front."""
+    base = EAR_OUT - EAR_IN
+    open_to, outward = _opening(), unit(base)
+    s, v = np.linspace(0, 1, 26), np.linspace(0, 1, 16)
+    rise = 0.02 + 0.36 * s
+    middle = (EAR_IN + EAR_OUT) / 2
+    spine = curve(np.array([middle, middle * 0.46 + EAR_TIP * 0.54, EAR_TIP]), rise * 2)
+    half = np.linalg.norm(base) / 2 * _ear_width(rise)
+    full = np.sin(np.pi * np.clip(s, 0.02, 0.98)) ** 0.6
+    across = 0.84 * half[:, None] + v[None, :] * (0.16 * half + 0.0042 * full)[:, None]
+    ahead = 0.0026 * np.sin(np.pi * v)[None, :] * full[:, None] - 0.0010
+    front = spine[:, None] + across[..., None] * outward + ahead[..., None] * open_to
+    points, faces = _shell(front, front - 0.0014 * open_to)
     return points * np.array([side, 1, 1]), faces
 
 

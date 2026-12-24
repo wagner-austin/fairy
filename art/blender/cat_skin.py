@@ -14,6 +14,7 @@ from cat_fields import Field, ramp, unit
 from cat_head import (
     ear,
     ear_place,
+    ear_pocket,
     ear_share,
     eye_centers,
     eye_frame,
@@ -114,6 +115,9 @@ def _sockets(q: Field) -> Field:
     q[:, 1] -= 0.0018 * brow * face
     cheekbone = np.exp(-(((wide - 0.0260) / 0.0080) ** 2) - ((q[:, 2] - 0.0335) / 0.0050) ** 2)
     q[:, 1] -= 0.0014 * cheekbone * face
+    # The muzzle ends early, so that the cheek below the eye lies flat and open to the light.
+    hollow = np.exp(-(((wide - 0.0175) / 0.0050) ** 2) - ((q[:, 2] - 0.0310) / 0.0075) ** 2)
+    q[:, 1] += 0.0036 * hollow * face
     corner = np.exp(-(((wide - 0.0100) / 0.0034) ** 2) - ((q[:, 2] - 0.0400) / 0.0075) ** 2)
     q[:, 1] += 0.0020 * corner * face
     q[:, 0] -= side * 0.0008 * corner * face
@@ -208,8 +212,8 @@ def build_skin(stance: Stance) -> Skin:
     q = under_leather(_sockets(to_head(v)))
     pieces = [mesh_object("Sculpt", v * (1 - share) + (q * HEAD_GROW + HEAD_AT) * share, f)]
     for side in (-1.0, 1.0):
-        for name, (a, b) in (("lid", lids(side)[0]), ("lid", lids(side)[1]), ("ear", ear(side))):
-            pieces.append(mesh_object(name, a * HEAD_GROW + HEAD_AT, b))
+        for a, b in (*lids(side), ear(side), ear_pocket(side)):
+            pieces.append(mesh_object("Part", a * HEAD_GROW + HEAD_AT, b))
     obj = _union(pieces)
     p = points(obj)
     p = _settle(obj, to_head(p), head_share(p))

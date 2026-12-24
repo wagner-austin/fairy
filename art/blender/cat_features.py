@@ -14,7 +14,7 @@ from cat_skin import Skin
 from cat_skin import points as skin_points
 from mathutils import Matrix, Vector
 
-IRIS = 0.70
+IRIS = 0.67
 
 
 def _dome(
@@ -61,7 +61,7 @@ def _iris_colors(polar: Field, turn: Field, seed: int) -> Field:
     # Fine crossing folds break the threads up, so the ring reads as tissue and not as rays.
     beats, rows = rng.integers(18, 64, 24), rng.normal(0, 26, 24)
     folds = np.cos(np.outer(turn, beats) + np.outer(s, rows) + rng.uniform(0, 6.28, 24)).sum(axis=1)
-    color *= (1 + (0.09 * fibres + 0.035 * folds) * ramp(s, 0.2, 0.45))[:, None]
+    color *= (1 + (0.055 * fibres + 0.040 * folds) * ramp(s, 0.2, 0.45))[:, None]
     # The upper lid and its hair keep the light off the top of the iris.
     color *= (0.15 + 0.89 * ramp(np.sin(polar) * np.sin(turn), 0.40, -0.36))[:, None]
     color *= (1 - 0.45 * ramp(s, 0.84, 0.97))[:, None]  # and it darkens towards its edge
@@ -69,7 +69,7 @@ def _iris_colors(polar: Field, turn: Field, seed: int) -> Field:
     white = np.array([0.045, 0.026, 0.024])
     color += (white - color) * ramp(s, 1.03, 1.12)[:, None]
     x, z = np.sin(polar) * np.cos(turn), np.sin(polar) * np.sin(turn)
-    oval = np.hypot(x / 0.31, z / 0.35)
+    oval = np.hypot(x / 0.285, z / 0.375)
     # Deep in the pupil a little warm light comes back from the eye's own ground.
     deep = np.array([0.0095, 0.0050, 0.0036]) * ramp(z, 0.30, -0.25)[:, None] + 0.0010
     return np.clip(deep + (color - deep) * ramp(oval, 0.92, 1.05)[:, None], 0.001, 1)
@@ -132,7 +132,7 @@ def _tear(center: Vector, radius: float, frame: Field) -> bpy.types.Object:
     w = low + 0.022
     d = np.stack([np.sin(u) * np.cos(w), np.cos(u) * np.cos(w), np.sin(w)], axis=1)
     path = d @ frame.T * (radius * 1.012) + np.array(center)
-    thick = 0.00020 * np.sin(np.linspace(0.06, np.pi - 0.06, len(u))) ** 0.5
+    thick = 0.00012 * np.sin(np.linspace(0.06, np.pi - 0.06, len(u))) ** 0.5
     mat = make_principled("Tear film", (0.55, 0.52, 0.50), 0.04)
     shader = mat.node_tree.nodes["Principled BSDF"]
     shader.inputs["Transmission Weight"].default_value = 1.0

@@ -26,7 +26,7 @@ from cat_sculpt import tail_lead, tail_path
 from cat_skin import Skin
 
 CM = 0.01
-TONES = "946f4757b3413bd650a80872aa7751c859a9f4c9af2494b1a5f21429dfc70619"
+TONES = "07af6d60fb80ca9db221d085371cc0f179c31cc745c8ad0f6e13cde4d5fb12b5"
 
 
 def _bump(p: Field, center: tuple[float, float, float], size: tuple[float, float, float]) -> Field:
@@ -55,7 +55,7 @@ def _face(p: Field) -> Field:
     front = ramp(p[:, 1], -0.5 * CM, -2.4 * CM)
     ragged = 0.24 * waves(p, 31, 0.9 * CM) + 0.14 * waves(p, 32, 0.35 * CM)
     high = p[:, 2] / CM
-    muzzle = 2.4 * _bump(p, (0.4, -5.8, 2.3), (2.3, 2.6, 1.9))
+    muzzle = 2.0 * _bump(p, (0.3, -5.8, 2.5), (1.85, 2.6, 1.45))
     # Hair by hair the blaze frays into uneven lines that run up over the forehead.
     along = p * np.array([1.0, 0.07, 0.07])
     lines = 0.7 * waves(along, 33, 0.24 * CM) + 0.8 * waves(along, 37, 0.12 * CM)
@@ -69,8 +69,8 @@ def _face(p: Field) -> Field:
     # From the inner foot of each ear a black spur runs onto the crown.
     spur = 1.2 * _bump(p, (1.75, -3.2, 6.9), (0.62, 1.5, 0.55)) * (1 + 0.4 * lines)
     socket = 2.2 * _bump(p, (1.75, -3.9, 3.7), (1.60, 2.2, 1.05)) * (1 + 0.6 * ragged)
-    under = 1.9 * _bump(p, (2.2, -3.6, 2.8), (1.55, 2.4, 1.00))
-    outer = 1.3 * _bump(p, (3.3, -2.2, 3.2), (1.15, 1.7, 0.80))
+    under = 1.6 * _bump(p, (2.1, -3.6, 2.9), (1.30, 2.4, 0.85))
+    outer = 1.0 * _bump(p, (3.2, -2.2, 3.4), (1.05, 1.7, 0.65))
     mask = _union(
         muzzle,
         blaze,
@@ -81,7 +81,7 @@ def _face(p: Field) -> Field:
         outer * (1 + 1.2 * ragged),
     )
     base = 0.58 + 0.10 * ragged
-    base += 0.33 * _bump(p, (2.9, -2.1, 2.2), (2.7, 3.0, 2.4))  # brown runs out over the cheeks
+    base += 0.24 * _bump(p, (2.9, -2.1, 2.2), (2.7, 3.0, 2.4))  # brown runs out over the cheeks
     base += 0.30 * np.exp(-((wide / 2.3) ** 2)) * front * ramp(high + ragged, 8.0, 5.2)
     base -= 0.12 * _bump(p, (1.9, -3.0, 5.3), (1.1, 1.8, 0.65))
     base -= 0.30 * _bump(p, (2.9, -2.2, 5.6), (1.0, 1.7, 0.85))
@@ -94,9 +94,9 @@ def _face(p: Field) -> Field:
     chin = ramp(high + 0.3 * ragged, 1.30, 0.55) * ramp(wide, 2.4, 1.0)
     shade += (0.66 - shade) * 0.92 * chin
     # Brown skin tones show through the thin hair below each eye.
-    below = _bump(p, (1.65, -4.4, 3.42), (0.95, 2.2, 0.24))
-    shade -= 0.24 * below * (1 + 0.8 * ragged)
-    shade = np.maximum(shade, 0.97 * ramp(eye_gap(p) + 0.04 * ragged, 0.17, 0.05))
+    below = _bump(p, (1.65, -4.4, 3.42), (1.15, 2.2, 0.30))
+    shade -= 0.36 * below * (1 + 0.8 * ragged)
+    shade = np.maximum(shade, 0.93 * ramp(eye_gap(p) + 0.03 * ragged, 0.10, 0.025))
     shade -= 0.26 * tear_duct(p, 0.0040)
     across, _ = ear_place(p)
     ear = 0.98 - 0.07 * ear_share(p) * ramp(1 - np.abs(across), 0.05, 0.45)  # brown shines through
@@ -115,7 +115,7 @@ def _trunk(p: Field) -> Field:
     fleck = 0.5 * waves(p, 13, 0.030) + 0.4 * waves(p, 14, 0.016)
     shade = 0.50 + 0.17 * ramp(y, -0.17, 0.05) + 0.10 * ramp(z, 0.240, 0.185)
     shade += 0.10 * ramp(z, 0.255, 0.325) * ramp(y + 0.012 * warp, -0.135, -0.020)  # saddle
-    shade -= 0.07 * flat_back(p)
+    shade -= 0.14 * flat_back(p)
     # Ghost tabby: broken bars that never quite close.
     lean = y + 0.30 * (z - 0.27) + 0.010 * warp
     bars = 0.5 * np.sin(2 * np.pi * lean / 0.040 + 1.4 * warp)
@@ -159,7 +159,8 @@ def darkness(skin: Skin) -> Field:
     """Zero is the palest throat and one is the seal of nose, ears, paws and tail."""
     p, q = skin.stand, skin.skull
     inward = ramp(np.abs(p[:, 0]), 0.0, 0.02)
-    limb = np.maximum(skin.leg, 0.85 * ramp(p[:, 2], 0.215, 0.140) * inward)
+    limb = 0.85 * ramp(p[:, 2], 0.235, 0.130) * inward
+    limb = np.maximum(skin.leg * ramp(p[:, 2], 0.245, 0.150), limb)
     trunk = _trunk(p)
     trunk += (_limbs(p) - trunk) * limb
     path, _ = tail_path(p)
