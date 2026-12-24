@@ -99,7 +99,9 @@ def open_eyes(p: Field) -> Field:
         inner = ramp(-np.arctan2(q[:, 0], q[:, 1]), 0.45, 0.90)
         held = 1 - ramp(lid_gap(q) / (1 - 0.62 * inner), 0.16, 0.66)
         # The inner end of the brow stands over a centimetre before the ball and gives way as well.
-        held *= (1 - ramp(r, radius + 0.015, radius + 0.026)) * ramp(q[:, 1], 0.0, 0.003)
+        # Between the eyes it keeps its height, or a crease would run across there.
+        reach = radius + 0.010 + 0.005 * ramp(np.abs(p[:, 0]), 0.005, 0.012)
+        held *= ramp(q[:, 1], 0.0, 0.003) * (1 - ramp((r - reach) / 0.0115, 0.0, 1.0))
         sunk = np.minimum(r, radius + 0.0002)
         p = p + (q * ((sunk / np.maximum(r, 1e-9) - 1) * held)[:, None]) @ axes.T
     return p
