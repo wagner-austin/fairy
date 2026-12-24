@@ -36,6 +36,8 @@ def light_sheet(scene: bpy.types.Scene) -> None:
     scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.46
     # A white room mirrored in pupils, nose and dark hair would lift every black to grey.
     scene.world.cycles_visibility.glossy = False
+    # Shining through the outermost hairs, it would draw a pale fringe around her.
+    scene.world.cycles_visibility.transmission = False
     floor = bpy.data.objects["Floor"]
     _wash(scene, floor)
     floor.is_shadow_catcher = True

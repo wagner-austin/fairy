@@ -55,8 +55,8 @@ def _face(p: Field) -> Field:
     blaze *= (1.8 - 1.0 * ramp(high, 4.4, 5.6)) * (1 + 0.45 * lines * ramp(high, 4.6, 5.6))
     blaze *= 1 - ramp(high + 0.60 * lines + 0.9 * ragged, 5.4, 8.4)
     # There it opens into a fan of dark strands with the brown of the brows between them.
-    forehead = (0.66 + 0.34 * np.clip(lines, -1.3, 0.9)) * front * ramp(high, 4.2, 5.0)
-    forehead *= ramp(high - 0.12 * lines, 7.9, 5.9) * ramp(wide + 0.3 * ragged, 2.8, 1.0)
+    forehead = (0.62 + 0.42 * np.clip(lines, -1.3, 0.9)) * front * ramp(high, 4.2, 5.0)
+    forehead *= ramp(high - 0.18 * lines, 8.3, 6.0) * ramp(wide - 0.25 * lines, 3.0, 0.7)
     socket = 2.2 * _bump(p, (1.75, -3.9, 3.7), (1.60, 2.2, 1.05)) * (1 + 0.6 * ragged)
     under = 1.9 * _bump(p, (2.2, -3.6, 2.8), (1.55, 2.4, 1.00))
     outer = 1.3 * _bump(p, (3.3, -2.2, 3.2), (1.15, 1.7, 0.80))
@@ -68,7 +68,7 @@ def _face(p: Field) -> Field:
     base += 0.30 * np.exp(-((wide / 2.3) ** 2)) * front * ramp(high + ragged, 8.0, 5.2)
     base -= 0.12 * _bump(p, (1.9, -3.0, 5.3), (1.1, 1.8, 0.65))
     base -= 0.30 * _bump(p, (2.9, -2.2, 5.6), (1.0, 1.7, 0.85))
-    base -= 0.20 * ramp(high, 6.4, 7.4) + 0.04 * ramp(p[:, 1], 0.0, 2.4 * CM)
+    base -= 0.20 * ramp(high, 6.4, 7.4) + 0.20 * ramp(p[:, 1], 0.2 * CM, 2.4 * CM)
     shade = base + (0.99 - base) * np.clip(mask, 0, 1)
     # Towards the jaw the mask pales into the throat before the head ends.
     jaw = ramp(high - 0.50 * wide + 0.35 * ragged, 1.45, -0.20) * ramp(wide, 0.8, 2.2)
@@ -90,18 +90,18 @@ def _trunk(p: Field) -> Field:
     x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
     warp = 0.55 * waves(p, 11, 0.09) + 0.30 * waves(p, 12, 0.035)
     fleck = 0.5 * waves(p, 13, 0.030) + 0.4 * waves(p, 14, 0.016)
-    shade = 0.38 + 0.28 * ramp(y, -0.14, 0.05) + 0.11 * ramp(z, 0.215, 0.170)
+    shade = 0.41 + 0.23 * ramp(y, -0.14, 0.05) + 0.11 * ramp(z, 0.215, 0.170)
     shade += 0.09 + 0.12 * ramp(z, 0.235, 0.315) * ramp(y + 0.012 * warp, -0.115, -0.010)  # saddle
     shade += 0.05 * ramp(x, 0.024, 0.0) * ramp(z, 0.25, 0.31) * ramp(y, -0.05, 0.04)
     withers = ramp(z, 0.265, 0.315) * ramp(y, -0.120, -0.045) * ramp(y, 0.040, -0.040)
-    shade += 0.13 * withers * (1 + 0.5 * fleck)  # the dark of the back begins at the withers
+    shade += 0.09 * withers * (1 + 0.3 * fleck)  # the dark of the back begins at the withers
     shade -= 0.05 * ramp(y, 0.095, 0.145) * ramp(z, 0.265, 0.225)  # the back of the thighs
     # Brown over the croup, with the dark of the tail running up along the spine.
     shade -= 0.18 * ramp(y, 0.0, 0.08) * ramp(y, 0.150, 0.115) * ramp(z, 0.245, 0.275)
     shade += 0.05 * ramp(x, 0.020, 0.004) * ramp(y, 0.03, 0.13) * ramp(z, 0.235, 0.275)
     lean = y + 0.30 * (z - 0.27) + 0.010 * warp
     shade -= 0.17 * np.exp(-(((lean + 0.074) / 0.042) ** 2) - ((z - 0.262) / 0.036) ** 2)
-    shade += 0.05 * np.exp(-(((lean - 0.068) / 0.044) ** 2) - ((z - 0.255) / 0.040) ** 2)
+    shade += 0.09 * np.exp(-(((lean - 0.068) / 0.044) ** 2) - ((z - 0.255) / 0.040) ** 2)
     # Ghost tabby: broken bars that never quite close.
     bars = 0.5 * np.sin(2 * np.pi * lean / 0.040 + 1.4 * warp)
     flank = ramp(z, 0.165, 0.205) * ramp(-y, 0.12, 0.05)
@@ -111,7 +111,7 @@ def _trunk(p: Field) -> Field:
     shade -= 0.05 * front * ramp(x, 0.030, 0.004) * ramp(z, 0.17, 0.21)
     # Sides of the neck run pale up to the crown; the nape between them keeps its brown.
     aside = 0.25 * ramp(z, 0.285, 0.370) * ramp(y, -0.212, -0.182)  # but not under the jaw
-    shade -= aside * (0.15 + 0.85 * ramp(x, 0.012, 0.036) - 0.20 * ramp(y, -0.20, -0.16))
+    shade -= aside * (ramp(x, 0.004, 0.036) - 0.22 * ramp(y, -0.20, -0.16))
     collar = ramp(np.sin(2 * np.pi * (z + 0.30 * x) / 0.030 + 1.3 * warp), 0.0, 0.9)
     collar *= 1 - 0.65 * ramp(y, -0.205, -0.170)  # faint once it has come round the neck
     shade += 0.080 * collar * front * np.clip(0.9 + 0.3 * fleck, 0, 1.5)
@@ -144,7 +144,7 @@ def darkness(rest: Field, part: Field) -> Field:
     limb = np.where(part == PAW, np.maximum(limb, ramp(z, 0.215, 0.140)), limb)
     shade = np.where(part == HEAD, _face(rest), body + (legs - body) * limb)
     along = np.linalg.norm(rest - np.array([0, 0.150, 0.269]), axis=1)
-    tail = body + (0.99 - body) * ramp(along, -0.010, 0.045)
+    tail = body + (0.99 - body) * ramp(along, 0.004, 0.075)
     shade += (1 - shade) * toe_groove(rest, part)
     return np.clip(np.where(part == TAIL, tail, shade), 0, 1)
 
@@ -189,7 +189,7 @@ def lengths(rest: Field, part: Field) -> Field:
     foot *= ramp(np.abs(rest[:, 0]), 0.012, 0.020) * ramp(rest[:, 1], 0.002, -0.008)
     foot *= ramp(np.abs(rest[:, 0]), 0.044, 0.039)
     across, _ = ear_place(rest)
-    ear = 0.0014 + 0.0024 * ramp(1 - np.abs(across), 0.03, 0.25) * ramp(z, 0.102, 0.094)
+    ear = 0.0007 + 0.0030 * ramp(1 - np.abs(across), 0.02, 0.25) * ramp(z, 0.102, 0.094)
     face += (ear + 0.0050 * ramp(z, 0.1060, 0.1085) - face) * ear_mask(rest)  # tufted tips
     face += 0.0090 * foot
     face *= 1 - 0.60 * lip_line(rest, 2.4)  # hair stops short of the lips

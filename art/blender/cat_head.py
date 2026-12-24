@@ -185,7 +185,9 @@ def ear_inside(p: Field) -> Field:
     # a black rim of a millimetre is a hundredth of the width.
     deep = np.where(across < 0, 0.62, 0.035)
     cup = ramp(1 - np.abs(across), 0.005, deep) * ramp(1 - height, 0.03, 0.13)
-    return cup * ramp(height, 0.02, 0.20)  # hair closes over the line on which the ear stands
+    # Hair closes over the line on which the ear stands, but leaves the pocket outside open.
+    foot = 0.02 - 0.14 * ramp(across, 0.0, 0.6)
+    return cup * ramp(height, foot, foot + 0.18 - 0.08 * ramp(across, 0.0, 0.6))
 
 
 def ear_axis(p: Field) -> Field:
@@ -319,7 +321,7 @@ def ear(side: float) -> tuple[Field, Field]:
     edge = np.sin(a)[None, :, None] * base / 2
     back = -np.cos(a)[None, :, None] * open_to
     inner = spine[:, None] + edge * width[:, None, None] + back * depth[:, None, None]
-    thick = 0.0016 * unit(edge / np.linalg.norm(base) * 2 + back)
+    thick = 0.0012 * unit(edge / np.linalg.norm(base) * 2 + back)
     outer = inner + thick
     # Two folds rise from the bottom of the cup, the longer one along its outer side.
     for place, wide, high, end in ((0.82, 0.14, 0.0100, 0.58), (0.12, 0.17, 0.0090, 0.42)):

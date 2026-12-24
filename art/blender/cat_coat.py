@@ -257,7 +257,7 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     if not mesh.uv_layers:
         mesh.uv_layers.new(name="Skin")
     dense = np.clip(0.0140 / size, 0.85, 2.6)
-    seen = (1 - naked) * (1 - 0.92 * cup) * (1 - 0.85 * duct)
+    seen = (1 - naked) * (1 - cup) * (1 - 0.85 * duct)
     fold = np.clip(1 + 0.22 * waves(skin.rest, 51, 0.009), 0.4, 1.4)
     across, _ = ear_place(skin.rest)
     cup = cup * fold * (0.12 + 0.88 * ramp(skin.rest[:, 2], 0.056, 0.086))  # dark down in the cup
@@ -311,8 +311,8 @@ def _ear_fans(skin: Skin, p: Field, normal: Field, seed: int) -> bpy.types.Objec
     rng = np.random.default_rng(seed + 22)
     across, height = ear_place(skin.rest)
     here = inner_ear(skin, normal) > 0.02
-    weight = here * ramp(across, 0.10, -0.55) * ramp(height, 0.95, 0.70)
-    pick = rng.choice(len(p), 1500, p=weight / weight.sum())
+    weight = here * (0.12 + 0.88 * ramp(across, 0.10, -0.55)) * ramp(height, 0.95, 0.70)
+    pick = rng.choice(len(p), 2200, p=weight / weight.sum())
     n = len(pick)
     turn = np.array(skin.head)[:3, :3]
     way = np.tile(unit(EAR_OUT - EAR_IN) + np.array([0, 0, 0.55]), (n, 1))

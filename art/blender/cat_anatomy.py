@@ -113,7 +113,7 @@ def _slender(v: Field) -> Field:
     p[:, 0] *= 1 - 0.18 * ramp(p[:, 1], 0.0, 0.08) * ramp(p[:, 2], 0.13, 0.19)
     # Seen from the front the shoulder is widest high up and slimmer at the elbow.
     slope = ramp(p[:, 2], 0.200, 0.275)
-    p[:, 0] *= 1 + ramp(-p[:, 1], 0.05, 0.12) * ramp(p[:, 2], 0.10, 0.16) * (0.090 * slope - 0.040)
+    p[:, 0] *= 1 + ramp(-p[:, 1], 0.05, 0.12) * ramp(p[:, 2], 0.10, 0.16) * (0.130 * slope - 0.040)
     p[:, 2] -= 0.021 * ramp(p[:, 1], 0.085, 0.165) * ramp(p[:, 2], 0.20, 0.27)  # rounded croup
     # The buttocks stand out behind, under the root of the tail.
     seat = ramp(p[:, 1], 0.085, 0.130) * ramp(p[:, 2], 0.125, 0.185) * ramp(p[:, 2], 0.262, 0.235)
@@ -140,11 +140,11 @@ def _neck() -> tuple[Field, Field]:
     sections = np.array(
         [  # throat y and z, nape y and z, half width
             (-0.172, 0.178, -0.072, 0.314, 0.058),
-            (-0.206, 0.218, -0.086, 0.328, 0.067),
-            (-0.218, 0.258, -0.102, 0.343, 0.058),
-            (-0.223, 0.284, -0.119, 0.358, 0.052),
-            (-0.229, 0.306, -0.140, 0.375, 0.051),
-            (-0.232, 0.326, -0.164, 0.390, 0.050),
+            (-0.206, 0.218, -0.086, 0.324, 0.067),
+            (-0.218, 0.258, -0.102, 0.337, 0.058),
+            (-0.223, 0.284, -0.119, 0.352, 0.052),
+            (-0.229, 0.306, -0.140, 0.373, 0.051),
+            (-0.232, 0.326, -0.164, 0.396, 0.050),
         ]
     )
     rows, spokes = 41, 96
@@ -247,6 +247,8 @@ def _flow(bones: list[Bone], weights: Field, rest: Field) -> Field:
     beside = np.sign(rest[:, 0]) * ramp(np.abs(rest[:, 0]), 0.001, 0.014)
     croup = trunk * ramp(rest[:, 1], 0.04, 0.11)
     flow[:, 0] += beside * (0.75 * chest + 0.35 * croup)
+    # Behind, it falls from the croup down over the buttocks.
+    flow[:, 2] -= 1.6 * trunk * ramp(rest[:, 1], 0.090, 0.135)
     # Over the withers it runs straight back, whichever leg pulls on the skin there.
     tail = weights[:, [b.name.startswith("tail") for b in bones]].sum(axis=1)
     over = ramp(rest[:, 2], 0.250, 0.290) * ramp(rest[:, 1], -0.20, -0.15) * (1 - tail)
@@ -453,6 +455,9 @@ def relax(skin: Skin, rounds: int = 14) -> None:
     root = np.exp(-(((q - np.array([0, 0.150, 0.250])) / 0.030) ** 2).sum(axis=1)) * (1 - head)
     for _ in range(80):  # and the tail grows out of the rump without a notch below it
         p += pull() * root[:, None] * 0.8
+    rump = (skin.part == BODY) * ramp(q[:, 1], 0.085, 0.120) * ramp(q[:, 2], 0.170, 0.205)
+    for _ in range(260):  # and croup and buttocks make one round
+        p += pull() * rump[:, None] * 0.8
     for i in range(60):  # a shell as thin as an ear shows every voxel step along its rim
         p += pull() * on_ear[:, None] * (0.6 if i % 2 == 0 else -0.55)
     face = head * ramp(-q[:, 1], -0.018, 0.012) * (1 - np.maximum(on_ear, top))
