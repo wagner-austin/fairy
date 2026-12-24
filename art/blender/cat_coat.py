@@ -6,7 +6,7 @@ import bpy
 import numpy as np
 from bear_groom import Groom, K
 from bear_mesh import H
-from cat_anatomy import HEAD, Skin, across_joint
+from cat_anatomy import HEAD, PAW, TAIL, Skin, across_joint
 from cat_fibres import nearest
 from cat_fields import Field, ramp, unit, waves
 from cat_head import tear_duct
@@ -178,7 +178,7 @@ def _skin_material() -> bpy.types.Material:
     dim.inputs["Scale"].default_value = 0.62
     tree.links.new(colors.outputs["Color"], dim.inputs[0])
     last = dim.outputs["Vector"]
-    for attribute, color in (("cup", (0.066, 0.033, 0.023)), ("bare", (0.0060, 0.0046, 0.0044))):
+    for attribute, color in (("cup", (0.074, 0.039, 0.028)), ("bare", (0.0060, 0.0046, 0.0044))):
         source = tree.nodes.new("ShaderNodeAttribute")
         source.attribute_name = attribute
         mix = tree.nodes.new("ShaderNodeMix")
@@ -233,7 +233,10 @@ def strands(
 def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     """Groom the skin and return the coat with the loose hairs of the ear cups."""
     p, normal = _surface(skin.obj)
-    shade = across_joint(skin, darkness(skin.rest, skin.part)[:, None])[:, 0]
+    looks = np.stack([darkness(skin.rest, skin.part), lengths(skin.rest, skin.part)], axis=1)
+    for part in (HEAD, PAW, TAIL):
+        looks = across_joint(skin, looks, part)
+    shade, size = looks.T
     naked = bare(skin.rest, skin.part)
     cup = inner_ear(skin, normal)
     duct = tear_duct(skin.rest) * (skin.part == HEAD)
@@ -250,10 +253,11 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     mesh.materials.append(_skin_material())
     if not mesh.uv_layers:
         mesh.uv_layers.new(name="Skin")
-    size = across_joint(skin, lengths(skin.rest, skin.part)[:, None])[:, 0]
     dense = np.clip(0.0140 / size, 0.85, 2.6)
-    seen = (1 - naked) * (1 - 0.97 * cup) * (1 - 0.85 * duct)
-    cup = cup * (0.40 + 0.60 * ramp(skin.rest[:, 2], 0.066, 0.092))  # darker down in the cup
+    seen = (1 - naked) * (1 - 0.92 * cup) * (1 - 0.85 * duct)
+    fold = np.clip(1 + 0.22 * waves(skin.rest, 51, 0.009), 0.4, 1.4)
+    cup = cup * fold * (0.30 + 0.70 * ramp(skin.rest[:, 2], 0.064, 0.090))  # dark down in the cup
+    mesh.attributes["cup"].data.foreach_set("value", np.maximum(cup, duct).astype(np.float32))
     fields = {"P": p / H, "mask": dense * np.where(naked > 0.5, 0, seen), "length": size}
     groom = Short(skin.obj, fields, count, seed)
     rows = nearest(p, groom.root, 0.0015)
@@ -269,7 +273,7 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     tone += streak * (1 - shade[rows] ** 2)
     # What the eye reads as fur are single pale guard hairs, a pixel wide, over a calm ground.
     groom.single = (~groom.under) & (rng.random(groom.n) < 0.085)
-    tone -= np.where(groom.single, 0.34 * (1 - shade[rows] ** 9), 0)
+    tone -= np.where(groom.single, 0.34 * ramp(shade[rows], 0.94, 0.62), 0)
     tone += np.where(groom.single, 0.0, 0.045)
     groom.metres = np.where(groom.single, groom.metres * 1.18, groom.metres)
     fibre = np.where(groom.single, 1.05 + 0.25 * groom.rnd, 0.95 + 0.08 * groom.rnd)

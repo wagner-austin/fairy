@@ -157,9 +157,9 @@ def whiskers(skin: Skin, seed: int) -> bpy.types.Object:
             for column in range(3):
                 back = (column + 0.5 * (row % 2)) / 2.5
                 roots.append((side * (1.05 + 0.62 * back), -5.45 + 1.05 * back, 2.20 - 0.33 * row))
-                rise = 0.24 - 0.21 * row + rng.normal(0, 0.05)
+                rise = 0.14 - 0.24 * row + rng.normal(0, 0.05)
                 ways.append((side * (0.95 + 0.1 * back), -0.30 + 0.62 * back, rise))
-                sizes.append(2.8 + 3.9 * back + rng.uniform(-0.6, 0.8))
+                sizes.append(2.3 + 2.9 * back + rng.uniform(-0.6, 0.8))
         for k in range(5):
             roots.append((side * (1.5 + 0.28 * k), -3.6, 5.45 + 0.1 * (k % 2)))
             ways.append((side * (0.25 + 0.2 * k), -0.45, 1.0 - 0.08 * k))

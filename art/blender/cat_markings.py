@@ -51,7 +51,7 @@ def _face(p: Field) -> Field:
     mask = _union(
         muzzle, blaze, socket, forehead, under * (1 + 0.7 * ragged), outer * (1 + 1.2 * ragged)
     )
-    base = 0.50 + 0.10 * ragged
+    base = 0.58 + 0.10 * ragged
     base += 0.33 * _bump(p, (2.9, -2.1, 2.2), (2.7, 3.0, 2.4))  # brown runs out over the cheeks
     base += 0.30 * np.exp(-((wide / 2.3) ** 2)) * front * ramp(high + ragged, 8.0, 5.2)
     base -= 0.12 * _bump(p, (1.9, -3.0, 5.3), (1.1, 1.8, 0.65))
@@ -60,9 +60,9 @@ def _face(p: Field) -> Field:
     shade = base + (0.99 - base) * np.clip(mask, 0, 1)
     # Towards the jaw the mask pales into the throat before the head ends.
     jaw = ramp(high - 0.50 * wide + 0.35 * ragged, 1.15, -0.45) * ramp(wide, 0.4, 2.0)
-    shade += (0.52 - shade) * 0.80 * jaw
+    shade += (0.66 - shade) * 0.80 * jaw
     chin = ramp(high + 0.3 * ragged, 0.95, 0.10) * ramp(wide, 2.4, 1.2)
-    shade += (0.68 - shade) * 0.75 * chin
+    shade += (0.82 - shade) * 0.75 * chin
     shade = np.maximum(shade, 0.97 * ramp(eye_gap(p) + 0.05 * ragged, 0.42, 0.10))
     shade -= 0.30 * tear_duct(p, 0.0060)
     return np.maximum(shade, 0.98 * ear_mask(p))
@@ -76,10 +76,10 @@ def _trunk(p: Field) -> Field:
     shade += 0.09 + 0.12 * ramp(z, 0.235, 0.315) * ramp(y + 0.012 * warp, -0.140, -0.020)  # saddle
     shade += 0.05 * ramp(x, 0.024, 0.0) * ramp(z, 0.25, 0.31) * ramp(y, -0.05, 0.04)
     withers = ramp(z, 0.265, 0.315) * ramp(y, -0.205, -0.110) * ramp(y, 0.030, -0.080)
-    shade += 0.11 * withers * (0.70 + 0.7 * fleck)
+    shade += 0.11 * withers * (0.8 * fleck - 0.55)
     shade += 0.07 * ramp(y, 0.085, 0.145) * ramp(z, 0.285, 0.225)  # the back of the thighs
     lean = y + 0.30 * (z - 0.27) + 0.010 * warp
-    shade -= 0.30 * np.exp(-(((lean + 0.074) / 0.032) ** 2) - ((z - 0.268) / 0.032) ** 2)
+    shade -= 0.21 * np.exp(-(((lean + 0.074) / 0.042) ** 2) - ((z - 0.262) / 0.036) ** 2)
     shade += 0.05 * np.exp(-(((lean - 0.068) / 0.044) ** 2) - ((z - 0.255) / 0.040) ** 2)
     # Ghost tabby: broken bars that never quite close.
     bars = 0.5 * np.sin(2 * np.pi * lean / 0.046 + 1.8 * warp)
@@ -91,7 +91,7 @@ def _trunk(p: Field) -> Field:
     shade -= 0.22 * ramp(z, 0.285, 0.370)  # nape and throat run pale up to the crown
     collar = ramp(np.sin(2 * np.pi * (z + 0.30 * x) / 0.030 + 1.3 * warp), 0.0, 0.9)
     collar *= 1 - 0.65 * ramp(y, -0.205, -0.170)  # faint once it has come round the neck
-    shade += 0.110 * collar * front * np.clip(0.9 + 0.3 * fleck, 0, 1.5)
+    shade += 0.080 * collar * front * np.clip(0.9 + 0.3 * fleck, 0, 1.5)
     shade += 0.025 * warp + 0.045 * fleck * (1 - 0.6 * front)
     # The black behind each ear runs on over the side of the neck.
     gap = np.hypot((y + 0.166) / 0.025, (z - 0.384) / 0.035) + 0.04 * warp + 0.04 * fleck
@@ -102,7 +102,7 @@ def _trunk(p: Field) -> Field:
 def _legs(p: Field) -> Field:
     warp = 0.6 * waves(p, 21, 0.05) + 0.4 * waves(p, 22, 0.018)
     late = 0.030 * ramp(p[:, 1], -0.09, 0.0)  # the thigh keeps its colour down to the hock
-    drop = ramp(p[:, 2] + late + 0.012 * warp, 0.215, 0.070)
+    drop = ramp(p[:, 2] + late + 0.012 * warp, 0.205, 0.040)
     bars = ramp(np.sin(2 * np.pi * p[:, 2] / 0.030 + 1.6 * warp), 0.0, 0.8)
     top = 0.70 + 0.10 * ramp(p[:, 1], -0.05, 0.05)
     return top + (0.99 - top) * drop + 0.10 * (bars - 0.3) * (1 - drop) + 0.03 * warp

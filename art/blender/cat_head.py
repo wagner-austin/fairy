@@ -296,7 +296,7 @@ def ear(side: float) -> tuple[Field, Field]:
     thick = 0.0020 * unit(edge / np.linalg.norm(base) * 2 + back)
     outer = inner + thick
     # Two folds rise from the bottom of the cup, the longer one along its outer side.
-    for place, wide, high, end in ((0.95, 0.20, 0.0068, 0.66), (0.15, 0.20, 0.0050, 0.42)):
+    for place, wide, high, end in ((1.0, 0.17, 0.0085, 0.62), (0.30, 0.17, 0.0075, 0.40)):
         fold = (
             high * np.exp(-(((a - place) / wide) ** 2))[None, :] * ramp(t, end, end - 0.35)[:, None]
         )

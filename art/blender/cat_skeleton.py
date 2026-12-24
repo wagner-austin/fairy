@@ -140,7 +140,7 @@ def _limbs(step: int) -> list[Bone]:
         "foreL": ((-0.30, 0.55, -0.45), (0.30, -0.95, 0.02), (0.02, -1.00, 0.0), (-0.25, -0.97, 0)),
     }
     # Standing, a leg reaches ahead, trails a step behind, or stands between the two.
-    sole, wrist = (0.30, -0.95, -0.38), ((0, -0.024, -0.029), (0, -1, -0.3))
+    sole, wrist = (0.28, -0.95, -0.24), ((0, -0.024, -0.029), (0, -1, -0.3))
     ahead = {
         "hind": ((0.006, -0.060, -0.09), (0.003, 0.106, -0.065), (0, -0.054, -0.075), sole),
         "fore": ((-0.006, 0.022, -0.06), (-0.008, -0.022, -0.095), *wrist),
@@ -160,7 +160,7 @@ def _limbs(step: int) -> list[Bone]:
         for i in range(4):
             above = f"{name}{i - 1}" if i else parent
             aims = dirs[i], (side * steps[i][0], *steps[i][1:])
-            short = 0.55 if i == 3 and name.startswith("hind") else 1.0  # the sculpt's long foot
+            short = 0.72 if i == 3 and name.startswith("hind") else 1.0  # the sculpt's long foot
             bones.append(Bone(f"{name}{i}", above, path[i], path[i + 1], *aims, short))
     return bones
 

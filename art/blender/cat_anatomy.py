@@ -350,15 +350,16 @@ def _mean(e: Field, values: Field) -> Field:
     return np.stack(total, axis=1) / degree
 
 
-def across_joint(skin: Skin, values: Field) -> Field:
-    """Blend values of shape ``(n, k)`` where head and neck meet, so that no line shows."""
+def across_joint(skin: Skin, values: Field, part: int = HEAD) -> Field:
+    """Blend values of shape ``(n, k)`` where ``part`` meets the body, so that no line shows."""
     e = _edges(skin.obj.data)
-    head = skin.part == HEAD
-    near = np.zeros((len(head), 1))
-    near[e[head[e[:, 0]] != head[e[:, 1]]].ravel()] = 1
+    inside = skin.part == part
+    near = np.zeros((len(inside), 1))
+    near[e[inside[e[:, 0]] != inside[e[:, 1]]].ravel()] = 1
     for _ in range(90):
         near = _mean(e, near)
-    near = np.clip(near / 0.045, 0, 1) * (1 - head * ear_share(skin.rest))[:, None]
+    on_ear = (skin.part == HEAD) * ear_share(skin.rest)
+    near = np.clip(near / 0.045, 0, 1) * (1 - on_ear)[:, None]
     for _ in range(140):
         values = values + (_mean(e, values) - values) * near * 0.8
     return values
