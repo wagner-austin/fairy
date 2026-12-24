@@ -86,15 +86,17 @@ def _spine() -> list[Bone]:
 
 def _tail(swing: float) -> list[Bone]:
     joints: list[Triple] = [
-        (0, 0.150, 0.257),
-        (0, 0.190, 0.267),
-        (0, 0.235, 0.292),
-        (0, 0.268, 0.339),
-        (0, 0.280, 0.387),
-        (0, 0.262, 0.430),
-        (0, 0.212, 0.449),
+        (0, 0.114, 0.262),  # inside the croup, so that the bend begins before the tail does
+        (0, 0.150, 0.276),
+        (0, 0.190, 0.288),
+        (0, 0.235, 0.313),
+        (0, 0.268, 0.360),
+        (0, 0.280, 0.408),
+        (0, 0.262, 0.451),
+        (0, 0.212, 0.470),
     ]
     curled: list[Triple] = [
+        (-0.20, 0.72, -0.66),
         (-0.62, -0.60, -0.50),
         (-0.20, -0.95, -0.24),
         (0.42, -0.90, -0.06),
@@ -103,7 +105,8 @@ def _tail(swing: float) -> list[Bone]:
         (0.99, 0.10, 0.03),
     ]
     hanging: list[Triple] = [
-        (0, 0.44, -0.90),
+        (0, 0.93, -0.37),
+        (0, 0.62, -0.78),
         (0, 0.42, -0.91),
         (0, 0.27, -0.96),
         (0.12, 0.48, -0.86),
@@ -111,9 +114,9 @@ def _tail(swing: float) -> list[Bone]:
         (0.88, 0.48, 0.02),
     ]
     fine = 18
-    path = curve(np.array(joints), np.linspace(0, 6, fine + 1))
-    aims = curve(np.array(curled), np.linspace(0, 5, fine))
-    drop = curve(np.array(hanging) * (swing, 1, swing**0.8), np.linspace(0, 5, fine))
+    path = curve(np.array(joints), np.linspace(0, 7, fine + 1))
+    aims = curve(np.array(curled), np.linspace(0, 6, fine))
+    drop = curve(np.array(hanging) * (swing, 1, swing**0.8), np.linspace(0, 6, fine))
     return [
         Bone(
             f"tail{i}",

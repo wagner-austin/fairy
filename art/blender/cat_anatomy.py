@@ -115,7 +115,7 @@ def _slender(v: Field) -> Field:
     # Seen from the front the shoulder is widest high up and slimmer at the elbow.
     slope = ramp(p[:, 2], 0.200, 0.275)
     p[:, 0] *= 1 + ramp(-p[:, 1], 0.05, 0.12) * ramp(p[:, 2], 0.10, 0.16) * (0.130 * slope - 0.040)
-    croup = 0.021 * ramp(p[:, 1], 0.090, 0.165) + 0.012 * ramp(p[:, 1], 0.125, 0.160)
+    croup = 0.012 * ramp(p[:, 1], 0.085, 0.150)
     p[:, 2] -= croup * ramp(p[:, 2], 0.20, 0.27)  # it falls away before the tail begins
     # Shoulder and thigh stand out from the ribs, with a hollow before and behind them.
     flank = ramp(p[:, 2], 0.140, 0.170) * ramp(p[:, 2], 0.265, 0.225)
@@ -128,9 +128,9 @@ def _slender(v: Field) -> Field:
     p[:, 1] += (0.015 + 0.009 * beside) * seat * ramp(p[:, 1], 0.170, 0.150)
     # The tail leaves the body thick and tapers from there.
     root = ramp(p[:, 1], 0.142, 0.162) * ramp(p[:, 1], 0.225, 0.170)
-    root *= ramp(np.abs(p[:, 0]), 0.034, 0.024) * (np.abs(p[:, 2] - 0.262) < 0.040)
+    root *= ramp(np.abs(p[:, 0]), 0.034, 0.024) * (np.abs(p[:, 2] - 0.280) < 0.040)
     p[:, 0] *= 1 + 0.30 * root
-    p[:, 2] += np.minimum(p[:, 2] - 0.262, 0) * 0.45 * root
+    p[:, 2] += np.minimum(p[:, 2] - 0.280, 0) * 0.30 * root
     upper = ramp(-p[:, 1], 0.080, 0.125) * ramp(p[:, 2], 0.05, 0.09)
     p[:, 1] += (p[:, 1] + 0.148) * 0.06 * upper * (1 - ramp(p[:, 2], 0.14, 0.19))
     # Below the thigh the sculpt's hind legs are columns: draw them in to slender hocks.
@@ -473,7 +473,7 @@ def relax(skin: Skin, rounds: int = 14) -> None:
         p += pull() * melt * 0.6
     for _ in range(420):  # the neck flows into the shoulders without a crease
         p += pull() * joint[:, None] * 0.8
-    root = np.exp(-(((q - np.array([0, 0.150, 0.240])) / 0.032) ** 2).sum(axis=1)) * (1 - head)
+    root = np.exp(-(((q - np.array([0, 0.150, 0.255])) / 0.032) ** 2).sum(axis=1)) * (1 - head)
     for _ in range(80):  # and the tail grows out of the rump without a notch below it
         p += pull() * root[:, None] * 0.8
     rump = (skin.part == BODY) * ramp(q[:, 1], 0.085, 0.120) * ramp(q[:, 2], 0.170, 0.205)

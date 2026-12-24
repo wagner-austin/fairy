@@ -104,7 +104,7 @@ def _trunk(p: Field) -> Field:
     # Ghost tabby: broken bars that never quite close.
     bars = 0.5 * np.sin(2 * np.pi * lean / 0.040 + 1.4 * warp)
     flank = ramp(z, 0.165, 0.205) * ramp(-y, 0.12, 0.05)
-    shade += 0.13 * bars * flank * np.clip(0.9 + 0.5 * fleck, 0, 1.6)
+    shade += 0.10 * bars * flank * np.clip(0.9 + 0.5 * fleck, 0, 1.6)
     front = ramp(-y, 0.10, 0.17)
     shade += 0.15 * front * ramp(x, 0.022, 0.060) * ramp(z, 0.30, 0.24)
     shade -= 0.05 * front * ramp(x, 0.030, 0.004) * ramp(z, 0.17, 0.21)
@@ -142,7 +142,7 @@ def darkness(rest: Field, part: Field) -> Field:
     limb *= ramp(z, 0.245, 0.165)
     limb = np.where(part == PAW, np.maximum(limb, ramp(z, 0.215, 0.140)), limb)
     shade = np.where(part == HEAD, _face(rest), body + (legs - body) * limb)
-    along = np.linalg.norm(rest - np.array([0, 0.150, 0.257]), axis=1)
+    along = np.linalg.norm(rest - np.array([0, 0.150, 0.276]), axis=1) * ramp(y, 0.135, 0.160)
     along += 0.016 * waves(rest, 15, 0.022) + 0.010 * waves(rest, 16, 0.010)
     tail = body + (0.99 - body) * ramp(along, -0.004, 0.048)
     shade += (1 - shade) * toe_groove(rest, part)
@@ -155,7 +155,7 @@ def bare(rest: Field, part: Field) -> Field:
     reach = 0.16 + 0.56 * ramp(p[:, 2], 1.45, 1.85)  # leather narrows down to the lip
     nose = ramp(np.abs(p[:, 0]) - reach, 0.06, -0.02) * ramp(p[:, 1], -5.70, -5.95)
     nose *= ramp(p[:, 2], 1.40, 1.55) * ramp(p[:, 2] + 0.25 * np.abs(p[:, 0]), 2.74, 2.44)
-    lids = ramp(eye_gap(rest), 0.050, 0.022)
+    lids = 0.55 * ramp(eye_gap(rest), 0.040, 0.018)  # moist, but no mirror like the nose
     cleft = 0.8 * lip_line(rest, 0.7) * ramp(np.abs(p[:, 0]), 1.05, 0.50)
     return np.where(part == HEAD, np.maximum.reduce([nose, lids, cleft]), 0.0)
 
@@ -194,7 +194,7 @@ def lengths(rest: Field, part: Field) -> Field:
     face += 0.0090 * foot
     face *= 1 - 0.60 * lip_line(rest, 2.4)  # hair stops short of the lips
     face *= 0.55 + 0.45 * ramp(eye_gap(rest), 0.05, 0.5)
-    along = np.linalg.norm(rest - np.array([0, 0.150, 0.276]), axis=1)
+    along = np.linalg.norm(rest - np.array([0, 0.150, 0.295]), axis=1)
     tail = 0.0125 - 0.0015 * ramp(along, 0.02, 0.12)
     result = np.where(part == HEAD, face, trunk)
     result = np.where(part == PAW, np.minimum(leg, trunk), result)
