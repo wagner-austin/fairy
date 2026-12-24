@@ -26,7 +26,7 @@ from cat_sculpt import tail_lead, tail_path
 from cat_skin import Skin
 
 CM = 0.01
-TONES = "d94261168310aee4326dbeb7f09869efa6fc561cb2e5dfd43b919e1051d84dad"
+TONES = "946f4757b3413bd650a80872aa7751c859a9f4c9af2494b1a5f21429dfc70619"
 
 
 def _bump(p: Field, center: tuple[float, float, float], size: tuple[float, float, float]) -> Field:
@@ -115,7 +115,7 @@ def _trunk(p: Field) -> Field:
     fleck = 0.5 * waves(p, 13, 0.030) + 0.4 * waves(p, 14, 0.016)
     shade = 0.50 + 0.17 * ramp(y, -0.17, 0.05) + 0.10 * ramp(z, 0.240, 0.185)
     shade += 0.10 * ramp(z, 0.255, 0.325) * ramp(y + 0.012 * warp, -0.135, -0.020)  # saddle
-    shade -= 0.24 * flat_back(p)
+    shade -= 0.07 * flat_back(p)
     # Ghost tabby: broken bars that never quite close.
     lean = y + 0.30 * (z - 0.27) + 0.010 * warp
     bars = 0.5 * np.sin(2 * np.pi * lean / 0.040 + 1.4 * warp)

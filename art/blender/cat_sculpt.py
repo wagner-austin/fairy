@@ -222,7 +222,9 @@ def _body(p: Field) -> Field:
     )
     p[:, 2] = z - drop * over
     rear = ramp(y, 0.020, 0.095) * ramp(z, 0.045, 0.110) * body
-    p[:, 0] = x * (1 - 0.135 * rear)
+    # A slender neck lets the jaw stand clear of the chest.
+    neck = np.exp(-(((z - 0.318) / 0.034) ** 2)) * ramp(y, -0.070, -0.140) * body
+    p[:, 0] = x * (1 - 0.135 * rear) * (1 - 0.14 * neck)
     p[:, 1] = y - 0.011 * ramp(y, 0.0, 0.150)  # and the rump is shorter
     return p
 
