@@ -93,7 +93,7 @@ def head_points(v: Field) -> Field:
     # A cat's skull is a dome above the eyes where the sphynx sculpt runs flat.
     above = np.maximum(p[:, 2] - 0.050, 0)
     dome = np.exp(-(((p[:, 1] + 0.026) / 0.026) ** 2) - (p[:, 0] / 0.036) ** 2)
-    p[:, 2] += 0.09 * above + 0.0085 * dome * ramp(above, 0.0, 0.012)
+    p[:, 2] += -0.04 * above + 0.0085 * dome * ramp(above, 0.0, 0.012)
     p[:, 1] -= 0.0060 * dome * ramp(above, 0.0, 0.010)
     return _open_eyes(_straight_nose(p))
 

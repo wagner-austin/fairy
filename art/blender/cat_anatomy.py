@@ -117,6 +117,11 @@ def _slender(v: Field) -> Field:
     p[:, 2] -= 0.021 * ramp(p[:, 1], 0.065, 0.150) * ramp(p[:, 2], 0.20, 0.27)  # rounded croup
     upper = ramp(-p[:, 1], 0.080, 0.125) * ramp(p[:, 2], 0.05, 0.09)
     p[:, 1] += (p[:, 1] + 0.148) * 0.06 * upper * (1 - ramp(p[:, 2], 0.14, 0.19))
+    # Below the thigh the sculpt's hind legs are columns: draw them in to slender hocks.
+    hock = (p[:, 1] > -0.01) * ramp(p[:, 2], 0.020, 0.050) * ramp(p[:, 2], 0.180, 0.130)
+    side = np.sign(p[:, 0])
+    p[:, 0] += (side * (0.045 + (np.abs(p[:, 0]) - 0.052) * 0.68) - p[:, 0]) * hock
+    p[:, 1] += (0.066 - p[:, 1]) * 0.15 * hock
     for front, middle in ((True, -0.155), (False, 0.035)):
         limb = (p[:, 1] < -0.10) if front else (p[:, 1] > -0.03)
         low = limb * (1 - ramp(p[:, 2], 0.05, 0.11))

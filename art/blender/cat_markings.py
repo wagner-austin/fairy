@@ -51,8 +51,8 @@ def _face(p: Field) -> Field:
     lines = 0.9 * waves(along, 33, 0.46 * CM) + 0.6 * waves(along, 37, 0.24 * CM)
     reach = 1.45 - 0.52 * np.clip(high - 4.0, 0, 1.8) + 0.24 * lines * ramp(high, 4.0, 5.2)
     blaze = 1.8 * np.exp(-((wide / np.maximum(reach, 0.30)) ** 2)) * front
-    blaze *= 1 - ramp(high + 0.42 * lines + 0.9 * ragged, 5.2, 8.0)
-    forehead = 0.60 * ramp(lines, -0.9, 1.1) * front * ramp(high, 4.4, 5.2)
+    blaze *= 1 - ramp(high + 0.60 * lines + 0.9 * ragged, 5.4, 8.4)
+    forehead = 0.78 * ramp(lines, -0.9, 1.1) * front * ramp(high, 4.4, 5.2)
     forehead *= ramp(high + ragged, 9.2, 6.4) * ramp(wide, 2.9, 1.0)
     socket = 2.2 * _bump(p, (1.75, -3.9, 3.7), (1.60, 2.2, 1.05)) * (1 + 0.6 * ragged)
     under = 1.9 * _bump(p, (2.2, -3.6, 2.8), (1.55, 2.4, 1.00))
@@ -73,8 +73,8 @@ def _face(p: Field) -> Field:
     chin = ramp(high + 0.3 * ragged, 1.30, 0.70) * ramp(wide, 2.4, 1.0)
     shade += (0.76 - shade) * 0.80 * chin
     # Brown skin tones show through the thin hair below each eye.
-    below = _bump(p, (1.75, -4.4, 3.05), (1.00, 2.2, 0.30))
-    shade -= 0.20 * below * (1 + 0.8 * ragged)
+    below = _bump(p, (1.65, -4.4, 3.42), (0.95, 2.2, 0.24))
+    shade -= 0.15 * below * (1 + 0.8 * ragged)
     shade = np.maximum(shade, 0.97 * ramp(eye_gap(p) + 0.05 * ragged, 0.42, 0.10))
     shade -= 0.30 * tear_duct(p, 0.0060)
     return np.maximum(shade, 0.98 * ear_mask(p))
@@ -87,11 +87,11 @@ def _trunk(p: Field) -> Field:
     shade = 0.39 + 0.26 * ramp(y, -0.14, 0.06) + 0.11 * ramp(z, 0.215, 0.170)
     shade += 0.09 + 0.12 * ramp(z, 0.235, 0.315) * ramp(y + 0.012 * warp, -0.140, -0.020)  # saddle
     shade += 0.05 * ramp(x, 0.024, 0.0) * ramp(z, 0.25, 0.31) * ramp(y, -0.05, 0.04)
-    withers = ramp(z, 0.265, 0.315) * ramp(y, -0.205, -0.110) * ramp(y, 0.030, -0.080)
+    withers = ramp(z, 0.265, 0.315) * ramp(y, -0.120, -0.075) * ramp(y, 0.030, -0.060)
     shade += 0.13 * withers * (1 + 0.5 * fleck)  # the dark of the back begins at the withers
     shade += 0.06 * ramp(y, 0.085, 0.145) * ramp(z, 0.285, 0.225)  # the back of the thighs
     # Brown over the croup, with the dark of the tail running up along the spine.
-    shade -= 0.20 * ramp(y, 0.0, 0.08) * ramp(y, 0.150, 0.115) * ramp(z, 0.230, 0.265)
+    shade -= 0.18 * ramp(y, 0.0, 0.08) * ramp(y, 0.150, 0.115) * ramp(z, 0.245, 0.275)
     shade += 0.05 * ramp(x, 0.020, 0.004) * ramp(y, 0.03, 0.13) * ramp(z, 0.235, 0.275)
     lean = y + 0.30 * (z - 0.27) + 0.010 * warp
     shade -= 0.17 * np.exp(-(((lean + 0.074) / 0.042) ** 2) - ((z - 0.262) / 0.036) ** 2)
