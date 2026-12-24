@@ -35,7 +35,7 @@ RUMP = (-0.142, 0.000, 0.080)  # where the first station of the trunk comes to l
 NECK = Chain(  # by the share of the way from the shoulders to the skull
     (0.0, 0.35, 0.70, 1.0),
     ((0, -0.150, 0.270), (0, -0.185, 0.285), (0, -0.215, 0.300), (0, -0.2415, 0.3119)),
-    ((48, 8, 0), (34, 7, 0), (16, 3, 0), (3, -2, 0)),
+    ((48, 8, 0), (29, 8, 0), (6, 5, 0), (-12, 2, 0)),
 )
 
 

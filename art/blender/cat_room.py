@@ -73,9 +73,27 @@ def _daylight() -> None:
         )
         pane.lightgroup = "sky"
     bounce = _area(
-        "Room bounce", (-0.7, -2.9, 2.1), (0.45, 0.1, 0.6), (2.0, 1.3), 130.0, (1.0, 0.87, 0.72)
+        "Room bounce", (-0.7, -2.9, 2.1), (0.45, 0.1, 0.6), (2.0, 1.3), 150.0, (1.0, 0.87, 0.72)
     )
     bounce.lightgroup = "sky"
+
+
+def _key(cat: bpy.types.Object, seat: Triple) -> None:
+    """A soft light by the camera that falls on the cat alone; her dark coat takes in most of it."""
+    x, y, z = seat
+    key = _area(
+        "Cat key",
+        (-0.20, -2.15, 1.75),
+        (x + 0.05, y, z + 0.14),
+        (1.4, 1.0),
+        60.0,
+        (1.0, 0.90, 0.78),
+    )
+    key.lightgroup = "sky"
+    lit = bpy.data.collections.new("Lit by the key")
+    for part in cat.children:
+        lit.objects.link(part)
+    key.light_linking.receiver_collection = lit
 
 
 def _camera(scene: bpy.types.Scene) -> None:
@@ -130,8 +148,9 @@ def dress_room(scene: bpy.types.Scene, cat: bpy.types.Object, seed: int) -> None
         for collection in list(part.users_collection):
             collection.objects.unlink(part)
         seats.objects.link(part)
+    _key(cat, seat)  # after her parts have found their collection, which empties every other one
     _camera(scene)
     scene.view_settings.look = "AgX - Medium High Contrast"
-    scene.view_settings.exposure = 0.30
+    scene.view_settings.exposure = 0.40
     # Bounced lamp light that finds the bulb by chance would leave single white pixels.
     scene.cycles.sample_clamp_indirect = 6.0

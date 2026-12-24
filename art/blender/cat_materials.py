@@ -141,7 +141,7 @@ def lit_linen(name: str, color: Triple, glow: Triple, tall: float, bulb: float) 
     # The eye adapts to a lit shade: the camera sees its colour, the room gets its whole light.
     ray = tree.nodes.new("ShaderNodeLightPath")
     seen = tree.nodes.new("ShaderNodeMapRange")
-    seen.inputs["To Min"].default_value, seen.inputs["To Max"].default_value = 1.0, 0.16
+    seen.inputs["To Min"].default_value, seen.inputs["To Max"].default_value = 1.0, 0.30
     dimmed = tree.nodes.new("ShaderNodeMath")
     dimmed.operation = "MULTIPLY"
     axes = tree.nodes.new("ShaderNodeTexCoord")
