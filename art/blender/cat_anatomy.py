@@ -119,7 +119,20 @@ def _stand(bm: bmesh.types.BMesh) -> None:
 
 
 def _rest(bm: bmesh.types.BMesh) -> None:
-    _add_part(bm, position(870, 0, 1000), (0.388, 0.182, 0.174))
+    _loft(
+        bm,
+        [
+            (424, 0, 938, 55, 65),
+            (519, 0, 911, 157, 164),
+            (611, 0, 945, 209, 179),
+            (719, 0, 965, 220, 196),
+            (846, 0, 984, 214, 214),
+            (973, -12, 988, 211, 211),
+            (1143, -23, 1002, 212, 208),
+            (1292, -42, 997, 118, 135),
+        ],
+        False,
+    )
     _add_part(bm, position(1174, -37, 1006), (0.197, 0.193, 0.172))
     _add_part(bm, position(1056, -179, 1060), (0.217, 0.104, 0.111))
     _add_part(bm, position(570, 0, 998), (0.179, 0.157, 0.155))
@@ -146,8 +159,8 @@ def skin(rest: bool, yaw: float) -> bpy.types.Object:
             (402, 0, 552, 49, 56),
             (422, 0, 620, 120, 104),
             (468, 0, 713, 191, 129),
-            (528, 0, 815, 202, 143),
-            (573, 0, 943, 166, 153),
+            (519, 0, 815, 196, 143),
+            (560, 0, 943, 172, 153),
             (604, 0, 1040, 123, 115),
             (625, 0, 1124, 51, 52),
         ],
@@ -166,6 +179,13 @@ def skin(rest: bool, yaw: float) -> bpy.types.Object:
             bm, face(-17, 119 * s, 512), (0.04, 0.067, 0.092), (-21 * s, -8, turn - 34 * s), _ear
         )
     obj = _remeshed(bm, "Emma")
+    if rest:
+        smooth = obj.modifiers.new("Shoulder transition", "SMOOTH")
+        smooth.factor, smooth.iterations = 0.71, 18
+        group = obj.vertex_groups.new(name="Scruff")
+        group.add([v.index for v in obj.data.vertices if v.co.x > -0.145], 1.0, "REPLACE")
+        smooth.vertex_group = group.name
+        bpy.ops.object.modifier_apply(modifier=smooth.name)
     for v in obj.data.vertices:
         row = 1660 - v.co.z * HEIGHT / H
         if not rest:

@@ -146,6 +146,8 @@ def coat(
             px, local, across, row = _coords(points, yaw)
             legs = np.clip((row - 1185) / 282, 0, 1)
             shade = np.maximum(shade, 0.93 * legs)
+            toes = np.clip((521 - px) / 158, 0, 1) * np.clip((row - 1042) / 68, 0, 1)
+            shade = np.maximum(shade, 0.95 * toes)
             shade += 0.064 * np.exp(-(((px - 1030) / 520) ** 2 + ((row - 826) / 344) ** 2))
             ear = np.clip((584 - row) / 96, 0, 1) * np.clip((across - 54) / 35, 0, 1)
             shade = np.maximum(shade, ear * 0.94)

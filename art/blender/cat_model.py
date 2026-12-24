@@ -44,11 +44,16 @@ def _line(points: list[Point], radius: float, mat: bpy.types.Material) -> None:
     bpy.context.collection.objects.link(bpy.data.objects.new(mat.name, curve))
 
 
+def _opening(u: float, v: float) -> float:
+    """Upper lid covers part of the iris. The outer canthus sits slightly higher."""
+    return v * (16 if v > 0 else 26) * (1 - 0.37 * u * u) + 3.5 * u
+
+
 def _eyes(s: int, yaw: float) -> None:
     face = partial(landmark, yaw)
-    eye = make_principled("Cornea", (0.06, 0.12, 0.15), 0.16, coat=0.07)
+    eye = make_principled("Cornea", (0.06, 0.12, 0.15), 0.09, coat=0.025)
     tree = eye.node_tree
-    tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.18
+    tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.085
     attr = tree.nodes.new("ShaderNodeAttribute")
     attr.attribute_name = "Iris"
     tree.links.new(attr.outputs["Color"], tree.nodes["Principled BSDF"].inputs["Base Color"])
@@ -64,14 +69,14 @@ def _eyes(s: int, yaw: float) -> None:
             u = r * math.cos(a)
             v = r * math.sin(a)
             # Continuous convex cornea under a tilted almond-shaped opening.
-            lateral = u * 34
-            up = v * 26 * (1 - 0.25 * u * u) + u * 3
+            lateral = u * 33
+            up = _opening(u, v)
             point = face(-138 - 14 * (1 - r * r) + 0.39 * lateral, s * (77 + lateral), 647 - up)
             points.append(Vector(point) * H)
-            radius = math.hypot((lateral + 2) / 32, (up - 3) / 29)
-            glint = (1 - 0.56 * v) * (0.81 + 0.094 * math.sin(57 * a) + 0.1 * math.cos(39 * a))
+            radius = math.hypot(lateral / 28, (up - 1) / 26)
+            glint = (0.67 - 0.59 * v) * (0.81 + 0.094 * math.sin(57 * a) + 0.1 * math.cos(39 * a))
             glow = glint * max(0.14, min(1, (1 - radius) * 4))
-            if math.hypot((lateral - 1) / 16, (up - 3) / 17) < 1:
+            if math.hypot(lateral / 14, (up - 2) / 16) < 1:
                 color = (0.002, 0.002, 0.003, 1)
             elif radius > 0.94 or r > 0.95:
                 color = (0.018, 0.014, 0.012, 1)
@@ -99,9 +104,9 @@ def _eyes(s: int, yaw: float) -> None:
             a = side * math.pi * step / 24
             u = math.cos(a)
             v = math.sin(a)
-            z = v * 26 * (1 - 0.25 * u * u) + 3 * u
-            arc.append(face(-138 + 0.39 * u * 34, s * (77 + 34 * u), 647 - z))
-        _line(arc, 0.003 if side > 0 else 0.00175, lid)
+            z = _opening(u, v)
+            arc.append(face(-138 + 0.39 * u * 33, s * (77 + 33 * u), 647 - z))
+        _line(arc, 0.0034 if side > 0 else 0.00175, lid)
 
 
 def _features(yaw: float) -> None:
@@ -118,7 +123,7 @@ def _features(yaw: float) -> None:
                     face(-193 + i * 6, s * (109 + 8 * i), 726 + 9 * i + 6 * math.sin(i * 4.4 + s)),
                     face(-127 + i * 19, s * (302 - 12 * i + 17 * math.cos(i * 8)), 745 + 25 * i),
                 ],
-                0.00021,
+                0.00017,
                 whisker,
             )
         for i in range(3):
@@ -128,7 +133,7 @@ def _features(yaw: float) -> None:
                     face(-155, s * (112 + 20 * i), 573),
                     face(-176, s * (136 + 14 * i), 553 + i * 22),
                 ],
-                0.00014,
+                0.000095,
                 whisker,
             )
         _line(

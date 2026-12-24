@@ -111,7 +111,7 @@ def main() -> None:
     bg.inputs["Strength"].default_value = 0.21
     yaw = math.radians({"side": 29, "opposite": -29, "three": 14}.get(args.view, 0))
     if args.room:
-        yaw = math.radians(51)
+        yaw = math.radians(58)
     pigment = Pigment.read(args.pigment) if args.pigment else None
     cat = build_cat(1450000, args.room, yaw, pigment)
     if args.room:
