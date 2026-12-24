@@ -105,9 +105,9 @@ def _tail(swing: float) -> list[Bone]:
         (0.99, 0.10, 0.03),
     ]
     hanging: list[Triple] = [
-        (0, 0.93, -0.37),
-        (0, 0.62, -0.78),
-        (0, 0.42, -0.91),
+        (0, 0.99, -0.14),
+        (0, 0.80, -0.60),
+        (0, 0.48, -0.88),
         (0, 0.27, -0.96),
         (0.12, 0.48, -0.86),
         (0.52, 0.74, -0.42),
@@ -125,7 +125,7 @@ def _tail(swing: float) -> list[Bone]:
             triple(path[i + 1]),
             triple(aims[i]),
             triple(drop[i]),
-            0.78,
+            0.82,
         )
         for i in range(fine)
     ]

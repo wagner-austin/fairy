@@ -94,7 +94,7 @@ def _trunk(p: Field) -> Field:
     shade += 0.09 + 0.12 * ramp(z, 0.235, 0.315) * ramp(y + 0.012 * warp, -0.115, -0.010)  # saddle
     shade += 0.03 * ramp(x, 0.024, 0.0) * ramp(z, 0.25, 0.31) * ramp(y, -0.05, 0.04)
     withers = ramp(z, 0.265, 0.315) * ramp(y, -0.120, -0.045) * ramp(y, 0.040, -0.040)
-    shade -= 0.05 * withers * (1 + 0.3 * fleck)  # brown leads into the dark of the back
+    shade -= 0.10 * withers * (1 + 0.3 * fleck)  # brown leads into the dark of the back
     shade -= 0.11 * ramp(y, 0.095, 0.145) * ramp(z, 0.275, 0.225)  # the back of the thighs
     # Brown over the croup, with the dark of the tail running up along the spine.
     shade -= 0.14 * ramp(y, 0.0, 0.08) * ramp(y, 0.190, 0.120) * ramp(z, 0.235, 0.262)
