@@ -142,9 +142,12 @@ def _slender(v: Field) -> Field:
         limb = (p[:, 1] < -0.10) if front else (p[:, 1] > -0.03)
         low = limb * (1 - ramp(p[:, 2], 0.05, 0.11))
         side = np.sign(p[:, 0]) * 0.051
-        p[:, 0] += (side - p[:, 0]) * 0.18 * low
+        p[:, 0] += (side - p[:, 0]) * (0.18 + 0.14 * ramp(p[:, 2], 0.042, 0.026)) * low
         p[:, 2] -= p[:, 2] * 0.24 * low
         p[:, 1] += (middle - p[:, 1]) * 0.18 * low
+    # The heel of the front paw does not stand out behind the wrist.
+    heel = (p[:, 1] < -0.10) * (p[:, 1] > -0.150) * ramp(p[:, 2], 0.042, 0.016)
+    p[:, 1] += (-0.150 - p[:, 1]) * 0.36 * heel
     return p
 
 
@@ -195,16 +198,16 @@ def _toe_places(bones: list[Bone]) -> list[tuple[str, Field, float]]:
     return [
         (
             bone.name,
-            np.array(bone.end) + np.array([across * 0.0084, 0.010 + back, 0.0022]),
+            np.array(bone.end) + np.array([across, 0.010 + back, 0.0022]),
             tall,
         )
         for bone in bones
         if bone.name.endswith("3") and bone.name[:4] in ("hind", "fore")
         for across, back, tall in (
-            (-1.5, 0.007, 0.0112),
-            (-0.5, 0.0, 0.0122),
-            (0.5, 0.0, 0.0122),
-            (1.5, 0.007, 0.0112),
+            (-0.0115, 0.0050, 0.0108),
+            (-0.0044, 0.0, 0.0124),
+            (0.0044, 0.0, 0.0124),
+            (0.0115, 0.0050, 0.0108),
         )
     ]
 
@@ -230,7 +233,16 @@ def _claws(bones: list[Bone], moves: dict[str, Matrix]) -> Field:
     return np.array(made)
 
 
-def _toes(bones: list[Bone], moves: dict[str, Matrix]) -> list[tuple[Field, Field, Field]]:
+def _planted(p: Field, standing: bool) -> Field:
+    """Standing weight spreads soles and toes flat on the floor."""
+    if standing:
+        p[:, 2] = np.where(p[:, 2] < 0.003, 0.003 + (p[:, 2] - 0.003) * 0.06, p[:, 2])
+    return p
+
+
+def _toes(
+    bones: list[Bone], moves: dict[str, Matrix], standing: bool
+) -> list[tuple[Field, Field, Field]]:
     """Four toe pads a paw, following the last bone of its limb."""
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1)
     ball = bpy.context.object
@@ -239,8 +251,8 @@ def _toes(bones: list[Bone], moves: dict[str, Matrix]) -> list[tuple[Field, Fiel
     bpy.data.objects.remove(ball)
     result = []
     for name, middle, tall in _toe_places(bones):
-        p = v * np.array([0.0078, 0.0165, tall]) + middle
-        result.append((moved(moves[name], p), f, p))
+        p = v * np.array([0.0080, 0.0165, tall]) + middle
+        result.append((_planted(moved(moves[name], p), standing), f, p))
     return result
 
 
@@ -317,7 +329,7 @@ def build_skin(pose: Pose, voxel: float = 0.0012) -> Skin:
         parts.append(("ear", *ear(side)))
     for name, v, f in parts:
         pieces.add(name, moved(place, v), f, v, head_flow(v) @ turn.T, np.full(len(v), HEAD))
-    for v, f, p in _toes(bones, moves):
+    for v, f, p in _toes(bones, moves, not pose.curled):
         lead = unit(v - v.mean(axis=0) + np.array([0.0036, -0.0048, -0.0012]))
         pieces.add("toe", v, f, p, lead, np.full(len(v), PAW))
     obj = _fuse(pieces.objects, voxel)
@@ -337,9 +349,7 @@ def _add_trunk(pieces: _Pieces, bones: list[Bone], moves: dict[str, Matrix], pos
         m = np.array(moves[bone.name])
         posed += weights[:, i : i + 1] * moved(moves[bone.name], rest)
         flow += weights[:, i : i + 1] * (grown @ m[:3, :3].T)
-    if not pose.curled:  # standing weight spreads each sole flat on the floor
-        flat = 0.003 + (posed[:, 2] - 0.003) * 0.06
-        posed[:, 2] = np.where(posed[:, 2] < 0.003, flat, posed[:, 2])
+    posed = _planted(posed, not pose.curled)
     keep = ~((rest[:, 1] < -0.198) & (rest[:, 2] > 0.21))
     tail = weights[:, [b.name.startswith("tail") for b in bones]].sum(axis=1) > 0.5
     paw = weights[:, [b.name[:4] in ("hind", "fore") for b in bones]].sum(axis=1) > 0.6
@@ -495,6 +505,6 @@ def relax(skin: Skin, rounds: int = 14) -> None:
     mesh.update()
     normal = np.empty(n * 3)
     mesh.vertex_normals.foreach_get("vector", normal)
-    p -= normal.reshape(n, 3) * 0.0020 * toe_groove(q, skin.part)[:, None]
+    p -= normal.reshape(n, 3) * 0.0004 * toe_groove(q, skin.part)[:, None]
     mesh.vertices.foreach_set("co", p.astype(np.float32).ravel())
     mesh.update()

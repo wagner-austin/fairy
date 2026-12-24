@@ -17,7 +17,7 @@ STOPS = (
     (0.00, (0.640, 0.480, 0.320)),
     (0.28, (0.430, 0.288, 0.175)),
     (0.52, (0.190, 0.110, 0.060)),
-    (0.76, (0.054, 0.0275, 0.0148)),
+    (0.76, (0.052, 0.028, 0.0165)),
     (1.00, (0.0062, 0.0046, 0.0042)),
 )
 
@@ -178,7 +178,7 @@ def _skin_material() -> bpy.types.Material:
     dim.inputs["Scale"].default_value = 0.62
     tree.links.new(colors.outputs["Color"], dim.inputs[0])
     last = dim.outputs["Vector"]
-    for attribute, color in (("cup", (0.070, 0.036, 0.023)), ("bare", (0.0060, 0.0046, 0.0044))):
+    for attribute, color in (("cup", (0.040, 0.020, 0.013)), ("bare", (0.0060, 0.0046, 0.0044))):
         source = tree.nodes.new("ShaderNodeAttribute")
         source.attribute_name = attribute
         mix = tree.nodes.new("ShaderNodeMix")
@@ -257,7 +257,7 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     if not mesh.uv_layers:
         mesh.uv_layers.new(name="Skin")
     dense = np.clip(0.0140 / size, 0.85, 2.6)
-    seen = (1 - naked) * (1 - cup) * (1 - 0.45 * duct)
+    seen = (1 - naked) * (1 - cup) * (1 - 0.15 * duct)
     fold = np.clip(1 + 0.22 * waves(skin.rest, 51, 0.009), 0.4, 1.4)
     across, _ = ear_place(skin.rest)
     cup = cup * fold * (0.12 + 0.88 * ramp(skin.rest[:, 2], 0.056, 0.086))  # dark down in the cup
@@ -279,7 +279,8 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     # What the eye reads as fur are single pale guard hairs, a pixel wide, over a calm ground.
     groom.single = (~groom.under) & (rng.random(groom.n) < 0.085)
     # The mask stays black; on legs, tail and the backs of the ears brown hairs show.
-    brown = np.where(np.isin(skin.part[rows], (PAW, TAIL)), 0.10, 0.08 * ear_share(skin.rest[rows]))
+    face = (skin.part[rows] == HEAD) * (1 - ear_share(skin.rest[rows]))
+    brown = np.where(np.isin(skin.part[rows], (PAW, TAIL)), 0.10, 0.08)
     pale = brown + (0.42 - brown) * ramp(shade[rows], 0.94, 0.60)
     y, z = skin.rest[rows, 1], skin.rest[rows, 2]
     # The face is calm; from the shoulder back the single hairs stand out clear and long.
@@ -288,7 +289,9 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     tone -= np.where(groom.single, pale, 0)
     tone += np.where(groom.single, 0.0, 0.045 + 0.030 * clear)
     # Much longer than the rest they would be all one sees where the body turns out of view.
-    groom.metres = np.where(groom.single, groom.metres * (0.96 + 0.16 * clear), groom.metres)
+    groom.metres = np.where(
+        groom.single, groom.metres * (0.96 + 0.16 * clear + 0.25 * face), groom.metres
+    )
     # A few long hairs leave the tip of each ear.
     tip = ear_share(skin.rest[rows]) * ramp(skin.rest[rows, 2], 0.1045, 0.1070)
     tip *= (skin.part[rows] == HEAD) * (groom.rnd < 0.022)
@@ -302,7 +305,8 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     fibre = np.where(groom.single, 1.05 + 0.25 * groom.rnd, 0.95 + 0.08 * groom.rnd)
     t = np.linspace(0, 1, K + 1)
     thick = np.where(groom.under, 0.000060, np.where(groom.single, 0.000150, 0.000082))
-    thick *= np.clip(size[rows] / 0.012, 0.50, 1.0)
+    # On the short hair of the face only the single ones are wide enough to be told apart.
+    thick *= np.clip(size[rows] / 0.012, 0.50 + 0.30 * face * groom.single, 1.0)
     radius = thick[:, None] * (1 - 0.86 * t**1.6)[None, :]
     fur = strands(
         "Emma coat",
