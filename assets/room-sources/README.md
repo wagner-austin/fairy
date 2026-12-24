@@ -1,36 +1,42 @@
-# Window seat sources
+# Room sources
 
-These inputs are for the Blender room only. The render packs its texture maps.
-They are excluded from the web runtime. The modeler's procedural geometry covers
-the chair, window, lamp, woodwork, picture frames, sofa, throw, cushions, rug,
-perch, scratching post, table, books and drinkware.
+Inputs of Emma's living room. Only the Blender studio reads them. They stay out
+of the web runtime. Everything else in the room is modelled by the `cat_*`
+modules under `art/blender`.
 
 ## Models and materials
 
 [Poly Haven](https://polyhaven.com/license) releases these assets under CC0.
-Models use the 1K glTF package and original dependencies. The texture sets use
-1K JPEG diffuse, roughness and OpenGL normal maps. The room tints the diffuse
-maps in Blender. Source keys match the [catalog](https://api.polyhaven.com/).
+The plants are the 2K glTF packages with their own textures. Each material is a
+diffuse, a roughness and an OpenGL normal map as JPEG, which the room tints.
 
-- [potted plant 01](https://polyhaven.com/a/potted_plant_01)
-- [potted plant 02](https://polyhaven.com/a/potted_plant_02)
-- [potted plant 04](https://polyhaven.com/a/potted_plant_04)
-- [wood table](https://polyhaven.com/a/wood_table)
-- [wooden floor 02](https://polyhaven.com/a/wooden_floor_02)
-- [rough linen](https://polyhaven.com/a/rough_linen)
-- [wool boucle](https://polyhaven.com/a/wool_boucle)
-- [quatrefoil jacquard fabric](https://polyhaven.com/a/quatrefoil_jacquard_fabric)
+- [potted plant 02](https://polyhaven.com/a/potted_plant_02), 2K
+- [anthurium botany 01](https://polyhaven.com/a/anthurium_botany_01), 2K
+- [wood table](https://polyhaven.com/a/wood_table), 2K
+- [wooden floor 02](https://polyhaven.com/a/wooden_floor_02), 2K
+- [painted plaster wall](https://polyhaven.com/a/painted_plaster_wall), 1K
+- [rough linen](https://polyhaven.com/a/rough_linen), 1K
 
 ## Prints
 
-The Art Institute of Chicago collection API reports `is_public_domain=true`
-for each of these works. Each JPEG is the museum's 843-pixel-wide IIIF
-reproduction. Use the numeric object ID as the filename.
+The collection API of the Art Institute of Chicago reports
+`is_public_domain=true` for each work. The files are the museum's IIIF
+reproductions, 843 pixels wide, named by object number.
 
-- [Water Lilies](https://www.artic.edu/artworks/16568) by Claude Monet
-- [Fishing in Spring, the Pont de Clichy](https://www.artic.edu/artworks/109314) by Vincent van Gogh
-- [The Bedroom](https://www.artic.edu/artworks/28560) by Vincent van Gogh
-- [A Sunday on La Grande Jatte](https://www.artic.edu/artworks/27992) by Georges Seurat
+- [16568](https://www.artic.edu/artworks/16568), Water Lilies, Claude Monet
+- [28560](https://www.artic.edu/artworks/28560), The Bedroom, Vincent van Gogh
+- [109314](https://www.artic.edu/artworks/109314), Fishing in Spring, the Pont
+  de Clichy, Vincent van Gogh
 
-Verify the files from the repository root with
+## Settled cloth
+
+`settled.npz` holds the points of the throw and the curtains after Blender's
+cloth solver has let them fall. Solve them again after changing a cloth or what
+it lies on. From the repository root with Blender 5.0.1:
+
+```bash
+blender -b --factory-startup --python-exit-code 1 --python art/blender/cat_cloth.py -- --out assets/room-sources/settled.npz
+```
+
+Verify every file from the repository root with
 `sha256sum -c assets/room-sources/sources.sha256`.
