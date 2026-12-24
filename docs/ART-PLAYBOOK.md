@@ -127,7 +127,7 @@ directories.
 sha256sum -c assets/room-sources/sources.sha256
 export CAT_SCULPT=/path/to/sculpt.npz CAT_TONES=/path/to/tones.npz
 blender -b --factory-startup -t 6 --python-exit-code 1 --python art/blender/cat_preview.py -- --scene studio --views left --samples 256 --width 2048 --height 2048 --out /tmp/cat-left
-blender -b --factory-startup -t 6 --python-exit-code 1 --python art/blender/cat_preview.py -- --scene room --samples 128 --width 7680 --height 4320 --out /tmp/cat-room
+blender -b --factory-startup -t 6 --python-exit-code 1 --python art/blender/cat_preview.py -- --scene room --samples 192 --width 7680 --height 4320 --out /tmp/cat-room
 ```
 
 - `--views` takes `left`, `right`, `front`, `back` and `portrait` for the
@@ -147,6 +147,12 @@ plants, prints, surface maps and the solved cloth. The room has the light
 groups `sun`, `sky` and `lamp`, and the collections `foreground`, `seat`,
 `window` and `wall`. The property `glow` on the object `Lamp` drives the floor
 lamp alone. Keep all sources and editable models out of the web bundle.
+
+In the room the cat keeps the key and fill of her white studio, linked to her
+alone. Broad panels to her left and right light the coat. Put no large light
+beside the camera: only hairs that lie across the view gleam in it, which draws
+a hard seam wherever the body bends. Check a seam by relighting before changing
+markings or skin.
 
 ### Approval and promotion
 
