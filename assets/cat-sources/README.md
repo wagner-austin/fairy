@@ -1,29 +1,25 @@
-# Emma's anatomy sources
+# The cat's private inputs
 
-Two sculpts published by their own authors under
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) give Emma her
-anatomy. Any picture or clip of her must carry the credit line below. These
-files are inputs for Blender and stay out of the web runtime.
+The cat is built from two files that are not in this repository. They were made
+from private pictures, so they stay on the operator's machines, readable by the
+owner only. The code finds them through the environment and refuses to build
+when one is missing or its SHA-256 differs from the value pinned in the module.
 
-> Emma's anatomy is adapted from "Cat Practice Sculpt" by besdue and
-> "Sphynx Cat" by glcalde, both CC BY 4.0.
+| Variable | File | Pinned in | Holds |
+| --- | --- | --- | --- |
+| `CAT_SCULPT` | `sculpt.npz` | `art/blender/cat_sculpt.py` | vertices `v` in metres and triangles `f` of one closed skin |
+| `CAT_TONES` | `tones.npz` | `art/blender/cat_markings.py` | places `at` on the standing cat, one correction to the darkness of the coat each in `change`, and the `reach` of a place in metres |
 
-| File | Source | Author |
-| --- | --- | --- |
-| `body.npz` | [Cat Practice Sculpt](https://sketchfab.com/3d-models/c87a3b2240714d9b92b29e33c8d45011) | besdue |
-| `head.npz` | [Sphynx Cat](https://sketchfab.com/3d-models/bf5a8c7e6935457882f5e9a5dadd0ecf) | glcalde |
+## How they were made
 
-## What was changed
+- `sculpt.npz`: a body and a mirrored head from
+  [Hunyuan3D-2mv](https://huggingface.co/tencent/Hunyuan3D-2mv), fused into one
+  skin. The model and its output fall under the
+  [Tencent Hunyuan 3D 2.0 Community License](https://github.com/Tencent-Hunyuan/Hunyuan3D-2/blob/main/LICENSE),
+  which does not cover the European Union, the United Kingdom or South Korea.
+- `tones.npz`: renders of four sides compared with the matching pictures at a
+  few hundred places one to two centimetres apart, repeated until they agree.
 
-Each archive holds vertices `v` in metres and triangles `f`. The body was
-scaled to an adult cat (0.335) and reduced to 90,000 faces. The head was scaled
-by 0.0235, limited to 60,000 faces and stored with the centers and radii of its
-two eyeballs in `eyes`. Textures, materials and stands were left out.
-
-`art/blender/cat_anatomy.py` makes the larger changes when it builds Emma: it
-trims the ears, fills the cheeks, slims the neck and paws, poses the body
-curled, sets the head on the neck and joins everything into one skin. Coat,
-markings, eyes and whiskers are the project's own work.
-
-Verify the files from the repository root with
-`sha256sum -c assets/cat-sources/sources.sha256`.
+`art/blender/cat_sculpt.py` trims the sculpt to its final proportions and takes
+off its ears. Ears, lids, eyes, nose leather, whiskers, coat and markings are
+the project's own work.
