@@ -268,11 +268,9 @@ def test_budget_stop_and_proc_memory_reader(tmp_path: Path) -> None:
     assert np.allclose(vec, [[0.6, 0.8, 0.0]])
 
 
-def _build_exr_header(channels: tuple[str, ...], *, include_channels: bool = True) -> bytes:
-    """Build a minimal valid OpenEXR 2.0 header declaring ``channels``."""
-    out = bytearray(b"\x76\x2f\x31\x01")
-    out.extend((2).to_bytes(4, "little"))
-    # Include an unrelated attribute first to exercise skipping past non-channel entries.
+def _build_exr_part(channels: tuple[str, ...], *, include_channels: bool = True) -> bytes:
+    """Build one OpenEXR 2.0 header part declaring ``channels``."""
+    out = bytearray()
     out.extend(b"compression\x00compression\x00" + (1).to_bytes(4, "little") + b"\x03")
     if include_channels:
         chlist = bytearray()
@@ -286,8 +284,27 @@ def _build_exr_header(channels: tuple[str, ...], *, include_channels: bool = Tru
     return bytes(out)
 
 
+def _build_exr_header(channels: tuple[str, ...], *, include_channels: bool = True) -> bytes:
+    """Build a minimal valid single-part OpenEXR 2.0 header declaring ``channels``."""
+    return (
+        b"\x76\x2f\x31\x01"
+        + (2).to_bytes(4, "little")
+        + _build_exr_part(channels, include_channels=include_channels)
+    )
+
+
+def _build_multipart_exr_header(parts: tuple[tuple[str, ...], ...]) -> bytes:
+    """Build a minimal valid OpenEXR 2.0 multipart header matching Blender 5.0.1 output."""
+    out = bytearray(b"\x76\x2f\x31\x01")
+    out.extend((0x00001402).to_bytes(4, "little"))
+    for part_channels in parts:
+        out.extend(_build_exr_part(part_channels))
+    out.append(0)
+    return bytes(out)
+
+
 def test_require_exr_lightgroups_verifies_passes_and_preserves_prior_frames(tmp_path: Path) -> None:
-    """EXR lightgroup guard accepts complete passes, refuses 4-channel EXRs, and keeps resume."""
+    """EXR lightgroup guard accepts multipart & single-part passes and refuses missing groups."""
     groups = ("sun", "sky", "lamp")
     full_channels = (
         "ViewLayer.Combined.A",
@@ -304,9 +321,46 @@ def test_require_exr_lightgroups_verifies_passes_and_preserves_prior_frames(tmp_
         "ViewLayer.Combined_sun.G",
         "ViewLayer.Combined_sun.R",
     )
+    # Blender 5.0.1 writes one OpenEXR 2.0 part per light group (ver=0x1402, multipart=True).
+    multipart_exr = tmp_path / "multipart.exr"
+    multipart_exr.write_bytes(
+        _build_multipart_exr_header(
+            (
+                (
+                    "ViewLayer.Combined.A",
+                    "ViewLayer.Combined.B",
+                    "ViewLayer.Combined.G",
+                    "ViewLayer.Combined.R",
+                ),
+                (
+                    "ViewLayer.Combined_sun.B",
+                    "ViewLayer.Combined_sun.G",
+                    "ViewLayer.Combined_sun.R",
+                ),
+                (
+                    "ViewLayer.Combined_sky.B",
+                    "ViewLayer.Combined_sky.G",
+                    "ViewLayer.Combined_sky.R",
+                ),
+                (
+                    "ViewLayer.Combined_lamp.B",
+                    "ViewLayer.Combined_lamp.G",
+                    "ViewLayer.Combined_lamp.R",
+                ),
+            )
+        )
+    )
+    assert cat_clip_state.require_exr_lightgroups(multipart_exr, groups) == full_channels
+
     good_exr = tmp_path / "good.exr"
     good_exr.write_bytes(_build_exr_header(full_channels))
     assert cat_clip_state.require_exr_lightgroups(good_exr, groups) == full_channels
+
+    # Truncated multipart header (missing trailing null byte) fails closed.
+    trunc_multi = tmp_path / "trunc_multi.exr"
+    trunc_multi.write_bytes(multipart_exr.read_bytes()[:-1])
+    with pytest.raises(RuntimeError, match="unterminated multipart OpenEXR header"):
+        cat_clip_state.exr_channel_names(trunc_multi)
 
     # Bare pass names without a ViewLayer prefix are also accepted.
     bare_exr = tmp_path / "bare.exr"
