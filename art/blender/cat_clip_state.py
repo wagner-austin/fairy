@@ -28,6 +28,8 @@ FRAME_KEY_FIELDS: Final[tuple[str, ...]] = (
 
 #: OpenEXR 2.0 file signature (little-endian 0x01312f76).
 _EXR_MAGIC: Final[bytes] = b"\x76\x2f\x31\x01"
+#: OpenEXR 2.0 version flag bit indicating a multipart header sequence.
+_EXR_MULTIPART_BIT: Final[int] = 0x1000
 #: Maximum header prefix read when inspecting OpenEXR channel declarations.
 _EXR_HEADER_MAX_BYTES: Final[int] = 1_048_576
 #: Size of each OpenEXR ``chlist`` channel descriptor after its null-terminated name.
@@ -42,7 +44,7 @@ def _read_cstring(buf: bytes, pos: int, exr_path: Path) -> tuple[bytes, int]:
     return buf[pos:end], end + 1
 
 
-def _parse_exr_chlist(val: bytes, exr_path: Path) -> tuple[str, ...]:
+def _parse_exr_chlist(val: bytes, exr_path: Path) -> list[str]:
     """Parse channel names from an OpenEXR ``channels`` (``chlist``) attribute payload."""
     pos = 0
     names: list[str] = []
@@ -56,22 +58,18 @@ def _parse_exr_chlist(val: bytes, exr_path: Path) -> tuple[str, ...]:
         pos += _EXR_CHLIST_ENTRY_BYTES
     if not names:
         raise RuntimeError(f"{exr_path}: OpenEXR channels attribute is empty")
-    return tuple(sorted(names))
+    return names
 
 
-def exr_channel_names(exr_path: Path) -> tuple[str, ...]:
-    """Return sorted channel names from an OpenEXR header without loading pixel scanlines."""
-    if not exr_path.is_file():
-        raise RuntimeError(f"{exr_path}: OpenEXR file is missing")
-    with exr_path.open("rb") as handle:
-        data = handle.read(_EXR_HEADER_MAX_BYTES)
-    if len(data) < 8 or data[:4] != _EXR_MAGIC:
-        raise RuntimeError(f"{exr_path}: invalid OpenEXR magic header")
-    pos = 8
+def _parse_exr_header_part(data: bytes, pos: int, exr_path: Path) -> tuple[list[str], int]:
+    """Parse one OpenEXR header part starting at ``pos`` and return ``(channels, next_pos)``."""
+    part_channels: list[str] | None = None
     while pos < len(data):
         attr_name, pos = _read_cstring(data, pos, exr_path)
         if not attr_name:
-            raise RuntimeError(f"{exr_path}: OpenEXR header is missing required 'channels'")
+            if part_channels is None:
+                raise RuntimeError(f"{exr_path}: OpenEXR header is missing required 'channels'")
+            return part_channels, pos
         _attr_type, pos = _read_cstring(data, pos, exr_path)
         if pos + 4 > len(data):
             raise RuntimeError(f"{exr_path}: truncated OpenEXR attribute size")
@@ -82,8 +80,32 @@ def exr_channel_names(exr_path: Path) -> tuple[str, ...]:
         payload = data[pos : pos + size]
         pos += size
         if attr_name == b"channels":
-            return _parse_exr_chlist(payload, exr_path)
+            part_channels = _parse_exr_chlist(payload, exr_path)
     raise RuntimeError(f"{exr_path}: unterminated OpenEXR header")
+
+
+def exr_channel_names(exr_path: Path) -> tuple[str, ...]:
+    """Return sorted channel names across every header part of an OpenEXR file."""
+    if not exr_path.is_file():
+        raise RuntimeError(f"{exr_path}: OpenEXR file is missing")
+    with exr_path.open("rb") as handle:
+        data = handle.read(_EXR_HEADER_MAX_BYTES)
+    if len(data) < 8 or data[:4] != _EXR_MAGIC:
+        raise RuntimeError(f"{exr_path}: invalid OpenEXR magic header")
+    version_flags = int.from_bytes(data[4:8], "little")
+    multipart = bool(version_flags & _EXR_MULTIPART_BIT)
+    pos = 8
+    channels: list[str] = []
+    while True:
+        part_channels, pos = _parse_exr_header_part(data, pos, exr_path)
+        channels.extend(part_channels)
+        if not multipart:
+            break
+        if pos >= len(data):
+            raise RuntimeError(f"{exr_path}: unterminated multipart OpenEXR header")
+        if data[pos] == 0:
+            break
+    return tuple(sorted(channels))
 
 
 def _has_rgb_pass(channels: tuple[str, ...], pass_name: str) -> bool:

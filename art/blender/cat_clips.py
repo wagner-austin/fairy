@@ -150,35 +150,37 @@ def _render_frame_and_save(
     exr_path: Path,
     groups: tuple[str, ...],
 ) -> None:
-    """Render once to multilayer light-group EXR, verify passes, then save AgX PNG atomically.
+    """Render once, save AgX PNG and multipart light-group EXR, verify passes, then promote.
 
-    If ``exr_tmp`` lacks ``Combined`` or any light group in ``groups``, raises before promoting
-    either file or writing ``frame_NNN.json`` so previously finished frames stay intact and a
-    restarted job resumes at this frame (leaving ``exr_tmp`` unpromoted for inspection).
+    Saves both temporary files from the active ``Render Result`` and verifies ``exr_tmp`` holds
+    ``Combined`` and every light group in ``groups`` before calling ``os.replace`` on either
+    file, so previously finished frames stay intact if verification fails.
     """
     from cat_clip_state import require_exr_lightgroups
 
-    settings = scene.render.image_settings
-    scene.render.use_compositing = False
-    scene.render.use_file_extension = False
-    settings.media_type = "MULTI_LAYER_IMAGE"
-    settings.file_format = "OPEN_EXR_MULTILAYER"
-    settings.color_mode = "RGBA"
-    settings.color_depth = "16"
-    settings.exr_codec = "ZIP"
-    scene.render.filepath = str(exr_tmp)
-    bpy.ops.render.render(write_still=True)
-
-    require_exr_lightgroups(exr_tmp, groups)
-
+    bpy.ops.render.render(write_still=False)
     result_img = bpy.data.images["Render Result"]
+    settings = scene.render.image_settings
+
     settings.media_type = "IMAGE"
     settings.file_format = "PNG"
     settings.color_mode = "RGBA"
     settings.color_depth = "8"
     result_img.save_render(str(png_tmp), scene=scene)
-    os.replace(exr_tmp, exr_path)
+
+    settings.media_type = "MULTI_LAYER_IMAGE"
+    settings.file_format = "OPEN_EXR_MULTILAYER"
+    settings.color_mode = "RGBA"
+    settings.color_depth = "16"
+    settings.exr_codec = "ZIP"
+    result_img.save_render(str(exr_tmp), scene=scene)
+
+    settings.media_type = "IMAGE"
+    settings.file_format = "PNG"
+
+    require_exr_lightgroups(exr_tmp, groups)
     os.replace(png_tmp, png_path)
+    os.replace(exr_tmp, exr_path)
 
 
 def _write_clip_summary(
