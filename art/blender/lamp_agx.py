@@ -57,9 +57,7 @@ def _save_agx_png(scene: bpy.types.Scene, linear_rgb: np.ndarray, out_path: Path
     rgba = np.ones((height, width, 4), dtype=np.float32)
     # OpenEXR scanlines run top-to-bottom; Blender Image.pixels runs bottom-to-top.
     rgba[:, :, :3] = np.clip(linear_rgb[::-1, :, :], 0.0, None)
-    img = bpy.data.images.new(
-        "LampAgX", width=width, height=height, alpha=True, float_buffer=True
-    )
+    img = bpy.data.images.new("LampAgX", width=width, height=height, alpha=True, float_buffer=True)
     try:
         img.colorspace_settings.name = "Linear Rec.709"
         img.pixels.foreach_set(rgba.ravel())

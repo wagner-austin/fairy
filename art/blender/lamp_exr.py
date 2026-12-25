@@ -310,9 +310,7 @@ def evaluate_parker_lamp_reach(
         cdiffs = _patch_diffs(lamp_on[ct:cb, cl:cr], lamp_off[ct:cb, cl:cr], patch_size)
         per_clip[clip_name] = round(float(cdiffs.max()), 4)
 
-    lamp_half_diffs = _patch_diffs(
-        lamp_on[:, : width // 2], lamp_off[:, : width // 2], patch_size
-    )
+    lamp_half_diffs = _patch_diffs(lamp_on[:, : width // 2], lamp_off[:, : width // 2], patch_size)
     lamp_half_max = float(lamp_half_diffs.max())
 
     return {
