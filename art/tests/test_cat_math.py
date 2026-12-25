@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import cat_fields
@@ -206,13 +207,12 @@ def test_cat_pose_identity_rigidity_rested_folds_and_torn_chain() -> None:
 
     # Broken-invariant test (A2): a chain that tears.
     # 1. Non-increasing station parameters are refused at construction.
-    bad_chain = cat_pose.Chain(
-        at=(0.0, 0.5, 0.5),
-        rest=((0.0, 0.0, 0.2), (0.0, 0.5, 0.2), (0.0, 1.0, 0.2)),
-        turns=((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), (0.0, 0.0, 0.0)),
-    )
     with pytest.raises(ValueError, match="strictly increasing"):
-        cat_pose._line(bad_chain, np.zeros(3, dtype=np.float64))
+        cat_pose.Chain(
+            at=(0.0, 0.5, 0.5),
+            rest=((0.0, 0.0, 0.2), (0.0, 0.5, 0.2), (0.0, 1.0, 0.2)),
+            turns=((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), (0.0, 0.0, 0.0)),
+        )
 
     # 2. A smooth bent chain stays bounded in edge stretch; injecting a tear breaks the bound.
     s_grid = np.linspace(0.0, 1.0, 40, dtype=np.float64)
@@ -361,8 +361,8 @@ def test_real_parker_chains_stay_unbroken_and_real_chain_tear_fails() -> None:
     assert station_center_ratio > 1.01
     assert station_torn_stretch > 1.35
 
-    # End-to-end curled() on the synthetic cat mesh: finite, above seat, bounded neighbour edges.
-    out, way, frame, fold = cat_pose.curled(p, d, tail, head, edges)
+    # End-to-end unified apply() on the synthetic cat mesh for curled and standing poses.
+    out, way, frame, fold = cat_pose.apply(cat_pose.POSES["curled"], p, d, tail, head, edges)
     assert out.shape == p.shape
     assert way.shape == d.shape
     assert frame.shape == (4, 4)
@@ -380,6 +380,222 @@ def test_real_parker_chains_stay_unbroken_and_real_chain_tear_fails() -> None:
     now_edge = np.linalg.norm(out[edges[:, 0]] - out[edges[:, 1]], axis=1)
     assert float((now_edge / np.maximum(was_edge, 1e-6)).max()) < 2.0
     assert float(now_edge.max()) < 0.08
+
+    # Standing pose through the exact same unified apply() owner gives zero folds and finite output.
+    stand_out, stand_way, stand_frame, stand_fold = cat_pose.apply(
+        cat_pose.POSES["leftward"], p, d, tail, head, edges
+    )
+    assert stand_out.shape == p.shape
+    assert np.isfinite(stand_out).all()
+    assert np.allclose(np.linalg.norm(stand_way, axis=1), 1.0, atol=1e-6)
+    assert float(stand_fold.max()) == 0.0
+    assert np.isclose(float(np.linalg.det(stand_frame[:3, :3])), cat_sculpt.HEAD_GROW**3, atol=1e-4)
+
+
+def test_pose_validation_named_defaults_and_small_turn_has_no_jump() -> None:
+    """Pose owns named defaults, refuses bad values, and moves smoothly on small turn changes."""
+    assert cat_pose.ROOT_POSE == "curled"
+    assert cat_pose.pose_by_name("curled") is cat_pose.POSES["curled"]
+    assert cat_pose.pose_by_name("facing").lying is None
+    assert cat_pose.pose_by_name("curled").lying is cat_pose.LYING
+
+    with pytest.raises(ValueError, match="facing, square, leftward, rightward, curled"):
+        cat_pose.pose_by_name("sleeping")
+    with pytest.raises(ValueError, match="yaw must be finite"):
+        cat_pose.Pose(yaw=float("nan"))
+    with pytest.raises(ValueError, match="tail must have at least 2"):
+        cat_pose.Lying(
+            cat_pose.SPINE,
+            cat_pose.RUMP,
+            cat_pose.NECK,
+            cat_pose.LYING.limbs,
+            ((1.0, 0.0, 0.0),),
+        )
+    with pytest.raises(ValueError, match="must be non-zero"):
+        cat_pose.Lying(
+            cat_pose.SPINE,
+            cat_pose.RUMP,
+            cat_pose.NECK,
+            cat_pose.LYING.limbs,
+            ((0.0, 0.0, 0.0), (1.0, 0.0, 0.0)),
+        )
+    with pytest.raises(ValueError, match="unknown limb"):
+        cat_pose.LYING.limbs.by_name("middle")
+
+    p, d, tail, head, edges = _synthetic_cat_mesh()
+
+    # Standing small-turn smoothness: yaw and nod perturbations of 1.0 deg and 0.5 deg.
+    facing = cat_pose.POSES["facing"]
+    base_stand, _, _, _ = cat_pose.apply(facing, p, d, tail, head, edges)
+    standing_cases = (
+        (replace(facing, yaw=1.0), replace(facing, yaw=0.5)),
+        (replace(facing, nod=1.0), replace(facing, nod=0.5)),
+    )
+    for p_one, p_half in standing_cases:
+        out_one, _, _, _ = cat_pose.apply(p_one, p, d, tail, head, edges)
+        out_half, _, _, _ = cat_pose.apply(p_half, p, d, tail, head, edges)
+        max_one = float(np.linalg.norm(out_one - base_stand, axis=1).max())
+        max_half = float(np.linalg.norm(out_half - base_stand, axis=1).max())
+        assert 0.0 < max_one < 0.01
+        assert 0.45 * max_one <= max_half <= 0.55 * max_one
+
+    # Lying small-turn smoothness: 1.0 deg and 0.5 deg perturbations on SPINE, NECK, LIMB, TAIL.
+    curled_pose = cat_pose.POSES["curled"]
+    base_lie, _, _, _ = cat_pose.apply(curled_pose, p, d, tail, head, edges)
+
+    def _bump_chain(chain: cat_pose.Chain, idx: int, delta_deg: float) -> cat_pose.Chain:
+        h, r, l_ang = chain.turns[idx]
+        turns = (*chain.turns[:idx], (h + delta_deg, r, l_ang), *chain.turns[idx + 1 :])
+        return cat_pose.Chain(chain.at, chain.rest, turns)
+
+    def _bump_tail(
+        aims: tuple[cat_fields.Triple, ...], idx: int, delta_deg: float
+    ) -> tuple[cat_fields.Triple, ...]:
+        rad = float(np.radians(delta_deg))
+        x, y, z = aims[idx]
+        c_rad, s_rad = float(np.cos(rad)), float(np.sin(rad))
+        rot = (x * c_rad - y * s_rad, x * s_rad + y * c_rad, z)
+        return (*aims[:idx], rot, *aims[idx + 1 :])
+
+    lying_cases: list[tuple[str, cat_pose.Lying, cat_pose.Lying]] = [
+        (
+            "SPINE",
+            replace(cat_pose.LYING, spine=_bump_chain(cat_pose.SPINE, 1, 1.0)),
+            replace(cat_pose.LYING, spine=_bump_chain(cat_pose.SPINE, 1, 0.5)),
+        ),
+        (
+            "NECK",
+            replace(cat_pose.LYING, neck=_bump_chain(cat_pose.NECK, 1, 1.0)),
+            replace(cat_pose.LYING, neck=_bump_chain(cat_pose.NECK, 1, 0.5)),
+        ),
+        (
+            "hind right",
+            replace(
+                cat_pose.LYING,
+                limbs=replace(
+                    cat_pose.LYING.limbs,
+                    hind_right=_bump_chain(cat_pose.LYING.limbs.hind_right, 1, 1.0),
+                ),
+            ),
+            replace(
+                cat_pose.LYING,
+                limbs=replace(
+                    cat_pose.LYING.limbs,
+                    hind_right=_bump_chain(cat_pose.LYING.limbs.hind_right, 1, 0.5),
+                ),
+            ),
+        ),
+        (
+            "TAIL",
+            replace(cat_pose.LYING, tail=_bump_tail(cat_pose.TAIL, 3, 1.0)),
+            replace(cat_pose.LYING, tail=_bump_tail(cat_pose.TAIL, 3, 0.5)),
+        ),
+    ]
+    for label, lie_one, lie_half in lying_cases:
+        out_one, _, _, _ = cat_pose.apply(
+            replace(curled_pose, lying=lie_one), p, d, tail, head, edges
+        )
+        out_half, _, _, _ = cat_pose.apply(
+            replace(curled_pose, lying=lie_half), p, d, tail, head, edges
+        )
+        max_one = float(np.linalg.norm(out_one - base_lie, axis=1).max())
+        max_half = float(np.linalg.norm(out_half - base_lie, axis=1).max())
+        assert 0.0 < max_one < 0.015, f"{label} jumped {max_one} m on 1 deg turn"
+        assert max_half < max_one, f"{label} did not shrink ({max_half} vs {max_one})"
+        assert max_half <= 0.60 * max_one, f"{label} non-proportional ({max_half} vs {max_one})"
+
+    # Broken-invariant check: a 180 deg turn jump breaks the smoothness bound.
+    jumped_lie = replace(cat_pose.LYING, spine=_bump_chain(cat_pose.SPINE, 1, 180.0))
+    out_jump, _, _, _ = cat_pose.apply(
+        replace(curled_pose, lying=jumped_lie), p, d, tail, head, edges
+    )
+    assert float(np.linalg.norm(out_jump - base_lie, axis=1).max()) > 0.05
+
+
+def test_draw_roots_bear_rng_parity_place_roots_and_partner_pull() -> None:
+    """Cat root drawing matches Bear's RNG order, stays fixed across poses, and fades gap pulls."""
+    points = np.array(
+        [
+            [0.0, 0.0, 0.0],
+            [0.4, 0.0, 0.0],
+            [0.0, 0.4, 0.0],
+            [0.4, 0.4, 0.05],
+            [0.8, 0.1, 0.02],
+        ],
+        dtype=np.float64,
+    )
+    triangles: IntArr = np.array([[0, 1, 2], [1, 3, 2], [1, 4, 3]], dtype=np.intp)
+    mask = np.array([1.0, 0.8, 1.2, 0.6, 1.4], dtype=np.float64)
+    count = 2_000
+
+    # Exact Bear root-drawing RNG sequence (bear_groom.py:63-84) with the same seed.
+    bear_rng = np.random.default_rng(7)
+    a, b, c = points[triangles[:, 0]], points[triangles[:, 1]], points[triangles[:, 2]]
+    bear_area = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)
+    bear_w = bear_area * mask[triangles].min(axis=1)
+    bear_tri = bear_rng.choice(len(triangles), size=count, p=bear_w / bear_w.sum())
+    r1 = np.sqrt(bear_rng.random(count))
+    r2 = bear_rng.random(count)
+    bear_bary = np.column_stack([1.0 - r1, r1 * (1.0 - r2), r1 * r2])
+    bear_next = bear_rng.random(16)
+
+    cat_rng = np.random.default_rng(7)
+    cat_tri, cat_bary = cat_fields.draw_roots_from_rng(points, triangles, count, cat_rng, mask)
+    cat_next = cat_rng.random(16)
+    assert np.array_equal(cat_tri, bear_tri)
+    assert np.array_equal(cat_bary, bear_bary)
+    assert np.array_equal(cat_next, bear_next)
+
+    # Same (triangles[tri], bary) evaluated on two poses stays on the deformed triangles.
+    normals_a = cat_fields.unit(np.tile([0.0, 0.0, 1.0], (len(points), 1)))
+    moved_points = points + np.array([0.1, -0.2, 0.3], dtype=np.float64)
+    normals_b = cat_fields.unit(np.tile([0.0, 1.0, 0.0], (len(points), 1)))
+    roots_a, nrm_a = cat_fields.place_roots(points, normals_a, triangles, cat_tri, cat_bary)
+    roots_b, nrm_b = cat_fields.place_roots(moved_points, normals_b, triangles, cat_tri, cat_bary)
+    assert np.allclose(roots_b - roots_a, [0.1, -0.2, 0.3], atol=1e-12)
+    assert np.allclose(nrm_a, [0.0, 0.0, 1.0], atol=1e-12)
+    assert np.allclose(nrm_b, [0.0, 1.0, 0.0], atol=1e-12)
+
+    # partner_pull preserves vectors identically within ref_max_dist and zeroes gap-crossing pairs.
+    r_pts = np.zeros((4, 3), dtype=np.float64)
+    p_pts = np.array(
+        [
+            [0.005, 0.0, 0.0],  # inside ref_max_dist (0.01) -> exact 1.0
+            [0.010, 0.0, 0.0],  # at ref_max_dist (0.01) -> exact 1.0
+            [0.015, 0.0, 0.0],  # midway to 2*ref_max_dist -> smoothstep 0.5
+            [0.080, 0.0, 0.0],  # across a gap (>= 2*ref_max_dist) -> exact 0.0
+        ],
+        dtype=np.float64,
+    )
+    pulled = cat_fields.partner_pull(r_pts, p_pts, ref_max_dist=0.010, cutoff_scale=2.0)
+    assert np.array_equal(pulled[0], p_pts[0])
+    assert np.array_equal(pulled[1], p_pts[1])
+    assert np.allclose(pulled[2], 0.5 * p_pts[2], atol=1e-12)
+    assert np.array_equal(pulled[3], [0.0, 0.0, 0.0])
+
+    # Fail-closed refusals for place_roots and partner_pull.
+    with pytest.raises(ValueError, match="out of bounds"):
+        cat_fields.draw_roots(points, np.array([[0, 1, 9]], dtype=np.intp), count=5, seed=1)
+    with pytest.raises(ValueError, match="out of bounds"):
+        cat_fields.place_roots(
+            points,
+            normals_a,
+            triangles,
+            np.array([9], dtype=np.intp),
+            np.array([[1.0, 0.0, 0.0]]),
+        )
+    with pytest.raises(ValueError, match="finite and non-negative"):
+        cat_fields.place_roots(
+            points,
+            normals_a,
+            triangles,
+            np.array([0], dtype=np.intp),
+            np.array([[-0.2, 0.6, 0.6]]),
+        )
+    with pytest.raises(ValueError, match="ref_max_dist must be finite and positive"):
+        cat_fields.partner_pull(r_pts, p_pts, ref_max_dist=0.0)
+    with pytest.raises(ValueError, match=r"cutoff_scale must be finite and > 1\.0"):
+        cat_fields.partner_pull(r_pts, p_pts, ref_max_dist=0.01, cutoff_scale=1.0)
 
 
 def test_cat_sculpt_helpers_and_fail_closed_load(tmp_path: Path) -> None:
