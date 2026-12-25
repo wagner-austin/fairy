@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Final
 
 #: Declared cat Blender entrypoint scripts that must each define top-level ``main``.
-CAT_ENTRYPOINTS: Final[tuple[str, ...]] = ("cat_preview.py", "cat_cloth.py")
+CAT_ENTRYPOINTS: Final[tuple[str, ...]] = ("cat_preview.py", "cat_cloth.py", "cat_clips.py")
 
 #: Local Blender modules used exclusively by the Bear studio; excluded from cat's digest.
 BEAR_ONLY_MODULES: Final[frozenset[str]] = frozenset({"bear_poses"})
