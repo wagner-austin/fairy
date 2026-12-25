@@ -41,6 +41,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--height", type=int, default=2160)
     parser.add_argument("--crop", default="", help="left,top,right,bottom in final pixels")
     parser.add_argument("--save", action="store_true", help="also write the editable scene")
+    parser.add_argument(
+        "--record-only",
+        action="store_true",
+        help="build the selected pose without rendering and write build.json",
+    )
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     if args.scene == "room" and args.views != "lie":
         parser.error("the room has one camera; --views belongs to the studio")
@@ -74,15 +79,45 @@ def _studio_camera(camera: bpy.types.Object, view: str) -> None:
     camera.data.dof.use_dof = False  # the sheets are sharp from whiskers to tail
 
 
+def _write_record_only(
+    out: Path,
+    pose: str,
+    hairs: int,
+    seed: int,
+    provenance: dict[str, str],
+) -> None:
+    """Build one pose without rendering and write ``build.json``."""
+    from cat_record import record_stance
+
+    recorded = record_stance(pose, hairs, seed)
+    summary = {
+        **provenance,
+        "blender": bpy.app.version_string,
+        "hairs": hairs,
+        "seed": seed,
+        "pose": recorded,
+    }
+    (out / "build.json").write_text(json.dumps(summary, indent=2) + "\n")
+    print("RECORDED", json.dumps(recorded["root_array_sha256"]))
+
+
 def main() -> None:
     """Build the chosen scene, render it on the GPU and record how."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from bear_studio import setup_studio
+    from cat_markings import TONES
     from cat_model import build_cat
+    from cat_sculpt import SHA256
+    from cat_sources import render_provenance
     from cat_studio import light_sheet, on_white, turn_lights
 
     args = parse_args()
     args.out.mkdir(parents=True, exist_ok=False)
+    pose = VIEWS[args.views.split(",")[0]][0]
+    provenance = render_provenance(SHA256, TONES)
+    if args.record_only:
+        _write_record_only(args.out, pose, args.hairs, args.seed, provenance)
+        return
     bpy.ops.wm.read_factory_settings(use_empty=True)
     camera = setup_studio(
         "white" if args.scene == "studio" else "black", args.height, args.samples, args.device
@@ -91,7 +126,6 @@ def main() -> None:
     scene.cycles.seed = args.seed
     scene.cycles.use_adaptive_sampling = False  # it stops early on black fur and leaves grain
     scene.render.resolution_x, scene.render.resolution_y = args.width, args.height
-    pose = VIEWS[args.views.split(",")[0]][0]
     if args.scene == "room":
         from cat_room import dress_room, layer
 
@@ -120,6 +154,7 @@ def main() -> None:
         hashes[target.name] = hashlib.sha256(target.read_bytes()).hexdigest()
     preferences = bpy.context.preferences.addons["cycles"].preferences
     facts = {
+        **provenance,
         "blender": bpy.app.version_string,
         "command": sys.argv[sys.argv.index("--") + 1 :],
         "backend": preferences.compute_device_type,

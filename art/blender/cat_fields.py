@@ -1,25 +1,28 @@
-"""Small vector tools on numpy arrays that the cat and her room share."""
+"""Small vector and surface-sampling tools on numpy arrays shared by the cat and her room."""
 
 from __future__ import annotations
 
 import math
 
 import numpy as np
-from mathutils import Matrix
+from numpy.typing import NDArray
 
-Field = np.ndarray
+Field = NDArray[np.float64]
+IntField = NDArray[np.intp]
+BoolField = NDArray[np.bool_]
 Triple = tuple[float, float, float]
 
 
 def unit(v: Field) -> Field:
     """Normalise the last axis."""
-    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
+    norms = np.linalg.norm(v, axis=-1, keepdims=True)
+    return np.asarray(v / np.maximum(norms, 1e-9), dtype=np.float64)
 
 
 def ramp(x: Field, low: float, high: float) -> Field:
     """Smooth step from ``low`` to ``high``; reversed bounds fall instead of rise."""
-    t = np.clip((x - low) / (high - low), 0, 1)
-    return t * t * (3 - 2 * t)
+    t = np.clip((x - low) / (high - low), 0.0, 1.0)
+    return np.asarray(t * t * (3.0 - 2.0 * t), dtype=np.float64)
 
 
 def waves(p: Field, seed: int, size: float, count: int = 18) -> Field:
@@ -27,53 +30,102 @@ def waves(p: Field, seed: int, size: float, count: int = 18) -> Field:
     rng = np.random.default_rng(seed)
     w = rng.normal(size=(count, 3))
     w *= (
-        (2 * np.pi / size)
+        (2.0 * np.pi / size)
         * rng.uniform(0.6, 1.4, (count, 1))
         / np.linalg.norm(w, axis=1, keepdims=True)
     )
-    phase = p @ w.T + rng.uniform(0, 2 * np.pi, count)
-    return np.cos(phase) @ rng.normal(size=count) * math.sqrt(2 / count)
+    phase = p @ w.T + rng.uniform(0.0, 2.0 * np.pi, count)
+    return np.asarray(np.cos(phase) @ rng.normal(size=count) * math.sqrt(2.0 / count), np.float64)
 
 
 def near_mean(p: Field, values: Field, weight: Field, reach: float) -> Field:
     """Weighted mean of ``values`` in a soft ball of radius ``reach`` round each point."""
-    cell = reach / 2
-    q = (p - p.min(axis=0)) / cell + 4
-    size = np.ceil(q.max(axis=0)).astype(int) + 5
-    low = q.astype(int)
+    cell = reach / 2.0
+    q = (p - p.min(axis=0)) / cell + 4.0
+    size = np.ceil(q.max(axis=0)).astype(np.intp) + 5
+    low = q.astype(np.intp)
     part = q - low
-    corners = []
-    for corner in np.ndindex(2, 2, 2):
-        share = np.prod(np.where(corner, part, 1 - part), axis=1)
-        corners.append((np.ravel_multi_index(tuple((low + corner).T), size), share))
-    bell = np.exp(-0.5 * (np.arange(-4, 5) / 2) ** 2)
+    dims = (int(size[0]), int(size[1]), int(size[2]))
+    total_cells = dims[0] * dims[1] * dims[2]
+    corners: list[tuple[IntField, Field]] = []
+    for cx in (0, 1):
+        for cy in (0, 1):
+            for cz in (0, 1):
+                corner = np.array([cx, cy, cz], dtype=np.intp)
+                share = np.prod(np.where(corner, part, 1.0 - part), axis=1)
+                coords = low + corner
+                flat_idx = (coords[:, 0] * dims[1] + coords[:, 1]) * dims[2] + coords[:, 2]
+                corners.append((np.asarray(flat_idx, dtype=np.intp), np.asarray(share, np.float64)))
+    bell = np.exp(-0.5 * (np.arange(-4, 5, dtype=np.float64) / 2.0) ** 2)
 
     def spread(amount: Field) -> Field:
-        grid = sum(np.bincount(at, amount * share, size.prod()) for at, share in corners)
-        grid = grid.reshape(size)
+        grid = np.zeros(total_cells, dtype=np.float64)
+        for at, share in corners:
+            grid = grid + np.bincount(at, weights=amount * share, minlength=total_cells)
+        grid3 = grid.reshape(dims)
         for axis in range(3):
-            grid = sum(b * np.roll(grid, k - 4, axis) for k, b in enumerate(bell))
-        return sum(grid.ravel()[at] * share for at, share in corners)
+            blurred = np.zeros_like(grid3)
+            for k, b in enumerate(bell):
+                blurred = blurred + float(b) * np.roll(grid3, k - 4, axis)
+            grid3 = blurred
+        flat_grid = grid3.ravel()
+        out = np.zeros(len(p), dtype=np.float64)
+        for at, share in corners:
+            out = out + flat_grid[at] * share
+        return out
 
-    return spread(values * weight) / np.maximum(spread(weight), 1e-12)
-
-
-def triple(v: Field) -> Triple:
-    """A point as plain floats, the way Blender's math types take it."""
-    return float(v[0]), float(v[1]), float(v[2])
+    return np.asarray(spread(values * weight) / np.maximum(spread(weight), 1e-12), dtype=np.float64)
 
 
 def curve(points: Field, at: Field) -> Field:
     """Catmull-Rom through ``points`` at parameters counted in points."""
-    ends = np.concatenate([2 * points[:1] - points[1:2], points, 2 * points[-1:] - points[-2:-1]])
-    i = np.minimum(at.astype(int), len(points) - 2)
+    ends = np.concatenate(
+        [2.0 * points[:1] - points[1:2], points, 2.0 * points[-1:] - points[-2:-1]]
+    )
+    i = np.minimum(at.astype(np.intp), len(points) - 2)
     t = (at - i)[:, None]
-    a, b, c, d = ends[i], ends[i + 1], ends[i + 2], ends[i + 3]
-    square, cube = 2 * a - 5 * b + 4 * c - d, 3 * b - a - 3 * c + d
-    return 0.5 * (2 * b + (c - a) * t + square * t**2 + cube * t**3)
+    a: Field = np.asarray(ends[i], dtype=np.float64)
+    b: Field = np.asarray(ends[i + 1], dtype=np.float64)
+    c: Field = np.asarray(ends[i + 2], dtype=np.float64)
+    d: Field = np.asarray(ends[i + 3], dtype=np.float64)
+    square = 2.0 * a - 5.0 * b + 4.0 * c - d
+    cube = 3.0 * b - a - 3.0 * c + d
+    return np.asarray(0.5 * (2.0 * b + (c - a) * t + square * t**2 + cube * t**3), dtype=np.float64)
 
 
-def moved(matrix: Matrix, p: Field) -> Field:
-    """Carry points by a 4 by 4 matrix."""
-    m = np.array(matrix)
-    return p @ m[:3, :3].T + m[:3, 3]
+def draw_roots(
+    points: Field,
+    triangles: IntField,
+    count: int,
+    seed: int,
+    weight: Field | None = None,
+) -> tuple[IntField, Field]:
+    """Draw ``count`` area-weighted triangle indices and uniform barycentric weights.
+
+    Preserves the exact RNG draw order of ``cat_fibres.scatter``.
+    """
+    if count <= 0:
+        raise ValueError(f"root count must be positive, got {count}")
+    if triangles.ndim != 2 or triangles.shape[1] != 3 or len(triangles) == 0:
+        raise ValueError(f"triangles must have shape (nt, 3) with nt > 0, got {triangles.shape}")
+    a = points[triangles[:, 0]]
+    b = points[triangles[:, 1]]
+    c = points[triangles[:, 2]]
+    area = np.linalg.norm(np.cross(b - a, c - a), axis=1)
+    if weight is not None:
+        if len(weight) != len(points):
+            raise ValueError(
+                f"vertex weight length {len(weight)} does not match points length {len(points)}"
+            )
+        if bool((weight < 0.0).any()):
+            raise ValueError("vertex weights must be non-negative")
+        area = area * weight[triangles].min(axis=1)
+    total = float(area.sum())
+    if not math.isfinite(total) or total <= 0.0:
+        raise ValueError("surface has zero positive weighted area")
+    rng = np.random.default_rng(seed)
+    pick = np.asarray(rng.choice(len(triangles), size=count, p=area / total), dtype=np.intp)
+    r1 = np.sqrt(rng.random(count))
+    r2 = rng.random(count)
+    bary = np.column_stack([1.0 - r1, r1 * (1.0 - r2), r1 * r2])
+    return pick, np.asarray(bary, dtype=np.float64)

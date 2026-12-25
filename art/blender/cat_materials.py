@@ -6,6 +6,7 @@ from pathlib import Path
 
 import bpy
 from bear_mesh import make_principled
+from cat_sources import verify_room_source
 
 SOURCES = Path(__file__).resolve().parents[2] / "assets" / "room-sources"
 Mat = bpy.types.Material
@@ -13,8 +14,10 @@ Triple = tuple[float, float, float]
 
 
 def image(name: str, linear: bool = False) -> bpy.types.Image:
-    """Load a source map once, with the colour space its channel needs."""
-    img = bpy.data.images.load(str(SOURCES / name), check_existing=True)
+    """Load a source map once, verifying its SHA-256 and setting its colour space."""
+    path = SOURCES / name
+    verify_room_source(path)
+    img = bpy.data.images.load(str(path), check_existing=True)
     if linear:
         img.colorspace_settings.name = "Non-Color"
     return img

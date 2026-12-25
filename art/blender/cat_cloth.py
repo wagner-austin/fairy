@@ -104,6 +104,9 @@ def cloth_mesh(name: str, mat: bpy.types.Material | None, settled: bool) -> bpy.
     laid = thrown if name == "throw" else hung(name)
     obj = sheet(name.capitalize(), laid, n, m, mat, (long, wide))
     if settled:
+        from cat_sources import verify_room_source
+
+        verify_room_source(SETTLED)
         with np.load(SETTLED) as kept:
             points = kept[name]
         if len(points) != len(obj.data.vertices):

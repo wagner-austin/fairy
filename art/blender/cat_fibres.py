@@ -8,7 +8,7 @@ from itertools import pairwise
 
 import bpy
 import numpy as np
-from cat_fields import Field, unit, waves
+from cat_fields import Field, draw_roots, unit, waves
 
 THREADS = 6
 
@@ -97,14 +97,8 @@ def scatter(obj: bpy.types.Object, count: int, seed: int, weight: Field | None =
     p = p.reshape(n, 3) @ m[:3, :3].T + m[:3, 3]
     normal = unit(normal.reshape(n, 3) @ np.linalg.inv(m[:3, :3]))
     tv, tl, uv = tv.reshape(nt, 3), tl.reshape(nt, 3), uv.reshape(-1, 2)
-    a, b, c = p[tv[:, 0]], p[tv[:, 1]], p[tv[:, 2]]
-    area = np.linalg.norm(np.cross(b - a, c - a), axis=1)
-    if weight is not None:
-        area = area * weight[tv].min(axis=1)
-    rng = np.random.default_rng(seed)
-    pick = rng.choice(nt, size=count, p=area / area.sum())
-    r1, r2 = np.sqrt(rng.random(count)), rng.random(count)
-    w = np.column_stack([1 - r1, r1 * (1 - r2), r1 * r2])[:, :, None]
+    pick, bary = draw_roots(p, tv.astype(np.intp), count, seed, weight)
+    w = bary[:, :, None]
     return Roots(
         (p[tv[pick]] * w).sum(axis=1),
         unit((normal[tv[pick]] * w).sum(axis=1)),
