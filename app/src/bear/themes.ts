@@ -167,5 +167,5 @@ export class ThemeRegistry {
   }
 }
 
-/** Canonical theme registry shared by `loadArt`, `startBear`, and `openBear`. */
+/** Canonical theme registry shared by `loadArt`, `startCompanion`, and `openBear`. */
 export const DEFAULT_THEMES: ThemeRegistry = new ThemeRegistry([WOODLAND_THEME, WINTER_THEME]);
