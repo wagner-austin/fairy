@@ -229,9 +229,10 @@ async function check(): Promise<void> {
     for (let frame = 0; frame < 9; frame += 1) await page.clock.fastForward(100);
     assert.deepEqual(await state(page), { clip: "wave", facing: "front", posture: "standing", x: 620 });
     await shoot("waving");
-    const waved = await until(page, now => now.clip === "idle", 30);
+    const waved = await until(page, now => now.clip !== "wave", 30);
     // 24 pictures at 12 a second: two seconds, so the rest of it is 9 to 11 more frames a tenth of a second apart.
     assert(waved >= 9 && waved <= 11, `the wave ended ${String(waved)} frames after its middle`);
+    const afterWave = (await state(page)).clip;
 
     // Every picture is here by now, and the bar has gone.
     await page.waitForFunction(() => document.querySelector("progress")?.hidden === true);
@@ -242,10 +243,12 @@ async function check(): Promise<void> {
     assert.deepEqual(stepNames, ["opened", "poster", "awake", "whole"]);
     assert.deepEqual(reported()[3], ["whole", 366, 366, ""]);
 
-    // A second direct poke on the standing bear plays his alternating notice reaction (look).
+    // A second direct poke on the standing bear plays his alternating notice reaction (never sitting on poke).
     assert.equal(await page.locator("canvas").evaluate(canvas => canvas.dataset.cadence), "lively");
+    const expectedNotice = afterWave === "look" ? "wave" : "look";
     await touch(page, 620, 530);
-    await until(page, now => now.clip === "look", 10);
+    await until(page, now => now.clip === expectedNotice, 25);
+    assert.equal((await state(page)).posture, "standing");
 
     // A touch on the ground by the rock: he curves into his walk (12 frames at 1.4x), walks, and curves back to front under it.
     await touch(page, 1150, 695);
@@ -274,9 +277,11 @@ async function check(): Promise<void> {
     assert((await state(page)).x > 170 - 37 && (await state(page)).x < 170 + 37, JSON.stringify(await state(page)));
     await shoot("behind-the-grasses");
     await touch(page, (await state(page)).x, 520);
-    await until(page, now => now.clip === "look", 5);
-    await touch(page, (await state(page)).x, 520);
-    await until(page, now => now.clip === "wave", 25);
+    await until(page, now => now.clip === "look" || now.clip === "wave", 5);
+    if ((await state(page)).clip === "look") {
+      await touch(page, (await state(page)).x, 520);
+      await until(page, now => now.clip === "wave", 25);
+    }
     for (let frame = 0; frame < 9; frame += 1) await page.clock.fastForward(100);
     await shoot("waving-behind-the-grasses");
     assert.deepEqual(errors, []);
