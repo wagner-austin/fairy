@@ -152,8 +152,9 @@ def _render_frame_and_save(
 ) -> None:
     """Render once to multilayer light-group EXR, verify passes, then save AgX PNG atomically.
 
-    If ``exr_tmp`` lacks ``Combined`` or any light group in ``groups``, removes ``exr_tmp`` and
-    raises before promoting either file so previously finished frames stay intact for resume.
+    If ``exr_tmp`` lacks ``Combined`` or any light group in ``groups``, raises before promoting
+    either file or writing ``frame_NNN.json`` so previously finished frames stay intact and a
+    restarted job resumes at this frame (leaving ``exr_tmp`` unpromoted for inspection).
     """
     from cat_clip_state import require_exr_lightgroups
 
@@ -168,11 +169,7 @@ def _render_frame_and_save(
     scene.render.filepath = str(exr_tmp)
     bpy.ops.render.render(write_still=True)
 
-    try:
-        require_exr_lightgroups(exr_tmp, groups)
-    except RuntimeError:
-        exr_tmp.unlink(missing_ok=True)
-        raise
+    require_exr_lightgroups(exr_tmp, groups)
 
     result_img = bpy.data.images["Render Result"]
     settings.media_type = "IMAGE"
