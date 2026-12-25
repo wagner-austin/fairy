@@ -4,15 +4,47 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import subprocess
+import sys
 from pathlib import Path
 from typing import Final
 
 #: Repository root above ``art/blender/cat_sources.py``.
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[2]
 
+#: Default studio directory holding ``cat_*.py`` and shared Blender modules.
+DEFAULT_STUDIO_DIR: Final[Path] = Path(__file__).resolve().parent
+
 #: Default manifest pinning every public room source file.
 DEFAULT_SOURCES_FILE: Final[Path] = REPO_ROOT / "assets" / "room-sources" / "sources.sha256"
+
+#: Default committed build record pinning ``cat_code_sha256`` and reference pose hashes.
+DEFAULT_BUILD_RECORD: Final[Path] = REPO_ROOT / "assets" / "cat-sources" / "build-record.json"
+
+
+def _ensure_art_src() -> None:
+    """Ensure ``art/src`` is importable when running inside Blender's embedded Python."""
+    art_src = str(REPO_ROOT / "art" / "src")
+    if art_src not in sys.path:
+        sys.path.insert(0, art_src)
+
+
+def cat_blender_files(studio_dir: Path = DEFAULT_STUDIO_DIR) -> tuple[Path, ...]:
+    """Return every Blender module imported by the cat studio via ``fairy_art.cat_digest``."""
+    _ensure_art_src()
+    from fairy_art.cat_digest import cat_blender_files as _files
+
+    return _files(studio_dir)
+
+
+def cat_blender_digest(studio_dir: Path = DEFAULT_STUDIO_DIR) -> str:
+    """Return the canonical cat Blender code digest via ``fairy_art.cat_digest``."""
+    _ensure_art_src()
+    from fairy_art.cat_digest import cat_blender_digest as _digest
+
+    return _digest(studio_dir)
+
 
 _HEX_DIGITS: Final[str] = "0123456789abcdef"
 
@@ -83,7 +115,11 @@ def sources_manifest_sha256(sources_file: Path = DEFAULT_SOURCES_FILE) -> str:
 
 
 #: Paths that must match ``HEAD`` cleanly before recording render provenance.
-CLEAN_PROVENANCE_PATHS: Final[tuple[str, ...]] = ("art/blender", "assets")
+CLEAN_PROVENANCE_PATHS: Final[tuple[str, ...]] = (
+    "art/blender",
+    "art/src/fairy_art/cat_digest.py",
+    "assets",
+)
 
 
 def git_dirty_paths(
@@ -128,32 +164,82 @@ def git_commit_sha(repo_root: Path = REPO_ROOT) -> str:
     return _require_hex_digest(done.stdout.strip(), 40, "git HEAD")
 
 
+def read_build_record_digest(record_path: Path = DEFAULT_BUILD_RECORD) -> str:
+    """Read and validate ``cat_code_sha256`` from ``build-record.json``."""
+    if not record_path.is_file():
+        raise RuntimeError(f"cat build record is missing: {record_path}")
+    raw: object = json.loads(record_path.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise RuntimeError(f"cat build record is not a JSON object: {record_path}")
+    value = raw.get("cat_code_sha256")
+    if not isinstance(value, str):
+        raise RuntimeError(f"cat build record {record_path} is missing string 'cat_code_sha256'")
+    return _require_hex_digest(value, 64, "cat_code_sha256")
+
+
+def require_matching_cat_digest(
+    studio_dir: Path = DEFAULT_STUDIO_DIR,
+    record_path: Path = DEFAULT_BUILD_RECORD,
+) -> str:
+    """Refuse if the live cat Blender code digest disagrees with ``build-record.json``."""
+    expected = read_build_record_digest(record_path)
+    actual = cat_blender_digest(studio_dir)
+    if not hmac.compare_digest(actual, expected):
+        raise RuntimeError(
+            f"cat_code_sha256 mismatch: live studio digest {actual} != {record_path} {expected}"
+        )
+    return actual
+
+
 def render_provenance(
     sculpt_sha256: str,
     tones_sha256: str,
     repo_root: Path = REPO_ROOT,
     sources_file: Path | None = None,
+    studio_dir: Path | None = None,
 ) -> dict[str, str]:
-    """Build the provenance fields recorded in ``render.json``.
+    """Build the provenance fields recorded in ``render.json``, ``build.json``, and clip records.
 
-    Refuses when ``art/blender`` or ``assets`` has uncommitted or untracked changes so
-    ``render.json`` never names a commit that did not make the picture.
+    Refuses when ``art/blender``, ``art/src/fairy_art/cat_digest.py``, or ``assets`` has
+    uncommitted or untracked changes so records never name a commit that did not make the picture.
     """
     dirty = git_dirty_paths(repo_root)
     if dirty:
         joined = ", ".join(dirty)
         raise RuntimeError(
             f"refusing render provenance on dirty tree in {repo_root}: "
-            f"uncommitted or untracked path(s) under art/blender or assets: {joined}"
+            f"uncommitted or untracked path(s) under art/blender, cat_digest.py, or assets: "
+            f"{joined}"
         )
     manifest_path = (
         repo_root / "assets" / "room-sources" / "sources.sha256"
         if sources_file is None
         else sources_file
     )
+    blender_dir = repo_root / "art" / "blender" if studio_dir is None else studio_dir
     return {
         "commit": git_commit_sha(repo_root),
         "sculpt_sha256": _require_hex_digest(sculpt_sha256, 64, "sculpt_sha256"),
         "tones_sha256": _require_hex_digest(tones_sha256, 64, "tones_sha256"),
         "sources_sha256": sources_manifest_sha256(manifest_path),
+        "cat_code_sha256": cat_blender_digest(blender_dir),
     }
+
+
+__all__ = [
+    "CLEAN_PROVENANCE_PATHS",
+    "DEFAULT_BUILD_RECORD",
+    "DEFAULT_SOURCES_FILE",
+    "DEFAULT_STUDIO_DIR",
+    "REPO_ROOT",
+    "cat_blender_digest",
+    "cat_blender_files",
+    "git_commit_sha",
+    "git_dirty_paths",
+    "parse_sources_manifest",
+    "read_build_record_digest",
+    "render_provenance",
+    "require_matching_cat_digest",
+    "sources_manifest_sha256",
+    "verify_room_source",
+]
