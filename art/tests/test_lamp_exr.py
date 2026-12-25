@@ -8,6 +8,7 @@ from pathlib import Path
 import lamp_exr
 import numpy as np
 import pytest
+from cat_motion import scale_crop
 from numpy.typing import NDArray
 
 
@@ -185,7 +186,7 @@ def test_evaluate_a1_lamp_reach_and_a2_checks() -> None:
     lamp_on_once = base.copy()
     # Bright lamp on left half (Check C >= 20), subtle 1/255 change on Parker's box (< 2).
     lamp_on_once[40:120, 40:120] = 160
-    pl, pt, _pr, _pb = lamp_exr.scale_crop(lamp_exr.PARKER_BOX_3840, w, h)
+    pl, pt, _pr, _pb = scale_crop(lamp_exr.PARKER_BOX_3840, w, h)
     lamp_on_once[pt : pt + 20, pl : pl + 20] = 101
 
     res_once = lamp_exr.evaluate_parker_lamp_reach(lamp_on_once, base)
