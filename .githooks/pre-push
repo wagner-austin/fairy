@@ -1,0 +1,52 @@
+#!/bin/sh
+# Enrol pushed GitHub tips with a sibling ci-wake bridge, when present.
+#
+# Installed per clone via `git config core.hooksPath .githooks`.
+# Clones without a sibling MCPs checkout print one line and let the push through.
+
+set -eu
+
+REPO="$(git rev-parse --show-toplevel)"
+TOOL="${CI_WAKE_HOME:-$REPO/../MCPs/packages/ci-wake}"
+LEDGER="$TOOL/runs/pushes.jsonl"
+REMOTE_URL="${2-}"
+ZERO="0000000000000000000000000000000000000000"
+
+if [ ! -d "$TOOL" ]; then
+    echo "ci-wake: sibling checkout not present; skipping CI enrolment"
+    exit 0
+fi
+
+if [ -x "$TOOL/.venv/bin/python" ]; then
+    PYTHON="$TOOL/.venv/bin/python"
+else
+    echo "ci-wake: no virtualenv at $TOOL/.venv" >&2
+    echo "Create it once:  make -C \"$TOOL\" lint" >&2
+    exit 1
+fi
+
+NWO="${REMOTE_URL%.git}"
+case "$NWO" in
+    *github.com*)
+        NWO="${NWO#*github.com}"
+        NWO="${NWO#:}"
+        NWO="${NWO#/}"
+        ;;
+    *)
+        echo "ci-wake: remote '$REMOTE_URL' is not github.com; nothing to enrol"
+        exit 0
+        ;;
+esac
+
+while read -r _local_ref local_sha remote_ref _remote_sha; do
+    [ -z "$local_sha" ] && continue
+    [ "$local_sha" = "$ZERO" ] && continue
+    case "$remote_ref" in
+        refs/heads/pushed-tests/*) continue ;;
+    esac
+    "$PYTHON" -m ci_wake.cli.enrol \
+        --enrolment "$LEDGER" \
+        --repo "$NWO" \
+        --sha "$local_sha" \
+        --ref "$remote_ref" < /dev/null
+done
