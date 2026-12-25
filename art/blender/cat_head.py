@@ -6,6 +6,8 @@ stands on the standing cat.
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 from cat_fields import Field, curve, ramp, unit
 from cat_lids import (
@@ -22,7 +24,6 @@ from cat_lids import (
 )
 from cat_lids import (
     drowsy_points,
-    eye_axes,
 )
 from cat_lids import (
     lid_edges as lid_edges,
@@ -131,12 +132,24 @@ def eye_centers() -> list[tuple[Vector, float]]:
 
 def eye_frame(side: float) -> Matrix:
     """Axes of one eye: across to the outer corner, out through the pupil, and up."""
-    return Matrix(eye_axes(side).tolist())
+    out = Vector((side * 0.30, -0.95, 0.05)).normalized()
+    across = Vector((side, 0, 0.0)).cross(out).cross(out) * -1
+    across.normalize()
+    up = across.cross(out) * (1 if side < 0 else -1)
+    if up.z < 0:
+        up.negate()
+    tilt = Matrix.Rotation(side * math.radians(8), 3, out)
+    across, up = tilt @ across, tilt @ up
+    return Matrix((across, out, up)).transposed()
 
 
 def drowsy(p: Field, drop: float, close: float = 0.0) -> Field:
     """Sink upper lids by ``drop`` radians, then close ``close`` share of the remaining opening."""
-    return drowsy_points(p, drop, close)
+    frames = [
+        (np.array(eye_frame(side)), np.array(center), radius)
+        for side, (center, radius) in zip((-1.0, 1.0), eye_centers(), strict=True)
+    ]
+    return drowsy_points(p, drop, close, frames=frames)
 
 
 def eye_gap(p: Field) -> Field:

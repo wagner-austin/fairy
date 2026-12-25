@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from typing import Final
 
 import numpy as np
@@ -64,7 +65,13 @@ def _drowsy_u_share(u: Field) -> Field:
     return np.asarray((1.0 - s**2) * (1.0 + 0.45 * np.clip(u / LID, -1.0, 0.5)), dtype=np.float64)
 
 
-def drowsy_points(p: Field, drop: float, close: float = 0.0) -> Field:
+def drowsy_points(
+    p: Field,
+    drop: float,
+    close: float = 0.0,
+    *,
+    frames: Sequence[tuple[Field, Field, float]] | None = None,
+) -> Field:
     """Sink upper lids by ``drop`` radians, then close ``close`` share of the remaining opening.
 
     When ``close == 0.0``, runs the exact original ``drowsy`` formula so resting ``curled``
@@ -74,9 +81,16 @@ def drowsy_points(p: Field, drop: float, close: float = 0.0) -> Field:
     """
     if not math.isfinite(close) or close < 0.0 or close > 1.0:
         raise ValueError(f"close must be finite in [0, 1], got {close!r}")
+    eye_specs = (
+        [
+            (eye_axes(side), center, radius)
+            for side, (center, radius) in zip((-1.0, 1.0), eye_center_coords(), strict=True)
+        ]
+        if frames is None
+        else list(frames)
+    )
     out = p
-    for side, (center, radius) in zip((-1.0, 1.0), eye_center_coords(), strict=True):
-        axes = eye_axes(side)
+    for axes, center, radius in eye_specs:
         q = (out - center) @ axes
         r = np.maximum(np.linalg.norm(q, axis=1), 1e-9)
         u = np.arctan2(q[:, 0], q[:, 1])
