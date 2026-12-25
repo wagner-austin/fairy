@@ -8,6 +8,7 @@ from typing import Final
 
 from .balloon_manifest import verify_balloon_directory, verify_birthday_isolation
 from .bear_manifest import expected_sprite_files, verify_bear_directory, verify_blender_studio
+from .cat_lamp import verify_lamp_report
 from .cat_manifest import verify_cat_build_record, verify_cat_studio, verify_room_sources
 from .winter_manifest import verify_winter_directory
 
@@ -17,7 +18,8 @@ USAGE: Final[str] = (
     "verify-winter <winter directory>... | "
     "verify-balloons --studio <studio directory> <balloons directory>... | "
     "verify-cat --studio <studio directory> --room-sources <sources.sha256> "
-    "--build-record <build-record.json>"
+    "--build-record <build-record.json> | "
+    "verify-lamp <lamp-report.json>..."
 )
 
 
@@ -108,6 +110,22 @@ def _verify_cat(rest: Sequence[str]) -> list[str]:
     ]
 
 
+def _verify_lamp(rest: Sequence[str]) -> list[str]:
+    """Verify one or more floor-lamp A1/A2 JSON reports against pre-committed limits."""
+    if not rest:
+        raise UsageError("verify-lamp takes at least one lamp report JSON")
+    verified: list[str] = []
+    for report_arg in rest:
+        summary = verify_lamp_report(Path(report_arg))
+        verified.append(
+            f"verified lamp {report_arg}: {summary['width']}x{summary['height']} "
+            f"parker_needed_twice={summary['parker_needed_twice']} "
+            f"parker_max={summary['parker_max_patch_diff']} "
+            f"lamp_delta={summary['lamp_half_max_patch_diff']}"
+        )
+    return verified
+
+
 def run(argv: Sequence[str]) -> list[str]:
     """Run the requested verification step.
 
@@ -131,6 +149,8 @@ def run(argv: Sequence[str]) -> list[str]:
         return _verify_balloons(rest)
     if step in ("verify-cat",):
         return _verify_cat(rest)
+    if step in ("verify-lamp",):
+        return _verify_lamp(rest)
     raise UsageError(f"unknown step {step!r}")
 
 
