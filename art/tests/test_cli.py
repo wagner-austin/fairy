@@ -18,15 +18,19 @@ ART = Path(__file__).resolve().parents[1]
 REAL_BEAR = ART.parent / "app" / "static" / "bear"
 REAL_WINTER = ART.parent / "app" / "static" / "winter"
 REAL_BALLOONS = ART.parent / "assets" / "balloons"
+REAL_ROOM_SOURCES = ART.parent / "assets" / "room-sources" / "sources.sha256"
+REAL_BUILD_RECORD = ART.parent / "assets" / "cat-sources" / "build-record.json"
 REAL_STUDIO = ART / "blender"
 
 
 def test_usage_constant_matches_cli_commands() -> None:
-    """USAGE documents verify-bear, verify-winter, and verify-balloons invocations."""
+    """USAGE documents verify-bear, verify-winter, verify-balloons, and verify-cat invocations."""
     assert USAGE == (
         "python -m fairy_art verify-bear --studio <studio directory> <bear directory>... | "
         "verify-winter <winter directory>... | "
-        "verify-balloons --studio <studio directory> <balloons directory>..."
+        "verify-balloons --studio <studio directory> <balloons directory>... | "
+        "verify-cat --studio <studio directory> --room-sources <sources.sha256> "
+        "--build-record <build-record.json>"
     )
 
 
@@ -44,6 +48,20 @@ def test_usage_constant_matches_cli_commands() -> None:
         (["verify-balloons", "--studio"], "verify-balloons takes --studio"),
         (["verify-balloons", "--studio", "blender"], "verify-balloons takes --studio"),
         (["verify-balloons", "--wrong", "blender", "balloons"], "verify-balloons takes --studio"),
+        (["verify-cat"], "verify-cat takes --studio"),
+        (["verify-cat", "--studio", "blender"], "verify-cat takes --studio"),
+        (
+            ["verify-cat", "--wrong", "blender", "--room-sources", "s", "--build-record", "r"],
+            "verify-cat takes --studio",
+        ),
+        (
+            ["verify-cat", "--studio", "blender", "--wrong", "s", "--build-record", "r"],
+            "verify-cat takes --studio",
+        ),
+        (
+            ["verify-cat", "--studio", "blender", "--room-sources", "s", "--wrong", "r"],
+            "verify-cat takes --studio",
+        ),
     ],
 )
 def test_bad_arguments_raise_usage_error(argv: list[str], message: str) -> None:
@@ -94,6 +112,21 @@ def test_main_prints_each_verified_line_and_returns_zero(
         f"verified balloons {REAL_BALLOONS}: 15 banner slots isolated",
         f"verified balloons {REAL_BALLOONS}: 15 banner slots isolated",
     ]
+
+    cat_code = main(
+        [
+            "fairy_art",
+            "verify-cat",
+            "--studio",
+            str(REAL_STUDIO),
+            "--room-sources",
+            str(REAL_ROOM_SOURCES),
+            "--build-record",
+            str(REAL_BUILD_RECORD),
+        ]
+    )
+    assert cat_code == 0
+    assert capsys.readouterr().out.startswith(f"verified cat {REAL_STUDIO}: ")
 
     with pytest.raises(AnimationFileMissingError, match=r"balloon_sprites\.py is not present"):
         run(["verify-balloons", "--studio", str(tmp_path), str(REAL_BALLOONS)])
