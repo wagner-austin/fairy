@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
+from mcp_shared_py.validation import JSONTypeError
 
 from fairy_art.cat_lamp import (
     A1_PATCH_SIZE,
@@ -236,7 +237,7 @@ def test_verify_lamp_report_refuses_bad_box_type_and_missing_file(tmp_path: Path
     bad_box = _write_json(
         tmp_path / "bad_box.json", _with_nested("a1", "parker_box", [0, 0, "bad", 10])
     )
-    with pytest.raises(ValueError, match=r"parker_box\[2\]"):
+    with pytest.raises(JSONTypeError, match=r"parker_box\[2\]"):
         verify_lamp_report(bad_box)
 
     with pytest.raises(AnimationFileMissingError, match="lamp report JSON is missing"):
