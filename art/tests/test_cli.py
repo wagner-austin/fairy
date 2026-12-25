@@ -24,13 +24,14 @@ REAL_STUDIO = ART / "blender"
 
 
 def test_usage_constant_matches_cli_commands() -> None:
-    """USAGE documents verify-bear, verify-winter, verify-balloons, and verify-cat invocations."""
+    """USAGE documents all five fairy_art CLI verification invocations."""
     assert USAGE == (
         "python -m fairy_art verify-bear --studio <studio directory> <bear directory>... | "
         "verify-winter <winter directory>... | "
         "verify-balloons --studio <studio directory> <balloons directory>... | "
         "verify-cat --studio <studio directory> --room-sources <sources.sha256> "
-        "--build-record <build-record.json>"
+        "--build-record <build-record.json> | "
+        "verify-lamp <lamp-report.json>..."
     )
 
 
@@ -62,6 +63,7 @@ def test_usage_constant_matches_cli_commands() -> None:
             ["verify-cat", "--studio", "blender", "--room-sources", "s", "--wrong", "r"],
             "verify-cat takes --studio",
         ),
+        (["verify-lamp"], "verify-lamp takes at least one lamp report JSON"),
     ],
 )
 def test_bad_arguments_raise_usage_error(argv: list[str], message: str) -> None:
@@ -130,6 +132,32 @@ def test_main_prints_each_verified_line_and_returns_zero(
 
     with pytest.raises(AnimationFileMissingError, match=r"balloon_sprites\.py is not present"):
         run(["verify-balloons", "--studio", str(tmp_path), str(REAL_BALLOONS)])
+
+    lamp_report = tmp_path / "lamp-report.json"
+    lamp_report.write_text(
+        (
+            '{"exr_sha256":"'
+            + "a" * 64
+            + '","lamp_on_sha256":"'
+            + "b" * 64
+            + '","lamp_off_sha256":"'
+            + "c" * 64
+            + '","width":1920,"height":1080,"linear_conservation_mean_abs":0.0001,'
+            '"linear_conservation_max_abs":0.001,"linear_conservation_rel_max":0.001,'
+            '"a1":{"patch_size":20,"threshold":2.0,"parker_box":[1160,440,1710,740],'
+            '"parker_max_patch_diff":1.0,"parker_mean_patch_diff":0.2,'
+            '"per_clip_max_patch_diff":{"lids":1.0},"parker_needed_twice":false},'
+            '"check_c":{"patch_size":20,"lamp_half_max_patch_diff":45.0},'
+            '"check_a":null,"check_b":null}\n'
+        ),
+        encoding="utf-8",
+    )
+    lamp_code = main(["fairy_art", "verify-lamp", str(lamp_report)])
+    assert lamp_code == 0
+    assert capsys.readouterr().out == (
+        f"verified lamp {lamp_report}: 1920x1080 parker_needed_twice=False "
+        "parker_max=1.0 lamp_delta=45.0\n"
+    )
 
 
 def test_module_entrypoint_executes_under_main_guard() -> None:
