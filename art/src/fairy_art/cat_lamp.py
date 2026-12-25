@@ -120,7 +120,7 @@ def _verify_a1(raw: Mapping[str, object], source: str) -> tuple[bool, float]:
         _require_finite_nonneg(val, f"a1.per_clip_max_patch_diff.{name}", source)
     needed_twice = require_bool(raw["parker_needed_twice"], "a1.parker_needed_twice")
     expected_twice = parker_max >= A1_THRESHOLD
-    if needed_twice != expected_twice:
+    if needed_twice is not expected_twice:
         raise RecordMalformedError(
             source,
             f"a1.parker_needed_twice={needed_twice} disagrees with "
