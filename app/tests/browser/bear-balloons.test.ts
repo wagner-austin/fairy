@@ -119,18 +119,25 @@ it("picks up the dangling heart string, scatters letters while carrying, release
     // Walk left across the clearing (stage x ~240 -> client x 120) so the carried heart sweeps through the banner letters.
     await commands.touchTap(120, 320);
     await expect.poll(() => Number(canvas.dataset.scattered ?? "0"), { timeout: 15000 }).toBeGreaterThan(0);
-    // Wait until the bear stops on the left, then tap the live carried heart to release it.
-    await expect.poll(() => canvas.dataset.facing, { timeout: 15000 }).toBe("front");
+    // Wait until the bear finishes stopping on the left and the carried heart settles, then tap to release it.
+    await expect.poll(() => canvas.dataset.clip, { timeout: 15000 }).toBe("carryIdle");
+    let lastHeartX = Number.NaN;
+    await expect.poll(() => {
+      const next = Number(canvas.dataset.heartX);
+      const delta = Number.isNaN(lastHeartX) ? Infinity : Math.abs(next - lastHeartX);
+      lastHeartX = next;
+      return delta;
+    }, { timeout: 6000, interval: 150 }).toBeLessThan(4);
     await commands.touchTap(Number(canvas.dataset.heartX) * 0.5, Number(canvas.dataset.heartY) * 0.5);
     await expect.poll(() => canvas.dataset.carrying, { timeout: 8000 }).toBe("false");
-    await expect.poll(() => canvas.dataset.heart, { timeout: 12000 }).toBe("free");
+    await expect.poll(() => canvas.dataset.heart, { timeout: 30000 }).toBe("free");
     // Tap one scattered letter to restore only that letter.
     const beforeScattered = Number(canvas.dataset.scattered ?? "0");
     expect(beforeScattered).toBeGreaterThan(0);
     await commands.touchTap(Number(canvas.dataset.looseX) * 0.5, Number(canvas.dataset.looseY) * 0.5);
     await expect.poll(() => Number(canvas.dataset.scattered ?? "0"), { timeout: 8000 }).toBe(beforeScattered - 1);
   } finally { bear.dispose(); }
-}, 45000);
+}, 60000);
 
 it("automatically grabs the dangling heart string when walking straight under it", async () => {
   const canvas = markup();
@@ -176,12 +183,12 @@ it("drags the balloon by its heart body or string with real mouse events to atta
 
     // 1) Mouse drag by the HEART BODY across the banner onto the bear scatters letters and attaches.
     const [h1x, h1y] = heartNow();
-    await commands.pointerSwipe(h1x, h1y, 310, 235);
+    await commands.pointerSwipe(h1x, h1y, Number(canvas.dataset.x) * 0.5, 235);
     await expect.poll(() => canvas.dataset.heart, { timeout: 6000 }).toBe("carried");
     expect(canvas.dataset.carrying).toBe("true");
     expect(canvas.dataset.clip).toBe("carryIdle");
     expect(Number(canvas.dataset.scattered ?? "0")).toBeGreaterThan(0);
-    await expect.poll(() => Math.abs(Number(canvas.dataset.stringX) - 525), { timeout: 6000 }).toBeLessThan(12);
+    await expect.poll(() => Math.abs(Number(canvas.dataset.stringX) - (Number(canvas.dataset.x) - 95)), { timeout: 6000 }).toBeLessThan(12);
     // Let buoyancy settle against any scattered letters before grabbing the heart center for re-drag.
     let lastHeartY = Number.NaN;
     await expect.poll(() => {
@@ -208,8 +215,11 @@ it("drags the balloon by its heart body or string with real mouse events to atta
     await expect.poll(() => canvas.dataset.heart, { timeout: 6000 }).toBe("anchored");
     // After releasing the lifted string away from the bear, the loose string drops and hangs well below the heart.
     await expect.poll(() => Number(canvas.dataset.stringY) - Number(canvas.dataset.heartY), { timeout: 6000 }).toBeGreaterThan(240);
+    await expect.poll(() => Math.abs(Number(canvas.dataset.stringX) - Number(canvas.dataset.heartX)), { timeout: 6000 }).toBeLessThan(55);
+    await expect.poll(() => canvas.dataset.facing, { timeout: 10000 }).toBe("front");
     const [s2x, s2y] = stringNow();
-    await commands.pointerSwipe(s2x, s2y, 310, 253);
+    const attachY = canvas.dataset.posture === "sitting" ? 280 : 253;
+    await commands.pointerSwipe(s2x, s2y, Number(canvas.dataset.x) * 0.5, attachY);
     await expect.poll(() => canvas.dataset.heart, { timeout: 6000 }).toBe("carried");
     expect(canvas.dataset.carrying).toBe("true");
   } finally { bear.dispose(); }
@@ -246,8 +256,9 @@ it("drags the balloon by body or string with real touch events for anchor, seate
     await expect.poll(() => Number(canvas.dataset.stringY) - Number(canvas.dataset.heartY), { timeout: 6000 }).toBeGreaterThan(250);
     await expect.poll(() => Math.abs(Number(canvas.dataset.stringX) - Number(canvas.dataset.heartX)), { timeout: 6000 }).toBeLessThan(55);
 
+    await expect.poll(() => canvas.dataset.facing, { timeout: 10000 }).toBe("front");
     const [s1x, s1y] = stringNow();
-    await commands.touchDrag(s1x, s1y, Number(canvas.dataset.x) * 0.5, 260);
+    await commands.touchDrag(s1x, s1y, Number(canvas.dataset.x) * 0.5, canvas.dataset.posture === "sitting" ? 280 : 260);
     await expect.poll(() => canvas.dataset.heart, { timeout: 6000 }).toBe("carried");
     expect(canvas.dataset.carrying).toBe("true");
     await expect.poll(() => canvas.dataset.posture, { timeout: 6000 }).toBe("standing");

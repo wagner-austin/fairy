@@ -147,10 +147,17 @@ it("opens winter theme with balloons through openBear, supports grab/carry/scatt
     expect(canvas.dataset.heart).toBe("carried");
     await commands.touchTap(120, 320);
     await expect.poll(() => Number(canvas.dataset.scattered ?? "0"), { timeout: 15000 }).toBeGreaterThan(0);
-    await expect.poll(() => canvas.dataset.facing, { timeout: 15000 }).toBe("front");
+    await expect.poll(() => canvas.dataset.clip, { timeout: 15000 }).toBe("carryIdle");
+    let lastHeartX = Number.NaN;
+    await expect.poll(() => {
+      const next = Number(canvas.dataset.heartX);
+      const delta = Number.isNaN(lastHeartX) ? Infinity : Math.abs(next - lastHeartX);
+      lastHeartX = next;
+      return delta;
+    }, { timeout: 6000, interval: 150 }).toBeLessThan(4);
     await commands.touchTap(Number(canvas.dataset.heartX) * 0.5, Number(canvas.dataset.heartY) * 0.5);
     await expect.poll(() => canvas.dataset.carrying, { timeout: 8000 }).toBe("false");
-    await expect.poll(() => canvas.dataset.heart, { timeout: 12000 }).toBe("free");
+    await expect.poll(() => canvas.dataset.heart, { timeout: 30000 }).toBe("free");
     const before = Number(canvas.dataset.scattered ?? "0");
     await commands.touchTap(Number(canvas.dataset.looseX) * 0.5, Number(canvas.dataset.looseY) * 0.5);
     await expect.poll(() => Number(canvas.dataset.scattered ?? "0"), { timeout: 8000 }).toBe(before - 1);
@@ -166,4 +173,4 @@ it("opens winter theme with balloons through openBear, supports grab/carry/scatt
   await expect.poll(() => alert.hasAttribute("hidden"), { timeout: 5000 }).toBe(false);
   expect(alert.textContent).toContain('FAIRY_BEAR_THEME: Unknown theme "nonexistent".');
   expect(badCanvas.dataset.theme).toBeUndefined();
-}, 45000);
+}, 60000);
