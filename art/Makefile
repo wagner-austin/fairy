@@ -27,7 +27,7 @@ _lint-readonly:
 	uv run --no-sync python scripts/guard.py
 	uv run --no-sync ruff check .
 	uv run --no-sync ruff format --check .
-	uv run --no-sync mypy src tests scripts
+	uv run --no-sync mypy src tests scripts blender/cat_fields.py blender/cat_sculpt.py blender/cat_pose.py blender/cat_print.py blender/cat_sources.py
 
 test: setup
 	$(PYTHON) $(MAKETOOLS_RUN) check-lock
@@ -41,6 +41,7 @@ check: setup
 	uv run --no-sync python -m fairy_art verify-bear --studio blender ../app/static/bear
 	uv run --no-sync python -m fairy_art verify-winter ../app/static/winter
 	uv run --no-sync python -m fairy_art verify-balloons --studio blender ../assets/balloons
+	uv run --no-sync python -m fairy_art verify-cat --studio blender --room-sources ../assets/room-sources/sources.sha256 --build-record ../assets/cat-sources/build-record.json
 	@echo "=== ALL CHECKS PASSED ==="
 
 format: setup
