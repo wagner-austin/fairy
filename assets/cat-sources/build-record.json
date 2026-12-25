@@ -1,0 +1,114 @@
+{
+  "commit": "40d7a4a5bd30490bfda81c252ef9a86534a0b855",
+  "blender": "5.0.1",
+  "hairs": 2600000,
+  "seed": 7,
+  "sculpt_sha256": "c837e3863fdb5c7775346ac4711ef0020b3336b69504882bf3e1d5942bcff824",
+  "tones_sha256": "07af6d60fb80ca9db221d085371cc0f179c31cc745c8ad0f6e13cde4d5fb12b5",
+  "sources_sha256": "2f510978080ce3119cd57610dd52c4e47a8d6d3c45523d2c51e81febc99378e6",
+  "two_builds_agree": true,
+  "poses": {
+    "facing": {
+      "stance": "facing",
+      "object_names": [
+        "Cat coat",
+        "Cat skin",
+        "Cornea",
+        "Cornea tear",
+        "Cornea tear.001",
+        "Cornea.001",
+        "Creases",
+        "Ear fans",
+        "Ear furnishings",
+        "Iris",
+        "Iris.001",
+        "Lid margin",
+        "Lid margin.001",
+        "Nose leather",
+        "Whiskers"
+      ],
+      "skin_points_count": 522294,
+      "skin_polygons_count": 522292,
+      "skin_points_sha256": "cd7a2c494cdbce5ee8e3c297aff4dff6d19cab2148b0693f88d3ca599445f9f8",
+      "skin_points_mean": [
+        0.00024717670267238425,
+        -0.04398427613360945,
+        0.21755197122316333
+      ],
+      "hair_count": 2600000,
+      "hair_points_per_strand": 8,
+      "hair_points_count": 20800000,
+      "root_array_sha256": "e6dee1ce96e9b683b432cbbc21855457c6929496aad9d99781ef33ff94787cd7",
+      "root_array_mean": [
+        3.41216433576218e-05,
+        -0.05885156468079886,
+        0.20270905386323154
+      ],
+      "hair_points_sha256": "e7655e7cfe12a2c8bd4d4962c4b450143aa3fe65cd205bb2bd258a0346367a4e",
+      "hair_points_mean": [
+        0.000105085439371866,
+        -0.05667492034790385,
+        0.2009307880432948
+      ],
+      "builds_agree": true,
+      "build_agreement": {
+        "object_names": true,
+        "counts": true,
+        "skin_points_sha256": true,
+        "root_array_sha256": true,
+        "hair_points_sha256": true
+      }
+    },
+    "curled": {
+      "stance": "curled",
+      "object_names": [
+        "Cat coat",
+        "Cat skin",
+        "Cornea",
+        "Cornea tear",
+        "Cornea tear.001",
+        "Cornea.001",
+        "Creases",
+        "Ear fans",
+        "Ear furnishings",
+        "Iris",
+        "Iris.001",
+        "Lid margin",
+        "Lid margin.001",
+        "Nose leather",
+        "Whiskers"
+      ],
+      "skin_points_count": 522294,
+      "skin_polygons_count": 522292,
+      "skin_points_sha256": "62acf9a76bce6167160b0388dffa064149f40f45b0b5383af877c199f8548cd3",
+      "skin_points_mean": [
+        0.02569166101855304,
+        0.009969607512671943,
+        0.09354016981921386
+      ],
+      "hair_count": 2600000,
+      "hair_points_per_strand": 8,
+      "hair_points_count": 20800000,
+      "root_array_sha256": "1773bbdbc27f1e5028bda8935f879757a471d6a051ef5f1613b4a3a32e4254cf",
+      "root_array_mean": [
+        0.03469038787942397,
+        0.00771988430789069,
+        0.0937211874496532
+      ],
+      "hair_points_sha256": "feafe956b66c259017918258b571a622bd0d157f76e7c75446d3c23f6f2de4eb",
+      "hair_points_mean": [
+        0.03377991421341065,
+        0.007923819775385827,
+        0.0924035685132715
+      ],
+      "builds_agree": true,
+      "build_agreement": {
+        "object_names": true,
+        "counts": true,
+        "skin_points_sha256": true,
+        "root_array_sha256": true,
+        "hair_points_sha256": true
+      }
+    }
+  }
+}
