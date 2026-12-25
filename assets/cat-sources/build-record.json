@@ -1,11 +1,12 @@
 {
-  "commit": "0ac131720bd567fd2edbc90f55e1f270be83a355",
+  "commit": "06550f3b1e635351968a00f5511f74aceb72571c",
   "blender": "5.0.1",
   "hairs": 2600000,
   "seed": 7,
   "sculpt_sha256": "c837e3863fdb5c7775346ac4711ef0020b3336b69504882bf3e1d5942bcff824",
   "tones_sha256": "07af6d60fb80ca9db221d085371cc0f179c31cc745c8ad0f6e13cde4d5fb12b5",
   "sources_sha256": "2f510978080ce3119cd57610dd52c4e47a8d6d3c45523d2c51e81febc99378e6",
+  "cat_code_sha256": "b00224e4d5a3b6c38c2fa9cc9e41686ee726fb314d32aa9d41264a425bcc0196",
   "two_builds_agree": true,
   "poses": {
     "facing": {
