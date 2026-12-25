@@ -22,7 +22,7 @@ endif
 DEPLOY_HOST ?= moonstone
 DEPLOY_DIR ?= fairy-app
 
-.PHONY: setup lint _lint-readonly test _test-unlocked check _build-unlocked build build-balloons build-hosted _verify-visual-unlocked verify-visual poster winter-poster deploy
+.PHONY: setup lint _lint-readonly test _test-unlocked check _build-unlocked build build-balloons build-hosted build-emma rollback-emma restore-emma _verify-visual-unlocked verify-visual poster winter-poster deploy
 
 setup:
 	npm ci
@@ -79,6 +79,37 @@ build-hosted: build build-balloons
 	cp dist-balloons/balloons/sprites.json dist-hosted/balloons/
 	cp dist-balloons/balloons/sprites/*.png dist-hosted/balloons/sprites/
 	node -e "import('./src/hosted/stamp.ts').then(m => m.runStampCli(process.argv.slice(1)))" dist-hosted
+
+# Emma's hosted tree (emma.austinwagner.org): built from local renders supplied
+# via EMMA_STILL and EMMA_BREATHE_DIR, never committed to git and never mixed
+# into dist/ or dist-hosted/.
+build-emma:
+	test -n "$(EMMA_STILL)" && test -n "$(EMMA_BREATHE_DIR)"
+	rm -rf dist-emma.next
+	mkdir -p dist-emma.next/emma
+	npx esbuild src/emma/page.ts --bundle --format=esm --target=es2022 --minify --outfile=dist-emma.next/emma.js --log-level=warning
+	cp static/emma.html dist-emma.next/index.html
+	cp static/emma-manifest.webmanifest dist-emma.next/manifest.webmanifest
+	python3 scripts/build-emma-media.py --still "$(EMMA_STILL)" --breathe-dir "$(EMMA_BREATHE_DIR)" --out dist-emma.next
+	node -e "import('./src/hosted/stamp-emma.ts').then(m => m.runEmmaStampCli(process.argv.slice(1)))" dist-emma.next
+	if [ -d dist-emma ]; then rm -rf .dist-emma-rollback && cp -a dist-emma .dist-emma-rollback; fi
+	mkdir -p dist-emma
+	rsync -a --delete dist-emma.next/ dist-emma/
+	rm -rf dist-emma.next
+
+# One-step 404 rollback carried by session-mirror-pull (removes index.html and
+# version sentinels = 3 of 9 files, under the mirror's 50% deletion cap while
+# keeping 6 files served so the mirror never refuses an empty tree).
+rollback-emma:
+	test -d dist-emma
+	rm -rf .dist-emma-rollback
+	cp -a dist-emma .dist-emma-rollback
+	rm -f dist-emma/index.html dist-emma/versions/*
+
+restore-emma:
+	test -d .dist-emma-rollback
+	mkdir -p dist-emma
+	rsync -a --delete .dist-emma-rollback/ dist-emma/
 
 # Run on a browser-capable worker; photographs the delivered bundle, not Vite.
 _verify-visual-unlocked: _build-unlocked

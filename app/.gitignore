@@ -3,6 +3,9 @@ node_modules/
 dist/
 dist-balloons/
 dist-hosted/
+dist-emma/
+dist-emma.next/
+.dist-emma-rollback/
 coverage/
 .check-results/
 .vitest/

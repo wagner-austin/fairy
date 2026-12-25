@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <title>Parker</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #1a1510; }
+    main { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+    picture, .poster, video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; user-select: none; -webkit-user-select: none; }
+    video { opacity: 0; transition: opacity 160ms linear; }
+    video[data-ready="true"] { opacity: 1; }
+    video[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <picture>
+      <source media="(max-aspect-ratio: 3/4)" srcset="/emma/poster-phone.webp">
+      <img class="poster" src="/emma/poster-desktop.webp" alt="Parker curled up in a cozy armchair" fetchpriority="high">
+    </picture>
+    <video autoplay loop muted playsinline webkit-playsinline disablepictureinpicture disableremoteplayback aria-label="Parker breathing peacefully in her chair"></video>
+  </main>
+  <script type="module">
+    import { openEmma } from './emma.js';
+    openEmma(document, window, { assetVersion: "" });
+  </script>
+</body>
+</html>
