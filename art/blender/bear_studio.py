@@ -1,4 +1,4 @@
-"""Virtual Canon 5D Mark IV / Cycles bear studio CLI entrypoint for Blender 5.1.
+"""Virtual Canon 5D Mark IV / Cycles bear studio CLI entrypoint for Blender 5.0.1.
 
 Run:
     blender -b --factory-startup --python art/blender/bear_studio.py -- \

@@ -1,4 +1,4 @@
-"""Numpy-groomed plush fur curves and Cycles shader for the standing bear in Blender 5.1.
+"""Numpy-groomed plush fur curves and Cycles shader for the standing bear in Blender 5.0.1.
 
 Roots, tangent comb field, clump guides, undercoat lift, and frizz are computed in numpy
 at rest and written to a native Curves object carrying ``surface_uv_coordinate``, so

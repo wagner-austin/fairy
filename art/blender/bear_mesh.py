@@ -1,4 +1,4 @@
-"""Standing plush bear mesh, facial parts, vertex fields, and shoulder-isolated rig for Blender 5.1.
+"""Standing plush bear mesh, face parts, vertex fields, and shoulder-isolated rig (Blender 5.0.1).
 
 Proportions are measured off the operator's standing turnaround photos as fractions of
 standing height ``H`` (0.46 m, an 18 inch bear). Arms are separate sewn pieces that meet

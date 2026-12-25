@@ -1,8 +1,9 @@
-"""Emma's living room: four depth layers, three light groups and the camera.
+"""Emma's living room: four scene collections, three light groups and the camera.
 
-``foreground``, ``seat``, ``window`` and ``wall`` are collections a clip can render as
-layers. ``sun``, ``sky`` and ``lamp`` are Cycles light groups; the lamp's brightness is the
-``glow`` property on the empty named ``Lamp``.
+``foreground``, ``seat``, ``window`` and ``wall`` organize scene objects (not rendered as
+separate layers). ``sun``, ``sky`` and ``lamp`` are Cycles light groups saved apart in
+multilayer EXRs by ``cat_clips.py`` (``cat_preview.py`` writes one flat PNG); ``Lamp["glow"]``
+drives the floor lamp alone.
 """
 
 from __future__ import annotations
