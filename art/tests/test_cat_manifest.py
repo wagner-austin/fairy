@@ -12,7 +12,9 @@ from pathlib import Path
 import cat_sources
 import pytest
 
+from fairy_art.cat_digest import cat_blender_manifest
 from fairy_art.cat_manifest import (
+    BEAR_ONLY_MODULES,
     BUILD_AGREEMENT_FIELDS,
     BUILD_POSE_FIELDS,
     BUILD_RECORD_FIELDS,
@@ -20,6 +22,8 @@ from fairy_art.cat_manifest import (
     CAT_PINS,
     REQUIRED_BUILD_POSES,
     ROOM_SOURCES_NON_ASSET_FILES,
+    cat_blender_digest,
+    cat_blender_files,
     verify_cat_build_record,
     verify_cat_studio,
     verify_room_sources,
@@ -36,6 +40,7 @@ REAL_BUILD_RECORD = REPO / "assets" / "cat-sources" / "build-record.json"
 
 PIN_A = "a" * 64
 PIN_B = "b" * 64
+CODE_DIGEST = "d" * 64
 COMMIT_HEX = "40d7a4a5bd30490bfda81c252ef9a86534a0b855"
 
 
@@ -112,7 +117,9 @@ def _sample_pose(stance: str, *, agrees: bool = True) -> dict[str, object]:
     }
 
 
-def _sample_record(sources_file: Path, *, agrees: bool = True) -> dict[str, object]:
+def _sample_record(
+    sources_file: Path, *, agrees: bool = True, code_digest: str = CODE_DIGEST
+) -> dict[str, object]:
     return {
         "commit": COMMIT_HEX,
         "blender": "5.0.1",
@@ -121,6 +128,7 @@ def _sample_record(sources_file: Path, *, agrees: bool = True) -> dict[str, obje
         "sculpt_sha256": PIN_A,
         "tones_sha256": PIN_B,
         "sources_sha256": sha256_hex(sources_file.read_bytes()),
+        "cat_code_sha256": code_digest,
         "two_builds_agree": agrees,
         "poses": {
             "facing": _sample_pose("facing", agrees=True),
@@ -132,6 +140,7 @@ def _sample_record(sources_file: Path, *, agrees: bool = True) -> dict[str, obje
 def test_documented_cat_manifest_constants() -> None:
     """Contract constants match the audited cat studio layout."""
     assert CAT_ENTRYPOINTS == ("cat_preview.py", "cat_cloth.py")
+    assert frozenset({"bear_poses"}) == BEAR_ONLY_MODULES
     assert CAT_PINS == (("cat_sculpt.py", "SHA256"), ("cat_markings.py", "TONES"))
     assert REQUIRED_BUILD_POSES == ("facing", "curled")
     assert frozenset({"README.md", "sources.sha256"}) == ROOM_SOURCES_NON_ASSET_FILES
@@ -143,6 +152,7 @@ def test_documented_cat_manifest_constants() -> None:
         "sculpt_sha256",
         "tones_sha256",
         "sources_sha256",
+        "cat_code_sha256",
         "two_builds_agree",
         "poses",
     )
@@ -349,6 +359,11 @@ def _set_disagree_but_true_top(doc: dict[str, object]) -> None:
             "does not match cat_markings",
         ),
         (_set_record("sources_sha256", "c" * 64), AssetFileChangedError, "does not match"),
+        (
+            _set_record("cat_code_sha256", "c" * 64),
+            AssetFileChangedError,
+            "does not match live cat studio digest",
+        ),
         (_set_record("two_builds_agree", False), RecordMalformedError, "disagrees with per-pose"),
         (_set_disagree_but_true_top, RecordMalformedError, "disagrees with per-pose"),
         (_set_pose("stance", "curled"), RecordMalformedError, "is 'curled', not 'facing'"),
@@ -382,7 +397,9 @@ def test_verify_cat_build_record_refuses_malformed_and_drifted_records(
     record_path = tmp_path / "build-record.json"
     record_path.write_text(json.dumps(doc, allow_nan=True), encoding="utf-8")
     with pytest.raises(exc_type, match=pattern):
-        verify_cat_build_record(record_path, {"SHA256": PIN_A, "TONES": PIN_B}, manifest)
+        verify_cat_build_record(
+            record_path, {"SHA256": PIN_A, "TONES": PIN_B}, manifest, CODE_DIGEST
+        )
 
 
 def test_verify_cat_build_record_accepts_agree_and_disagree_records(tmp_path: Path) -> None:
@@ -390,7 +407,7 @@ def test_verify_cat_build_record_accepts_agree_and_disagree_records(tmp_path: Pa
     _, manifest = _make_room_sources(tmp_path)
     pins = {"SHA256": PIN_A, "TONES": PIN_B}
     with pytest.raises(AnimationFileMissingError, match=r"build-record\.json is not present"):
-        verify_cat_build_record(tmp_path / "build-record.json", pins, manifest)
+        verify_cat_build_record(tmp_path / "build-record.json", pins, manifest, CODE_DIGEST)
 
     for agrees in (True, False):
         record_path = tmp_path / f"build-record-{agrees}.json"
@@ -398,13 +415,92 @@ def test_verify_cat_build_record_accepts_agree_and_disagree_records(tmp_path: Pa
         doc["hairs"] = 1
         payload = json.dumps(doc)
         record_path.write_text(payload, encoding="utf-8")
-        decoded = verify_cat_build_record(record_path, pins, manifest)
+        decoded = verify_cat_build_record(record_path, pins, manifest, CODE_DIGEST)
         assert decoded["hairs"] == 1
+        assert decoded["cat_code_sha256"] == CODE_DIGEST
         assert decoded["two_builds_agree"] is agrees
         assert decoded["poses"]["curled"]["builds_agree"] is agrees
         assert decoded["poses"]["facing"]["skin_points_mean"] == (0.0, 0.01, 0.15)
         assert decoded["poses"]["facing"]["root_array_mean"] == (0.0, 0.01, 0.16)
         assert decoded["poses"]["facing"]["hair_points_mean"] == (0.0, 0.01, 0.165)
+
+
+def test_cat_digest_walks_transitive_imports_and_ignores_bear_only(tmp_path: Path) -> None:
+    """Digest includes transitive local imports, skips bear_poses, and catches 1-byte edits."""
+    studio = _make_cat_studio(tmp_path / "studio")
+    (studio / "cat_preview.py").write_text(
+        "import bear_studio\nimport cat_sculpt\nfrom cat_markings import TONES\n\n"
+        "def main() -> None:\n    _ = (bear_studio, cat_sculpt, TONES)\n",
+        encoding="utf-8",
+    )
+    (studio / "bear_studio.py").write_text(
+        "import bear_groom\nimport bear_poses\nfrom . import ignored_relative\n"
+        "STUDIO = (bear_groom, bear_poses, ignored_relative)\n",
+        encoding="utf-8",
+    )
+    (studio / "bear_groom.py").write_text(
+        "import bear_mesh\nimport math\nK = (bear_mesh, math)\n",
+        encoding="utf-8",
+    )
+    (studio / "bear_mesh.py").write_text("H = 0.46\n", encoding="utf-8")
+    (studio / "bear_poses.py").write_text("POSE = 'rest'\n", encoding="utf-8")
+    (studio / "balloon_heart.py").write_text("HEART = 1\n", encoding="utf-8")
+
+    files = cat_blender_files(studio)
+    names = [p.name for p in files]
+    assert "bear_studio.py" in names
+    assert "bear_groom.py" in names
+    assert "bear_mesh.py" in names
+    assert "bear_poses.py" not in names
+    assert "balloon_heart.py" not in names
+
+    base_digest = cat_blender_digest(studio)
+    assert len(base_digest) == 64
+    assert len(cat_blender_manifest(studio)) == len(files)
+    assert cat_sources.cat_blender_digest(studio) == base_digest
+    assert cat_sources.cat_blender_files(studio) == files
+
+    # Changing a Bear-only file or an unrelated balloon file changes nothing.
+    (studio / "bear_poses.py").write_text("POSE = 'wave'\n", encoding="utf-8")
+    (studio / "balloon_heart.py").write_text("HEART = 2\n", encoding="utf-8")
+    assert cat_blender_digest(studio) == base_digest
+
+    # Changing 1 byte in a transitively imported Bear helper changes the digest and refuses.
+    _, manifest = _make_room_sources(tmp_path / "rec")
+    record_path = tmp_path / "rec" / "build-record.json"
+    record_path.write_text(
+        json.dumps(_sample_record(manifest, code_digest=base_digest)), encoding="utf-8"
+    )
+    assert cat_sources.require_matching_cat_digest(studio, record_path) == base_digest
+    verify_cat_build_record(record_path, {"SHA256": PIN_A, "TONES": PIN_B}, manifest, base_digest)
+
+    (studio / "bear_mesh.py").write_text("H = 0.47\n", encoding="utf-8")
+    drifted = cat_blender_digest(studio)
+    assert drifted != base_digest
+    with pytest.raises(AssetFileChangedError, match="does not match live cat studio digest"):
+        verify_cat_build_record(record_path, {"SHA256": PIN_A, "TONES": PIN_B}, manifest, drifted)
+    with pytest.raises(RuntimeError, match="cat_code_sha256 mismatch"):
+        cat_sources.require_matching_cat_digest(studio, record_path)
+
+    # Duplicate entrypoints still visit once; missing entrypoint or missing cat_* import fail.
+    assert cat_blender_files(studio, entrypoints=("cat_preview.py", "cat_preview.py"))
+    with pytest.raises(FileNotFoundError, match=r"cat_missing_entry\.py is not present"):
+        cat_blender_files(studio, entrypoints=("cat_missing_entry.py",))
+    (studio / "cat_helper.py").write_text("import cat_nope\n", encoding="utf-8")
+    with pytest.raises(FileNotFoundError, match=r"imported module cat_nope\.py is not present"):
+        cat_blender_files(studio)
+
+    # Malformed or missing build-record refuses in read_build_record_digest.
+    with pytest.raises(RuntimeError, match="cat build record is missing"):
+        cat_sources.read_build_record_digest(tmp_path / "missing-record.json")
+    bad_json = tmp_path / "list-record.json"
+    bad_json.write_text("[]", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="not a JSON object"):
+        cat_sources.read_build_record_digest(bad_json)
+    missing_field = tmp_path / "missing-field.json"
+    missing_field.write_text("{}", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="missing string 'cat_code_sha256'"):
+        cat_sources.read_build_record_digest(missing_field)
 
 
 def test_cat_sources_load_time_and_render_provenance_helpers(tmp_path: Path) -> None:
@@ -441,6 +537,7 @@ def test_cat_sources_load_time_and_render_provenance_helpers(tmp_path: Path) -> 
     assert prov["sculpt_sha256"] == PIN_A
     assert prov["tones_sha256"] == PIN_B
     assert prov["sources_sha256"] == sha256_hex(REAL_ROOM_SOURCES.read_bytes())
+    assert prov["cat_code_sha256"] == cat_blender_digest(REAL_STUDIO)
 
     with pytest.raises(RuntimeError, match="64-char lowercase hex digest"):
         cat_sources.render_provenance("bad", PIN_B, repo_root=REPO, sources_file=REAL_ROOM_SOURCES)
@@ -464,8 +561,12 @@ def test_render_provenance_accepts_clean_repo_and_refuses_dirty_art_or_assets(
     repo, manifest = _make_room_sources(tmp_path)
     blender_dir = repo / "art" / "blender"
     blender_dir.mkdir(parents=True)
-    tracked_cat = blender_dir / "cat_sample.py"
-    tracked_cat.write_text("X = 1\n", encoding="utf-8")
+    tracked_cat = blender_dir / "cat_preview.py"
+    tracked_cat.write_text("def main() -> None:\n    pass\n", encoding="utf-8")
+    (blender_dir / "cat_cloth.py").write_text("def main() -> None:\n    pass\n", encoding="utf-8")
+    digest_file = repo / "art" / "src" / "fairy_art" / "cat_digest.py"
+    digest_file.parent.mkdir(parents=True)
+    digest_file.write_text("# digest owner\n", encoding="utf-8")
     readme = repo / "README.md"
     readme.write_text("hello\n", encoding="utf-8")
 
@@ -482,18 +583,25 @@ def test_render_provenance_accepts_clean_repo_and_refuses_dirty_art_or_assets(
         "sculpt_sha256": PIN_A,
         "tones_sha256": PIN_B,
         "sources_sha256": sha256_hex(manifest.read_bytes()),
+        "cat_code_sha256": cat_blender_digest(blender_dir),
     }
 
-    # Unrelated changes outside art/blender and assets do not taint render provenance.
+    # Unrelated changes outside art/blender, cat_digest.py, and assets do not taint provenance.
     readme.write_text("edited outside art and assets\n", encoding="utf-8")
     assert cat_sources.git_dirty_paths(repo) == ()
     assert cat_sources.render_provenance(PIN_A, PIN_B, repo_root=repo)["commit"] == head
 
     # Modifying a tracked file under art/blender refuses by name.
-    tracked_cat.write_text("X = 2\n", encoding="utf-8")
-    with pytest.raises(RuntimeError, match=r"art/blender/cat_sample\.py"):
+    tracked_cat.write_text("def main() -> None:\n    return None\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match=r"art/blender/cat_preview\.py"):
         cat_sources.render_provenance(PIN_A, PIN_B, repo_root=repo)
-    tracked_cat.write_text("X = 1\n", encoding="utf-8")
+    tracked_cat.write_text("def main() -> None:\n    pass\n", encoding="utf-8")
+
+    # Modifying cat_digest.py itself refuses by name.
+    digest_file.write_text("# edited digest owner\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match=r"art/src/fairy_art/cat_digest\.py"):
+        cat_sources.render_provenance(PIN_A, PIN_B, repo_root=repo)
+    digest_file.write_text("# digest owner\n", encoding="utf-8")
 
     # An untracked file under assets/ also refuses by name.
     untracked = repo / "assets" / "room-sources" / "draft.tmp"
@@ -537,7 +645,9 @@ def test_real_repository_cat_studio_room_sources_and_build_record_verify() -> No
     assert list(report["modules"]) == expected_cat_files
     sources = verify_room_sources(REAL_ROOM_SOURCES)
     assert len(sources) == len(REAL_ROOM_SOURCES.read_text(encoding="utf-8").splitlines())
-    record = verify_cat_build_record(REAL_BUILD_RECORD, report["pins"], REAL_ROOM_SOURCES)
+    record = verify_cat_build_record(
+        REAL_BUILD_RECORD, report["pins"], REAL_ROOM_SOURCES, report["digest"]
+    )
     declared_commit = record["commit"]
     assert record["two_builds_agree"] is True
 
