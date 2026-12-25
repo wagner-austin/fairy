@@ -266,3 +266,155 @@ def test_budget_stop_and_proc_memory_reader(tmp_path: Path) -> None:
     # Confirm cat_fields.unit stays consistent with comb angle normalization.
     vec = cat_fields.unit(np.array([[3.0, 4.0, 0.0]], dtype=np.float64))
     assert np.allclose(vec, [[0.6, 0.8, 0.0]])
+
+
+def _build_exr_header(channels: tuple[str, ...], *, include_channels: bool = True) -> bytes:
+    """Build a minimal valid OpenEXR 2.0 header declaring ``channels``."""
+    out = bytearray(b"\x76\x2f\x31\x01")
+    out.extend((2).to_bytes(4, "little"))
+    # Include an unrelated attribute first to exercise skipping past non-channel entries.
+    out.extend(b"compression\x00compression\x00" + (1).to_bytes(4, "little") + b"\x03")
+    if include_channels:
+        chlist = bytearray()
+        for name in channels:
+            chlist.extend(name.encode("ascii") + b"\x00")
+            chlist.extend((1).to_bytes(4, "little") + b"\x00\x00\x00\x00")
+            chlist.extend((1).to_bytes(4, "little") + (1).to_bytes(4, "little"))
+        chlist.append(0)
+        out.extend(b"channels\x00chlist\x00" + len(chlist).to_bytes(4, "little") + chlist)
+    out.append(0)
+    return bytes(out)
+
+
+def test_require_exr_lightgroups_verifies_passes_and_preserves_prior_frames(tmp_path: Path) -> None:
+    """EXR lightgroup guard accepts complete passes, refuses 4-channel EXRs, and keeps resume."""
+    groups = ("sun", "sky", "lamp")
+    full_channels = (
+        "ViewLayer.Combined.A",
+        "ViewLayer.Combined.B",
+        "ViewLayer.Combined.G",
+        "ViewLayer.Combined.R",
+        "ViewLayer.Combined_lamp.B",
+        "ViewLayer.Combined_lamp.G",
+        "ViewLayer.Combined_lamp.R",
+        "ViewLayer.Combined_sky.B",
+        "ViewLayer.Combined_sky.G",
+        "ViewLayer.Combined_sky.R",
+        "ViewLayer.Combined_sun.B",
+        "ViewLayer.Combined_sun.G",
+        "ViewLayer.Combined_sun.R",
+    )
+    good_exr = tmp_path / "good.exr"
+    good_exr.write_bytes(_build_exr_header(full_channels))
+    assert cat_clip_state.require_exr_lightgroups(good_exr, groups) == full_channels
+
+    # Bare pass names without a ViewLayer prefix are also accepted.
+    bare_exr = tmp_path / "bare.exr"
+    bare_channels = tuple(name.removeprefix("ViewLayer.") for name in full_channels)
+    bare_exr.write_bytes(_build_exr_header(bare_channels))
+    assert cat_clip_state.require_exr_lightgroups(bare_exr, groups) == tuple(sorted(bare_channels))
+
+    # Broken-invariant check: a 4-channel Combined-only EXR (what save_render wrote) is refused.
+    flat_exr = tmp_path / "flat.exr"
+    flat_exr.write_bytes(
+        _build_exr_header(
+            (
+                "ViewLayer.Combined.A",
+                "ViewLayer.Combined.B",
+                "ViewLayer.Combined.G",
+                "ViewLayer.Combined.R",
+            )
+        )
+    )
+    with pytest.raises(RuntimeError, match="Combined_sun, Combined_sky, Combined_lamp"):
+        cat_clip_state.require_exr_lightgroups(flat_exr, groups)
+
+    # Missing a single channel of one light group is refused by pass name.
+    partial_exr = tmp_path / "partial.exr"
+    partial_exr.write_bytes(
+        _build_exr_header(tuple(ch for ch in full_channels if ch != "ViewLayer.Combined_lamp.B"))
+    )
+    with pytest.raises(RuntimeError, match="Combined_lamp"):
+        cat_clip_state.require_exr_lightgroups(partial_exr, groups)
+
+    # Malformed/missing EXR inputs fail closed with clear RuntimeError messages.
+    with pytest.raises(RuntimeError, match="missing"):
+        cat_clip_state.exr_channel_names(tmp_path / "absent.exr")
+    bad_magic = tmp_path / "bad_magic.exr"
+    bad_magic.write_bytes(b"NOT_EXR_HEADER")
+    with pytest.raises(RuntimeError, match="invalid OpenEXR magic"):
+        cat_clip_state.exr_channel_names(bad_magic)
+    no_ch = tmp_path / "no_channels.exr"
+    no_ch.write_bytes(_build_exr_header((), include_channels=False))
+    with pytest.raises(RuntimeError, match="missing required 'channels'"):
+        cat_clip_state.exr_channel_names(no_ch)
+    empty_ch = tmp_path / "empty_ch.exr"
+    empty_ch.write_bytes(_build_exr_header(()))
+    with pytest.raises(RuntimeError, match="channels attribute is empty"):
+        cat_clip_state.exr_channel_names(empty_ch)
+    trunc_ch = tmp_path / "trunc_ch.exr"
+    trunc_ch.write_bytes(
+        b"\x76\x2f\x31\x01"
+        + (2).to_bytes(4, "little")
+        + b"channels\x00chlist\x00"
+        + (8).to_bytes(4, "little")
+        + b"A\x00123456"
+    )
+    with pytest.raises(RuntimeError, match="truncated OpenEXR channel descriptor"):
+        cat_clip_state.exr_channel_names(trunc_ch)
+    trunc_size = tmp_path / "trunc_size.exr"
+    trunc_size.write_bytes(b"\x76\x2f\x31\x01" + (2).to_bytes(4, "little") + b"a\x00t\x00\x01")
+    with pytest.raises(RuntimeError, match="truncated OpenEXR attribute size"):
+        cat_clip_state.exr_channel_names(trunc_size)
+    trunc_payload = tmp_path / "trunc_payload.exr"
+    trunc_payload.write_bytes(
+        b"\x76\x2f\x31\x01" + (2).to_bytes(4, "little") + b"a\x00t\x00" + (10).to_bytes(4, "little")
+    )
+    with pytest.raises(RuntimeError, match="truncated OpenEXR attribute payload"):
+        cat_clip_state.exr_channel_names(trunc_payload)
+    trunc_str = tmp_path / "trunc_str.exr"
+    trunc_str.write_bytes(b"\x76\x2f\x31\x01" + (2).to_bytes(4, "little") + b"unterminated")
+    with pytest.raises(RuntimeError, match="truncated OpenEXR header string"):
+        cat_clip_state.exr_channel_names(trunc_str)
+    unterminated = tmp_path / "unterminated.exr"
+    unterminated.write_bytes(
+        b"\x76\x2f\x31\x01"
+        + (2).to_bytes(4, "little")
+        + b"compression\x00compression\x00"
+        + (1).to_bytes(4, "little")
+        + b"\x03"
+    )
+    with pytest.raises(RuntimeError, match="unterminated OpenEXR header"):
+        cat_clip_state.exr_channel_names(unterminated)
+
+    # Prior completed frame stays intact when a later frame fails EXR verification and resumes.
+    clip_dir = tmp_path / "clip"
+    clip_dir.mkdir()
+    key0 = _sample_key(0)
+    png0, exr0, json0 = cat_clip_state.frame_paths(clip_dir, 0)
+    png0.write_bytes(b"frame0-png")
+    exr0.write_bytes(_build_exr_header(full_channels))
+    cat_clip_state.atomic_write_text(
+        json0,
+        json.dumps(
+            {
+                **key0,
+                "commit": COMMIT_1,
+                "seconds": 10.0,
+                "peak_memory_bytes": 100,
+                "swap_bytes": 0,
+                "png_sha256": cat_clip_state.file_sha256(png0),
+                "exr_sha256": cat_clip_state.file_sha256(exr0),
+            }
+        ),
+    )
+    _, exr1_tmp, _ = cat_clip_state.frame_tmp_paths(clip_dir, 1)
+    flat_rgb = ("ViewLayer.Combined.R", "ViewLayer.Combined.G", "ViewLayer.Combined.B")
+    exr1_tmp.write_bytes(_build_exr_header(flat_rgb))
+    with pytest.raises(RuntimeError, match="Combined_sun"):
+        cat_clip_state.require_exr_lightgroups(exr1_tmp, groups)
+    exr1_tmp.unlink()
+    base_key = {k: v for k, v in key0.items() if k != "frame"}
+    completed, pending = cat_clip_state.plan_clip_frames(clip_dir, 4, 0, 4, base_key)
+    assert completed == [0]
+    assert pending == [1, 2, 3]
