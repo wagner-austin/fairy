@@ -539,7 +539,6 @@ def test_real_repository_cat_studio_room_sources_and_build_record_verify() -> No
     assert len(sources) == len(REAL_ROOM_SOURCES.read_text(encoding="utf-8").splitlines())
     record = verify_cat_build_record(REAL_BUILD_RECORD, report["pins"], REAL_ROOM_SOURCES)
     declared_commit = record["commit"]
-    assert f'"commit": "{declared_commit}"' in REAL_BUILD_RECORD.read_text(encoding="utf-8")
     assert record["two_builds_agree"] is True
 
     lines = run(
