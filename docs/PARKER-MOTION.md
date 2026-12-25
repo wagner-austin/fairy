@@ -312,16 +312,16 @@ the still room and never the Bear's art.
 
 ## Order
 
-| Step | Deliverable | Repository | Waits on |
-| --- | --- | --- | --- |
-| 1 | Clips and their renderer, with the source digest and the comb gate | fairy | none |
-| 2 | Bounded render job | API, MCPs | none |
-| 3 | First moving frames for the operator | none | 1, 2 |
-| 4 | Floor lamp: test frame, then two room pictures | fairy | 1, 2 |
-| 5 | Web frames and pack check (`ccc15738`) | fairy | 1, 4, `820cac99` |
-| 6 | Emma's page (`d1e15a63`) | fairy | 5, `820cac99` |
-| 7 | Long render | none | operator's yes on 3; 4 |
-| 8 | Emma's origin and release | MCPs, fairy | 6, 7, and the manager's word to go live |
+| Step | Deliverable | Task | Repository | Waits on |
+| --- | --- | --- | --- | --- |
+| 1 | Clips and their renderer, with the source digest and the comb gate | `f48e2eb8` | fairy | none |
+| 2 | Bounded render job | `a4ee94e8` | API, MCPs | none |
+| 3 | First moving frames for the operator | `43237fd1` | none | 1, 2 |
+| 4 | Floor lamp: test frame, then two room pictures | `0c33894a` | fairy | 1, 2 |
+| 5 | Web frames and pack check | `53ed615f` | fairy | 1, 4, `820cac99` |
+| 6 | Emma's page | `b2417c01` | fairy | 5, `820cac99` |
+| 7 | Long render | `84a35958` | none | operator's yes on 3; 4 |
+| 8 | Emma's origin and release | `5e01cf54` | MCPs, fairy | 6, 7, and the manager's word to go live |
 
 ## Choices
 
