@@ -163,17 +163,17 @@ def test_verify_lamp_report_accepts_exact_bounds_and_optional_checks(tmp_path: P
         (
             "check_b_bias_pos",
             _with_nested("check_b", "channel_bias", [0.5001, 0.0, 0.0]),
-            "limit +/-0.5",
+            r"limit \+/-0\.5",
         ),
         (
             "check_b_bias_neg",
             _with_nested("check_b", "channel_bias", [-0.5001, 0.0, 0.0]),
-            "limit +/-0.5",
+            r"limit \+/-0\.5",
         ),
         (
             "check_b_bias_nan",
             _with_nested("check_b", "channel_bias", [float("nan"), 0.0, 0.0]),
-            "limit +/-0.5",
+            r"limit \+/-0\.5",
         ),
     ],
 )
