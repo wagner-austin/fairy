@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
 import { Director, Facing } from "../src/bear/director.js";
-import { frameStepMs } from "../src/bear/entry.js";
+import { frameStepMs } from "../src/companions/bear.js";
 import { GROUND as REAL_GROUND } from "../src/bear/layout.js";
 import { Clip, decodeManifest } from "../src/bear/manifest.js";
 import type { Manifest } from "../src/bear/manifest.js";

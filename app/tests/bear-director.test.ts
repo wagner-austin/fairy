@@ -1,7 +1,7 @@
 /** What the bear does: every action played whole, in order, with the studio's own distances. */
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { frameStepMs } from "../src/bear/entry.js";
+import { frameStepMs } from "../src/companions/bear.js";
 
 import { Director, Facing, Posture } from "../src/bear/director.js";
 import { GROUND as REAL_GROUND } from "../src/bear/layout.js";
