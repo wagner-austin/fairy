@@ -1,19 +1,23 @@
-"""The cat's short coat: fine undercoat and guard hairs on the Bear's root sampler."""
+"""The cat's short coat: fine undercoat and guard hairs with fixed follicle identity."""
 
 from __future__ import annotations
 
+from typing import Final
+
 import bpy
 import numpy as np
-from bear_groom import Groom, K
-from bear_mesh import H
-from cat_fibres import nearest
-from cat_fields import Field, near_mean, ramp, unit, waves
+from cat_fields import BoolField, Field, partner_pull, place_roots, ramp, unit, waves
 from cat_head import EAR_IN, EAR_OUT, ear_place, ear_share, tear_duct
-from cat_markings import bare, darkness, flat_back, inner_ear, lengths
-from cat_nose import leather
-from cat_skin import Skin, areas, normals, points
+from cat_markings import bare, darkness, flat_back, lengths
+from cat_roots import (
+    CoatRoots,
+    cup_field,
+    fold_smooth_flow_and_shade,
+    measure_partner_gaps,
+)
+from cat_skin import Skin, normals, points
 
-WISP = 0.0019  # metres between the tips that neighbouring hairs share
+K: Final[int] = 7  # segments per strand (matches bear_groom.K)
 STOPS = (
     (0.00, (0.640, 0.500, 0.365)),
     (0.28, (0.430, 0.298, 0.194)),
@@ -23,71 +27,60 @@ STOPS = (
 )
 
 
-class Short(Groom):
-    """Sleek strands that leave the skin at an angle and lie down along the growth."""
-
-    flow: Field
-    metres: Field
-    lay: Field
-    single: Field  # true on the pale guard hairs that stand apart from their wisp
-
-    def wisps(self) -> tuple[Field, Field]:
-        """Hairs that lead a wisp about a millimetre wide, and the wisp of every hair."""
-        count = int(self.surface_area / WISP**2)
-        leads = np.random.default_rng(self.seed + 4).choice(self.n, size=count, replace=False)
-        rows = nearest(self.root[leads], self.root, 3 * WISP)
-        alone = np.flatnonzero(rows < 0)  # the few hairs inside an ear lead themselves
-        rows[alone] = len(leads) + np.arange(len(alone))
-        return np.concatenate([leads, alone]), rows
-
-    def comb(self, boil: int = 0) -> Field:
-        """Strand control points with shape ``(n, K + 1, 3)``."""
-        if boil:
-            raise ValueError("the still has one groom; boil belongs to clips")
-        normal = self.normal
-        swirl = np.stack([waves(self.root, 40 + i, 0.050) for i in range(3)], axis=1) * 0.10
-        swirl += np.stack([waves(self.root, 50 + i, 0.014) for i in range(3)], axis=1) * 0.07
-        lock = np.random.default_rng(self.seed + 5).normal(size=(len(self.guide), 3)) * 0.06
-        wisps, wisp = self.wisps()
-        rng = np.random.default_rng(self.seed + 6)
-        way = self.flow + swirl + lock[self.clump] + self.frizz_dir * 0.025
-        way += rng.normal(size=(len(wisps), 3))[wisp] * 0.06
-        way = unit(way - normal * (way * normal).sum(axis=1, keepdims=True))
-        size = self.metres * np.where(self.under, 0.62, 1.0) * (0.80 + 0.30 * self.rnd)
-        size *= 0.82 + 0.36 * self.clump_rnd[self.clump]
-        tilt = self.lay * np.where(self.under, 1.10, 0.92 + 0.18 * self.rnd)
-        tilt *= 0.80 + 0.40 * self.clump_rnd[self.clump]
-        tilt = np.where(self.stray, tilt * 1.5, tilt)
-        gather = np.where(self.under, 0.26, 0.46 + 0.30 * self.rnd) * ramp(
-            self.metres, 0.003, 0.010
+def _comb_strands(
+    roots: CoatRoots,
+    root: Field,
+    normal: Field,
+    flow: Field,
+    metres: Field,
+    lay: Field,
+    single: BoolField,
+    *,
+    fade_partners: bool = True,
+) -> tuple[Field, Field]:
+    """Comb fixed follicles on the posed surface; returns ``(points (n, K+1, 3), strand_size)``."""
+    swirl = np.stack([waves(roots.ref_root, 40 + i, 0.050) for i in range(3)], axis=1) * 0.10
+    swirl += np.stack([waves(roots.ref_root, 50 + i, 0.014) for i in range(3)], axis=1) * 0.07
+    lock = np.random.default_rng(roots.seed + 5).normal(size=(len(roots.guide), 3)) * 0.06
+    rng = np.random.default_rng(roots.seed + 6)
+    way = flow + swirl + lock[roots.clump] + roots.frizz_dir * 0.025
+    way += rng.normal(size=(len(roots.wisps), 3))[roots.wisp] * 0.06
+    way = unit(way - normal * (way * normal).sum(axis=1, keepdims=True))
+    size = metres * np.where(roots.under, 0.62, 1.0) * (0.80 + 0.30 * roots.rnd)
+    size *= 0.82 + 0.36 * roots.clump_rnd[roots.clump]
+    tilt = lay * np.where(roots.under, 1.10, 0.92 + 0.18 * roots.rnd)
+    tilt *= 0.80 + 0.40 * roots.clump_rnd[roots.clump]
+    tilt = np.where(roots.stray, tilt * 1.5, tilt)
+    gather = np.where(roots.under, 0.26, 0.46 + 0.30 * roots.rnd) * ramp(metres, 0.003, 0.010)
+    gather *= np.where(single, 0.45, 1.0)
+    guide_partner = root[roots.guide][roots.clump]
+    wisp_partner = root[roots.wisps][roots.wisp]
+    if fade_partners:
+        toward = 0.12 * partner_pull(root, guide_partner, roots.guide_max_dist)
+        toward += 0.88 * partner_pull(root, wisp_partner, roots.wisp_max_dist)
+    else:
+        toward = 0.12 * (guide_partner - root) + 0.88 * (wisp_partner - root)
+    toward -= normal * (toward * normal).sum(axis=1, keepdims=True)
+    strand_pts = np.empty((roots.count, K + 1, 3), dtype=np.float32)
+    here = root.copy()
+    strand_pts[:, 0] = here
+    for i in range(K):
+        t = (i + 0.5) / K
+        angle = tilt * (1.0 - 0.66 * t**0.7)
+        here = (
+            here
+            + (way * np.cos(angle)[:, None] + normal * np.sin(angle)[:, None]) * (size / K)[:, None]
         )
-        gather *= np.where(self.single, 0.45, 1.0)
-        toward = 0.12 * (self.root[self.guide][self.clump] - self.root)
-        toward += 0.88 * (self.root[wisps][wisp] - self.root)
-        toward -= normal * (toward * normal).sum(axis=1, keepdims=True)
-        points = np.empty((self.n, K + 1, 3), dtype=np.float32)
-        here = self.root.copy()
-        points[:, 0] = here
-        for i in range(K):
-            t = (i + 0.5) / K
-            angle = tilt * (1.0 - 0.66 * t**0.7)
-            here = (
-                here
-                + (way * np.cos(angle)[:, None] + normal * np.sin(angle)[:, None])
-                * (size / K)[:, None]
-            )
-            end = (i + 1) / K
-            bend = (
-                np.where(self.under, 0.045, 0.018)
-                * size
-                * np.sin(end * (4.0 + 5.0 * self.rnd) + 6.28 * self.rnd)
-            )
-            points[:, i + 1] = (
-                here
-                + toward * (gather * end**1.7)[:, None]
-                + self.frizz_dir * (bend * end)[:, None]
-            )
-        return points
+        end = (i + 1) / K
+        bend = (
+            np.where(roots.under, 0.045, 0.018)
+            * size
+            * np.sin(end * (4.0 + 5.0 * roots.rnd) + 6.28 * roots.rnd)
+        )
+        strand_pts[:, i + 1] = (
+            here + toward * (gather * end**1.7)[:, None] + roots.frizz_dir * (bend * end)[:, None]
+        )
+    return strand_pts, np.asarray(size, dtype=np.float64)
 
 
 def _ramp_node(tree: bpy.types.NodeTree, attribute: str) -> bpy.types.Node:
@@ -245,24 +238,27 @@ def strands(
     return obj
 
 
-def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
-    """Groom the skin and return the coat with the loose hairs of the ear cups."""
+def _set_point_attr(mesh: bpy.types.Mesh, key: str, value: Field) -> None:
+    attr = mesh.attributes.get(key)
+    if attr is None:
+        attr = mesh.attributes.new(key, "FLOAT", "POINT")
+    attr.data.foreach_set("value", value.astype(np.float32))
+
+
+def coat(
+    skin: Skin,
+    roots: CoatRoots,
+    seed: int,
+    *,
+    fade_partners: bool = True,
+    metrics: dict[str, int | float] | None = None,
+) -> list[bpy.types.Object]:
+    """Groom ``skin`` from fixed ``roots`` and return the coat with ear-cup hairs."""
     p, normal = points(skin.obj), normals(skin.obj)
     shade, size = darkness(skin), lengths(skin)
-    flow = skin.flow
-    if skin.fold.any():
-        # A fold brings markings side by side that lie apart when she stands: there they blend.
-        area = areas(skin.obj)
-        trunk = (1 - skin.head) * (1 - skin.leg) * (1 - skin.tail)
-        # So do the hairs' directions, or light would catch one side of the bend and not the other.
-        combed = np.stack([near_mean(p, part, area * trunk, 0.030) for part in flow.T], axis=1)
-        combed -= normal * (combed * normal).sum(axis=1, keepdims=True)
-        flow = unit(flow + (unit(combed) - flow) * trunk[:, None])
-        soft = np.clip(2.5 * near_mean(p, skin.fold, area, 0.016), 0, 1)
-        soft *= (1 - skin.head) * (1 - skin.tail) * ramp(skin.stand[:, 2], 0.09, 0.15)
-        shade += (near_mean(p, shade, area * (1 - skin.tail), 0.016) - shade) * soft
+    flow, shade = fold_smooth_flow_and_shade(skin, p, normal, shade)
     naked = bare(skin)
-    cup = inner_ear(skin, normal)
+    _, cup = cup_field(skin, normal)
     duct = tear_duct(skin.skull) * skin.head
     mesh = skin.obj.data
     for key, value in (
@@ -270,45 +266,34 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
         ("bare", naked * (1 - duct)),
         ("cup", np.maximum(cup, duct)),
     ):
-        mesh.attributes.new(key, "FLOAT", "POINT").data.foreach_set(
-            "value", value.astype(np.float32)
-        )
+        _set_point_attr(mesh, key, value)
     mesh.materials.clear()
     mesh.materials.append(_skin_material())
-    if not mesh.uv_layers:
-        mesh.uv_layers.new(name="Skin")
-    dense = np.clip(0.0140 / size, 0.85, 2.6)
-    seen = (1 - naked) * (1 - cup) * (1 - 0.15 * duct)
-    seen *= 1 - leather(skin.skull[:, 0], skin.skull[:, 2]) * ramp(-skin.skull[:, 1], 0.050, 0.056)
-    fold = np.clip(1 + 0.22 * waves(skin.skull, 51, 0.009), 0.4, 1.4)
-    across, _ = ear_place(skin.skull)
-    cup = cup * fold * (0.25 + 0.75 * ramp(skin.skull[:, 2], 0.056, 0.086))  # dark in its depth
-    # Warmest along the middle of the shell, where light falls through it.
-    warm = np.exp(-(((across - 0.34) / 0.34) ** 2)) * ramp(skin.skull[:, 2], 0.066, 0.084)
-    cup *= 0.22 + 0.78 * warm * ramp(skin.skull[:, 2], 0.106, 0.096)
-    mesh.attributes["cup"].data.foreach_set("value", np.maximum(cup, duct).astype(np.float32))
-    fields = {"P": p / H, "mask": dense * np.where(naked > 0.5, 0, seen), "length": size}
-    groom = Short(skin.obj, fields, count, seed)
-    rows = nearest(p, groom.root, 0.0015)
-    if (rows < 0).any():
-        raise RuntimeError(f"{mesh.name}: hair roots away from the skin")
-    groom.flow, groom.metres = flow[rows], groom.len_fac
+
+    posed_root, posed_normal = place_roots(p, normal, roots.triangles, roots.tri, roots.bary)
+    rows = roots.rows
+    hair_flow = flow[rows]
+    metres = roots.len_fac.copy()
     head, leg, tail = skin.head[rows], skin.leg[rows], skin.tail[rows]
     q = skin.skull[rows]
     # Lying quite flat, the coat of the back would turn black where one looks along its hairs.
     back = ramp(skin.stand[rows, 1], -0.185, -0.130) * (1 - head) * (1 - leg) * (1 - tail)
-    groom.lay = 0.125 + 0.035 * head + 0.100 * back * ramp(skin.stand[rows, 2], 0.22, 0.30)
-    groom.lay += 0.20 * flat_back(skin.stand[rows]) * (1 - head)
+    lay = 0.125 + 0.035 * head + 0.100 * back * ramp(skin.stand[rows, 2], 0.22, 0.30)
+    lay += 0.20 * flat_back(skin.stand[rows]) * (1 - head)
     rng = np.random.default_rng(seed + 9)
-    tone = shade[rows] + rng.normal(0, 0.018, groom.n) + np.where(groom.under, 0.06, 0.0)
-    leads, wisp = groom.wisps()
+    tone = shade[rows] + rng.normal(0, 0.018, roots.count) + np.where(roots.under, 0.06, 0.0)
     # Long streaks along the growth, a few millimetres wide, break the bars into fur.
-    run = groom.root - groom.flow * ((groom.root * groom.flow).sum(1, keepdims=True) * 0.8)
-    streak = 0.09 * (groom.clump_rnd[groom.clump] - 0.5) + rng.normal(0, 0.075, len(leads))[wisp]
+    ref_hair_flow = roots.ref_flow[rows]
+    proj = (roots.ref_root * ref_hair_flow).sum(1, keepdims=True) * 0.8
+    run = roots.ref_root - ref_hair_flow * proj
+    streak = (
+        0.09 * (roots.clump_rnd[roots.clump] - 0.5)
+        + rng.normal(0, 0.075, len(roots.wisps))[roots.wisp]
+    )
     streak += (0.055 * waves(run, 91, 0.010) + 0.045 * waves(run, 92, 0.005)) * (1 - head)
     tone += streak * (1 - shade[rows] ** 2)
     # What the eye reads as fur are single pale guard hairs, a pixel wide, over a calm ground.
-    groom.single = (~groom.under) & (rng.random(groom.n) < 0.085)
+    single = np.asarray((~roots.under) & (rng.random(roots.count) < 0.085), dtype=np.bool_)
     # The mask stays black; on legs, tail and the backs of the ears brown hairs show.
     face = head * (1 - ear_share(q))
     brown = 0.08 + 0.05 * leg + 0.02 * tail
@@ -317,82 +302,104 @@ def coat(skin: Skin, count: int, seed: int) -> list[bpy.types.Object]:
     # The face is calm; from the shoulder back the single hairs stand out clear and long.
     clear = (1 - head) * (1 - leg) * (1 - tail) * ramp(y, -0.17, -0.10)
     pale *= 1.0 + 0.25 * clear - 0.40 * head
-    tone -= np.where(groom.single, pale, 0)
-    tone += np.where(groom.single, 0.0, 0.045 + 0.030 * clear)
+    tone -= np.where(single, pale, 0)
+    tone += np.where(single, 0.0, 0.045 + 0.030 * clear)
     # Longer than the rest they would be all one sees where body and legs turn out of view.
-    groom.metres = np.where(groom.single, groom.metres * (0.94 + 0.27 * face), groom.metres)
+    metres = np.where(single, metres * (0.94 + 0.27 * face), metres)
     # A few long hairs leave the tip of each ear.
-    tip = ear_share(q) * ramp(q[:, 2], 0.1045, 0.1070) * head * (groom.rnd < 0.022)
-    groom.metres = np.where(tip > 0.5, 0.0085, groom.metres)
+    tip = ear_share(q) * ramp(q[:, 2], 0.1045, 0.1070) * head * (roots.rnd < 0.022)
+    metres = np.where(tip > 0.5, 0.0085, metres)
     tone = np.where(tip > 0.5, 1.0, tone)
     # Off the sleek flank a few hairs stand up and soften her outline.
     flank = clear * ramp(z, 0.18, 0.22) * ramp(y, 0.14, 0.10)
-    stands = (~groom.under) & (rng.random(groom.n) < 0.10)
-    groom.lay = groom.lay * np.where(stands, 1 + 1.0 * (1 - flank), 1)
+    stands = (~roots.under) & (rng.random(roots.count) < 0.10)
+    lay = lay * np.where(stands, 1 + 1.0 * (1 - flank), 1)
     # On the flank every third single hair is a long one that crosses over the others.
-    guard = groom.single * flank * ramp(z, 0.325, 0.300) * (rng.random(groom.n) < 0.34)
-    groom.metres = groom.metres * (1 + 0.45 * guard)
-    groom.lay = groom.lay * (1 + 0.60 * guard)
-    fibre = np.where(groom.single, 1.05 + 0.25 * groom.rnd, 0.95 + 0.08 * groom.rnd)
+    guard = single * flank * ramp(z, 0.325, 0.300) * (rng.random(roots.count) < 0.34)
+    metres = metres * (1 + 0.45 * guard)
+    lay = lay * (1 + 0.60 * guard)
+    fibre = np.where(single, 1.05 + 0.25 * roots.rnd, 0.95 + 0.08 * roots.rnd)
     t = np.linspace(0, 1, K + 1)
-    thick = np.where(groom.under, 0.000066, np.where(groom.single, 0.000170, 0.000096))
+    thick = np.where(roots.under, 0.000066, np.where(single, 0.000170, 0.000096))
     # On the short hair of face and paws only the single ones are wide enough to be told apart.
-    thick *= np.clip(size[rows] / 0.012, 0.50 + 0.30 * (face + leg) * groom.single, 1.0)
+    thick *= np.clip(size[rows] / 0.012, 0.50 + 0.30 * (face + leg) * single, 1.0)
     radius = thick[:, None] * (1 - 0.86 * t**1.6)[None, :]
+    strand_pts, strand_size = _comb_strands(
+        roots,
+        posed_root,
+        posed_normal,
+        hair_flow,
+        metres,
+        lay,
+        single,
+        fade_partners=fade_partners,
+    )
+    if metrics is not None:
+        chord = np.linalg.norm(
+            strand_pts[:, -1, :].astype(np.float64) - strand_pts[:, 0, :].astype(np.float64),
+            axis=1,
+        )
+        max_gather = 0.76 * (0.12 * 2.0 * roots.guide_max_dist + 0.88 * 2.0 * roots.wisp_max_dist)
+        allowed = 1.05 * strand_size + max_gather
+        excess = chord - allowed
+        worst_idx = int(np.argmax(excess))
+        metrics.update(measure_partner_gaps(roots, posed_root))
+        metrics["longest_chord_m"] = float(chord.max())
+        metrics["longest_strand_size_m"] = float(strand_size[int(np.argmax(chord))])
+        metrics["max_allowed_chord_m"] = float(allowed[worst_idx])
+        metrics["worst_chord_m"] = float(chord[worst_idx])
+        metrics["worst_chord_excess_m"] = float(excess[worst_idx])
+        metrics["over_bound_hairs"] = int((excess > 0.0).sum())
     fur = strands(
         "Cat coat",
-        groom.comb(),
+        strand_pts,
         radius,
         _sleek(hair_material("Seal point hair")),
         seal=np.clip(tone, 0, 1),
         fibre=fibre,
     )
-    return [fur, _ear_tufts(skin, p, normal, cup, seed), _ear_fans(skin, p, normal, seed)]
+    return [
+        fur,
+        _ear_tufts(skin, p, normal, roots),
+        _ear_fans(skin, p, normal, roots),
+    ]
 
 
-def _ear_fans(skin: Skin, p: Field, normal: Field, seed: int) -> bpy.types.Object:
+def _ear_fans(skin: Skin, p: Field, normal: Field, roots: CoatRoots) -> bpy.types.Object:
     """Fine brown hairs that sweep from the inner edge of each ear across its cup."""
-    rng = np.random.default_rng(seed + 22)
-    across, height = ear_place(skin.skull)
-    here = inner_ear(skin, normal) > 0.02
-    weight = here * (0.25 + 0.75 * ramp(across, 0.10, -0.55)) * ramp(height, 0.95, 0.70)
-    weight *= ramp(across, 0.80, 0.60)  # on the outer rim they would stand off the ear
-    pick = rng.choice(len(p), 4200, p=weight / weight.sum())
+    across, _ = ear_place(skin.skull)
+    pick = roots.fan_pick
     n = len(pick)
     turn = skin.frame[:3, :3]
     way = np.tile(unit(EAR_OUT - EAR_IN) + np.array([0, 0, 0.55]), (n, 1))
-    way += rng.normal(size=(n, 3)) * 0.13
+    way += roots.fan_jitter
     way[:, 0] *= np.sign(skin.skull[pick, 0])
     way = unit(way @ (turn / np.linalg.norm(turn[:, 0])).T)
     up = normal[pick]
     way = unit(way - up * (way * up).sum(axis=1, keepdims=True))
     room = np.clip((0.85 - across[pick]) / 1.2, 0.15, 1.0)  # none reaches past the outer edge
-    size = (rng.uniform(0.006, 0.013, n) * room)[:, None, None]
+    size = (roots.fan_size_raw * room)[:, None, None]
     t = np.linspace(0, 1, K + 1)[None, :, None]
     lift = up[:, None] * (0.42 * t - 0.12 * t**2)
-    points = p[pick][:, None] + (way[:, None] * t + lift) * size
+    pts = p[pick][:, None] + (way[:, None] * t + lift) * size
     radius = np.tile(0.000050 * (1 - 0.85 * np.linspace(0, 1, K + 1) ** 1.5), (n, 1))
-    return strands("Ear fans", points, radius, hair_material("Ear fans", (0.046, 0.029, 0.020)))
+    return strands("Ear fans", pts, radius, hair_material("Ear fans", (0.046, 0.029, 0.020)))
 
 
-def _ear_tufts(skin: Skin, p: Field, normal: Field, cup: Field, seed: int) -> bpy.types.Object:
-    rng = np.random.default_rng(seed + 21)
-    side = np.abs(skin.skull[:, 0])
-    inner = cup * ramp(side, 0.044, 0.030) * ramp(skin.skull[:, 2], 0.088, 0.070)
-    pick = rng.choice(len(p), 260, p=inner / inner.sum())
-    n = len(pick)
+def _ear_tufts(skin: Skin, p: Field, normal: Field, roots: CoatRoots) -> bpy.types.Object:
+    pick = roots.tuft_pick
     up = np.array([0.0, -0.25, 0.75])
     outward = np.sign(skin.skull[pick, 0])[:, None] * np.array([1.0, 0, 0])
     turn = skin.frame[:3, :3] / np.linalg.norm(skin.frame[:3, 0])
-    way = (up + outward * 0.20 + rng.normal(size=(n, 3)) * 0.16) @ turn.T
+    way = (up + outward * 0.20 + roots.tuft_jitter) @ turn.T
     way = unit(normal[pick] * 0.55 + way)
-    size = rng.uniform(0.010, 0.027, n)
     t = np.linspace(0, 1, K + 1)
     sag = np.array([0, -0.15, -0.35])
-    points = (
+    pts = (
         p[pick][:, None]
-        + (way[:, None] * t[None, :, None] + sag * (t**2)[None, :, None]) * (size[:, None, None])
+        + (way[:, None] * t[None, :, None] + sag * (t**2)[None, :, None])
+        * (roots.tuft_size[:, None, None])
     )
-    radius = np.tile(0.000085 * (1 - 0.85 * t**1.5), (n, 1))
+    radius = np.tile(0.000085 * (1 - 0.85 * t**1.5), (len(pick), 1))
     mat = hair_material("Ear furnishings", (0.60, 0.49, 0.37))
-    return strands("Ear furnishings", points, radius, mat)
+    return strands("Ear furnishings", pts, radius, mat)

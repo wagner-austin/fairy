@@ -1,31 +1,76 @@
-"""Assemble the cat: skin, coat, nose, eyes and whiskers under one handle."""
+"""Assemble the cat: one skin and one root atlas reused across poses under one handle."""
 
 from __future__ import annotations
+
+from dataclasses import dataclass, field
 
 import bpy
 from cat_coat import coat
 from cat_features import creases, eyes, whiskers
 from cat_nose import nose
-from cat_skin import Stance, build_skin
+from cat_pose import Pose, pose_by_name
+from cat_roots import CoatRoots, draw_coat_roots
+from cat_skin import RestSkin, build_rest_skin, pose_skin
 from mathutils import Matrix
 
-STANCES = {
-    "facing": Stance(rise=-0.006),
-    "square": Stance(rise=-0.002),
-    "leftward": Stance(yaw=48.0, rise=-0.007),
-    "rightward": Stance(yaw=-48.0, rise=-0.007),
-    "curled": Stance(curled=True, drowsy=0.16),
-}
+
+def _resolve_pose(pose: str | Pose) -> Pose:
+    return pose_by_name(pose) if isinstance(pose, str) else pose
 
 
-def build_cat(stance: str, hairs: int, seed: int) -> bpy.types.Object:
-    """Build the cat on ``z = 0`` in one of her stances and return the empty that carries her."""
-    skin = build_skin(STANCES[stance])
-    parts = [skin.obj, *coat(skin, hairs, seed)]
-    parts += eyes(Matrix(skin.frame.tolist()), STANCES[stance].drowsy)
-    parts += [nose(skin.skull[skin.head > 0.5], skin.frame), creases(skin), whiskers(skin, seed)]
-    handle = bpy.data.objects.new("Cat", None)
-    bpy.context.collection.objects.link(handle)
-    for part in parts:
-        part.parent = handle
-    return handle
+@dataclass
+class CatSession:
+    """One remeshed skin and one root atlas reused to build any number of poses in one run."""
+
+    rest: RestSkin
+    roots: CoatRoots
+    seed: int
+    _handle: bpy.types.Object | None = field(default=None, init=False, repr=False)
+    _transient: list[bpy.types.Object] = field(default_factory=list, init=False, repr=False)
+
+    def build_pose(
+        self,
+        pose: str | Pose,
+        *,
+        fade_partners: bool = True,
+        metrics: dict[str, int | float] | None = None,
+    ) -> bpy.types.Object:
+        """Pose the shared skin, comb the fixed roots and return the cat handle."""
+        for old in self._transient:
+            bpy.data.objects.remove(old, do_unlink=True)
+        self._transient.clear()
+        if self._handle is not None:
+            self.rest.obj.parent = None
+            bpy.data.objects.remove(self._handle, do_unlink=True)
+            self._handle = None
+
+        resolved = _resolve_pose(pose)
+        skin = pose_skin(self.rest, resolved)
+        accessories: list[bpy.types.Object] = [
+            *coat(skin, self.roots, self.seed, fade_partners=fade_partners, metrics=metrics),
+            *eyes(Matrix(skin.frame.tolist()), resolved.drowsy),
+            nose(skin.skull[skin.head > 0.5], skin.frame),
+            creases(skin),
+            whiskers(skin, self.seed),
+        ]
+        handle = bpy.data.objects.new("Cat", None)
+        bpy.context.collection.objects.link(handle)
+        skin.obj.parent = handle
+        for part in accessories:
+            part.parent = handle
+        self._handle = handle
+        self._transient = accessories
+        return handle
+
+
+def prepare_cat(hairs: int, seed: int) -> CatSession:
+    """Build one standing skin and draw hair roots once on ``ROOT_POSE``."""
+    rest = build_rest_skin()
+    roots = draw_coat_roots(rest, hairs, seed)
+    return CatSession(rest=rest, roots=roots, seed=seed)
+
+
+def build_cat(pose: str | Pose, hairs: int, seed: int) -> bpy.types.Object:
+    """Build the cat on ``z = 0`` in one pose and return the empty that carries her."""
+    session = prepare_cat(hairs, seed)
+    return session.build_pose(pose)

@@ -5,7 +5,6 @@ Every vertex keeps its place on the standing cat, so coat and markings never sli
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 
 import bpy
@@ -26,27 +25,30 @@ from cat_head import (
     open_eyes,
 )
 from cat_nose import under_leather
-from cat_pose import curled
+from cat_pose import Pose
+from cat_pose import apply as apply_pose
 from cat_sculpt import HEAD_AT, HEAD_GROW, head_share, mean, tail_lead, tail_path, to_head, trimmed
 
 VOXEL = 0.0010
-NECK = np.array([0.0, -0.205, 0.315])  # she turns her head about the upright through here
 
 
 @dataclass(frozen=True)
-class Stance:
-    """How a view differs from the sculpt: the standing head's turn, nod and rise, or lying down."""
+class RestSkin:
+    """The standing remeshed skin built once and reused across poses."""
 
-    yaw: float = 0.0  # degrees to her left
-    nod: float = 0.0  # degrees, chin up
-    rise: float = 0.0  # metres
-    curled: bool = False
-    drowsy: float = 0.0  # radians on the ball by which the upper lids have sunk
+    obj: bpy.types.Object
+    stand: Field  # standing metres
+    skull: Field  # standing places in the head's own frame
+    flow: Field  # standing coat growth
+    head: Field  # shares, nought to one
+    leg: Field
+    tail: Field
+    edges: Field  # int32 (ne, 2) mesh edge vertex pairs
 
 
 @dataclass(frozen=True)
 class Skin:
-    """The surface, its place on the standing cat and how far each point belongs to a part."""
+    """The posed surface, its place on the standing cat and how far each point belongs to a part."""
 
     obj: bpy.types.Object
     stand: Field  # standing metres
@@ -200,30 +202,8 @@ def _settle(obj: bpy.types.Object, q: Field, head: Field) -> Field:
     return p
 
 
-def _posed(p: Field, d: Field, stance: Stance) -> tuple[Field, Field, Field]:
-    """Turn and lift the head on the neck; returns points, directions and the head's frame."""
-    s = p[:, 2] - 0.90 * p[:, 1]
-    share = ramp(s, 0.440, 0.555) * ramp(p[:, 1], -0.120, -0.185)
-    yaw, nod = math.radians(stance.yaw), math.radians(stance.nod)
-
-    def turned(v: Field, amount: Field) -> Field:
-        a, b = yaw * amount, -nod * amount
-        x, y, z = v.T
-        y, z = y * np.cos(b) - z * np.sin(b), y * np.sin(b) + z * np.cos(b)
-        return np.stack([x * np.cos(a) - y * np.sin(a), x * np.sin(a) + y * np.cos(a), z], axis=1)
-
-    lift = np.array([0.0, 0.0, stance.rise])
-    out = turned(p - NECK, share) + NECK + lift * share[:, None]
-    corners = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]], dtype=float)
-    whole = turned(corners * HEAD_GROW + HEAD_AT - NECK, np.ones(4)) + NECK + lift
-    frame = np.eye(4)
-    frame[:3, 3] = whole[0]
-    frame[:3, :3] = (whole[1:] - whole[0]).T
-    return out, turned(d, share), frame
-
-
-def build_skin(stance: Stance) -> Skin:
-    """Join sculpt, ears and lids into one skin and let her look where the view wants her to."""
+def build_rest_skin() -> RestSkin:
+    """Join sculpt, ears and lids into one standing skin to be posed repeatedly."""
     v, f = trimmed()
     share = head_share(v)[:, None]
     q = under_leather(_sockets(to_head(v)))
@@ -242,12 +222,24 @@ def build_skin(stance: Stance) -> Skin:
     e = _edges(obj)
     for _ in range(14):
         flow = unit(flow + 0.6 * (mean(e, flow) - flow))
-    sunk = np.where(head[:, None] > 0.5, (drowsy(q, stance.drowsy) - q) * HEAD_GROW, 0)
-    if stance.curled:
-        place, flow, frame, fold = curled(p + sunk, flow, tail, head, e)
-    else:
-        place, flow, frame = _posed(p + sunk, flow, stance)
-        fold = np.zeros(len(p))
-    obj.data.vertices.foreach_set("co", place.astype(np.float32).ravel())
-    obj.data.update()
-    return Skin(obj, p, q, flow, head, leg, tail, frame, fold)
+    return RestSkin(obj, p, q, flow, head, leg, tail, e)
+
+
+def pose_skin(rest: RestSkin, pose: Pose) -> Skin:
+    """Deform ``rest`` in place into ``pose`` and return the posed ``Skin``."""
+    sunk = np.where(
+        rest.head[:, None] > 0.5,
+        (drowsy(rest.skull, pose.drowsy) - rest.skull) * HEAD_GROW,
+        0,
+    )
+    place, flow, frame, fold = apply_pose(
+        pose, rest.stand + sunk, rest.flow, rest.tail, rest.head, rest.edges
+    )
+    rest.obj.data.vertices.foreach_set("co", place.astype(np.float32).ravel())
+    rest.obj.data.update()
+    return Skin(rest.obj, rest.stand, rest.skull, flow, rest.head, rest.leg, rest.tail, frame, fold)
+
+
+def build_skin(pose: Pose) -> Skin:
+    """Build the standing skin and pose it once."""
+    return pose_skin(build_rest_skin(), pose)

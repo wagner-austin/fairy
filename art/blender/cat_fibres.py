@@ -8,7 +8,7 @@ from itertools import pairwise
 
 import bpy
 import numpy as np
-from cat_fields import Field, draw_roots, unit, waves
+from cat_fields import Field, draw_roots, place_roots, unit, waves
 
 THREADS = 6
 
@@ -97,13 +97,11 @@ def scatter(obj: bpy.types.Object, count: int, seed: int, weight: Field | None =
     p = p.reshape(n, 3) @ m[:3, :3].T + m[:3, 3]
     normal = unit(normal.reshape(n, 3) @ np.linalg.inv(m[:3, :3]))
     tv, tl, uv = tv.reshape(nt, 3), tl.reshape(nt, 3), uv.reshape(-1, 2)
-    pick, bary = draw_roots(p, tv.astype(np.intp), count, seed, weight)
+    tv_idx = tv.astype(np.intp)
+    pick, bary = draw_roots(p, tv_idx, count, seed, weight)
+    root, root_normal = place_roots(p, normal, tv_idx, pick, bary)
     w = bary[:, :, None]
-    return Roots(
-        (p[tv[pick]] * w).sum(axis=1),
-        unit((normal[tv[pick]] * w).sum(axis=1)),
-        (uv[tl[pick]] * w).sum(axis=1),
-    )
+    return Roots(root, root_normal, (uv[tl[pick]] * w).sum(axis=1))
 
 
 def shades(roots: Roots, color: tuple[float, float, float], seed: int) -> Field:

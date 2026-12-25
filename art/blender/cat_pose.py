@@ -1,20 +1,33 @@
-"""The curled pose: trunk, neck, limbs and tail bent along their own middle lines.
+"""The cat's single pose owner: standing head turns and curled lying chains as one value.
 
-Every part is a chain. Its middle line in the standing cat is cut into stations, and each station
-has a turn: which way she heads there, how far it is raised, and how far it leans to her left.
-The turns blend from station to station and the line is laid out again along them, so the skin
-bends without a cut at any joint. Metres, x to her left, y back, z up; the pose rests on ``z = 0``.
+Every pose is an immutable ``Pose`` value. A pose is either standing (``lying is None``) or
+lying down (``lying is not None``); there is no continuous interpolation path between standing
+and lying poses yet. Metres, x to her left, y back, z up; lying poses rest on ``z = 0``.
 """
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
+from types import MappingProxyType
+from typing import Final
 
 import numpy as np
 from cat_fields import Field, IntField, Triple, ramp, unit
 from cat_sculpt import HEAD_AT, HEAD_GROW, mean, settled, tail_lead, tail_line
 
 Carried = tuple[Field, Field]  # points and directions
+_STAND_NECK: Final[Field] = np.array([0.0, -0.205, 0.315], dtype=np.float64)
+
+
+def _require_finite_scalar(value: float, name: str) -> None:
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be finite, got {value!r}")
+
+
+def _require_finite_triple(triple: Triple, name: str) -> None:
+    if len(triple) != 3 or not all(math.isfinite(v) for v in triple):
+        raise ValueError(f"{name} must be 3 finite numbers, got {triple!r}")
 
 
 @dataclass(frozen=True)
@@ -24,6 +37,16 @@ class Chain:
     at: tuple[float, ...]
     rest: tuple[Triple, ...]
     turns: tuple[Triple, ...]  # heading (0 faces the viewer, 90 the right), raise, lean; degrees
+
+    def __post_init__(self) -> None:
+        if len(self.at) < 2 or len(self.rest) != len(self.at) or len(self.turns) != len(self.at):
+            raise ValueError("chain must have at least 2 stations of matching lengths")
+        for idx, s in enumerate(self.at):
+            _require_finite_scalar(s, f"at[{idx}]")
+            _require_finite_triple(self.rest[idx], f"rest[{idx}]")
+            _require_finite_triple(self.turns[idx], f"turns[{idx}]")
+        if any(b <= a for a, b in zip(self.at, self.at[1:], strict=False)):
+            raise ValueError("chain station parameters must be strictly increasing")
 
 
 SPINE = Chain(  # by the way forward from the middle of the trunk
@@ -108,6 +131,103 @@ TAIL: tuple[Triple, ...] = (
 _FINE = 96
 
 
+@dataclass(frozen=True)
+class Limbs:
+    """The four folded limb chains of a lying pose."""
+
+    hind_right: Chain
+    hind_left: Chain
+    fore_right: Chain
+    fore_left: Chain
+
+    def by_name(self, name: str) -> Chain:
+        """Look up one limb chain by canonical side name."""
+        mapping: dict[str, Chain] = {
+            "hind right": self.hind_right,
+            "hind left": self.hind_left,
+            "fore right": self.fore_right,
+            "fore left": self.fore_left,
+        }
+        if name not in mapping:
+            raise ValueError(f"unknown limb {name!r}; expected one of {sorted(mapping)}")
+        return mapping[name]
+
+
+@dataclass(frozen=True)
+class Lying:
+    """All chains and resting origin defining a lying pose."""
+
+    spine: Chain
+    rump: Triple
+    neck: Chain
+    limbs: Limbs
+    tail: tuple[Triple, ...]
+
+    def __post_init__(self) -> None:
+        _require_finite_triple(self.rump, "rump")
+        if len(self.tail) < 2:
+            raise ValueError(f"tail must have at least 2 aim directions, got {len(self.tail)}")
+        for idx, aim in enumerate(self.tail):
+            _require_finite_triple(aim, f"tail[{idx}]")
+            if aim[0] * aim[0] + aim[1] * aim[1] + aim[2] * aim[2] <= 1e-12:
+                raise ValueError(f"tail[{idx}] must be non-zero")
+
+
+@dataclass(frozen=True)
+class Pose:
+    """One value describing how the cat is posed.
+
+    A pose is either standing (``lying is None``) or lying down (``lying is not None``);
+    there is no continuous interpolation path between standing and lying poses yet.
+    """
+
+    yaw: float = 0.0  # standing head turn, degrees to her left
+    nod: float = 0.0  # standing head nod, degrees chin up
+    rise: float = 0.0  # standing head rise, metres
+    drowsy: float = 0.0  # radians on the ball by which the upper lids have sunk
+    lying: Lying | None = None
+
+    def __post_init__(self) -> None:
+        _require_finite_scalar(self.yaw, "yaw")
+        _require_finite_scalar(self.nod, "nod")
+        _require_finite_scalar(self.rise, "rise")
+        _require_finite_scalar(self.drowsy, "drowsy")
+
+
+LYING: Final[Lying] = Lying(
+    spine=SPINE,
+    rump=RUMP,
+    neck=NECK,
+    limbs=Limbs(
+        hind_right=LIMBS["hind right"],
+        hind_left=LIMBS["hind left"],
+        fore_right=LIMBS["fore right"],
+        fore_left=LIMBS["fore left"],
+    ),
+    tail=TAIL,
+)
+
+POSES: Final[MappingProxyType[str, Pose]] = MappingProxyType(
+    {
+        "facing": Pose(rise=-0.006),
+        "square": Pose(rise=-0.002),
+        "leftward": Pose(yaw=48.0, rise=-0.007),
+        "rightward": Pose(yaw=-48.0, rise=-0.007),
+        "curled": Pose(drowsy=0.16, lying=LYING),
+    }
+)
+
+ROOT_POSE: Final[str] = "curled"
+
+
+def pose_by_name(name: str) -> Pose:
+    """Look up a named pose from ``POSES``, refusing any unknown name with the full list."""
+    if name not in POSES:
+        valid = ", ".join(POSES)
+        raise ValueError(f"unknown pose {name!r}; expected one of: {valid}")
+    return POSES[name]
+
+
 def _turned(turns: Field) -> Field:
     """Rotations from headings, raises and leans in degrees."""
     rad = np.radians(turns)
@@ -173,13 +293,13 @@ def _line(chain: Chain, start: Field, side: float = 1.0) -> _Line:
     return _Line(at, fine(rest), _turned(fine(turns)), start)
 
 
-def _tail(p: Field, root: Field, start: Field) -> _Line:
+def _tail(p: Field, root: Field, start: Field, tail_aims: tuple[Triple, ...] = TAIL) -> _Line:
     """The tail's own line, each piece turned the shortest way from the one before."""
     rest = tail_line(p)
     at = np.linspace(0.0, 1.0, len(rest))
     way = unit(np.asarray(np.gradient(rest, axis=0), dtype=np.float64))
-    stations = np.linspace(0.0, 1.0, len(TAIL))
-    tail_arr = np.array(TAIL, dtype=np.float64)
+    stations = np.linspace(0.0, 1.0, len(tail_aims))
+    tail_arr = np.array(tail_aims, dtype=np.float64)
     aims = unit(np.stack([np.interp(at, stations, tail_arr[:, col]) for col in range(3)], axis=1))
     turn = root
     turns: list[Field] = []
@@ -248,11 +368,46 @@ def _folds(rest: Field, p: Field, e: IntField, head: Field, tail: Field) -> Fiel
     )
 
 
-def curled(
-    p: Field, d: Field, tail: Field, head: Field, e: IntField
+def _standing(pose: Pose, p: Field, d: Field) -> tuple[Field, Field, Field, Field]:
+    """Turn and lift the head on the neck; returns points, directions, head frame and zero folds."""
+    s = p[:, 2] - 0.90 * p[:, 1]
+    share = ramp(s, 0.440, 0.555) * ramp(p[:, 1], -0.120, -0.185)
+    yaw, nod = math.radians(pose.yaw), math.radians(pose.nod)
+
+    def turned(v: Field, amount: Field) -> Field:
+        a, b = yaw * amount, -nod * amount
+        x, y, z = v.T
+        y_rot = y * np.cos(b) - z * np.sin(b)
+        z_rot = y * np.sin(b) + z * np.cos(b)
+        return np.asarray(
+            np.stack(
+                [x * np.cos(a) - y_rot * np.sin(a), x * np.sin(a) + y_rot * np.cos(a), z_rot],
+                axis=1,
+            ),
+            dtype=np.float64,
+        )
+
+    lift = np.array([0.0, 0.0, pose.rise], dtype=np.float64)
+    out = np.asarray(
+        turned(p - _STAND_NECK, share) + _STAND_NECK + lift * share[:, None],
+        dtype=np.float64,
+    )
+    corners = np.array(
+        [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], dtype=np.float64
+    )
+    whole = turned(corners * HEAD_GROW + HEAD_AT - _STAND_NECK, np.ones(4, dtype=np.float64))
+    whole = whole + _STAND_NECK + lift
+    frame = np.eye(4, dtype=np.float64)
+    frame[:3, 3] = whole[0]
+    frame[:3, :3] = (whole[1:] - whole[0]).T
+    return out, turned(d, share), frame, np.zeros(len(p), dtype=np.float64)
+
+
+def _lying(
+    lying: Lying, p: Field, d: Field, tail: Field, head: Field, e: IntField
 ) -> tuple[Field, Field, Field, Field]:
     """Lay the standing points down; returns points, directions, the head's frame and the folds."""
-    spine = _line(SPINE, np.array(RUMP, dtype=np.float64))
+    spine = _line(lying.spine, np.array(lying.rump, dtype=np.float64))
     out, way = spine.carry(-p[:, 1], p, d)
 
     def at_trunk(spot: Triple) -> Field:
@@ -265,7 +420,7 @@ def curled(
 
     for name, share in _limb_share(p, tail).items():
         side = 1.0 if name.endswith("right") else -1.0
-        chain = LIMBS[name]
+        chain = lying.limbs.by_name(name)
         first = chain.rest[0]
         limb = _line(chain, at_trunk((side * first[0], first[1], first[2])), side)
         there, thither = limb.carry(-p[:, 2], p, d)
@@ -276,11 +431,12 @@ def curled(
         p,
         spine.turn[0],
         at_trunk((float(tail_start[0]), float(tail_start[1]), float(tail_start[2]))),
+        lying.tail,
     )
     there, thither = root.carry(tail_lead(p)[0], p, d)
     out += (there - out) * tail[:, None]
     way += (thither - way) * tail[:, None]
-    neck = _line(NECK, at_trunk(NECK.rest[0]))
+    neck = _line(lying.neck, at_trunk(lying.neck.rest[0]))
     up = p[:, 2] - 0.90 * p[:, 1]
     s = np.clip((up - 0.415) / (0.530 - 0.415), 0.0, 1.0)
     there, thither = neck.carry(s, p, d)
@@ -301,3 +457,12 @@ def curled(
     out = _rested(out)
     fold = _folds(p, out, e, head, tail)
     return _rested(settled(out, e, fold, 160)), unit(way), frame, fold
+
+
+def apply(
+    pose: Pose, p: Field, d: Field, tail: Field, head: Field, e: IntField
+) -> tuple[Field, Field, Field, Field]:
+    """Apply ``pose`` to standing skin points, returning points, directions, frame and folds."""
+    if pose.lying is not None:
+        return _lying(pose.lying, p, d, tail, head, e)
+    return _standing(pose, p, d)

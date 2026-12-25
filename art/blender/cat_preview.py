@@ -51,8 +51,8 @@ def parse_args() -> argparse.Namespace:
         parser.error("the room has one camera; --views belongs to the studio")
     if not set(args.views.split(",")) <= set(VIEWS):
         parser.error(f"--views takes {','.join(VIEWS)}")
-    if len({VIEWS[view][0] for view in args.views.split(",")}) > 1:
-        parser.error("one run builds one pose; ask for standing and curled views apart")
+    if not args.record_only and len({VIEWS[view][0] for view in args.views.split(",")}) > 1:
+        parser.error("one render run builds one pose; ask for standing and curled views apart")
     return args
 
 
@@ -81,24 +81,30 @@ def _studio_camera(camera: bpy.types.Object, view: str) -> None:
 
 def _write_record_only(
     out: Path,
-    pose: str,
+    poses: list[str],
     hairs: int,
     seed: int,
     provenance: dict[str, str],
 ) -> None:
-    """Build one pose without rendering and write ``build.json``."""
-    from cat_record import record_stance
+    """Build one or more poses from one skin without rendering and write ``build.json``."""
+    from cat_record import record_stances
 
-    recorded = record_stance(pose, hairs, seed)
+    recorded = record_stances(poses, hairs, seed)
     summary = {
         **provenance,
         "blender": bpy.app.version_string,
         "hairs": hairs,
         "seed": seed,
-        "pose": recorded,
+        **recorded,
     }
     (out / "build.json").write_text(json.dumps(summary, indent=2) + "\n")
-    print("RECORDED", json.dumps(recorded["root_array_sha256"]))
+    pose_map = recorded["poses"]
+    if not isinstance(pose_map, dict):
+        raise RuntimeError("recorded poses payload is not a mapping")
+    print("RECORDED", json.dumps({k: v["root_array_sha256"] for k, v in pose_map.items()}))
+    bound_errors = recorded["bound_errors"]
+    if isinstance(bound_errors, list) and bound_errors:
+        raise RuntimeError("; ".join(str(err) for err in bound_errors))
 
 
 def main() -> None:
@@ -107,16 +113,20 @@ def main() -> None:
     from bear_studio import setup_studio
     from cat_markings import TONES
     from cat_model import build_cat
+    from cat_pose import pose_by_name
     from cat_sculpt import SHA256
     from cat_sources import render_provenance
     from cat_studio import light_sheet, on_white, turn_lights
 
+    for entry in VIEWS.values():
+        pose_by_name(entry[0])
     args = parse_args()
+    selected_poses = list(dict.fromkeys(VIEWS[view][0] for view in args.views.split(",")))
     args.out.mkdir(parents=True, exist_ok=False)
-    pose = VIEWS[args.views.split(",")[0]][0]
+    pose = selected_poses[0]
     provenance = render_provenance(SHA256, TONES)
     if args.record_only:
-        _write_record_only(args.out, pose, args.hairs, args.seed, provenance)
+        _write_record_only(args.out, selected_poses, args.hairs, args.seed, provenance)
         return
     bpy.ops.wm.read_factory_settings(use_empty=True)
     camera = setup_studio(

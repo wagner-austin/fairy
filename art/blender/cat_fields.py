@@ -93,25 +93,28 @@ def curve(points: Field, at: Field) -> Field:
     return np.asarray(0.5 * (2.0 * b + (c - a) * t + square * t**2 + cube * t**3), dtype=np.float64)
 
 
-def draw_roots(
+def draw_roots_from_rng(
     points: Field,
     triangles: IntField,
     count: int,
-    seed: int,
+    rng: np.random.Generator,
     weight: Field | None = None,
 ) -> tuple[IntField, Field]:
-    """Draw ``count`` area-weighted triangle indices and uniform barycentric weights.
+    """Draw ``count`` area-weighted triangle indices and uniform barycentrics from ``rng``.
 
-    Preserves the exact RNG draw order of ``cat_fibres.scatter``.
+    Matches the exact RNG draw order of ``bear_groom.Groom`` and ``cat_fibres.scatter``:
+    ``rng.choice`` over area-weighted triangles, then ``sqrt(rng.random)`` and ``rng.random``.
     """
     if count <= 0:
         raise ValueError(f"root count must be positive, got {count}")
     if triangles.ndim != 2 or triangles.shape[1] != 3 or len(triangles) == 0:
         raise ValueError(f"triangles must have shape (nt, 3) with nt > 0, got {triangles.shape}")
+    if int(triangles.min()) < 0 or int(triangles.max()) >= len(points):
+        raise ValueError(f"triangle vertex index out of bounds for {len(points)} points")
     a = points[triangles[:, 0]]
     b = points[triangles[:, 1]]
     c = points[triangles[:, 2]]
-    area = np.linalg.norm(np.cross(b - a, c - a), axis=1)
+    area = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)
     if weight is not None:
         if len(weight) != len(points):
             raise ValueError(
@@ -123,9 +126,72 @@ def draw_roots(
     total = float(area.sum())
     if not math.isfinite(total) or total <= 0.0:
         raise ValueError("surface has zero positive weighted area")
-    rng = np.random.default_rng(seed)
     pick = np.asarray(rng.choice(len(triangles), size=count, p=area / total), dtype=np.intp)
     r1 = np.sqrt(rng.random(count))
     r2 = rng.random(count)
     bary = np.column_stack([1.0 - r1, r1 * (1.0 - r2), r1 * r2])
     return pick, np.asarray(bary, dtype=np.float64)
+
+
+def draw_roots(
+    points: Field,
+    triangles: IntField,
+    count: int,
+    seed: int,
+    weight: Field | None = None,
+) -> tuple[IntField, Field]:
+    """Draw ``count`` area-weighted triangle indices and uniform barycentric weights."""
+    return draw_roots_from_rng(points, triangles, count, np.random.default_rng(seed), weight)
+
+
+def place_roots(
+    points: Field,
+    normals: Field,
+    triangles: IntField,
+    pick: IntField,
+    bary: Field,
+) -> tuple[Field, Field]:
+    """Evaluate fixed ``(triangles[pick], bary)`` roots and unit normals on any posed mesh."""
+    if points.ndim != 2 or points.shape[1] != 3:
+        raise ValueError(f"points must have shape (nv, 3), got {points.shape}")
+    if normals.shape != points.shape:
+        raise ValueError(f"normals shape {normals.shape} does not match points {points.shape}")
+    if triangles.ndim != 2 or triangles.shape[1] != 3 or len(triangles) == 0:
+        raise ValueError(f"triangles must have shape (nt, 3) with nt > 0, got {triangles.shape}")
+    if pick.ndim != 1 or len(pick) == 0:
+        raise ValueError(f"pick must be a non-empty 1D array, got shape {pick.shape}")
+    if int(pick.min()) < 0 or int(pick.max()) >= len(triangles):
+        raise ValueError(f"pick index out of bounds for {len(triangles)} triangles")
+    if bary.shape != (len(pick), 3):
+        raise ValueError(f"bary must have shape ({len(pick)}, 3), got {bary.shape}")
+    if not bool(np.isfinite(bary).all()) or bool((bary < -1e-9).any()):
+        raise ValueError("barycentric weights must be finite and non-negative")
+    tri_verts = triangles[pick]
+    w = bary[:, :, None]
+    root = np.asarray((points[tri_verts] * w).sum(axis=1), dtype=np.float64)
+    normal = unit(np.asarray((normals[tri_verts] * w).sum(axis=1), dtype=np.float64))
+    return root, normal
+
+
+def partner_pull(
+    root: Field,
+    partner: Field,
+    ref_max_dist: float,
+    cutoff_scale: float = 2.0,
+) -> Field:
+    """Vector from ``root`` to ``partner``, smoothly fading to zero past ``ref_max_dist``.
+
+    Preserves the full vector identically (factor ``1.0``) whenever ``||partner - root|| <=
+    ref_max_dist`` and fades smoothly to ``0.0`` by ``cutoff_scale * ref_max_dist`` so a
+    partner picked across a touching fold in the root pose cannot pull hair across an open gap.
+    """
+    if root.shape != partner.shape or root.ndim != 2 or root.shape[1] != 3:
+        raise ValueError(f"root {root.shape} and partner {partner.shape} must match as (n, 3)")
+    if not math.isfinite(ref_max_dist) or ref_max_dist <= 0.0:
+        raise ValueError(f"ref_max_dist must be finite and positive, got {ref_max_dist}")
+    if not math.isfinite(cutoff_scale) or cutoff_scale <= 1.0:
+        raise ValueError(f"cutoff_scale must be finite and > 1.0, got {cutoff_scale}")
+    delta = np.asarray(partner - root, dtype=np.float64)
+    dist = np.linalg.norm(delta, axis=1)
+    fade = ramp(dist, cutoff_scale * ref_max_dist, ref_max_dist)
+    return np.asarray(delta * fade[:, None], dtype=np.float64)
