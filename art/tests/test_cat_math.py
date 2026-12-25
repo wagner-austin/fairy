@@ -556,22 +556,31 @@ def test_draw_roots_bear_rng_parity_place_roots_and_partner_pull() -> None:
     assert np.allclose(nrm_a, [0.0, 0.0, 1.0], atol=1e-12)
     assert np.allclose(nrm_b, [0.0, 1.0, 0.0], atol=1e-12)
 
-    # partner_pull preserves vectors identically within ref_max_dist and zeroes gap-crossing pairs.
+    # partner_pull preserves vectors identically within per-hair ref_limit and zeroes gaps.
     r_pts = np.zeros((4, 3), dtype=np.float64)
     p_pts = np.array(
         [
-            [0.005, 0.0, 0.0],  # inside ref_max_dist (0.01) -> exact 1.0
-            [0.010, 0.0, 0.0],  # at ref_max_dist (0.01) -> exact 1.0
-            [0.015, 0.0, 0.0],  # midway to 2*ref_max_dist -> smoothstep 0.5
-            [0.080, 0.0, 0.0],  # across a gap (>= 2*ref_max_dist) -> exact 0.0
+            [0.005, 0.0, 0.0],  # inside 0.010 limit -> exact 1.0
+            [0.010, 0.0, 0.0],  # at 0.010 limit -> exact 1.0
+            [0.015, 0.0, 0.0],  # midway to 2*limit -> smoothstep 0.5
+            [0.080, 0.0, 0.0],  # across a gap (>= 2*limit) -> exact 0.0
         ],
         dtype=np.float64,
     )
-    pulled = cat_fields.partner_pull(r_pts, p_pts, ref_max_dist=0.010, cutoff_scale=2.0)
+    uniform_limits = np.full(4, 0.010, dtype=np.float64)
+    pulled = cat_fields.partner_pull(r_pts, p_pts, ref_limit=uniform_limits, cutoff_scale=2.0)
     assert np.array_equal(pulled[0], p_pts[0])
     assert np.array_equal(pulled[1], p_pts[1])
     assert np.allclose(pulled[2], 0.5 * p_pts[2], atol=1e-12)
     assert np.array_equal(pulled[3], [0.0, 0.0, 0.0])
+
+    # Per-hair array ref_limit fades each hair against its own limit and peaks below 1.09*limit.
+    limits = np.array([0.004, 0.010, 0.010, 0.020], dtype=np.float64)
+    pulled_arr = cat_fields.partner_pull(r_pts, p_pts, ref_limit=limits, cutoff_scale=2.0)
+    assert float(np.linalg.norm(pulled_arr[0])) <= 1.09 * limits[0]
+    assert np.array_equal(pulled_arr[1], p_pts[1])
+    assert np.allclose(pulled_arr[2], 0.5 * p_pts[2], atol=1e-12)
+    assert np.array_equal(pulled_arr[3], [0.0, 0.0, 0.0])
 
     # Fail-closed refusals for place_roots and partner_pull.
     with pytest.raises(ValueError, match="out of bounds"):
@@ -592,10 +601,14 @@ def test_draw_roots_bear_rng_parity_place_roots_and_partner_pull() -> None:
             np.array([0], dtype=np.intp),
             np.array([[-0.2, 0.6, 0.6]]),
         )
-    with pytest.raises(ValueError, match="ref_max_dist must be finite and positive"):
-        cat_fields.partner_pull(r_pts, p_pts, ref_max_dist=0.0)
+    with pytest.raises(ValueError, match="ref_limit must have shape"):
+        cat_fields.partner_pull(r_pts, p_pts, ref_limit=np.array([0.01, 0.01], dtype=np.float64))
+    with pytest.raises(ValueError, match="ref_limit entries must be finite and positive"):
+        cat_fields.partner_pull(
+            r_pts, p_pts, ref_limit=np.array([0.01, 0.0, 0.01, 0.01], dtype=np.float64)
+        )
     with pytest.raises(ValueError, match=r"cutoff_scale must be finite and > 1\.0"):
-        cat_fields.partner_pull(r_pts, p_pts, ref_max_dist=0.01, cutoff_scale=1.0)
+        cat_fields.partner_pull(r_pts, p_pts, ref_limit=uniform_limits, cutoff_scale=1.0)
 
 
 def test_cat_sculpt_helpers_and_fail_closed_load(tmp_path: Path) -> None:
