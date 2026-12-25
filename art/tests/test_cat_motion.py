@@ -98,7 +98,7 @@ def test_five_clips_start_at_curled_and_respect_step_table() -> None:
     with pytest.raises(ValueError, match="breathe, look-right, look-left, tail, lids"):
         cat_motion.clip_by_name("walk")
 
-    # Breathe: 0 -> 4.0 mm over 19 half-cycle frames (36-frame / 3.0 s / 20 bpm cycle), step <= 0.4 mm.
+    # Breathe: 0 -> 4.0 mm over 19 half-cycle frames (20 bpm at 12 fps), step <= 0.4 mm.
     breaths = [pose.breath for pose in cat_motion.CLIPS["breathe"]]
     assert math.isclose(breaths[-1], cat_motion.BREATH_PEAK_M, abs_tol=1e-12)
     breath_steps = [abs(b - a) for a, b in itertools.pairwise(breaths)]
