@@ -11,7 +11,7 @@ import type { Art } from "../../src/bear/scene.js";
 import { PLUSH_PATCH, PLUSH_PRESS_SECONDS, PLUSH_RADIUS, PLUSH_RELEASE_SECONDS, drawPlush } from "../../src/bear/plush.js";
 
 it("dents a cheek or belly locally and restores the same sprite after release", async () => {
-  const art = await whole();
+  const art = await sharedWhole();
   const touched = surface(), untouched = surface();
   const scene = new Scene(touched.canvas, art, directs(art));
   const baseline = new Scene(untouched.canvas, art, directs(art));
@@ -63,7 +63,7 @@ it("pushes the touched silhouette into the stuffing and darkens a recessed belly
 });
 
 it("refuses a plush layer whose size disagrees with PLUSH_PATCH, including when Scene's layer is mismatched", async () => {
-  const art = await whole();
+  const art = await sharedWhole();
   const image = pictures(art, Clip.Idle)[0];
   if (image === undefined) throw new Error("Missing idle frame");
   const box = { x: 0, y: 0, width: 800, height: 640 };
@@ -88,6 +88,13 @@ async function whole(): Promise<Art> {
   const { art, rest } = await loadArt(() => undefined);
   await rest;
   return art;
+}
+
+let cachedArt: Promise<Art> | null = null;
+/** Shared read-only art load reused across tests that inspect or draw without testing loadArt itself. */
+function sharedWhole(): Promise<Art> {
+  cachedArt ??= whole();
+  return cachedArt;
 }
 
 /** His pictures of one clip. */
@@ -116,7 +123,7 @@ function surface(width = 1600, height = 720): Surface {
 /** The clearing with him standing at x, drawn at the given scene time. */
 async function clearing(x: number, seconds: number, loaded?: Art): Promise<Uint8ClampedArray> {
   const { canvas, context } = surface();
-  const art = loaded ?? await whole();
+  const art = loaded ?? await sharedWhole();
   new Scene(canvas, art, directs(art, x)).draw(seconds);
   return context.getImageData(0, 0, 1600, 720).data;
 }
@@ -167,7 +174,7 @@ it("hands him over with the scenery and his breathing ready, and streams later c
 });
 
 it("ends every picture of him in clear edges, with his feet on the manifest's ground line", async () => {
-  const art = await whole();
+  const art = await sharedWhole();
   const { context } = surface(800, 640);
   let examined = 0;
   for (const clip of Object.values(Clip)) for (const [index, frame] of pictures(art, clip).entries()) {
@@ -196,7 +203,7 @@ it("ends every picture of him in clear edges, with his feet on the manifest's gr
 }, 60000);
 
 it("draws him over the painted clearing, and changes nothing but him when his picture changes", async () => {
-  const art = await whole();
+  const art = await sharedWhole();
   const { canvas, context } = surface();
   const director = directs(art);
   const scene = new Scene(canvas, art, director);
@@ -222,7 +229,7 @@ it("draws him over the painted clearing, and changes nothing but him when his pi
 });
 
 it("moves the scenery with time while he holds his pose", async () => {
-  const art = await whole();
+  const art = await sharedWhole();
   const still = await clearing(620, 0, art);
   const later = await clearing(620, 1.5, art);
   // The left grasses lean, and the dust drifts in the sun shafts over his head, where no cut-out reaches.
@@ -233,7 +240,7 @@ it("moves the scenery with time while he holds his pose", async () => {
 });
 
 it("stands him in front of the mossy rock and behind the foreground ferns", async () => {
-  const art = await whole();
+  const art = await sharedWhole();
   const away = await clearing(620, 0, art);
   // At the mossy rock: drawn alone, it is solid where his belly will be, and with him there it is his fur.
   const stone = surface();
@@ -272,7 +279,7 @@ it("stands him in front of the mossy rock and behind the foreground ferns", asyn
 });
 
 it("draws a mirrored cut-out as the same painting flipped about the point it is held by", async () => {
-  const art = await whole();
+  const art = await sharedWhole();
   /** How far the painting's weight lies right of the stage's 800, and how much of it there is. */
   const fernsImg = art.props.get(Prop.Ferns);
   if (fernsImg === undefined) throw new Error("Missing ferns");
@@ -296,7 +303,7 @@ it("draws a mirrored cut-out as the same painting flipped about the point it is 
 });
 
 it("fills a canvas of any scale with the same clearing", async () => {
-  const art = await whole();
+  const art = await sharedWhole();
   const { canvas, context } = surface();
   const scene = new Scene(canvas, art, directs(art));
   for (const [scale, width, height] of [[2, 3200, 1440], [1.5, 2400, 1080], [1.93125, 3090, 1391], [1, 1600, 720]]) {
@@ -312,7 +319,7 @@ it("fills a canvas of any scale with the same clearing", async () => {
 });
 
 it("refuses a canvas it cannot draw on, a picture of him it does not hold and art that is not served", async () => {
-  const art = await whole();
+  const art = await sharedWhole();
   const director = directs(art);
   const taken = document.createElement("canvas");
   taken.getContext("bitmaprenderer");
@@ -336,7 +343,7 @@ it("shows on the page's poster the very picture he wakes in", async () => {
   shown.context.drawImage(poster, 0, 0, 1600, 720);
   const printed = shown.context.getImageData(0, 0, 1600, 720).data;
   /** The mean difference per colour value between the poster and the clearing with him at x, over his own part of the stage. */
-  const art = await whole();
+  const art = await sharedWhole();
   const apart = async (x: number): Promise<number> => {
     const drawn = await clearing(x, 0, art);
     let sum = 0; let count = 0;
