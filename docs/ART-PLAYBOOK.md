@@ -115,6 +115,9 @@ A read-only critic judges the room. Give it the whole picture, crops at 1:1
 and the earlier findings, and ask for *gone*, *smaller* or *still there*.
 Measure a finding on the sheet before the third attempt to repair it.
 The sheets are private: keep them out of Git, the board and every render host.
+The two derived hash-pinned inputs (`sculpt.npz`, `tones.npz`) stay off Git and
+the board, and on a render host live only in systemd's mode-`0700` `/run`
+`RuntimeDirectory` for the duration of one render unit.
 These are static poses. A turn and a planted moving paw still need review.
 
 The sculpt and the table of coat tones are private files with pinned hashes,
