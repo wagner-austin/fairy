@@ -8,13 +8,16 @@ from typing import Final
 
 from .balloon_manifest import verify_balloon_directory, verify_birthday_isolation
 from .bear_manifest import expected_sprite_files, verify_bear_directory, verify_blender_studio
+from .cat_manifest import verify_cat_build_record, verify_cat_studio, verify_room_sources
 from .winter_manifest import verify_winter_directory
 
 #: How the command is run, for a refusal of its arguments.
 USAGE: Final[str] = (
     "python -m fairy_art verify-bear --studio <studio directory> <bear directory>... | "
     "verify-winter <winter directory>... | "
-    "verify-balloons --studio <studio directory> <balloons directory>..."
+    "verify-balloons --studio <studio directory> <balloons directory>... | "
+    "verify-cat --studio <studio directory> --room-sources <sources.sha256> "
+    "--build-record <build-record.json>"
 )
 
 
@@ -80,6 +83,31 @@ def _verify_balloons(rest: Sequence[str]) -> list[str]:
     return verified
 
 
+def _verify_cat(rest: Sequence[str]) -> list[str]:
+    """Verify cat Blender modules, room-source hashes, and the committed build record."""
+    if (
+        len(rest) not in (6,)
+        or rest[0] not in ("--studio",)
+        or rest[2] not in ("--room-sources",)
+        or rest[4] not in ("--build-record",)
+    ):
+        raise UsageError(
+            "verify-cat takes --studio <studio directory> --room-sources <sources.sha256> "
+            "--build-record <build-record.json>"
+        )
+    studio_dir = Path(rest[1])
+    sources_file = Path(rest[3])
+    record_path = Path(rest[5])
+    report = verify_cat_studio(studio_dir)
+    sources = verify_room_sources(sources_file)
+    record = verify_cat_build_record(record_path, report["pins"], sources_file)
+    return [
+        f"verified cat {studio_dir}: {len(report['modules'])} cat modules, "
+        f"{len(sources)} room sources, build record at {record['commit'][:8]} "
+        f"(two_builds_agree={record['two_builds_agree']})"
+    ]
+
+
 def run(argv: Sequence[str]) -> list[str]:
     """Run the requested verification step.
 
@@ -101,6 +129,8 @@ def run(argv: Sequence[str]) -> list[str]:
         return _verify_winter(rest)
     if step in ("verify-balloons",):
         return _verify_balloons(rest)
+    if step in ("verify-cat",):
+        return _verify_cat(rest)
     raise UsageError(f"unknown step {step!r}")
 
 
