@@ -15,7 +15,7 @@ from mcp_shared_py.validation_containers import require_list, require_mapping
 from .errors import AnimationFileMissingError
 from .record import RecordMalformedError, require_digest, require_exact_keys
 
-#: Pre-committed limits locked in 0c33894a before any room render.
+#: Pre-committed A1/A2 limits locked before any room render.
 MAX_LINEAR_CONSERVATION_REL: Final[float] = 0.005
 A1_PATCH_SIZE: Final[int] = 20
 A1_THRESHOLD: Final[float] = 2.0
