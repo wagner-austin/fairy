@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
+import { letterContact } from "../src/balloons/contacts.js";
 import { clearingLayout } from "../src/balloons/layout.js";
 import { balloonManifest } from "../src/balloons/manifest.js";
+import { bounds } from "../src/balloons/rotation.js";
 import { BalloonString, ROPE_SEGMENTS, STRING_REST_LENGTH } from "../src/balloons/string.js";
 import { BalloonWorld } from "../src/balloons/physics.js";
 import { bearBox, pawStagePoint } from "../src/bear/layout.js";
@@ -415,4 +417,38 @@ it("gives calm air-damped swipe response, mid-segment grabs, and gentle rope-to-
   if (a === undefined || b === undefined) throw new Error("Missing segment endpoints");
   expect(world.tapDown(21, { x: (a.x + b.x) / 2 + 12, y: (a.y + b.y) / 2 })).toBe("grabbed-string");
   expect(world.release(21)).toBe("anchored");
+});
+
+it("returns a released heart home to free even when a scattered letter sits on its home spot", () => {
+  const realManifest = clearingLayout(balloonManifest.parse(
+    JSON.parse(readFileSync(new URL("../../assets/balloons/sprites.json", import.meta.url), "utf8")),
+  ));
+  const world = new BalloonWorld(realManifest, 1);
+  const heart = world.heartBody();
+  const blocker = world.bodies.find(body => body.letter.role === "letter");
+  if (heart === null || blocker === undefined) throw new Error("Missing real heart or letter");
+  // Simulate a scattered letter left sitting on the heart's home spot against the stage edge.
+  blocker.mode = "scattered";
+  blocker.x = heart.letter.x - 10;
+  blocker.y = heart.letter.y;
+  world.beginAcquire();
+  world.attachHeart({ x: 240, y: 500 });
+  heart.x = 240;
+  heart.y = 200;
+  world.releaseHeart();
+  expect(world.heartState).toBe("returning");
+  stepWorld(world, 25);
+  expect(world.heartState).toBe("free");
+  // Once free, contacts resume and separate the overlapping letter while keeping both bodies inside the stage.
+  stepWorld(world, 6);
+  expect(world.heartState).toBe("free");
+  expect(letterContact(heart, blocker)).toBeNull();
+  expect(Math.hypot(heart.x - heart.letter.x, heart.y - heart.letter.y)).toBeLessThan(65);
+  for (const body of [heart, blocker]) {
+    const box = bounds(body);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(realManifest.stageWidth);
+    expect(box.y + box.height).toBeLessThanOrEqual(realManifest.stageHeight);
+  }
 });
