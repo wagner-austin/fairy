@@ -413,8 +413,8 @@ def test_require_exr_lightgroups_verifies_passes_and_preserves_prior_frames(tmp_
     exr1_tmp.write_bytes(_build_exr_header(flat_rgb))
     with pytest.raises(RuntimeError, match="Combined_sun"):
         cat_clip_state.require_exr_lightgroups(exr1_tmp, groups)
-    exr1_tmp.unlink()
     base_key = {k: v for k, v in key0.items() if k != "frame"}
     completed, pending = cat_clip_state.plan_clip_frames(clip_dir, 4, 0, 4, base_key)
     assert completed == [0]
     assert pending == [1, 2, 3]
+    assert exr1_tmp.is_file()
