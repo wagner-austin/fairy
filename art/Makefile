@@ -1,9 +1,10 @@
-# Bear studio and sprite verification (art/blender/ + app/static/bear/).
+# Bear, balloon, winter, and Parker cat/room studio and asset verification
+# (art/blender/, app/static/, assets/{balloons,cat-sources,room-sources}/).
 #
 # `make check` verifies and writes nothing in this tree: the guards, ruff,
 # mypy, the suite at 100% of statements and branches, cosmic-ray mutation
-# testing over what changed against origin/main, and `verify-bear` against
-# the shipped sprite pack.
+# testing over what changed against origin/main, and `verify-bear`,
+# `verify-winter`, `verify-balloons`, and `verify-cat`.
 #
 # mcp-shared-py and maketools come from the MCPs checkout beside this
 # repository (MCPS), which is the fleet project's MCPs companion.

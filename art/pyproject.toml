@@ -1,12 +1,13 @@
-# Bear studio verification package: verifies the Blender Cycles bear studio
-# modules under art/blender/ and the rendered WebP frames, sprites.json, and
-# provenance.json shipped under app/static/bear/.
+# Studio verification package: verifies the Blender 5.0.1 Cycles Bear, balloon,
+# and Parker cat/living-room studio modules under art/blender/, shipped packs
+# under app/static/{bear,winter}/ and assets/balloons/, and pinned cat/room
+# sources under assets/{cat-sources,room-sources}/.
 # mcp-shared-py comes from the MCPs checkout beside this repository.
 
 [project]
 name = "fairy-art"
 version = "0.1.0"
-description = "Blender Cycles stuffed-bear studio and sprite manifest/provenance verification."
+description = "Blender 5.0.1 Cycles studios (Bear, balloons, Parker cat and living room) and manifest/provenance verification."
 authors = [{ name = "Austin Wagner" }]
 requires-python = ">=3.14,<3.15"
 dependencies = ["mcp-shared-py"]
