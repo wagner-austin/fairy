@@ -78,6 +78,51 @@ def _daylight() -> None:
     bounce.lightgroup = "sky"
 
 
+_SUN_MISSED_ROOM_NAMES = (
+    "Chair fleece",
+    "Fleece pad",
+    "Wall",
+    "Wall below",
+    "Wall above",
+    "Far side wall",
+)
+
+
+def room_seat() -> Triple:
+    """Resting world position of the cat inside the papasan bowl."""
+    return (BOWL_CENTER[0], BOWL_CENTER[1] - 0.005, seat_height(BOWL_CENTER) - 0.016)
+
+
+def _cat_lighting_groups(
+    cat: bpy.types.Object,
+) -> tuple[list[bpy.types.Object], list[bpy.types.Object], list[bpy.types.Object]]:
+    films = [part for part in cat.children if part.name.startswith("Cornea")]
+    balls = [part for part in cat.children if part.name.startswith("Iris")]
+    if len(films) != 4 or len(balls) != 2:  # a cornea and a line of tears on each side
+        raise RuntimeError("the cat's eyes have other names now")
+    fur = [part for part in cat.children if part not in (*films, *balls)]
+    return fur, films, balls
+
+
+def _populate_collection(
+    name: str,
+    desired: list[bpy.types.Object],
+    *,
+    exclude: bool = False,
+) -> bpy.types.Collection:
+    """Create a fresh collection ``name`` linked to ``desired`` and optionally mark EXCLUDE."""
+    existing = bpy.data.collections.get(name)
+    if existing is not None:
+        bpy.data.collections.remove(existing)
+    collection = bpy.data.collections.new(name)
+    for obj in desired:
+        collection.objects.link(obj)
+    if exclude:
+        for entry in collection.collection_objects:
+            entry.light_linking.link_state = "EXCLUDE"
+    return collection
+
+
 def _key(cat: bpy.types.Object, seat: Triple) -> None:
     """Light the cat alone as in her studio, with a cool edge from the windows behind her.
 
@@ -86,16 +131,11 @@ def _key(cat: bpy.types.Object, seat: Triple) -> None:
     panels stand on both sides and none by the camera: from there only hairs that lie across the
     view would gleam, with a hard edge wherever the body bends.
     """
-    films = [part for part in cat.children if part.name.startswith("Cornea")]
-    balls = [part for part in cat.children if part.name.startswith("Iris")]
-    if len(films) != 4 or len(balls) != 2:  # a cornea and a line of tears on each side
-        raise RuntimeError("the cat's eyes have other names now")
-    fur = [part for part in cat.children if part not in (*films, *balls)]
-    lit = {}
-    for name, parts in (("coat", fur), ("coat and eyes", [*fur, *balls]), ("wet eyes", films)):
-        lit[name] = bpy.data.collections.new(f"Lit: {name}")
-        for part in parts:
-            lit[name].objects.link(part)
+    fur, films, balls = _cat_lighting_groups(cat)
+    lit = {
+        name: _populate_collection(f"Lit: {name}", parts)
+        for name, parts in (("coat", fur), ("coat and eyes", [*fur, *balls]), ("wet eyes", films))
+    }
     white, cool = (1.0, 1.0, 1.0), (0.82, 0.90, 1.0)
     boxes = [
         (name, "coat and eyes", spot, (w, h), watts, hue)
@@ -123,21 +163,43 @@ def _key(cat: bpy.types.Object, seat: Triple) -> None:
 
 def _spare(lamp: bpy.types.Object, parts: list[bpy.types.Object]) -> None:
     """Let a lamp light everything except these parts."""
-    others = bpy.data.collections.new(f"Not lit by {lamp.name}")
-    for obj in parts:
-        others.objects.link(obj)
-    for entry in others.collection_objects:
-        entry.light_linking.link_state = "EXCLUDE"
-    lamp.light_linking.receiver_collection = others
+    lamp.light_linking.receiver_collection = _populate_collection(
+        f"Not lit by {lamp.name}", parts, exclude=True
+    )
 
 
 def _sun_misses(scene: bpy.types.Scene, cat: bpy.types.Object) -> None:
     """Spare the sun what stands in the shade of the wall: it would only add grain there."""
-    names = ("Chair fleece", "Fleece pad", "Wall", "Wall below", "Wall above", "Far side wall")
-    parts = [obj for obj in scene.objects if obj.name.split(".")[0] in names]
-    if len({obj.name.split(".")[0] for obj in parts}) != len(names):
+    parts = [obj for obj in scene.objects if obj.name.split(".")[0] in _SUN_MISSED_ROOM_NAMES]
+    if len({obj.name.split(".")[0] for obj in parts}) != len(_SUN_MISSED_ROOM_NAMES):
         raise RuntimeError("a part that the sun misses has another name now")
     _spare(scene.objects["Sun"], [*parts, *cat.children])
+
+
+def rebind_cat(scene: bpy.types.Scene, cat: bpy.types.Object, seat: Triple) -> None:
+    """Place a rebuilt ``cat`` at ``seat`` and rebind all room light-linking collections."""
+    cat.location = seat
+    fur, films, balls = _cat_lighting_groups(cat)
+    lit = {
+        "coat": _populate_collection("Lit: coat", fur),
+        "coat and eyes": _populate_collection("Lit: coat and eyes", [*fur, *balls]),
+        "wet eyes": _populate_collection("Lit: wet eyes", films),
+    }
+    box_groups = {
+        "Cat Key": "coat and eyes",
+        "Cat Fill": "coat and eyes",
+        "Cat Left": "coat",
+        "Cat Right": "coat",
+        "Cat Low": "coat",
+        "Cat Rim": "coat",
+        "Cat Window": "wet eyes",
+    }
+    for box_name, group_name in box_groups.items():
+        box = scene.objects[box_name]
+        box.light_linking.receiver_collection = lit[group_name]
+        box.light_linking.blocker_collection = lit[group_name]
+    _spare(scene.objects["Room bounce"], [*films, *balls])
+    _sun_misses(scene, cat)
 
 
 def _camera(scene: bpy.types.Scene) -> None:
@@ -151,7 +213,7 @@ def _camera(scene: bpy.types.Scene) -> None:
     camera.data.dof.aperture_fstop = 25.0  # fibres stay sharp from throw to window
 
 
-def dress_room(scene: bpy.types.Scene, cat: bpy.types.Object, seed: int) -> None:
+def dress_room(scene: bpy.types.Scene, cat: bpy.types.Object, seed: int) -> Triple:
     """Replace the studio by the room and lay the cat, built in the layer ``seat``, in her chair."""
     for obj in list(scene.objects):
         if obj.type == "LIGHT" or obj.name in ("Floor", "LightRig"):
@@ -174,7 +236,7 @@ def dress_room(scene: bpy.types.Scene, cat: bpy.types.Object, seed: int) -> None
     with layer("seat"):
         sofa(seed)
         rug((-0.85, 1.55), (-1.9, 0.10), seed)
-        seat = (BOWL_CENTER[0], BOWL_CENTER[1] - 0.005, seat_height(BOWL_CENTER) - 0.016)
+        seat = room_seat()
         body = next(part for part in cat.children if part.name == "Cat skin")
         papasan(BOWL_CENTER, body, seat, seed)
         cat.location = seat
@@ -191,3 +253,4 @@ def dress_room(scene: bpy.types.Scene, cat: bpy.types.Object, seed: int) -> None
     scene.view_settings.exposure = 0.55
     # Bounced lamp light that finds the bulb by chance would leave single white pixels.
     scene.cycles.sample_clamp_indirect = 6.0
+    return seat

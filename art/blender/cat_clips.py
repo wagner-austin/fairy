@@ -1,0 +1,358 @@
+"""Render a bounded, resumable range of Parker's clip frames in one kept-in-memory room.
+
+Refuses before building if the live cat Blender code digest disagrees with ``build-record.json``
+or if a comb-gated clip lacks a matching passing ``comb-gate.json``. Writes each frame's AgX PNG
+and multilayer light-group EXR atomically with its JSON record last, and never logs private paths.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+import bpy
+import numpy as np
+
+
+def parse_args() -> argparse.Namespace:
+    """Read CLI arguments after Blender's ``--``."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--clip", required=True, help="clip name from cat_motion.CLIPS")
+    parser.add_argument("--out", type=Path, required=True, help="output directory for the clip")
+    parser.add_argument("--start", type=int, default=0, help="first frame index (inclusive)")
+    parser.add_argument("--end", type=int, default=None, help="last frame index (exclusive)")
+    parser.add_argument("--max-frames", type=int, default=None, help="maximum frames in this run")
+    parser.add_argument(
+        "--max-seconds", type=float, default=None, help="soft wall-clock budget in seconds"
+    )
+    parser.add_argument("--device", choices=("optix", "cuda"), default="optix")
+    parser.add_argument("--samples", type=int, default=64)
+    parser.add_argument("--hairs", type=int, default=2_600_000)
+    parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--width", type=int, default=3840)
+    parser.add_argument("--height", type=int, default=2160)
+    parser.add_argument("--crop", default="", help="left,top,right,bottom override in pixels")
+    parser.add_argument(
+        "--build-record",
+        type=Path,
+        default=None,
+        help="path to build-record.json (defaults to assets/cat-sources/build-record.json)",
+    )
+    parser.add_argument(
+        "--comb-only",
+        action="store_true",
+        help="run the trunk comb-direction gate without rendering and write comb-gate.json",
+    )
+    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
+    if args.start < 0:
+        parser.error("--start must be non-negative")
+    if args.max_frames is not None and args.max_frames <= 0:
+        parser.error("--max-frames must be positive")
+    if args.max_seconds is not None and args.max_seconds <= 0:
+        parser.error("--max-seconds must be positive")
+    if args.samples <= 0 or args.hairs <= 0 or args.width <= 0 or args.height <= 0:
+        parser.error("--samples, --hairs, --width, and --height must be positive")
+    return args
+
+
+def _resolve_crop(
+    crop_arg: str, clip_name: str, width: int, height: int
+) -> tuple[int, int, int, int]:
+    from cat_motion import CLIP_BOXES, scale_crop
+
+    if not crop_arg:
+        return scale_crop(CLIP_BOXES[clip_name], width, height)
+    parts = [int(v) for v in crop_arg.split(",")]
+    if len(parts) != 4:
+        raise ValueError(f"--crop must be left,top,right,bottom, got {crop_arg!r}")
+    left, top, right, bottom = parts
+    if not (0 <= left < right <= width and 0 <= top < bottom <= height):
+        raise ValueError(f"--crop {crop_arg} is outside {width}x{height}")
+    return (left, top, right, bottom)
+
+
+def _run_comb_only(
+    clip_name: str,
+    out_dir: Path,
+    hairs: int,
+    seed: int,
+    provenance: dict[str, str],
+) -> None:
+    from cat_comb import evaluate_comb_sequence, local_comb_angles, write_comb_gate_record
+    from cat_markings import darkness
+    from cat_model import prepare_cat
+    from cat_motion import clip_by_name
+    from cat_roots import fold_smooth_flow_and_shade
+    from cat_skin import normals, points, pose_skin
+
+    poses = clip_by_name(clip_name)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    session = prepare_cat(hairs, seed)
+    roots = session.roots
+    rows = roots.rows
+    trunk_mask = np.asarray(
+        ((1.0 - session.rest.head) * (1.0 - session.rest.leg) * (1.0 - session.rest.tail))[rows]
+        > 0.5,
+        dtype=np.bool_,
+    )
+    angles_by_frame = []
+    for pose in poses:
+        skin = pose_skin(session.rest, pose)
+        p_now = points(skin.obj)
+        n_now = normals(skin.obj)
+        shade_now = darkness(skin)
+        flow_now, _ = fold_smooth_flow_and_shade(skin, p_now, n_now, shade_now)
+        angles_by_frame.append(local_comb_angles(p_now, roots.triangles, roots.tri, flow_now[rows]))
+
+    record = evaluate_comb_sequence(
+        clip_name,
+        angles_by_frame,
+        trunk_mask,
+        cat_code_sha256=provenance["cat_code_sha256"],
+        hairs=hairs,
+        seed=seed,
+        commit=provenance["commit"],
+    )
+    gate_path = write_comb_gate_record(out_dir, record)
+    print(
+        "COMB_GATE",
+        json.dumps(
+            {
+                "clip": clip_name,
+                "passed": record["passed"],
+                "max_fraction": record["max_fraction"],
+                "threshold": record["threshold"],
+                "path": str(gate_path),
+            }
+        ),
+    )
+    if not record["passed"]:
+        raise RuntimeError(
+            f"comb gate failed for clip {clip_name!r}: "
+            f"max_fraction={record['max_fraction']:.6f} > {record['threshold']:.6f}"
+        )
+
+
+def _save_png_and_groups_exr(
+    scene: bpy.types.Scene,
+    png_tmp: Path,
+    exr_tmp: Path,
+    png_path: Path,
+    exr_path: Path,
+) -> None:
+    """Save the active Render Result twice: AgX PNG and 16-bit ZIP multilayer light-group EXR."""
+    result_img = bpy.data.images["Render Result"]
+    settings = scene.render.image_settings
+
+    settings.file_format = "PNG"
+    settings.color_mode = "RGBA"
+    settings.color_depth = "8"
+    result_img.save_render(str(png_tmp), scene=scene)
+    os.replace(png_tmp, png_path)
+
+    settings.file_format = "OPEN_EXR_MULTILAYER"
+    settings.color_mode = "RGBA"
+    settings.color_depth = "16"
+    settings.exr_codec = "ZIP"
+    result_img.save_render(str(exr_tmp), scene=scene)
+    os.replace(exr_tmp, exr_path)
+
+    settings.file_format = "PNG"
+
+
+def _write_clip_summary(
+    out_dir: Path,
+    clip_name: str,
+    total_frames: int,
+    crop: list[int],
+    args: argparse.Namespace,
+    provenance: dict[str, str],
+    completed: list[int],
+) -> None:
+    from cat_clip_state import atomic_write_text
+
+    summary = {
+        **provenance,
+        "blender": bpy.app.version_string,
+        "clip": clip_name,
+        "total_frames": total_frames,
+        "completed_frames": sorted(completed),
+        "samples": args.samples,
+        "seed": args.seed,
+        "hairs": args.hairs,
+        "width": args.width,
+        "height": args.height,
+        "crop": crop,
+    }
+    atomic_write_text(out_dir / "clip.json", json.dumps(summary, indent=2) + "\n")
+
+
+def main() -> None:
+    """Validate digest/comb gate, render unfinished clip frames in one room, and record each."""
+    studio_dir = Path(__file__).resolve().parent
+    sys.path.insert(0, str(studio_dir))
+    from bear_studio import setup_studio
+    from cat_clip_state import (
+        atomic_write_text,
+        file_sha256,
+        frame_paths,
+        frame_tmp_paths,
+        inspect_frame,
+        read_proc_memory_bytes,
+        should_stop_for_budget,
+    )
+    from cat_comb import require_passing_comb_gate
+    from cat_markings import TONES
+    from cat_model import prepare_cat
+    from cat_motion import clip_by_name
+    from cat_pose import POSES
+    from cat_preview import _border
+    from cat_room import dress_room, layer, rebind_cat
+    from cat_sculpt import SHA256
+    from cat_sources import DEFAULT_BUILD_RECORD, render_provenance, require_matching_cat_digest
+
+    args = parse_args()
+    record_path = DEFAULT_BUILD_RECORD if args.build_record is None else args.build_record
+    # Fail closed BEFORE building skin or room if cat Blender sources differ from build-record.json.
+    require_matching_cat_digest(studio_dir, record_path)
+    provenance = render_provenance(SHA256, TONES, studio_dir=studio_dir)
+
+    poses = clip_by_name(args.clip)
+    if args.comb_only:
+        _run_comb_only(args.clip, args.out, args.hairs, args.seed, provenance)
+        return
+
+    end = len(poses) if args.end is None else args.end
+    if not (0 <= args.start <= end <= len(poses)):
+        raise ValueError(
+            f"frame range [{args.start}, {end}) outside clip {args.clip!r} (0..{len(poses)})"
+        )
+
+    require_passing_comb_gate(
+        args.out,
+        args.clip,
+        cat_code_sha256=provenance["cat_code_sha256"],
+        hairs=args.hairs,
+        seed=args.seed,
+    )
+
+    crop_box = _resolve_crop(args.crop, args.clip, args.width, args.height)
+    crop_list = list(crop_box)
+    crop_str = ",".join(str(v) for v in crop_box)
+    args.out.mkdir(parents=True, exist_ok=True)
+
+    base_key: dict[str, object] = {
+        "clip": args.clip,
+        "cat_code_sha256": provenance["cat_code_sha256"],
+        "samples": args.samples,
+        "crop": crop_list,
+        "seed": args.seed,
+        "hairs": args.hairs,
+        "width": args.width,
+        "height": args.height,
+        "sculpt_sha256": provenance["sculpt_sha256"],
+        "tones_sha256": provenance["tones_sha256"],
+        "sources_sha256": provenance["sources_sha256"],
+    }
+
+    completed: list[int] = []
+    pending: list[int] = []
+    for idx in range(args.start, end):
+        expected_key = {**base_key, "frame": idx}
+        if inspect_frame(args.out, idx, expected_key):
+            completed.append(idx)
+        else:
+            pending.append(idx)
+
+    if args.max_frames is not None:
+        pending = pending[: args.max_frames]
+
+    if not pending:
+        _write_clip_summary(args.out, args.clip, len(poses), crop_list, args, provenance, completed)
+        print("CLIP_SKIPPED_ALL_DONE", json.dumps({"clip": args.clip, "completed": completed}))
+        return
+
+    run_start = time.monotonic()
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    setup_studio("black", args.height, args.samples, args.device)
+    scene = bpy.context.scene
+    scene.cycles.seed = args.seed
+    scene.cycles.use_adaptive_sampling = False
+    scene.render.resolution_x, scene.render.resolution_y = args.width, args.height
+
+    with layer("seat"):
+        session = prepare_cat(args.hairs, args.seed)
+        resting_cat = session.build_pose(POSES["curled"])
+    seat = dress_room(scene, resting_cat, args.seed)
+    _border(scene, crop_str, args.width, args.height)
+    if scene.cycles.device != "GPU" or scene.cycles.use_denoising:
+        raise RuntimeError("the cat renders on a GPU without a denoiser")
+
+    longest_frame_s = 0.0
+    for idx in pending:
+        elapsed_s = time.monotonic() - run_start
+        if longest_frame_s > 0.0 and should_stop_for_budget(
+            elapsed_s, longest_frame_s, args.max_seconds
+        ):
+            print(
+                "CLIP_BUDGET_STOP",
+                json.dumps(
+                    {
+                        "clip": args.clip,
+                        "next_frame": idx,
+                        "elapsed_seconds": round(elapsed_s, 3),
+                        "longest_frame_seconds": round(longest_frame_s, 3),
+                        "max_seconds": args.max_seconds,
+                    }
+                ),
+            )
+            break
+
+        frame_start = time.monotonic()
+        with layer("seat"):
+            cat = session.build_pose(poses[idx])
+        rebind_cat(scene, cat, seat)
+
+        png_path, exr_path, json_path = frame_paths(args.out, idx)
+        png_tmp, exr_tmp, _ = frame_tmp_paths(args.out, idx)
+        bpy.ops.render.render(write_still=False)
+        _save_png_and_groups_exr(scene, png_tmp, exr_tmp, png_path, exr_path)
+
+        frame_seconds = time.monotonic() - frame_start
+        longest_frame_s = max(longest_frame_s, frame_seconds)
+        peak_mem_bytes, swap_bytes = read_proc_memory_bytes()
+        frame_record: dict[str, object] = {
+            **base_key,
+            "frame": idx,
+            "commit": provenance["commit"],
+            "blender": bpy.app.version_string,
+            "seconds": round(frame_seconds, 3),
+            "peak_memory_bytes": peak_mem_bytes,
+            "swap_bytes": swap_bytes,
+            "png_sha256": file_sha256(png_path),
+            "exr_sha256": file_sha256(exr_path),
+        }
+        atomic_write_text(json_path, json.dumps(frame_record, indent=2) + "\n")
+        completed.append(idx)
+        _write_clip_summary(args.out, args.clip, len(poses), crop_list, args, provenance, completed)
+        print(
+            "FRAME_RENDERED",
+            json.dumps(
+                {
+                    "clip": args.clip,
+                    "frame": idx,
+                    "seconds": frame_record["seconds"],
+                    "peak_memory_bytes": peak_mem_bytes,
+                    "swap_bytes": swap_bytes,
+                    "png_sha256": frame_record["png_sha256"],
+                }
+            ),
+        )
+
+
+if __name__ == "__main__":
+    main()
