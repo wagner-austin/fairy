@@ -105,7 +105,8 @@ production builders.
 
 ### Emma model review
 
-The [seated sketch](emma-preview/front.png) at `e2e54d1` is historical.
+The earlier seated sketch at `e2e54d1` (`bc64bea9`) was replaced by `c1f49f0f`
+and removed.
 Review the cat in two steps, and start the second only after the first passes:
 
 1. The four sides in the white studio, each beside its generated sheet.
@@ -137,7 +138,9 @@ blender -b --factory-startup -t 6 --python-exit-code 1 --python art/blender/cat_
   standing cat, and `lie` and `face` for the curled one. One run builds one pose.
 - `--crop left,top,right,bottom` renders one part of the frame at final scale.
 - `--save` also writes the editable scene.
-- Each run writes `render.json` with command, device, samples, seed, `cat_code_sha256` and hashes.
+- Each run writes `render.json` with `commit`, `sculpt_sha256`, `tones_sha256`,
+  `sources_sha256`, `cat_code_sha256`, command, device, samples, seed, hairs,
+  denoiser flag, and output `sha256` hashes.
 
 For motion clips (`breathe`, `look-right`, `look-left`, `tail`, `lids`), run the
 comb gate once per non-`lids` clip and then render bounded, resumable frame ranges
@@ -157,13 +160,18 @@ blender -b --factory-startup -t 6 --python-exit-code 1 --python art/blender/cat_
 The render stops if Cycles is not on the GPU or if a denoiser is on. A denoiser
 smears single hairs, so more samples are the only cure for grain.
 
-`cat_model.py` builds one skin for all stances. Colour and length of the hair
-are authored on the standing cat, so they follow her into every pose.
-`cat_pose.py` lays her down by turning trunk, neck, limbs and tail along their
-own middle lines. The [room sources](../assets/room-sources/README.md) list
-plants, prints, surface maps and the solved cloth. The room has the light
-groups `sun`, `sky` and `lamp`, and the collections `foreground`, `seat`,
-`window` and `wall`. The property `glow` on the object `Lamp` drives the floor
+`cat_model.py` builds one skin for all poses and draws coat follicles once on
+`ROOT_POSE` (`curled`) in `cat_roots.py`, keeping each hair's triangle and
+barycentric weights fixed across poses while colour, length, and comb noise are
+evaluated in the root's rest frame.
+`cat_pose.py` owns every standing and lying pose as an immutable `Pose` value,
+laying her down by turning trunk, neck, limbs and tail along their own middle
+lines. The [room sources](../assets/room-sources/README.md) list plants,
+prints, surface maps and the solved cloth. The room defines Cycles light groups
+`sun`, `sky` and `lamp` (saved apart in multilayer EXRs by `cat_clips.py`,
+whereas `cat_preview.py` writes one flat PNG) and scene-organization
+collections `foreground`, `seat`, `window` and `wall` (not rendered apart as
+separate layers). The property `glow` on the object `Lamp` drives the floor
 lamp alone. Keep all sources and editable models out of the web bundle.
 
 In the room the cat keeps the key and fill of her white studio, linked to her
@@ -201,8 +209,8 @@ make -C art check
 make -C app check
 ```
 
-`art check` runs guards/types/tests plus `verify-bear`, `verify-winter` and
-`verify-balloons`. Full Blender banner/heart geometry and physics verifiers are
+`art check` runs guards/types/tests plus `verify-bear`, `verify-winter`,
+`verify-balloons`, and `verify-cat`. Full Blender banner/heart geometry and physics verifiers are
 separate production-art gates documented in LETTER-POLISH, not replaced by
 package coverage. Follow code-standards for a single fleet verdict and report
 the job ID/revision when using fleet checks. No rerender is required for a

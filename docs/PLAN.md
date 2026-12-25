@@ -60,12 +60,14 @@ The operator authorized Emma at `emma.austinwagner.org` on `5ed61b53`.
 Goal `fairy-companions` (`045c1272`) owns this queue. Bear goal `f3e11dee`
 retains its original edge, load and poke criteria. Hannah remains paused.
 The operator approved the standing cat and the still picture of her curled in
-the furnished room on `c1f49f0f`. They replace the sketch (`bc64bea9`) and the
-first room (`76081821`). Her sculpt and coat tones are private inputs with
-pinned hashes; [ART-PLAYBOOK.md](ART-PLAYBOOK.md) has the commands. Nothing of
-her moves yet. [PARKER-MOTION.md](PARKER-MOTION.md) plans her clips, the floor
-lamp, the page and its hosting; the operator sees low-sample moving frames
-before any long render.
+the furnished room on `c1f49f0f` (commit `ab273e1d8900143d40cc939513d3baad64d52172`,
+approved `7680x4320` PNG SHA-256 `18da9127e04e1235fa326daca005738daa2480377f1c84d4c7a7644b12d50dee`,
+Blender 5.0.1 Cycles OptiX, 192 samples, seed 7, denoiser off). They replace
+the sketch (`bc64bea9`) and the first room (`76081821`). Her sculpt and coat
+tones are private inputs with pinned hashes; [ART-PLAYBOOK.md](ART-PLAYBOOK.md)
+has the commands. [PARKER-MOTION.md](PARKER-MOTION.md) plans her clips, the
+floor lamp, the page and its hosting; the operator sees low-sample moving
+frames before any long render.
 Keep the joint tasks below scoped to Emma until Hannah is authorized.
 
 The Bear page defaults to woodland, birthday off, an empty asset version,
@@ -123,7 +125,7 @@ Hannah/Emma preview pages. No test-only engine or speculative full renderer.
 | --- | --- | --- |
 | `83e33ef5` | fairy/art contours + fairy/app snow settle: 48 alpha>=128 samples/frame, six pooled flakes, 1.5–2.9 s residence, <=0.15 s motion melt | Reuse its contour convention and settle implementation for all companions. |
 | `10bbaf6f` | corvis-tv lifts winter plates/snow/settle and deletes copies | Extend the same lock after fairy publishes; retain deploy GO and rollback checks. |
-| `b65f001d` | DOM-free cadence, geometry and priority loader lifted from fairy | Registry slice waits for its extraction rather than extracting the same owners twice. |
+| `b65f001d` | DOM-free cadence, geometry and priority loader lifted from fairy | Registry slice `820cac99` runs independently in `fairy/app` without waiting on `b65f001d`'s paused `corvis-tv` lift. |
 
 Before moving an owner, trace and test bear hosted/local aliases, theme selection,
 standalone balloons where shared loading changes, and the kiosk. Preserve bear
@@ -183,21 +185,23 @@ negative entrypoint tests; owner/verifier changes get independent review.
 
 | Task | Deliverable / scope / estimate | Waits on |
 | --- | --- | --- |
-| `5ed61b53` | Dedicated goal and consumer contract | Emma kickoff |
-| `bc64bea9` | Emma model and studio review frames | Emma kickoff |
-| `820cac99` | Bear registry entrypoint; fairy/app; 35–45 min | `5ed61b53`, `b65f001d` |
+| `5ed61b53` | Dedicated goal and consumer contract (done) | Emma kickoff |
+| `bc64bea9` | Initial Emma sketch (replaced by `c1f49f0f`) | Emma kickoff |
+| `820cac99` | Bear registry entrypoint; fairy/app; 35–45 min (does not wait on `b65f001d` of paused `corvis-tv`) | `5ed61b53` |
 | `73e3dead` | One depth-aware rain/solid; fairy/app + art; 35–45 min | `820cac99`, `83e33ef5` |
-| `8c415fb6` | Lit layer, grain/parallax/sway; fairy/app; 35–45 min | `820cac99` |
-| `ed7f35f4` | Neutral squirrel/cat studio previews; fairy/art; 30–45 min | `5ed61b53` |
-| `ccc15738` | Shared pack verifier/loader; fairy/art + app; 30–45 min | `ed7f35f4`, `820cac99` |
-| `d1e15a63` | Hannah/Emma preview entrypoints; fairy/app; 35–45 min | `ccc15738`, `ed7f35f4` |
+| `8c415fb6` | Bear-page Canvas glow, parallax, sway, and grain; fairy/app; 35–45 min (Emma's room floor lamp is in `0c33894a` / `b2417c01`) | `820cac99` |
+| `ed7f35f4` | Neutral Hannah squirrel studio preview (paused; cat half delivered by `c1f49f0f`); fairy/art; 30–45 min | `5ed61b53` |
+| `ccc15738` | General scene-pack verifier/loader (depth, pivots, masks, contour; Emma's frame pack is in `53ed615f`); fairy/art + app; 30–45 min | `820cac99` |
+| `d1e15a63` | Hannah/Emma local preview entrypoints (Hannah paused; Emma's real page with Parker and the lamp is in `b2417c01`); fairy/app; 35–45 min | `ccc15738` |
 | `1cfc9575` | Pinned lift and device measurements; fairy/app + corvis-tv; 30–45 min | `73e3dead`, `8c415fb6`, `d1e15a63`, `10bbaf6f`, `b65f001d` |
-| `37baa399` | Optional opt-in audio; fairy/app; 20–30 min | `820cac99` |
+| `37baa399` | Optional opt-in audio (off for Emma); fairy/app; 20–30 min | `820cac99` |
 
-These establish previews, not completed bespoke companions. Full modeling,
-clip packs and public deployment become subsequent bounded tasks after preview
-acceptance; kickoff owns filing them from evidence. Private references at
-`/home/corvis/ref-photos/{hannah,emma}` remain outside the agent pipeline:
+Emma's active motion, floor lamp, frame-pack, page, and release queue
+(`f48e2eb8`, `a4ee94e8`, `43237fd1`, `0c33894a`, `53ed615f`, `b2417c01`,
+`84a35958`, `5e01cf54`) lives in [PARKER-MOTION.md](PARKER-MOTION.md)
+(authored by `193648e7`, after `bfbeb7d7` and `43879481` landed the cat build
+record, fixed follicle identity, and unified `Pose` value). Private references
+at `/home/corvis/ref-photos/{hannah,emma}` remain outside the agent pipeline:
 never access, describe, copy, upload, commit or post photo contents. Use
 procedural previews and operator-provided non-sensitive art direction only.
 
