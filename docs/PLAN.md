@@ -63,7 +63,9 @@ The operator approved the standing cat and the still picture of her curled in
 the furnished room on `c1f49f0f`. They replace the sketch (`bc64bea9`) and the
 first room (`76081821`). Her sculpt and coat tones are private inputs with
 pinned hashes; [ART-PLAYBOOK.md](ART-PLAYBOOK.md) has the commands. Nothing of
-her moves yet. Review motion at low samples (`193648e7`) before producing clips.
+her moves yet. [PARKER-MOTION.md](PARKER-MOTION.md) plans her clips, the floor
+lamp, the page and its hosting; the operator sees low-sample moving frames
+before any long render.
 Keep the joint tasks below scoped to Emma until Hannah is authorized.
 
 The Bear page defaults to woodland, birthday off, an empty asset version,
