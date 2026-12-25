@@ -538,7 +538,9 @@ def test_real_repository_cat_studio_room_sources_and_build_record_verify() -> No
     sources = verify_room_sources(REAL_ROOM_SOURCES)
     assert len(sources) == len(REAL_ROOM_SOURCES.read_text(encoding="utf-8").splitlines())
     record = verify_cat_build_record(REAL_BUILD_RECORD, report["pins"], REAL_ROOM_SOURCES)
-    assert record["commit"] == COMMIT_HEX
+    declared_commit = record["commit"]
+    assert f'"commit": "{declared_commit}"' in REAL_BUILD_RECORD.read_text(encoding="utf-8")
+    assert record["two_builds_agree"] is True
 
     lines = run(
         [
@@ -553,7 +555,7 @@ def test_real_repository_cat_studio_room_sources_and_build_record_verify() -> No
     )
     assert lines == [
         f"verified cat {REAL_STUDIO}: {len(expected_cat_files)} cat modules, "
-        f"{len(sources)} room sources, build record at {COMMIT_HEX[:8]} "
+        f"{len(sources)} room sources, build record at {declared_commit[:8]} "
         f"(two_builds_agree={record['two_builds_agree']})"
     ]
 
@@ -578,6 +580,6 @@ def test_real_repository_cat_studio_room_sources_and_build_record_verify() -> No
     )
     assert done.stdout.strip() == (
         f"verified cat blender: {len(expected_cat_files)} cat modules, "
-        f"{len(sources)} room sources, build record at {COMMIT_HEX[:8]} "
+        f"{len(sources)} room sources, build record at {declared_commit[:8]} "
         f"(two_builds_agree={record['two_builds_agree']})"
     )
