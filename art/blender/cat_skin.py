@@ -229,7 +229,7 @@ def pose_skin(rest: RestSkin, pose: Pose) -> Skin:
     """Deform ``rest`` in place into ``pose`` and return the posed ``Skin``."""
     sunk = np.where(
         rest.head[:, None] > 0.5,
-        (drowsy(rest.skull, pose.drowsy) - rest.skull) * HEAD_GROW,
+        (drowsy(rest.skull, pose.drowsy, pose.close) - rest.skull) * HEAD_GROW,
         0,
     )
     place, flow, frame, fold = apply_pose(

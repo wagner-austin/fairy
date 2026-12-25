@@ -80,7 +80,7 @@ class CatSession:
         skin = pose_skin(self.rest, resolved)
         accessories: list[bpy.types.Object] = [
             *coat(skin, self.roots, self.seed, fade_partners=fade_partners, metrics=metrics),
-            *eyes(Matrix(skin.frame.tolist()), resolved.drowsy),
+            *eyes(Matrix(skin.frame.tolist()), resolved.drowsy, resolved.close),
             nose(skin.skull[skin.head > 0.5], skin.frame),
             creases(skin),
             whiskers(skin, self.seed),

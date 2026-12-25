@@ -43,7 +43,7 @@ def _dome(
     return obj, polar, turn
 
 
-def _iris_colors(polar: Field, turn: Field, seed: int, drop: float) -> Field:
+def _iris_colors(polar: Field, turn: Field, seed: int, drop: float, close: float = 0.0) -> Field:
     """Icy blue with radial fibres, a paler collar, a dark limbal ring and an oval pupil."""
     rng = np.random.default_rng(seed)
     fibres = np.zeros_like(turn)
@@ -62,17 +62,19 @@ def _iris_colors(polar: Field, turn: Field, seed: int, drop: float) -> Field:
     beats, rows = rng.integers(18, 64, 24), rng.normal(0, 26, 24)
     folds = np.cos(np.outer(turn, beats) + np.outer(s, rows) + rng.uniform(0, 6.28, 24)).sum(axis=1)
     color *= (1 + (0.055 * fibres + 0.040 * folds) * ramp(s, 0.2, 0.45))[:, None]
-    # The upper lid and its hair keep the light off the top of the iris.
-    shadow = ramp(np.sin(polar) * np.sin(turn), 0.40 - drop, -0.36 - 0.5 * drop)
+    # The upper lid and its hair keep the light off the top of the iris; only shadow follows close.
+    lid_drop = drop + close * max(0.0, 0.985 - drop)
+    shadow = ramp(np.sin(polar) * np.sin(turn), 0.40 - lid_drop, -0.36 - 0.5 * lid_drop)
     color *= (0.15 + 0.89 * shadow)[:, None]
     color *= (1 - 0.45 * ramp(s, 0.84, 0.97))[:, None]  # and it darkens towards its edge
     color += (np.array([0.010, 0.012, 0.016]) - color) * ramp(s, 0.955, 1.02)[:, None]
     white = np.array([0.045, 0.026, 0.024])
     color += (white - color) * ramp(s, 1.03, 1.12)[:, None]
     x, z = np.sin(polar) * np.cos(turn), np.sin(polar) * np.sin(turn)
-    # At rest in a sunny room the pupil draws together, and less light comes back from its depth.
-    oval = np.hypot(x / (0.285 - 0.35 * drop), z / 0.375)
-    glint = max(0.0, 1 - 3.0 * drop)
+    # Hold pupil width and glint at resting 0.16 during blinks so a blink never narrows the pupil.
+    pupil_drop = min(drop, 0.16)
+    oval = np.hypot(x / (0.285 - 0.35 * pupil_drop), z / 0.375)
+    glint = max(0.0, 1 - 3.0 * pupil_drop)
     deep = glint * np.array([0.0095, 0.0050, 0.0036]) * ramp(z, 0.30, -0.25)[:, None] + 0.0010
     return np.clip(deep + (color - deep) * ramp(oval, 0.92, 1.05)[:, None], 0.001, 1)
 
@@ -109,14 +111,19 @@ def _cornea_material() -> bpy.types.Material:
 
 
 def _rim(
-    center: Vector, radius: float, frame: Field, mat: bpy.types.Material, drop: float
+    center: Vector,
+    radius: float,
+    frame: Field,
+    mat: bpy.types.Material,
+    drop: float,
+    close: float = 0.0,
 ) -> bpy.types.Object:
     """A thin wet margin along both lids."""
     u = np.concatenate([np.linspace(-CORNER, LID, 60), np.linspace(LID, -CORNER, 60)[1:-1]])
     top, low = lid_edges(u)
     w = np.where(np.arange(len(u)) < 60, top, low)
     d = np.stack([np.sin(u) * np.cos(w), np.cos(u) * np.cos(w), np.sin(w)], axis=1)
-    path = drowsy(d @ frame.T * (radius + 0.0009) + np.array(center), drop)
+    path = drowsy(d @ frame.T * (radius + 0.0009) + np.array(center), drop, close)
     data = bpy.data.curves.new("Lid margin", "CURVE")
     data.dimensions, data.bevel_depth, data.bevel_resolution = "3D", 0.00022, 4
     line = data.splines.new("POLY")
@@ -172,8 +179,8 @@ def creases(skin: Skin) -> bpy.types.Object:
     return strands("Creases", np.array(points), np.array(radius), dark)
 
 
-def eyes(place: Matrix, drop: float) -> list[bpy.types.Object]:
-    """Recessed iris, clear cornea and lid margin on either side, the upper lid sunk by ``drop``."""
+def eyes(place: Matrix, drop: float, close: float = 0.0) -> list[bpy.types.Object]:
+    """Recessed iris, clear cornea and lid margin on either side, sunk by ``drop`` and ``close``."""
     made = []
     iris_mat, cornea_mat = _iris_material(), _cornea_material()
     wet = make_principled("Lid margin", (0.0060, 0.0040, 0.0036), 0.26)
@@ -185,14 +192,19 @@ def eyes(place: Matrix, drop: float) -> list[bpy.types.Object]:
             polar < IRIS, 0.35 * (plane + radius * 0.10) + 0.64 * radius, radius * 0.985
         )
         ball, angle, turn = _dome("Iris", inner, frame, center, 1.45)
-        paint = np.column_stack([_iris_colors(angle, turn, 60, drop), np.ones(len(angle))])
+        paint = np.column_stack([_iris_colors(angle, turn, 60, drop, close), np.ones(len(angle))])
         layer = ball.data.attributes.new("iris", "FLOAT_COLOR", "POINT")
         layer.data.foreach_set("color", paint.astype(np.float32).ravel())
         ball.data.materials.append(iris_mat)
         bulge = radius * (1 + 0.045 * np.clip(1 - (polar / 0.85) ** 2, 0, 1) ** 1.5)
         cornea, _, _ = _dome("Cornea", bulge, frame, center, 1.45)
         cornea.data.materials.append(cornea_mat)
-        made += [ball, cornea, _rim(center, radius, frame, wet, drop), _tear(center, radius, frame)]
+        made += [
+            ball,
+            cornea,
+            _rim(center, radius, frame, wet, drop, close),
+            _tear(center, radius, frame),
+        ]
     for obj in made:
         obj.matrix_world = place
     return made

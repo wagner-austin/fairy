@@ -6,16 +6,32 @@ stands on the standing cat.
 
 from __future__ import annotations
 
-import math
-
 import numpy as np
 from cat_fields import Field, curve, ramp, unit
+from cat_lids import (
+    CORNER as CORNER,
+)
+from cat_lids import (
+    EYE as EYE,
+)
+from cat_lids import (
+    EYE_RADIUS as EYE_RADIUS,
+)
+from cat_lids import (
+    LID as LID,
+)
+from cat_lids import (
+    drowsy_points,
+    eye_axes,
+)
+from cat_lids import (
+    lid_edges as lid_edges,
+)
+from cat_lids import (
+    lid_gap as lid_gap,
+)
 from mathutils import Matrix, Vector
 
-EYE = (0.0164, -0.0286, 0.0444)  # centre of the left ball
-EYE_RADIUS = 0.0134
-LID = 0.62  # from the pupil to the outer corner of the open eye, in radians on the ball
-CORNER = 0.71  # and to the inner corner
 # Left ear: where its front edge leaves the crown, where it ends on the cheek, and its tip.
 EAR_IN = np.array([0.0158, -0.034, 0.0742])
 EAR_OUT = np.array([0.0446, -0.009, 0.0525])
@@ -115,51 +131,12 @@ def eye_centers() -> list[tuple[Vector, float]]:
 
 def eye_frame(side: float) -> Matrix:
     """Axes of one eye: across to the outer corner, out through the pupil, and up."""
-    out = Vector((side * 0.30, -0.95, 0.05)).normalized()
-    across = Vector((side, 0, 0.0)).cross(out).cross(out) * -1
-    across.normalize()
-    up = across.cross(out) * (1 if side < 0 else -1)
-    if up.z < 0:
-        up.negate()
-    tilt = Matrix.Rotation(side * math.radians(8), 3, out)
-    across, up = tilt @ across, tilt @ up
-    return Matrix((across, out, up)).transposed()
+    return Matrix(eye_axes(side).tolist())
 
 
-def lid_edges(u: Field) -> tuple[Field, Field]:
-    """Upper and lower lid margin in radians over the horizontal angle ``u``."""
-    s = np.clip(np.where(u < 0, -u / CORNER, u / LID), 0, 1)
-    sink = 0.20 * np.where(u < 0, s, 0) ** 2.5  # the inner corner dips into the tear duct
-    top = 0.440 * (1 - s**2.6) ** 0.88 - sink
-    return top, -0.545 * (1 - s**2.3) ** 0.88 - sink
-
-
-def lid_gap(q: Field) -> Field:
-    """Angle in radians between points in an eye's own axes and its opening."""
-    r = np.maximum(np.linalg.norm(q, axis=1), 1e-9)
-    u = np.arctan2(q[:, 0], q[:, 1])
-    w = np.arcsin(np.clip(q[:, 2] / r, -1, 1))
-    top, low = lid_edges(u)
-    out = np.maximum(np.maximum(w - top, low - w), 0)
-    return np.hypot(out, np.maximum(np.maximum(u - LID, -u - CORNER), 0))
-
-
-def drowsy(p: Field, drop: float) -> Field:
-    """Let the upper lids sink by ``drop`` radians on the ball; the brow above follows less."""
-    for side, (center, radius) in zip((-1.0, 1.0), eye_centers(), strict=True):
-        axes = np.array(eye_frame(side))
-        q = (p - np.array(center)) @ axes
-        r = np.maximum(np.linalg.norm(q, axis=1), 1e-9)
-        u, w = np.arctan2(q[:, 0], q[:, 1]), np.arcsin(np.clip(q[:, 2] / r, -1, 1))
-        top, _ = lid_edges(u)
-        share = ramp(w - top, 0.62, 0.0) * ramp(w - top, -0.25, -0.12)
-        share *= (1 - np.clip(np.where(u < 0, -u / CORNER, u / LID), 0, 1) ** 2) * (q[:, 1] > 0)
-        share *= 1 + 0.45 * np.clip(u / LID, -1, 0.5)  # sinking most by the nose it would frown
-        share *= ramp(r - radius, 0.0090, 0.0045)
-        low = w - drop * share
-        moved_to = np.stack([np.sin(u) * np.cos(low), np.cos(u) * np.cos(low), np.sin(low)], axis=1)
-        p = p + ((moved_to * r[:, None] - q) * (share > 0)[:, None]) @ axes.T
-    return p
+def drowsy(p: Field, drop: float, close: float = 0.0) -> Field:
+    """Sink upper lids by ``drop`` radians, then close ``close`` share of the remaining opening."""
+    return drowsy_points(p, drop, close)
 
 
 def eye_gap(p: Field) -> Field:

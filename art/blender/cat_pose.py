@@ -185,6 +185,8 @@ class Pose:
     nod: float = 0.0  # standing head nod, degrees chin up
     rise: float = 0.0  # standing head rise, metres
     drowsy: float = 0.0  # radians on the ball by which the upper lids have sunk
+    close: float = 0.0  # share [0, 1] of the remaining eye opening closed beyond drowsy
+    breath: float = 0.0  # metres of ribcage expansion on a lying pose (zero on head/paws/tail/pad)
     lying: Lying | None = None
 
     def __post_init__(self) -> None:
@@ -192,6 +194,12 @@ class Pose:
         _require_finite_scalar(self.nod, "nod")
         _require_finite_scalar(self.rise, "rise")
         _require_finite_scalar(self.drowsy, "drowsy")
+        _require_finite_scalar(self.close, "close")
+        _require_finite_scalar(self.breath, "breath")
+        if self.close < 0.0 or self.close > 1.0:
+            raise ValueError(f"close must lie in [0, 1], got {self.close!r}")
+        if self.breath != 0.0 and self.lying is None:
+            raise ValueError("breath is defined only on a lying pose")
 
 
 LYING: Final[Lying] = Lying(
@@ -403,8 +411,44 @@ def _standing(pose: Pose, p: Field, d: Field) -> tuple[Field, Field, Field, Fiel
     return out, turned(d, share), frame, np.zeros(len(p), dtype=np.float64)
 
 
+def _apply_breath(
+    posed: Field,
+    stand: Field,
+    spine: _Line,
+    tail: Field,
+    head: Field,
+    breath: float,
+) -> Field:
+    """Expand upper ribcage outward by ``breath`` metres; exact zero on head, paws, tail and pad."""
+    limb_any = np.zeros(len(stand), dtype=np.float64)
+    for share in _limb_share(stand, tail).values():
+        limb_any = np.maximum(limb_any, share)
+    ribs = (
+        (head == 0.0)
+        * (tail == 0.0)
+        * (limb_any == 0.0)
+        * ramp(stand[:, 1], -0.095, -0.040)
+        * ramp(stand[:, 1], 0.100, 0.040)
+        * ramp(stand[:, 2], 0.180, 0.230)
+        * ramp(posed[:, 2], 0.060, 0.110)
+    )
+    s = -stand[:, 1]
+    idx = np.clip(np.searchsorted(spine.at, s) - 1, 0, len(spine.at) - 2)
+    t = np.clip((s - spine.at[idx]) / (spine.at[idx + 1] - spine.at[idx]), 0.0, 1.0)[:, None]
+    spine_now = spine.now[idx] * (1.0 - t) + spine.now[idx + 1] * t
+    radial = posed - spine_now
+    radial[:, 2] = np.maximum(radial[:, 2], 0.0)
+    return np.asarray(posed + unit(radial) * (breath * ribs)[:, None], dtype=np.float64)
+
+
 def _lying(
-    lying: Lying, p: Field, d: Field, tail: Field, head: Field, e: IntField
+    lying: Lying,
+    p: Field,
+    d: Field,
+    tail: Field,
+    head: Field,
+    e: IntField,
+    breath: float = 0.0,
 ) -> tuple[Field, Field, Field, Field]:
     """Lay the standing points down; returns points, directions, the head's frame and the folds."""
     spine = _line(lying.spine, np.array(lying.rump, dtype=np.float64))
@@ -456,7 +500,10 @@ def _lying(
         way = unit(way + 0.8 * body * (mean(e, way) - way))
     out = _rested(out)
     fold = _folds(p, out, e, head, tail)
-    return _rested(settled(out, e, fold, 160)), unit(way), frame, fold
+    posed = _rested(settled(out, e, fold, 160))
+    if breath != 0.0:
+        posed = _apply_breath(posed, p, spine, tail, head, breath)
+    return posed, unit(way), frame, fold
 
 
 def apply(
@@ -464,5 +511,5 @@ def apply(
 ) -> tuple[Field, Field, Field, Field]:
     """Apply ``pose`` to standing skin points, returning points, directions, frame and folds."""
     if pose.lying is not None:
-        return _lying(pose.lying, p, d, tail, head, e)
+        return _lying(pose.lying, p, d, tail, head, e, breath=pose.breath)
     return _standing(pose, p, d)
