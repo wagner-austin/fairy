@@ -22,6 +22,57 @@ def _compress_exr_zip(raw: bytes) -> bytes:
     return zlib.compress(pred.tobytes())
 
 
+def _encode_exr_part_header(
+    ordered: list[tuple[str, NDArray[np.float32]]],
+    w: int,
+    h: int,
+    compression: int,
+    pixel_type: int,
+    nchunks: int,
+) -> bytes:
+    """Encode one OpenEXR 2.0 part header."""
+    out = bytearray()
+    chlist = bytearray()
+    for cname, _ in ordered:
+        chlist.extend(cname.encode("ascii") + b"\x00")
+        chlist.extend(pixel_type.to_bytes(4, "little") + b"\x00\x00\x00\x00")
+        chlist.extend((1).to_bytes(4, "little") + (1).to_bytes(4, "little"))
+    chlist.append(0)
+    out.extend(b"channels\x00chlist\x00" + len(chlist).to_bytes(4, "little") + chlist)
+    comp_attr = b"compression\x00compression\x00" + (1).to_bytes(4, "little")
+    out.extend(comp_attr + bytes([compression]))
+    dw = (
+        (0).to_bytes(4, "little", signed=True)
+        + (0).to_bytes(4, "little", signed=True)
+        + (w - 1).to_bytes(4, "little", signed=True)
+        + (h - 1).to_bytes(4, "little", signed=True)
+    )
+    out.extend(b"dataWindow\x00box2i\x00" + (16).to_bytes(4, "little") + dw)
+    cc_attr = b"chunkCount\x00int\x00" + (4).to_bytes(4, "little")
+    out.extend(cc_attr + nchunks.to_bytes(4, "little"))
+    out.append(0)
+    return bytes(out)
+
+
+def _encode_exr_chunk(
+    ordered: list[tuple[str, NDArray[np.float32]]],
+    y0: int,
+    nlines: int,
+    compression: int,
+    dtype: str,
+) -> bytes:
+    """Encode one OpenEXR 2.0 scanline chunk payload."""
+    raw_chunk = bytearray()
+    for r in range(nlines):
+        for _cname, arr in ordered:
+            raw_chunk.extend(arr[y0 + r].astype(dtype).tobytes())
+    raw_bytes = bytes(raw_chunk)
+    if compression == 0:
+        return raw_bytes
+    z = _compress_exr_zip(raw_bytes)
+    return z if len(z) < len(raw_bytes) else raw_bytes
+
+
 def _write_synthetic_exr(
     path: Path,
     parts: list[dict[str, NDArray[np.float32]]],
@@ -42,26 +93,7 @@ def _write_synthetic_exr(
         lpb = 16 if compression == 3 else 1
         nchunks = (h + lpb - 1) // lpb
         part_meta.append((ordered, w, h, lpb, nchunks))
-
-        chlist = bytearray()
-        for cname, _ in ordered:
-            chlist.extend(cname.encode("ascii") + b"\x00")
-            chlist.extend(pixel_type.to_bytes(4, "little") + b"\x00\x00\x00\x00")
-            chlist.extend((1).to_bytes(4, "little") + (1).to_bytes(4, "little"))
-        chlist.append(0)
-        out.extend(b"channels\x00chlist\x00" + len(chlist).to_bytes(4, "little") + chlist)
-        comp_attr = b"compression\x00compression\x00" + (1).to_bytes(4, "little")
-        out.extend(comp_attr + bytes([compression]))
-        dw = (
-            (0).to_bytes(4, "little", signed=True)
-            + (0).to_bytes(4, "little", signed=True)
-            + (w - 1).to_bytes(4, "little", signed=True)
-            + (h - 1).to_bytes(4, "little", signed=True)
-        )
-        out.extend(b"dataWindow\x00box2i\x00" + (16).to_bytes(4, "little") + dw)
-        cc_attr = b"chunkCount\x00int\x00" + (4).to_bytes(4, "little")
-        out.extend(cc_attr + nchunks.to_bytes(4, "little"))
-        out.append(0)
+        out.extend(_encode_exr_part_header(ordered, w, h, compression, pixel_type, nchunks))
     if multipart:
         out.append(0)
 
@@ -74,17 +106,7 @@ def _write_synthetic_exr(
     for p_idx, (ordered, _w, h, lpb, _nchunks) in enumerate(part_meta):
         for y0 in range(0, h, lpb):
             offsets.append(len(out))
-            nlines = min(lpb, h - y0)
-            raw_chunk = bytearray()
-            for r in range(nlines):
-                for _cname, arr in ordered:
-                    raw_chunk.extend(arr[y0 + r].astype(dtype).tobytes())
-            raw_bytes = bytes(raw_chunk)
-            if compression == 0:
-                payload = raw_bytes
-            else:
-                z = _compress_exr_zip(raw_bytes)
-                payload = z if len(z) < len(raw_bytes) else raw_bytes
+            payload = _encode_exr_chunk(ordered, y0, min(lpb, h - y0), compression, dtype)
             if multipart:
                 out.extend(p_idx.to_bytes(4, "little"))
             out.extend(y0.to_bytes(4, "little", signed=True))
@@ -163,7 +185,7 @@ def test_evaluate_a1_lamp_reach_and_a2_checks() -> None:
     lamp_on_once = base.copy()
     # Bright lamp on left half (Check C >= 20), subtle 1/255 change on Parker's box (< 2).
     lamp_on_once[40:120, 40:120] = 160
-    pl, pt, pr, pb = lamp_exr.scale_crop(lamp_exr.PARKER_BOX_3840, w, h)
+    pl, pt, _pr, _pb = lamp_exr.scale_crop(lamp_exr.PARKER_BOX_3840, w, h)
     lamp_on_once[pt : pt + 20, pl : pl + 20] = 101
 
     res_once = lamp_exr.evaluate_parker_lamp_reach(lamp_on_once, base)
