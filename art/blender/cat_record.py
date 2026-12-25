@@ -7,9 +7,13 @@ import hashlib
 import json
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import bpy
 import numpy as np
+
+if TYPE_CHECKING:
+    from cat_model import CatSession
 
 
 def _object_summary(obj: bpy.types.Object) -> dict[str, int | str]:
@@ -113,7 +117,7 @@ def verify_bear_rng_parity(seed: int = 7) -> dict[str, bool | int]:
 
 
 def _measure_pose(
-    session: object,
+    session: CatSession,
     rest_obj: bpy.types.Object,
     stance: str,
     *,
@@ -121,10 +125,6 @@ def _measure_pose(
     check_hair_bound: bool,
 ) -> tuple[dict[str, object], bool, str | None]:
     """Build one pose on ``session`` and return ``(summary, reused_skin, bound_error)``."""
-    from cat_model import CatSession
-
-    if not isinstance(session, CatSession):
-        raise RuntimeError("expected a CatSession instance")
     metrics: dict[str, int | float] = {}
     cat = session.build_pose(stance, fade_partners=fade_partners, metrics=metrics)
     children = sorted(cat.children, key=lambda item: item.name)
@@ -199,6 +199,22 @@ def _measure_pose(
     return summary, reused_skin, bound_error
 
 
+def _check_rows_on_own_triangles(session: CatSession) -> tuple[bool, float]:
+    """Verify every hair's ``rows`` vertex belongs to its own triangle within 3 mm standing."""
+    tri_v = session.roots.triangles[session.roots.tri]
+    rows_in_own_triangle = bool((session.roots.rows[:, None] == tri_v).any(axis=1).all())
+    stand_root = (session.rest.stand[tri_v] * session.roots.bary[:, :, None]).sum(axis=1)
+    max_rows_stand_dist_m = float(
+        np.linalg.norm(session.rest.stand[session.roots.rows] - stand_root, axis=1).max()
+    )
+    if not rows_in_own_triangle or max_rows_stand_dist_m > 0.003:
+        raise RuntimeError(
+            f"rows vertex left own triangle: in_own={rows_in_own_triangle} "
+            f"max_stand_dist={max_rows_stand_dist_m:.5f} m"
+        )
+    return rows_in_own_triangle, max_rows_stand_dist_m
+
+
 def record_stances(
     stances: list[str],
     hairs: int,
@@ -251,10 +267,17 @@ def record_stances(
     if not one_skin_reused:
         raise RuntimeError("expected one Cat skin object reused across all poses")
 
+    rows_in_own_triangle, max_rows_stand_dist_m = _check_rows_on_own_triangles(session)
     return {
         "root_pose": session.roots.pose_name,
         "one_skin_reused": one_skin_reused,
         "roots_equal_across_poses": roots_equal_across_poses,
+        "rows_in_own_triangle": rows_in_own_triangle,
+        "max_rows_stand_dist_m": max_rows_stand_dist_m,
+        "hair_curves_blocks_after_run": len(bpy.data.hair_curves),
+        "mesh_blocks_after_run": len(bpy.data.meshes),
+        "curve_blocks_after_run": len(bpy.data.curves),
+        "material_blocks_after_run": len(bpy.data.materials),
         "fade_partners": fade_partners,
         "bound_errors": bound_errors,
         "poses": poses,

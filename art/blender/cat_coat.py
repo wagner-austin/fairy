@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Final
-
 import bpy
 import numpy as np
+from bear_groom import K
 from cat_fields import BoolField, Field, partner_pull, place_roots, ramp, unit, waves
 from cat_head import EAR_IN, EAR_OUT, ear_place, ear_share, tear_duct
 from cat_markings import bare, darkness, flat_back, lengths
@@ -17,7 +16,6 @@ from cat_roots import (
 )
 from cat_skin import Skin, normals, points
 
-K: Final[int] = 7  # segments per strand (matches bear_groom.K)
 STOPS = (
     (0.00, (0.640, 0.500, 0.365)),
     (0.28, (0.430, 0.298, 0.194)),
@@ -37,8 +35,8 @@ def _comb_strands(
     single: BoolField,
     *,
     fade_partners: bool = True,
-) -> tuple[Field, Field]:
-    """Comb fixed follicles on the posed surface; returns ``(points (n, K+1, 3), strand_size)``."""
+) -> tuple[Field, Field, Field]:
+    """Comb fixed follicles on the posed surface; returns ``(points, strand_size, gather)``."""
     swirl = np.stack([waves(roots.ref_root, 40 + i, 0.050) for i in range(3)], axis=1) * 0.10
     swirl += np.stack([waves(roots.ref_root, 50 + i, 0.014) for i in range(3)], axis=1) * 0.07
     lock = np.random.default_rng(roots.seed + 5).normal(size=(len(roots.guide), 3)) * 0.06
@@ -56,8 +54,8 @@ def _comb_strands(
     guide_partner = root[roots.guide][roots.clump]
     wisp_partner = root[roots.wisps][roots.wisp]
     if fade_partners:
-        toward = 0.12 * partner_pull(root, guide_partner, roots.guide_max_dist)
-        toward += 0.88 * partner_pull(root, wisp_partner, roots.wisp_max_dist)
+        toward = 0.12 * partner_pull(root, guide_partner, roots.guide_limit)
+        toward += 0.88 * partner_pull(root, wisp_partner, roots.wisp_limit)
     else:
         toward = 0.12 * (guide_partner - root) + 0.88 * (wisp_partner - root)
     toward -= normal * (toward * normal).sum(axis=1, keepdims=True)
@@ -80,7 +78,7 @@ def _comb_strands(
         strand_pts[:, i + 1] = (
             here + toward * (gather * end**1.7)[:, None] + roots.frizz_dir * (bend * end)[:, None]
         )
-    return strand_pts, np.asarray(size, dtype=np.float64)
+    return strand_pts, np.asarray(size, dtype=np.float64), np.asarray(gather, dtype=np.float64)
 
 
 def _ramp_node(tree: bpy.types.NodeTree, attribute: str) -> bpy.types.Node:
@@ -267,8 +265,12 @@ def coat(
         ("cup", np.maximum(cup, duct)),
     ):
         _set_point_attr(mesh, key, value)
+    old_skin_mats = list(mesh.materials)
     mesh.materials.clear()
     mesh.materials.append(_skin_material())
+    for mat in old_skin_mats:
+        if mat is not None and mat.users == 0:
+            bpy.data.materials.remove(mat)
 
     posed_root, posed_normal = place_roots(p, normal, roots.triangles, roots.tri, roots.bary)
     rows = roots.rows
@@ -324,7 +326,7 @@ def coat(
     # On the short hair of face and paws only the single ones are wide enough to be told apart.
     thick *= np.clip(size[rows] / 0.012, 0.50 + 0.30 * (face + leg) * single, 1.0)
     radius = thick[:, None] * (1 - 0.86 * t**1.6)[None, :]
-    strand_pts, strand_size = _comb_strands(
+    strand_pts, strand_size, gather = _comb_strands(
         roots,
         posed_root,
         posed_normal,
@@ -339,11 +341,31 @@ def coat(
             strand_pts[:, -1, :].astype(np.float64) - strand_pts[:, 0, :].astype(np.float64),
             axis=1,
         )
-        max_gather = 0.76 * (0.12 * 2.0 * roots.guide_max_dist + 0.88 * 2.0 * roots.wisp_max_dist)
+        # Peak of d * ramp(d, 2*L, L) on [L, 2*L] is 1.0804*L < 1.09*L.
+        max_gather = gather * 1.09 * (0.12 * roots.guide_limit + 0.88 * roots.wisp_limit)
         allowed = 1.05 * strand_size + max_gather
         excess = chord - allowed
         worst_idx = int(np.argmax(excess))
+        g_partner = posed_root[roots.guide][roots.clump]
+        w_partner = posed_root[roots.wisps][roots.wisp]
+        g_now = np.linalg.norm(g_partner - posed_root, axis=1)
+        w_now = np.linalg.norm(w_partner - posed_root, axis=1)
+        g_below = (g_now > 2.0 * roots.guide_ref_dist) & (g_now <= roots.guide_limit)
+        w_below = (w_now > 2.0 * roots.wisp_ref_dist) & (w_now <= roots.wisp_limit)
+        sub_pull = np.where(
+            g_below[:, None],
+            0.12 * partner_pull(posed_root, g_partner, roots.guide_limit),
+            0.0,
+        ) + np.where(
+            w_below[:, None],
+            0.88 * partner_pull(posed_root, w_partner, roots.wisp_limit),
+            0.0,
+        )
+        sub_pull -= posed_normal * (sub_pull * posed_normal).sum(axis=1, keepdims=True)
+        tip_shift = np.linalg.norm(sub_pull * gather[:, None], axis=1)
         metrics.update(measure_partner_gaps(roots, posed_root))
+        metrics["either_doubled_below_limit"] = int((g_below | w_below).sum())
+        metrics["max_tip_shift_below_limit_m"] = float(tip_shift.max())
         metrics["longest_chord_m"] = float(chord.max())
         metrics["longest_strand_size_m"] = float(strand_size[int(np.argmax(chord))])
         metrics["max_allowed_chord_m"] = float(allowed[worst_idx])

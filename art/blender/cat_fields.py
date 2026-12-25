@@ -19,7 +19,7 @@ def unit(v: Field) -> Field:
     return np.asarray(v / np.maximum(norms, 1e-9), dtype=np.float64)
 
 
-def ramp(x: Field, low: float, high: float) -> Field:
+def ramp(x: Field, low: float | Field, high: float | Field) -> Field:
     """Smooth step from ``low`` to ``high``; reversed bounds fall instead of rise."""
     t = np.clip((x - low) / (high - low), 0.0, 1.0)
     return np.asarray(t * t * (3.0 - 2.0 * t), dtype=np.float64)
@@ -176,22 +176,24 @@ def place_roots(
 def partner_pull(
     root: Field,
     partner: Field,
-    ref_max_dist: float,
+    ref_limit: Field,
     cutoff_scale: float = 2.0,
 ) -> Field:
-    """Vector from ``root`` to ``partner``, smoothly fading to zero past ``ref_max_dist``.
+    """Vector from ``root`` to ``partner``, smoothly fading to zero past per-hair ``ref_limit``.
 
     Preserves the full vector identically (factor ``1.0``) whenever ``||partner - root|| <=
-    ref_max_dist`` and fades smoothly to ``0.0`` by ``cutoff_scale * ref_max_dist`` so a
-    partner picked across a touching fold in the root pose cannot pull hair across an open gap.
+    ref_limit`` and fades smoothly to ``0.0`` by ``cutoff_scale * ref_limit`` so a partner
+    picked across a touching fold in the root pose cannot pull hair across an open gap.
     """
     if root.shape != partner.shape or root.ndim != 2 or root.shape[1] != 3:
         raise ValueError(f"root {root.shape} and partner {partner.shape} must match as (n, 3)")
-    if not math.isfinite(ref_max_dist) or ref_max_dist <= 0.0:
-        raise ValueError(f"ref_max_dist must be finite and positive, got {ref_max_dist}")
+    if ref_limit.shape != (len(root),):
+        raise ValueError(f"ref_limit must have shape ({len(root)},), got {ref_limit.shape}")
+    if not bool(np.isfinite(ref_limit).all()) or bool((ref_limit <= 0.0).any()):
+        raise ValueError("ref_limit entries must be finite and positive")
     if not math.isfinite(cutoff_scale) or cutoff_scale <= 1.0:
         raise ValueError(f"cutoff_scale must be finite and > 1.0, got {cutoff_scale}")
     delta = np.asarray(partner - root, dtype=np.float64)
     dist = np.linalg.norm(delta, axis=1)
-    fade = ramp(dist, cutoff_scale * ref_max_dist, ref_max_dist)
+    fade = ramp(dist, cutoff_scale * ref_limit, ref_limit)
     return np.asarray(delta * fade[:, None], dtype=np.float64)

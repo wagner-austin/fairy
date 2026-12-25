@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Final
 
 import numpy as np
+from bear_mesh import H
 from cat_fibres import nearest
 from cat_fields import (
     BoolField,
@@ -26,7 +27,7 @@ from cat_skin import RestSkin, Skin, areas, normals, points, pose_skin
 from mathutils import Vector
 from mathutils.kdtree import KDTree
 
-GUIDE_GAP: Final[float] = 0.0085 * 0.46  # metres between clump guides (0.00391 m)
+GUIDE_GAP: Final[float] = 0.0085 * H  # metres between clump guides
 WISP: Final[float] = 0.0019  # metres between the tips that neighbouring hairs share
 
 
@@ -44,12 +45,14 @@ class CoatRoots:
     guide: IntField  # (ng,) guide hair indices
     clump: IntField  # (n,) nearest guide index per hair in ROOT_POSE
     guide_ref_dist: Field  # (n,) root-to-guide distance in ROOT_POSE
+    guide_limit: Field  # (n,) per-hair fade start max(guide_ref_dist, GUIDE_GAP)
     guide_max_dist: float
     wisps: IntField  # (nw,) wisp lead hair indices
     wisp: IntField  # (n,) nearest wisp lead index per hair in ROOT_POSE
     wisp_ref_dist: Field  # (n,) root-to-wisp-lead distance in ROOT_POSE
+    wisp_limit: Field  # (n,) per-hair fade start max(wisp_ref_dist, WISP)
     wisp_max_dist: float
-    rows: IntField  # (n,) nearest skin vertex index per hair in ROOT_POSE
+    rows: IntField  # (n,) nearest corner of hair's own triangle in ROOT_POSE
     len_fac: Field  # (n,) interpolated guard-hair length in metres
     rnd: Field
     clump_rnd: Field
@@ -161,13 +164,17 @@ def draw_coat_roots(rest: RestSkin, count: int, seed: int) -> CoatRoots:
     guide_ref_dist = np.asarray(
         np.linalg.norm(ref_root[guide][clump] - ref_root, axis=1), dtype=np.float64
     )
+    guide_limit = np.asarray(np.maximum(guide_ref_dist, GUIDE_GAP), dtype=np.float64)
     wisp_ref_dist = np.asarray(
         np.linalg.norm(ref_root[wisps][wisp_rows] - ref_root, axis=1), dtype=np.float64
     )
-    rows = np.asarray(nearest(p_ref, ref_root, 0.0015), dtype=np.intp)
-    if (rows < 0).any():
-        raise RuntimeError(f"{mesh.name}: hair roots away from the skin")
-    len_fac = np.asarray((size_ref[ref_tv[tri]] * bary).sum(axis=1), dtype=np.float64)
+    wisp_limit = np.asarray(np.maximum(wisp_ref_dist, WISP), dtype=np.float64)
+    # Pick the nearest corner of each hair's own triangle in ROOT_POSE so no fold can borrow
+    # a vertex from another body part.
+    tri_verts = ref_tv[tri]
+    corner_dist = np.linalg.norm(p_ref[tri_verts] - ref_root[:, None, :], axis=2)
+    rows = np.asarray(tri_verts[np.arange(count), np.argmin(corner_dist, axis=1)], dtype=np.intp)
+    len_fac = np.asarray((size_ref[tri_verts] * bary).sum(axis=1), dtype=np.float64)
 
     fan_rng = np.random.default_rng(seed + 22)
     across, height = ear_place(ref_skin.skull)
@@ -201,10 +208,12 @@ def draw_coat_roots(rest: RestSkin, count: int, seed: int) -> CoatRoots:
         guide=guide,
         clump=clump,
         guide_ref_dist=guide_ref_dist,
+        guide_limit=guide_limit,
         guide_max_dist=float(guide_ref_dist.max()),
         wisps=wisps,
         wisp=wisp_rows,
         wisp_ref_dist=wisp_ref_dist,
+        wisp_limit=wisp_limit,
         wisp_max_dist=float(wisp_ref_dist.max()),
         rows=rows,
         len_fac=len_fac,
@@ -227,13 +236,15 @@ def measure_partner_gaps(roots: CoatRoots, posed_root: Field) -> dict[str, int |
     """Count guide and wisp pairs whose distance in ``posed_root`` more than doubled."""
     guide_now = np.linalg.norm(posed_root[roots.guide][roots.clump] - posed_root, axis=1)
     wisp_now = np.linalg.norm(posed_root[roots.wisps][roots.wisp] - posed_root, axis=1)
-    guide_doubled = int((guide_now > 2.0 * roots.guide_ref_dist).sum())
-    wisp_doubled = int((wisp_now > 2.0 * roots.wisp_ref_dist).sum())
+    guide_doubled = guide_now > 2.0 * roots.guide_ref_dist
+    wisp_doubled = wisp_now > 2.0 * roots.wisp_ref_dist
     return {
-        "guide_doubled_count": guide_doubled,
+        "guide_doubled_count": int(guide_doubled.sum()),
+        "guide_doubled_below_limit": int((guide_doubled & (guide_now <= roots.guide_limit)).sum()),
         "guide_ref_max_m": roots.guide_max_dist,
         "guide_now_max_m": float(guide_now.max()),
-        "wisp_doubled_count": wisp_doubled,
+        "wisp_doubled_count": int(wisp_doubled.sum()),
+        "wisp_doubled_below_limit": int((wisp_doubled & (wisp_now <= roots.wisp_limit)).sum()),
         "wisp_ref_max_m": roots.wisp_max_dist,
         "wisp_now_max_m": float(wisp_now.max()),
     }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import bpy
@@ -16,6 +17,38 @@ from mathutils import Matrix
 
 def _resolve_pose(pose: str | Pose) -> Pose:
     return pose_by_name(pose) if isinstance(pose, str) else pose
+
+
+def _purge_unused(remove_fn: Callable[[bpy.types.ID], None], blocks: list[bpy.types.ID]) -> None:
+    seen: set[int] = set()
+    for block in blocks:
+        if id(block) in seen:
+            continue
+        seen.add(id(block))
+        if block.users == 0:
+            remove_fn(block)
+
+
+def _drop_transient_objects(objects: list[bpy.types.Object]) -> None:
+    """Remove transient pose objects and any data-blocks or materials left without users."""
+    buckets: dict[str, list[bpy.types.ID]] = {"CURVES": [], "MESH": [], "CURVE": []}
+    materials: list[bpy.types.ID] = []
+    for old in objects:
+        data: bpy.types.ID | None = old.data
+        if data is not None:
+            if hasattr(data, "materials"):
+                materials.extend(mat for mat in data.materials if mat is not None)
+            if old.type in buckets:
+                buckets[old.type].append(data)
+        bpy.data.objects.remove(old, do_unlink=True)
+    removers: dict[str, Callable[[bpy.types.ID], None]] = {
+        "CURVES": bpy.data.hair_curves.remove,
+        "MESH": bpy.data.meshes.remove,
+        "CURVE": bpy.data.curves.remove,
+    }
+    for kind, remove_fn in removers.items():
+        _purge_unused(remove_fn, buckets[kind])
+    _purge_unused(bpy.data.materials.remove, materials)
 
 
 @dataclass
@@ -36,8 +69,7 @@ class CatSession:
         metrics: dict[str, int | float] | None = None,
     ) -> bpy.types.Object:
         """Pose the shared skin, comb the fixed roots and return the cat handle."""
-        for old in self._transient:
-            bpy.data.objects.remove(old, do_unlink=True)
+        _drop_transient_objects(self._transient)
         self._transient.clear()
         if self._handle is not None:
             self.rest.obj.parent = None

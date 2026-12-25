@@ -238,8 +238,3 @@ def pose_skin(rest: RestSkin, pose: Pose) -> Skin:
     rest.obj.data.vertices.foreach_set("co", place.astype(np.float32).ravel())
     rest.obj.data.update()
     return Skin(rest.obj, rest.stand, rest.skull, flow, rest.head, rest.leg, rest.tail, frame, fold)
-
-
-def build_skin(pose: Pose) -> Skin:
-    """Build the standing skin and pose it once."""
-    return pose_skin(build_rest_skin(), pose)
