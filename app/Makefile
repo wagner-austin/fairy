@@ -13,7 +13,9 @@
 # repository (MCPS), as fairy/art's do.
 
 MCPS ?= ../../MCPs
--include $(MCPS)/scripts/make/shell.mk
+ifneq ($(GITHUB_ACTIONS),true)
+include $(MCPS)/scripts/make/shell.mk
+endif
 
 # Where the page is served from: moonstone, the Pi behind the touchscreen,
 # over the tailnet.
