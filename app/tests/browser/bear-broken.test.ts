@@ -9,7 +9,8 @@
 import { afterEach, expect, it } from "vitest";
 import { commands } from "vitest/browser";
 
-import { startBear } from "../../src/bear/entry.js";
+import { BEAR_COMPANION_ID, DEFAULT_COMPANIONS } from "../../src/companions/bear.js";
+import { startCompanion } from "../../src/companions/engine.js";
 import { IMAGE_RETRY_DELAYS_MS } from "../../src/image-load.js";
 
 interface Page { readonly poster: HTMLImageElement; readonly canvas: HTMLCanvasElement; readonly meter: HTMLProgressElement }
@@ -33,14 +34,14 @@ it("does not go on to his art without the poster, and names it", async () => {
   // failure must make a fresh request, never inherit a successful poster.
   await commands.refuseRequests("**/bear/poster.webp?failure=poster");
   const { canvas } = page("/bear/poster.webp?failure=poster");
-  await expect(startBear(document)).rejects.toThrow("FAIRY_BEAR_ART: /bear/poster.webp could not be loaded. Reload the page to fetch it again.");
+  await expect(startCompanion(document, DEFAULT_COMPANIONS, BEAR_COMPANION_ID)).rejects.toThrow("FAIRY_BEAR_ART: /bear/poster.webp could not be loaded. Reload the page to fetch it again.");
   expect(canvas.dataset.clip).toBeUndefined();
 });
 
 it("does not wake him without every picture of his breathing, and names the one it could not load", async () => {
   await commands.refuseRequests("**/bear/spr_idle_03.webp");
   const { canvas, meter } = page();
-  const caught = await startBear(document).catch((error: unknown) => error);
+  const caught = await startCompanion(document, DEFAULT_COMPANIONS, BEAR_COMPANION_ID).catch((error: unknown) => error);
   expect(caught).toBeInstanceOf(Error);
   if (!(caught instanceof Error)) throw new Error("expected Error rejection");
   expect(caught.message).toBe("FAIRY_BEAR_ART: /bear/spr_idle_03.webp could not be loaded. Reload the page to fetch it again.");
@@ -58,7 +59,7 @@ it("wakes him and keeps him answering touches when a later picture is lost, and 
   const { poster, canvas, meter } = page();
   // The poster is on the page before the script starts, as it is on a quick connection.
   await poster.decode();
-  const bear = await startBear(document, () => 0);
+  const bear = await startCompanion(document, DEFAULT_COMPANIONS, BEAR_COMPANION_ID, { random: () => 0 });
   await expect(bear.loaded).rejects.toThrow("FAIRY_BEAR_ART: /bear/spr_look_07.webp could not be loaded. Reload the page to fetch it again.");
   expect(await commands.requestAttempts("**/bear/spr_look_07.webp")).toBe(IMAGE_RETRY_DELAYS_MS.length + 1);
   // The bar stays visible because the failed picture kept it short of 366.
@@ -78,7 +79,7 @@ it("recovers from transient failures on a wake sprite and a later sprite and fin
   await commands.failRequestsCount(laterPattern, 2, 502);
   const { poster, canvas, meter } = page("/bear/poster.webp?v=retry-transient");
   await poster.decode();
-  const bear = await startBear(document, () => 0, "retry-transient");
+  const bear = await startCompanion(document, DEFAULT_COMPANIONS, BEAR_COMPANION_ID, { random: () => 0, assetVersion: "retry-transient" });
   try {
     await bear.loaded;
     expect(canvas.dataset.clip).toBe("idle");

@@ -1,7 +1,8 @@
 /** Real touches, real art, and postponed arrivals through the page's own lifecycle. */
 import { afterEach, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import { startBear } from "../../src/bear/entry.js";
+import { BEAR_COMPANION_ID, DEFAULT_COMPANIONS } from "../../src/companions/bear.js";
+import { startCompanion } from "../../src/companions/engine.js";
 
 const frame = (): Promise<void> => new Promise(resolve => { requestAnimationFrame(() => { resolve(); }); });
 afterEach(async () => { await commands.releaseRequests(); });
@@ -10,7 +11,7 @@ it("requires a poster, canvas and progress bar, without requiring text or button
   const doc = document.implementation.createHTMLDocument();
   for (const markup of ["", "<canvas></canvas><progress></progress>", "<img><canvas></canvas>", "<img><progress></progress>"]) {
     doc.body.innerHTML = markup;
-    await expect(startBear(doc)).rejects.toThrow("FAIRY_BEAR_MARKUP");
+    await expect(startCompanion(doc, DEFAULT_COMPANIONS, BEAR_COMPANION_ID)).rejects.toThrow("FAIRY_BEAR_MARKUP");
   }
 });
 
@@ -22,7 +23,7 @@ it("runs lively cadence, waits for early taps, interrupts walks on direct bear t
   const canvas = document.querySelector("canvas");
   const meter = document.querySelector("progress");
   if (!canvas || !meter) throw new Error("Missing canvas or meter");
-  const starting = startBear(document, () => 0);
+  const starting = startCompanion(document, DEFAULT_COMPANIONS, BEAR_COMPANION_ID, { random: () => 0 });
   // No poster gate: bear art begins fetching immediately while poster.webp is still held, and never fetches sprites.json.
   await expect.poll(() => performance.getEntriesByType("resource").map(entry => new URL(entry.name).pathname).includes("/bear/clearing.webp"), { timeout: 5000 }).toBe(true);
   expect(performance.getEntriesByType("resource").map(entry => new URL(entry.name).pathname)).not.toContain("/bear/sprites.json");

@@ -4,7 +4,8 @@ import { commands } from "vitest/browser";
 
 import { loadBalloons } from "../../src/balloons/scene.js";
 import { Director } from "../../src/bear/director.js";
-import { startBear } from "../../src/bear/entry.js";
+import { BEAR_COMPANION_ID, DEFAULT_COMPANIONS } from "../../src/companions/bear.js";
+import { startCompanion } from "../../src/companions/engine.js";
 import { GROUND, Prop } from "../../src/bear/layout.js";
 import { openBear } from "../../src/bear/page.js";
 import { Scene, loadArt, picture } from "../../src/bear/scene.js";
@@ -134,7 +135,7 @@ it("renders a synthetic theme added to the registry with no other edit, and refu
 
 it("opens winter theme with balloons through openBear, supports grab/carry/scatter/restore, and refuses unknown themes", async () => {
   const canvas = markup();
-  const bear = await startBear(document, () => 0.1, "vwinter3", { theme: "winter" });
+  const bear = await startCompanion(document, DEFAULT_COMPANIONS, BEAR_COMPANION_ID, { random: () => 0.1, assetVersion: "vwinter3", theme: "winter" });
   const balloons = await loadBalloons("/balloons", "vwinter3");
   bear.addBalloons(balloons);
   try {

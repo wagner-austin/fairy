@@ -1,6 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { commands } from "vitest/browser";
-import { startBear } from "../../src/bear/entry.js";
+import { BEAR_COMPANION_ID, DEFAULT_COMPANIONS } from "../../src/companions/bear.js";
+import { startCompanion } from "../../src/companions/engine.js";
 import { openBear } from "../../src/bear/page.js";
 import { Happening, decodeReport } from "../../src/bear/report.js";
 import { loadBalloons } from "../../src/balloons/scene.js";
@@ -19,7 +20,7 @@ afterEach(async () => { await commands.releaseRequests(); });
 it("shares the clearing with interactive foil while bear controls still work", async () => {
   const canvas = markup();
   let choice = 0;
-  const bear = await startBear(document, () => choice);
+  const bear = await startCompanion(document, DEFAULT_COMPANIONS, BEAR_COMPANION_ID, { random: () => choice });
   const art = await loadBalloons("/balloons");
   bear.addBalloons(art);
   try {
@@ -105,7 +106,7 @@ it("keeps held touch momentum bounded and releases decoration contacts", async (
 
 it("picks up the dangling heart string, scatters letters while carrying, releases on heart tap, and restores tapped letters", async () => {
   const canvas = markup();
-  const bear = await startBear(document, () => 0.1);
+  const bear = await startCompanion(document, DEFAULT_COMPANIONS, BEAR_COMPANION_ID, { random: () => 0.1 });
   const art = await loadBalloons("/balloons");
   bear.addBalloons(art);
   try {
@@ -141,7 +142,7 @@ it("picks up the dangling heart string, scatters letters while carrying, release
 
 it("automatically grabs the dangling heart string when walking straight under it", async () => {
   const canvas = markup();
-  const bear = await startBear(document, () => 0.1);
+  const bear = await startCompanion(document, DEFAULT_COMPANIONS, BEAR_COMPANION_ID, { random: () => 0.1 });
   const art = await loadBalloons("/balloons");
   bear.addBalloons(art);
   try {
@@ -156,7 +157,7 @@ it("automatically grabs the dangling heart string when walking straight under it
 it("acquires the string during stopR when carry clips finish arriving mid-deceleration", async () => {
   await commands.holdRequests("**/bear/spr_carryIdle_00.webp?v=vstop");
   const canvas = markup();
-  const bear = await startBear(document, () => 0.1, "vstop");
+  const bear = await startCompanion(document, DEFAULT_COMPANIONS, BEAR_COMPANION_ID, { random: () => 0.1, assetVersion: "vstop" });
   const art = await loadBalloons("/balloons", "vstop");
   bear.addBalloons(art);
   try {
@@ -171,7 +172,7 @@ it("acquires the string during stopR when carry clips finish arriving mid-decele
 
 it("drags the balloon by its heart body or string with real mouse events to attach, anchor with hanging string, and re-drag", async () => {
   const canvas = markup();
-  const bear = await startBear(document, () => 0);
+  const bear = await startCompanion(document, DEFAULT_COMPANIONS, BEAR_COMPANION_ID, { random: () => 0 });
   const art = await loadBalloons("/balloons");
   bear.addBalloons(art);
   try {
@@ -228,7 +229,7 @@ it("drags the balloon by its heart body or string with real mouse events to atta
 it("drags the balloon by body or string with real touch events for anchor, seated attach, cancel, and poke", async () => {
   const canvas = markup();
   let choice = 0.9;
-  const bear = await startBear(document, () => choice);
+  const bear = await startCompanion(document, DEFAULT_COMPANIONS, BEAR_COMPANION_ID, { random: () => choice });
   const art = await loadBalloons("/balloons");
   bear.addBalloons(art);
   try {
