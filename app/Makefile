@@ -13,14 +13,14 @@
 # repository (MCPS), as fairy/art's do.
 
 MCPS ?= ../../MCPs
-include $(MCPS)/scripts/make/shell.mk
+-include $(MCPS)/scripts/make/shell.mk
 
 # Where the page is served from: moonstone, the Pi behind the touchscreen,
 # over the tailnet.
 DEPLOY_HOST ?= moonstone
 DEPLOY_DIR ?= fairy-app
 
-.PHONY: setup lint _lint-readonly test _test-unlocked check build build-balloons build-hosted verify-visual poster winter-poster deploy
+.PHONY: setup lint _lint-readonly test _test-unlocked check _build-unlocked build build-balloons build-hosted _verify-visual-unlocked verify-visual poster winter-poster deploy
 
 setup:
 	npm ci
@@ -43,11 +43,13 @@ check:
 	@echo "=== ALL CHECKS PASSED ==="
 
 # The page: the bear bundle, index.html (and bear.html alias), manifest, and bear art.
-build: setup
+_build-unlocked:
 	mkdir -p dist
 	npx esbuild src/bear/page.ts --bundle --format=esm --target=es2022 --minify --sourcemap --outfile=dist/bear.js --log-level=warning
 	cp static/index.html static/bear.html static/manifest.webmanifest dist/
 	cp -rL static/bear dist/
+
+build: setup _build-unlocked
 
 deploy: build
 	rsync -a --delete dist/ $(DEPLOY_HOST):$(DEPLOY_DIR)/
@@ -77,8 +79,10 @@ build-hosted: build build-balloons
 	node -e "import('./src/hosted/stamp.ts').then(m => m.runStampCli(process.argv.slice(1)))" dist-hosted
 
 # Run on a browser-capable worker; photographs the delivered bundle, not Vite.
-verify-visual: build
+_verify-visual-unlocked: _build-unlocked
 	node tests/delivery/bear.ts
+
+verify-visual: setup _verify-visual-unlocked
 
 # The bear page's poster is the built page's own first picture, which its
 # delivery check prints before it checks anything; asked for `poster`, it
