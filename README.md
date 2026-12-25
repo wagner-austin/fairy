@@ -8,17 +8,18 @@ Live on the tailnet at `https://moonstone.tailc6ff2a.ts.net/` (and `/bear.html`)
 
 ## What ships today
 
-- **Character & studio (`art/blender/`)**: A 0.46 m almond-brown plush stuffed bear modeled,
-  rigged, groomed with 2.8 million fur strands, and rendered in Blender 5.0.1 Cycles (OptiX,
-  36 mm / 85 mm camera, 192 samples, shadow-catcher floor) across **254 RGBA WebP sprites**
-  in **17 stop-motion clips**:
-  - Standing: `idle` (16, slow torso-only breathing at `0.25×` = `3 fps`), `look` (20), `wave` (24).
-  - Locomotion (all at `1.4×` = `16.8 fps` with rig-measured zero-slide ground travel):
-    2-step foot-pinned curved walking turns `turnR`/`turnL` (12 each, `0° → ±90°`),
-    `walkR`/`walkL` (12 each), and forward curved stop turns `stopR`/`stopL` (12 each, `±90° → 0°`).
-  - Seated life: `sitDown` (10), `standUp` (12), `sitIdle` (12, calm torso-only breathing at `0.25×`),
-    and five independent randomized seated fidgets (`sitLookL` 16, `sitLookR` 16, `sitFeet` 16,
-    bored-kid alternating knee-patting `sitPat` 20, `sitWave` 20).
+- **Bear studio (`art/blender/bear_*.py`, `balloon_*.py`)**: A 0.46 m almond-brown plush stuffed
+  bear modeled, rigged, groomed with 2.8 million fur strands, and rendered in Blender 5.0.1 Cycles
+  (OptiX, 36 mm / 85 mm camera, 192 samples, shadow-catcher floor) across **362 RGBA WebP sprites**
+  in **27 stop-motion clips** (254 base frames across 17 clips plus 108 grab/carry frames across
+  10 clips), alongside the interactive Cycles foil balloons and woodland/winter clearing plates.
+- **Emma / Parker cat & living room studio (`art/blender/cat_*.py`)**: A seal-point cat (Parker)
+  groomed with 2.6 million strands on fixed follicles (`cat_roots.py`), posed by immutable `Pose`
+  values (`cat_pose.py`), and staged in a furnished living room (`cat_room.py`) with pinned public
+  room sources (`assets/room-sources/sources.sha256`), a build-only verification baseline
+  (`assets/cat-sources/build-record.json`), and resumable clip rendering (`cat_clips.py`). Two
+  derived private inputs (`sculpt.npz`, `tones.npz`) stay off git with pinned SHA-256 hashes; see
+  [docs/ART-PLAYBOOK.md](docs/ART-PLAYBOOK.md) and [docs/PARKER-MOTION.md](docs/PARKER-MOTION.md).
 - **App (`app/src/bear/`)**: Zero-framework TypeScript and HTML5 Canvas 2D laid out at 1600×720
   and scaled to fit the display, compositing the bear inside a 2.5D layered painted woodland
   clearing (`clearing`, background `mushroom` and `rock`, foreground `grasses`) with drifting dust
@@ -32,9 +33,10 @@ Live on the tailnet at `https://moonstone.tailc6ff2a.ts.net/` (and `/bear.html`)
     holding early taps, and reports load/error beacons via `sendBeacon` to moonstone's
     `/api/client-log` sink (`/var/log/fairy/client.log`).
 - **Verification (`art/` and `app/`)**:
-  - `art/`: `python -m fairy_art verify-bear --studio blender ../app/static/bear` verifies all
-    four Blender studio modules, `sprites.json`, `provenance.json`, and all 254 sprite SHA-256
-    digests at 100% test/branch coverage and 0 surviving mutants.
+  - `art/`: `make -C art check` runs guards, ruff, mypy, pytest at 100% statement/branch coverage,
+    mutation checks, and `verify-bear`, `verify-winter`, `verify-balloons`, and `verify-cat`
+    (checking cat studio modules, `assets/room-sources/sources.sha256`, and
+    `assets/cat-sources/build-record.json`).
   - `app/`: Strict TypeScript, ESLint, Vitest node + headless Chromium browser suites at 100%
     statements/branches/functions/lines (including ground-band, provenance, and staged-load checks),
     plus `tests/delivery/bear.ts` verifying the built `dist/` bundle.
@@ -44,9 +46,12 @@ Live on the tailnet at `https://moonstone.tailc6ff2a.ts.net/` (and `/bear.html`)
 
 ## Repository layout
 
-- `app/` — Zero-framework TypeScript Canvas 2D companion app, tests, and shipped `static/bear/` assets.
-- `art/` — Blender Cycles bear studio (`art/blender/`) and `fairy_art` manifest/provenance verifier.
+- `app/` — Zero-framework TypeScript Canvas 2D companion app, tests, and shipped `static/{bear,winter}/` assets.
+- `art/` — Blender 5.0.1 Cycles studios (`art/blender/` for Bear, balloons, and Emma's cat/living room) and the `fairy_art` manifest, provenance, and source verifier.
 - `assets/bear-sources/` — Archived source paintings referenced by `app/static/bear/provenance.json`.
-- `docs/` — [Plan](docs/PLAN.md), [repository state](docs/REPOSITORY.md), and [cognition research](docs/cognition-research/architecture.md).
+- `assets/balloons/` and `assets/balloon-sources/` — Foil balloon sprites, manifests, and offline HDRI/reference metadata.
+- `assets/cat-sources/` — Documentation and committed build-only verification record (`build-record.json`) for Parker; private derived inputs stay off git.
+- `assets/room-sources/` — Pinned public textures, plant meshes, prints, solved cloth, and `sources.sha256` for Emma's living room.
+- `docs/` — [Plan](docs/PLAN.md), [art playbook](docs/ART-PLAYBOOK.md), [Parker motion plan](docs/PARKER-MOTION.md), [repository state](docs/REPOSITORY.md), and [cognition research](docs/cognition-research/architecture.md).
 
 Work is tracked in board room `fairy` (canonical checkout `/home/corvis/PROJECTS/fairy` on `main`).
