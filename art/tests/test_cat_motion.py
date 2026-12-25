@@ -86,7 +86,7 @@ def _synthetic_cat_mesh() -> tuple[FloatArr, FloatArr, FloatArr, FloatArr, IntAr
 def test_five_clips_start_at_curled_and_respect_step_table() -> None:
     """Every clip starts at POSES['curled'], matches its frame count, and obeys step bounds."""
     assert set(cat_motion.CLIPS) == {"breathe", "look-right", "look-left", "tail", "lids"}
-    assert len(cat_motion.CLIPS["breathe"]) == 16
+    assert len(cat_motion.CLIPS["breathe"]) == 19
     assert len(cat_motion.CLIPS["look-right"]) == 15
     assert len(cat_motion.CLIPS["look-left"]) == 15
     assert len(cat_motion.CLIPS["tail"]) == 15
@@ -98,7 +98,7 @@ def test_five_clips_start_at_curled_and_respect_step_table() -> None:
     with pytest.raises(ValueError, match="breathe, look-right, look-left, tail, lids"):
         cat_motion.clip_by_name("walk")
 
-    # Breathe: 0 -> 1.5 mm, every step <= 0.2 mm.
+    # Breathe: 0 -> 4.0 mm over 19 half-cycle frames (36-frame / 3.0 s / 20 bpm cycle), step <= 0.4 mm.
     breaths = [pose.breath for pose in cat_motion.CLIPS["breathe"]]
     assert math.isclose(breaths[-1], cat_motion.BREATH_PEAK_M, abs_tol=1e-12)
     breath_steps = [abs(b - a) for a, b in itertools.pairwise(breaths)]

@@ -36,8 +36,8 @@ _NECK_WEIGHTS: Final[tuple[float, ...]] = (0.0, 0.35, 0.70, 1.0)
 _TAIL_WEIGHTS: Final[tuple[float, ...]] = (0.0, 0.0, 0.0, 0.0, 0.15, 0.45, 0.80, 1.0)
 
 #: Maximum step bounds from ``docs/PARKER-MOTION.md``.
-BREATH_PEAK_M: Final[float] = 0.0015
-BREATH_MAX_STEP_M: Final[float] = 0.0002
+BREATH_PEAK_M: Final[float] = 0.0040
+BREATH_MAX_STEP_M: Final[float] = 0.0004
 LOOK_PEAK_DEG: Final[float] = 25.0
 LOOK_NOD_DEG: Final[float] = 3.0
 LOOK_MAX_STEP_DEG: Final[float] = 3.0
@@ -85,7 +85,7 @@ def _build_breathe() -> tuple[Pose, ...]:
     rest = POSES["curled"]
     return tuple(
         rest if i == 0 else replace(rest, breath=BREATH_PEAK_M * t)
-        for i, t in enumerate(_half_cosine(16))
+        for i, t in enumerate(_half_cosine(19))
     )
 
 
