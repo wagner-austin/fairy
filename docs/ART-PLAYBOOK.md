@@ -134,7 +134,22 @@ blender -b --factory-startup -t 6 --python-exit-code 1 --python art/blender/cat_
   standing cat, and `lie` and `face` for the curled one. One run builds one pose.
 - `--crop left,top,right,bottom` renders one part of the frame at final scale.
 - `--save` also writes the editable scene.
-- Each run writes `render.json` with command, device, samples, seed and hashes.
+- Each run writes `render.json` with command, device, samples, seed, `cat_code_sha256` and hashes.
+
+For motion clips (`breathe`, `look-right`, `look-left`, `tail`, `lids`), run the
+comb gate once per non-`lids` clip and then render bounded, resumable frame ranges
+in one kept-in-memory room:
+
+```bash
+blender -b --factory-startup -t 6 --python-exit-code 1 --python art/blender/cat_clips.py -- --comb-only --clip breathe --out /tmp/parker-breathe
+blender -b --factory-startup -t 6 --python-exit-code 1 --python art/blender/cat_clips.py -- --clip breathe --start 0 --end 16 --max-frames 8 --max-seconds 3540 --samples 64 --out /tmp/parker-breathe
+```
+
+- `cat_clips.py` refuses before building if the live `cat_code_sha256` disagrees
+  with `assets/cat-sources/build-record.json` or if a comb-gated clip lacks a
+  matching passing `comb-gate.json`.
+- Each finished frame writes `frame_NNN.png`, `frame_NNN_groups.exr` (`sun`,
+  `sky`, `lamp` passes kept apart), and `frame_NNN.json` (last, atomically).
 
 The render stops if Cycles is not on the GPU or if a denoiser is on. A denoiser
 smears single hairs, so more samples are the only cure for grain.

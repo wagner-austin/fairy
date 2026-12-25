@@ -33,7 +33,7 @@ own part of the picture, so breathing goes on while she looks round.
 | `look-right` | head, 25 degrees to the right of the picture, slight nod | 1.25 s out, any hold, 1.25 s back | 15 | 3 degrees |
 | `look-left` | head, 25 degrees to the left, where the lamp stands | as above | 15 | 3 degrees |
 | `tail` | end of the tail, 30 degrees up | 1.25 s up and 1.25 s down | 15 | 4 degrees |
-| `lids` | both eyes, open to closed | blink 0.5 s, slow blink 2 s | 8 | one eighth |
+| `lids` | both eyes, open to closed | blink 0.5 s, slow blink 2 s | 9 (rest + 8 steps) | one eighth |
 
 This makes 69 frames. An ear twitch is left for a second version: it needs a
 control that the pose does not have yet.
@@ -43,8 +43,10 @@ Sleeping cats breathe about 21 times a minute and resting cats somewhat faster
 blink is a few half blinks and then a longer narrowing or closing
 ([Humphrey 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7536207/)).
 
-A clip is a list of `Pose` values in `cat_pose.py`. Breath is the one new field.
-It must be zero at the neck, paws, tail and pad.
+A clip is a list of `Pose` values in `cat_motion.py`. `Pose` in `cat_pose.py`
+takes two new fields: `breath` (rib expansion, zero at the neck, paws, tail and
+pad) and `close` (uniform share of the resting eye opening closed from upper to
+lower margin across the whole width of the eye).
 
 ## What was measured
 
