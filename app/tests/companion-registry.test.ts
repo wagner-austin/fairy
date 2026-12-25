@@ -53,6 +53,7 @@ it("validates strict companion descriptors and fails closed on invalid or unknow
   expect(() => parseCompanionDescriptor({ ...validNoBalloons, id: "Owl" })).toThrow("FAIRY_COMPANION_DESCRIPTOR: id:");
   expect(() => parseCompanionDescriptor({ ...validNoBalloons, assetRoot: "relative/path" })).toThrow("FAIRY_COMPANION_DESCRIPTOR: assetRoot:");
   expect(() => parseCompanionDescriptor({ ...validNoBalloons, assetRoot: "/trailing/" })).toThrow("FAIRY_COMPANION_DESCRIPTOR: assetRoot:");
+  expect(() => parseCompanionDescriptor({ ...validNoBalloons, assetRoot: "/double//slash" })).toThrow("FAIRY_COMPANION_DESCRIPTOR: assetRoot:");
   expect(() => parseCompanionDescriptor({ ...validNoBalloons, defaultTheme: "" })).toThrow("FAIRY_COMPANION_DESCRIPTOR: defaultTheme:");
   expect(() => parseCompanionDescriptor({ ...validNoBalloons, stageHeight: 0 })).toThrow("FAIRY_COMPANION_DESCRIPTOR: stageHeight:");
   expect(() => parseCompanionDescriptor({ ...validNoBalloons, stageHeight: 720.5 })).toThrow("FAIRY_COMPANION_DESCRIPTOR: stageHeight:");
