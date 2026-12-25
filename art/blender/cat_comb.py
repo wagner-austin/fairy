@@ -153,6 +153,39 @@ def write_comb_gate_record(out_dir: Path, record: CombGateRecord) -> Path:
     return target
 
 
+def _require_float_field(gate_path: Path, raw: dict[object, object], field: str) -> float:
+    """Return a required numeric field from ``comb-gate.json`` or refuse by field name."""
+    val = raw.get(field)
+    if not isinstance(val, int | float) or isinstance(val, bool):
+        raise RuntimeError(f"{gate_path} is missing numeric {field!r}")
+    return float(val)
+
+
+def _check_gate_identity(
+    gate_path: Path,
+    raw: dict[object, object],
+    clip: str,
+    cat_code_sha256: str,
+    hairs: int,
+    seed: int,
+) -> str:
+    """Verify key fields of ``comb-gate.json`` and return the stored cat digest."""
+    if raw.get("clip") != clip:
+        raise RuntimeError(f"{gate_path} mismatch on 'clip': {raw.get('clip')!r} != {clip!r}")
+    stored_digest = raw.get("cat_code_sha256")
+    if not isinstance(stored_digest, str) or not hmac.compare_digest(
+        stored_digest, cat_code_sha256
+    ):
+        raise RuntimeError(
+            f"{gate_path} mismatch on 'cat_code_sha256': {stored_digest!r} != {cat_code_sha256!r}"
+        )
+    if raw.get("hairs") != hairs:
+        raise RuntimeError(f"{gate_path} mismatch on 'hairs': {raw.get('hairs')!r} != {hairs!r}")
+    if raw.get("seed") != seed:
+        raise RuntimeError(f"{gate_path} mismatch on 'seed': {raw.get('seed')!r} != {seed!r}")
+    return stored_digest
+
+
 def require_passing_comb_gate(
     out_dir: Path,
     clip: str,
@@ -174,24 +207,26 @@ def require_passing_comb_gate(
     raw: object = json.loads(gate_path.read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
         raise RuntimeError(f"{gate_path} is not a JSON object")
-    if raw.get("clip") != clip:
-        raise RuntimeError(f"{gate_path} mismatch on 'clip': {raw.get('clip')!r} != {clip!r}")
-    stored_digest = raw.get("cat_code_sha256")
-    if not isinstance(stored_digest, str) or not hmac.compare_digest(
-        stored_digest, cat_code_sha256
-    ):
+    stored_digest = _check_gate_identity(gate_path, raw, clip, cat_code_sha256, hairs, seed)
+    angle_deg = _require_float_field(gate_path, raw, "angle_deg")
+    threshold = _require_float_field(gate_path, raw, "threshold")
+    max_fraction = _require_float_field(gate_path, raw, "max_fraction")
+    if angle_deg > COMB_MAX_ANGLE_DEG:
         raise RuntimeError(
-            f"{gate_path} mismatch on 'cat_code_sha256': {stored_digest!r} != {cat_code_sha256!r}"
+            f"{gate_path} mismatch on 'angle_deg': {angle_deg!r} > {COMB_MAX_ANGLE_DEG!r}"
         )
-    if raw.get("hairs") != hairs:
-        raise RuntimeError(f"{gate_path} mismatch on 'hairs': {raw.get('hairs')!r} != {hairs!r}")
-    if raw.get("seed") != seed:
-        raise RuntimeError(f"{gate_path} mismatch on 'seed': {raw.get('seed')!r} != {seed!r}")
-    if raw.get("passed") is not True:
+    if threshold > COMB_MAX_FRACTION:
+        raise RuntimeError(
+            f"{gate_path} mismatch on 'threshold': {threshold!r} > {COMB_MAX_FRACTION!r}"
+        )
+    if raw.get("passed") is not True or max_fraction > threshold:
         raise RuntimeError(
             f"{gate_path} did not pass comb gate "
-            f"(max_fraction={raw.get('max_fraction')!r}, threshold={raw.get('threshold')!r})"
+            f"(max_fraction={max_fraction!r}, threshold={threshold!r})"
         )
+    commit = raw.get("commit")
+    if not isinstance(commit, str) or not commit:
+        raise RuntimeError(f"{gate_path} is missing non-empty 'commit'")
     steps_raw = raw.get("steps")
     if not isinstance(steps_raw, list) or not steps_raw:
         raise RuntimeError(f"{gate_path} is missing non-empty 'steps'")
@@ -200,10 +235,10 @@ def require_passing_comb_gate(
         cat_code_sha256=stored_digest,
         hairs=hairs,
         seed=seed,
-        commit=str(raw.get("commit", "")),
-        angle_deg=float(raw.get("angle_deg", COMB_MAX_ANGLE_DEG)),
-        threshold=float(raw.get("threshold", COMB_MAX_FRACTION)),
-        max_fraction=float(raw.get("max_fraction", 0.0)),
+        commit=commit,
+        angle_deg=angle_deg,
+        threshold=threshold,
+        max_fraction=max_fraction,
         passed=True,
         steps=steps_raw,
     )

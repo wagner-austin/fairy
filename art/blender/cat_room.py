@@ -110,17 +110,37 @@ def _populate_collection(
     *,
     exclude: bool = False,
 ) -> bpy.types.Collection:
-    """Create a fresh collection ``name`` linked to ``desired`` and optionally mark EXCLUDE."""
-    existing = bpy.data.collections.get(name)
-    if existing is not None:
-        bpy.data.collections.remove(existing)
-    collection = bpy.data.collections.new(name)
+    """Create or refill ``name`` in place so every lamp keeps its collection pointer."""
+    collection = bpy.data.collections.get(name)
+    if collection is None:
+        collection = bpy.data.collections.new(name)
+    desired_names = {obj.name for obj in desired}
+    stale = [obj.name for obj in collection.objects if obj.name not in desired_names]
+    if stale:
+        raise RuntimeError(
+            f"light-linking collection {name!r} still holds stale objects: {', '.join(stale)}"
+        )
+    current_names = {obj.name for obj in collection.objects}
     for obj in desired:
-        collection.objects.link(obj)
+        if obj.name not in current_names:
+            collection.objects.link(obj)
+            current_names.add(obj.name)
     if exclude:
         for entry in collection.collection_objects:
             entry.light_linking.link_state = "EXCLUDE"
     return collection
+
+
+def _cat_lit_collections(
+    fur: list[bpy.types.Object],
+    films: list[bpy.types.Object],
+    balls: list[bpy.types.Object],
+) -> dict[str, bpy.types.Collection]:
+    """Create or refill the cat's three ``Lit: *`` light-linking collections in place."""
+    return {
+        name: _populate_collection(f"Lit: {name}", parts)
+        for name, parts in (("coat", fur), ("coat and eyes", [*fur, *balls]), ("wet eyes", films))
+    }
 
 
 def _key(cat: bpy.types.Object, seat: Triple) -> None:
@@ -132,10 +152,7 @@ def _key(cat: bpy.types.Object, seat: Triple) -> None:
     view would gleam, with a hard edge wherever the body bends.
     """
     fur, films, balls = _cat_lighting_groups(cat)
-    lit = {
-        name: _populate_collection(f"Lit: {name}", parts)
-        for name, parts in (("coat", fur), ("coat and eyes", [*fur, *balls]), ("wet eyes", films))
-    }
+    lit = _cat_lit_collections(fur, films, balls)
     white, cool = (1.0, 1.0, 1.0), (0.82, 0.90, 1.0)
     boxes = [
         (name, "coat and eyes", spot, (w, h), watts, hue)
@@ -177,27 +194,10 @@ def _sun_misses(scene: bpy.types.Scene, cat: bpy.types.Object) -> None:
 
 
 def rebind_cat(scene: bpy.types.Scene, cat: bpy.types.Object, seat: Triple) -> None:
-    """Place a rebuilt ``cat`` at ``seat`` and rebind all room light-linking collections."""
+    """Place a rebuilt ``cat`` at ``seat`` and refill room light-linking collections in place."""
     cat.location = seat
     fur, films, balls = _cat_lighting_groups(cat)
-    lit = {
-        "coat": _populate_collection("Lit: coat", fur),
-        "coat and eyes": _populate_collection("Lit: coat and eyes", [*fur, *balls]),
-        "wet eyes": _populate_collection("Lit: wet eyes", films),
-    }
-    box_groups = {
-        "Cat Key": "coat and eyes",
-        "Cat Fill": "coat and eyes",
-        "Cat Left": "coat",
-        "Cat Right": "coat",
-        "Cat Low": "coat",
-        "Cat Rim": "coat",
-        "Cat Window": "wet eyes",
-    }
-    for box_name, group_name in box_groups.items():
-        box = scene.objects[box_name]
-        box.light_linking.receiver_collection = lit[group_name]
-        box.light_linking.blocker_collection = lit[group_name]
+    _cat_lit_collections(fur, films, balls)
     _spare(scene.objects["Room bounce"], [*films, *balls])
     _sun_misses(scene, cat)
 

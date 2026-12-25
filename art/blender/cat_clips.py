@@ -37,12 +37,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--height", type=int, default=2160)
     parser.add_argument("--crop", default="", help="left,top,right,bottom override in pixels")
     parser.add_argument(
-        "--build-record",
-        type=Path,
-        default=None,
-        help="path to build-record.json (defaults to assets/cat-sources/build-record.json)",
-    )
-    parser.add_argument(
         "--comb-only",
         action="store_true",
         help="run the trunk comb-direction gate without rendering and write comb-gate.json",
@@ -148,12 +142,14 @@ def _save_png_and_groups_exr(
     result_img = bpy.data.images["Render Result"]
     settings = scene.render.image_settings
 
+    settings.media_type = "IMAGE"
     settings.file_format = "PNG"
     settings.color_mode = "RGBA"
     settings.color_depth = "8"
     result_img.save_render(str(png_tmp), scene=scene)
     os.replace(png_tmp, png_path)
 
+    settings.media_type = "MULTI_LAYER_IMAGE"
     settings.file_format = "OPEN_EXR_MULTILAYER"
     settings.color_mode = "RGBA"
     settings.color_depth = "16"
@@ -161,6 +157,7 @@ def _save_png_and_groups_exr(
     result_img.save_render(str(exr_tmp), scene=scene)
     os.replace(exr_tmp, exr_path)
 
+    settings.media_type = "IMAGE"
     settings.file_format = "PNG"
 
 
@@ -201,7 +198,7 @@ def main() -> None:
         file_sha256,
         frame_paths,
         frame_tmp_paths,
-        inspect_frame,
+        plan_clip_frames,
         read_proc_memory_bytes,
         should_stop_for_budget,
     )
@@ -216,9 +213,8 @@ def main() -> None:
     from cat_sources import DEFAULT_BUILD_RECORD, render_provenance, require_matching_cat_digest
 
     args = parse_args()
-    record_path = DEFAULT_BUILD_RECORD if args.build_record is None else args.build_record
     # Fail closed BEFORE building skin or room if cat Blender sources differ from build-record.json.
-    require_matching_cat_digest(studio_dir, record_path)
+    require_matching_cat_digest(studio_dir, DEFAULT_BUILD_RECORD)
     provenance = render_provenance(SHA256, TONES, studio_dir=studio_dir)
 
     poses = clip_by_name(args.clip)
@@ -259,17 +255,14 @@ def main() -> None:
         "sources_sha256": provenance["sources_sha256"],
     }
 
-    completed: list[int] = []
-    pending: list[int] = []
-    for idx in range(args.start, end):
-        expected_key = {**base_key, "frame": idx}
-        if inspect_frame(args.out, idx, expected_key):
-            completed.append(idx)
-        else:
-            pending.append(idx)
-
-    if args.max_frames is not None:
-        pending = pending[: args.max_frames]
+    completed, pending = plan_clip_frames(
+        args.out,
+        len(poses),
+        args.start,
+        end,
+        base_key,
+        max_frames=args.max_frames,
+    )
 
     if not pending:
         _write_clip_summary(args.out, args.clip, len(poses), crop_list, args, provenance, completed)

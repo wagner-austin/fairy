@@ -132,6 +132,29 @@ def inspect_frame(
     return True
 
 
+def plan_clip_frames(
+    out_dir: Path,
+    total_frames: int,
+    start: int,
+    end: int,
+    base_key: Mapping[str, object],
+    *,
+    max_frames: int | None = None,
+) -> tuple[list[int], list[int]]:
+    """Inspect all frames for ``completed`` and select pending ones in ``[start, end)``."""
+    completed: list[int] = []
+    pending: list[int] = []
+    for idx in range(total_frames):
+        expected_key: dict[str, object] = {**base_key, "frame": idx}
+        if inspect_frame(out_dir, idx, expected_key):
+            completed.append(idx)
+        elif start <= idx < end:
+            pending.append(idx)
+    if max_frames is not None:
+        pending = pending[:max_frames]
+    return completed, pending
+
+
 def should_stop_for_budget(
     elapsed_seconds: float,
     longest_frame_seconds: float,
