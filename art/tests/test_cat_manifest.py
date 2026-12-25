@@ -529,7 +529,7 @@ def test_cat_sources_load_time_and_render_provenance_helpers(tmp_path: Path) -> 
     with pytest.raises(RuntimeError, match="is missing"):
         cat_sources.verify_room_source(wood, repo_root=repo, sources_file=manifest)
 
-    with pytest.raises(RuntimeError, match="git rev-parse HEAD failed"):
+    with pytest.raises(RuntimeError, match="git show HEAD failed"):
         cat_sources.git_commit_sha(tmp_path)
 
     with pytest.raises(RuntimeError, match="room sources manifest is missing"):
@@ -620,6 +620,113 @@ def test_render_provenance_accepts_clean_repo_and_refuses_dirty_art_or_assets(
     non_git.mkdir()
     with pytest.raises(RuntimeError, match="git status failed"):
         cat_sources.git_dirty_paths(non_git)
+
+
+def test_git_commit_sha_unwraps_fleet_stage_commit_only_when_exact(tmp_path: Path) -> None:
+    """Unwrap synthetic fleet export commits with matching parent trees; refuse orphan stages."""
+    # 1. Plain commit: returns HEAD itself.
+    repo_plain = tmp_path / "plain"
+    repo_plain.mkdir()
+    (repo_plain / "hello.txt").write_text("v1\n", encoding="utf-8")
+    _git(repo_plain, "init", "-b", "main")
+    _git(repo_plain, "config", "user.name", "Test User")
+    _git(repo_plain, "config", "user.email", "test@example.com")
+    _git(repo_plain, "add", ".")
+    _git(repo_plain, "commit", "-m", "plain commit")
+    pushed_sha = _git(repo_plain, "rev-parse", "HEAD")
+    assert cat_sources.git_commit_sha(repo_plain) == pushed_sha
+
+    # 2. Fleet stage commit on top of the pushed commit (same tree): unwraps to pushed_sha.
+    _git(
+        repo_plain,
+        "-c",
+        f"user.name={cat_sources.FLEET_EXPORT_AUTHOR_NAME}",
+        "-c",
+        f"user.email={cat_sources.FLEET_EXPORT_AUTHOR_EMAIL}",
+        "commit",
+        "--allow-empty",
+        "-m",
+        "fleet export fairy-art-diphtheria-1798213468",
+    )
+    stage_sha = _git(repo_plain, "rev-parse", "HEAD")
+    assert stage_sha != pushed_sha
+    assert cat_sources.git_commit_sha(repo_plain) == pushed_sha
+
+    # 3. Same subject & fleet author but changes a file (tree differs): returns HEAD itself.
+    (repo_plain / "hello.txt").write_text("v2\n", encoding="utf-8")
+    _git(repo_plain, "add", "hello.txt")
+    _git(
+        repo_plain,
+        "-c",
+        f"user.name={cat_sources.FLEET_EXPORT_AUTHOR_NAME}",
+        "-c",
+        f"user.email={cat_sources.FLEET_EXPORT_AUTHOR_EMAIL}",
+        "commit",
+        "-m",
+        "fleet export fairy-art-diphtheria-1798213469",
+    )
+    changed_sha = _git(repo_plain, "rev-parse", "HEAD")
+    assert cat_sources.git_commit_sha(repo_plain) == changed_sha
+
+    # 4. Same subject & empty tree but non-fleet author: returns HEAD itself.
+    _git(
+        repo_plain,
+        "commit",
+        "--allow-empty",
+        "-m",
+        "fleet export fairy-art-diphtheria-1798213470",
+    )
+    human_subject_sha = _git(repo_plain, "rev-parse", "HEAD")
+    assert cat_sources.git_commit_sha(repo_plain) == human_subject_sha
+
+    # 5. Fleet stage commit without a parent (root export): refused, never recorded.
+    repo_orphan = tmp_path / "orphan-stage"
+    repo_orphan.mkdir()
+    (repo_orphan / "hello.txt").write_text("staged\n", encoding="utf-8")
+    _git(repo_orphan, "init", "-b", "main")
+    _git(repo_orphan, "add", ".")
+    _git(
+        repo_orphan,
+        "-c",
+        f"user.name={cat_sources.FLEET_EXPORT_AUTHOR_NAME}",
+        "-c",
+        f"user.email={cat_sources.FLEET_EXPORT_AUTHOR_EMAIL}",
+        "commit",
+        "-m",
+        "fleet export fairy-art-diphtheria-1798213471",
+    )
+    orphan_sha = _git(repo_orphan, "rev-parse", "HEAD")
+    orphan_match = rf"parentless synthetic fleet export commit {orphan_sha}"
+    with pytest.raises(RuntimeError, match=orphan_match):
+        cat_sources.git_commit_sha(repo_orphan)
+
+    # 6. render_provenance consumer path records the pushed commit inside a staged repo.
+    repo_staged, staged_manifest = _make_room_sources(tmp_path / "staged-prov")
+    staged_blender = repo_staged / "art" / "blender"
+    staged_blender.mkdir(parents=True)
+    for name in ("cat_preview.py", "cat_cloth.py", "cat_clips.py"):
+        (staged_blender / name).write_text("def main() -> None:\n    pass\n", encoding="utf-8")
+    _git(repo_staged, "init", "-b", "main")
+    _git(repo_staged, "config", "user.name", "Test User")
+    _git(repo_staged, "config", "user.email", "test@example.com")
+    _git(repo_staged, "add", ".")
+    _git(repo_staged, "commit", "-m", "pushed commit")
+    real_commit = _git(repo_staged, "rev-parse", "HEAD")
+    _git(
+        repo_staged,
+        "-c",
+        f"user.name={cat_sources.FLEET_EXPORT_AUTHOR_NAME}",
+        "-c",
+        f"user.email={cat_sources.FLEET_EXPORT_AUTHOR_EMAIL}",
+        "commit",
+        "--allow-empty",
+        "-m",
+        "fleet export fairy-art-diphtheria-1798213472",
+    )
+    staged_prov = cat_sources.render_provenance(
+        PIN_A, PIN_B, repo_root=repo_staged, sources_file=staged_manifest
+    )
+    assert staged_prov["commit"] == real_commit
 
 
 def test_blender_load_and_render_wiring_points_to_cat_sources() -> None:
