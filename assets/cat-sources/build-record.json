@@ -1,5 +1,5 @@
 {
-  "commit": "40d7a4a5bd30490bfda81c252ef9a86534a0b855",
+  "commit": "0ac131720bd567fd2edbc90f55e1f270be83a355",
   "blender": "5.0.1",
   "hairs": 2600000,
   "seed": 7,
@@ -38,17 +38,17 @@
       "hair_count": 2600000,
       "hair_points_per_strand": 8,
       "hair_points_count": 20800000,
-      "root_array_sha256": "e6dee1ce96e9b683b432cbbc21855457c6929496aad9d99781ef33ff94787cd7",
+      "root_array_sha256": "ee46c9925646953226c49bc36dcb504cd551488c4b947c12a1ca68e71b6e8756",
       "root_array_mean": [
-        3.41216433576218e-05,
-        -0.05885156468079886,
-        0.20270905386323154
+        0.005188997054179747,
+        -0.05367501679493738,
+        0.20817276919250619
       ],
-      "hair_points_sha256": "e7655e7cfe12a2c8bd4d4962c4b450143aa3fe65cd205bb2bd258a0346367a4e",
+      "hair_points_sha256": "40d29f7cf179e57eb3a1b29ad1a16285584ec2aea5e4ff79914be2bbb0484172",
       "hair_points_mean": [
-        0.000105085439371866,
-        -0.05667492034790385,
-        0.2009307880432948
+        0.005329632014402552,
+        -0.05144895959643487,
+        0.2063955963860394
       ],
       "builds_agree": true,
       "build_agreement": {
@@ -95,11 +95,11 @@
         0.00771988430789069,
         0.0937211874496532
       ],
-      "hair_points_sha256": "feafe956b66c259017918258b571a622bd0d157f76e7c75446d3c23f6f2de4eb",
+      "hair_points_sha256": "c09cff9c78257267c2ba18bf43ca820a0069ee2c853e100ca05b95b5e282dd7e",
       "hair_points_mean": [
-        0.03377991421341065,
-        0.007923819775385827,
-        0.0924035685132715
+        0.03377894152032743,
+        0.007924214360377263,
+        0.09239911595589007
       ],
       "builds_agree": true,
       "build_agreement": {
