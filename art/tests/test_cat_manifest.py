@@ -57,6 +57,10 @@ def _make_cat_studio(root: Path) -> Path:
         "from cat_helper import helper\n\ndef main() -> None:\n    _ = helper\n",
         encoding="utf-8",
     )
+    (studio / "cat_clips.py").write_text(
+        "from cat_helper import helper\n\ndef main() -> None:\n    _ = helper\n",
+        encoding="utf-8",
+    )
     (studio / "cat_sculpt.py").write_text(
         f'X, Y = 1, 2\nSHA256 = "{PIN_A}"\n',
         encoding="utf-8",
@@ -139,7 +143,7 @@ def _sample_record(
 
 def test_documented_cat_manifest_constants() -> None:
     """Contract constants match the audited cat studio layout."""
-    assert CAT_ENTRYPOINTS == ("cat_preview.py", "cat_cloth.py")
+    assert CAT_ENTRYPOINTS == ("cat_preview.py", "cat_cloth.py", "cat_clips.py")
     assert frozenset({"bear_poses"}) == BEAR_ONLY_MODULES
     assert CAT_PINS == (("cat_sculpt.py", "SHA256"), ("cat_markings.py", "TONES"))
     assert REQUIRED_BUILD_POSES == ("facing", "curled")
@@ -207,6 +211,7 @@ def test_verify_cat_studio_accepts_valid_and_refuses_broken_cases(tmp_path: Path
     no_pin_file.mkdir(parents=True)
     (no_pin_file / "cat_preview.py").write_text("def main() -> None:\n    pass\n", encoding="utf-8")
     (no_pin_file / "cat_cloth.py").write_text("def main() -> None:\n    pass\n", encoding="utf-8")
+    (no_pin_file / "cat_clips.py").write_text("def main() -> None:\n    pass\n", encoding="utf-8")
     with pytest.raises(AnimationFileMissingError, match=r"cat_sculpt\.py is not present"):
         verify_cat_studio(no_pin_file)
 
@@ -564,6 +569,7 @@ def test_render_provenance_accepts_clean_repo_and_refuses_dirty_art_or_assets(
     tracked_cat = blender_dir / "cat_preview.py"
     tracked_cat.write_text("def main() -> None:\n    pass\n", encoding="utf-8")
     (blender_dir / "cat_cloth.py").write_text("def main() -> None:\n    pass\n", encoding="utf-8")
+    (blender_dir / "cat_clips.py").write_text("def main() -> None:\n    pass\n", encoding="utf-8")
     digest_file = repo / "art" / "src" / "fairy_art" / "cat_digest.py"
     digest_file.parent.mkdir(parents=True)
     digest_file.write_text("# digest owner\n", encoding="utf-8")
@@ -622,6 +628,9 @@ def test_blender_load_and_render_wiring_points_to_cat_sources() -> None:
         ("cat_materials.py", "image", "verify_room_source"),
         ("cat_cloth.py", "cloth_mesh", "verify_room_source"),
         ("cat_preview.py", "main", "render_provenance"),
+        ("cat_clips.py", "main", "require_matching_cat_digest"),
+        ("cat_clips.py", "main", "render_provenance"),
+        ("cat_clips.py", "main", "require_passing_comb_gate"),
     )
     for filename, func_name, callee in checks:
         tree = ast.parse((REAL_STUDIO / filename).read_text(encoding="utf-8"), filename=filename)
