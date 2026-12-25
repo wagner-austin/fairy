@@ -77,10 +77,11 @@ def _run_comb_only(
     provenance: dict[str, str],
 ) -> None:
     from cat_comb import evaluate_comb_sequence, local_comb_angles, write_comb_gate_record
-    from cat_markings import darkness
+    from cat_fields import Field
     from cat_model import prepare_cat
     from cat_motion import clip_by_name
-    from cat_roots import fold_smooth_flow_and_shade
+    from cat_pose import Pose
+    from cat_roots import fold_smooth_flow
     from cat_skin import normals, points, pose_skin
 
     poses = clip_by_name(clip_name)
@@ -93,14 +94,24 @@ def _run_comb_only(
         > 0.5,
         dtype=np.bool_,
     )
-    angles_by_frame = []
-    for pose in poses:
-        skin = pose_skin(session.rest, pose)
-        p_now = points(skin.obj)
-        n_now = normals(skin.obj)
-        shade_now = darkness(skin)
-        flow_now, _ = fold_smooth_flow_and_shade(skin, p_now, n_now, shade_now)
-        angles_by_frame.append(local_comb_angles(p_now, roots.triangles, roots.tri, flow_now[rows]))
+    angles_by_pose: dict[Pose, Field] = {}
+    angles_by_frame: list[Field] = []
+    for idx, pose in enumerate(poses):
+        cached = angles_by_pose.get(pose)
+        if cached is None:
+            t0 = time.monotonic()
+            skin = pose_skin(session.rest, pose)
+            p_now = points(skin.obj)
+            n_now = normals(skin.obj)
+            flow_now = fold_smooth_flow(skin, p_now, n_now)
+            cached = local_comb_angles(p_now, roots.triangles, roots.tri, flow_now[rows])
+            angles_by_pose[pose] = cached
+            print(
+                f"COMB_POSE clip={clip_name} frame={idx} unique={len(angles_by_pose)} "
+                f"seconds={time.monotonic() - t0:.2f}",
+                flush=True,
+            )
+        angles_by_frame.append(cached)
 
     record = evaluate_comb_sequence(
         clip_name,

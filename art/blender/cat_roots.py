@@ -73,20 +73,28 @@ class CoatRoots:
         return len(self.tri)
 
 
-def fold_smooth_flow_and_shade(
-    skin: Skin, p: Field, normal: Field, shade: Field
-) -> tuple[Field, Field]:
-    """Blend trunk growth and markings where a lying pose folds skin parts together."""
+def fold_smooth_flow(skin: Skin, p: Field, normal: Field) -> Field:
+    """Blend trunk growth directions where a lying pose folds skin parts together."""
     flow = skin.flow
     if not skin.fold.any():
-        return flow, shade
-    # A fold brings markings side by side that lie apart when she stands: there they blend.
+        return flow
     area = areas(skin.obj)
     trunk = (1 - skin.head) * (1 - skin.leg) * (1 - skin.tail)
     # So do the hairs' directions, or light would catch one side of the bend and not the other.
     combed = np.stack([near_mean(p, part, area * trunk, 0.030) for part in flow.T], axis=1)
     combed -= normal * (combed * normal).sum(axis=1, keepdims=True)
-    flow = unit(flow + (unit(combed) - flow) * trunk[:, None])
+    return unit(flow + (unit(combed) - flow) * trunk[:, None])
+
+
+def fold_smooth_flow_and_shade(
+    skin: Skin, p: Field, normal: Field, shade: Field
+) -> tuple[Field, Field]:
+    """Blend trunk growth and markings where a lying pose folds skin parts together."""
+    flow = fold_smooth_flow(skin, p, normal)
+    if not skin.fold.any():
+        return flow, shade
+    # A fold brings markings side by side that lie apart when she stands: there they blend.
+    area = areas(skin.obj)
     soft = np.clip(2.5 * near_mean(p, skin.fold, area, 0.016), 0, 1)
     soft *= (1 - skin.head) * (1 - skin.tail) * ramp(skin.stand[:, 2], 0.09, 0.15)
     shade = shade + (near_mean(p, shade, area * (1 - skin.tail), 0.016) - shade) * soft
