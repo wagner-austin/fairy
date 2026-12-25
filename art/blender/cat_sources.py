@@ -151,17 +151,82 @@ def git_dirty_paths(
     return tuple(sorted(dirty))
 
 
-def git_commit_sha(repo_root: Path = REPO_ROOT) -> str:
-    """Return the 40-hex HEAD commit SHA of ``repo_root``."""
+#: Synthetic commit identity written by fleet's ``stage_repository.py``.
+FLEET_EXPORT_AUTHOR_NAME: Final[str] = "fleet"
+FLEET_EXPORT_AUTHOR_EMAIL: Final[str] = "fleet@corvis.invalid"
+FLEET_EXPORT_SUBJECT_PREFIX: Final[str] = "fleet export "
+
+
+def _is_fleet_export_commit(author_name: str, author_email: str, subject: str) -> bool:
+    """Return True when commit metadata matches a fleet ``stage_repository`` export commit."""
+    if author_name != FLEET_EXPORT_AUTHOR_NAME or author_email != FLEET_EXPORT_AUTHOR_EMAIL:
+        return False
+    if not subject.startswith(FLEET_EXPORT_SUBJECT_PREFIX):
+        return False
+    run_id = subject.removeprefix(FLEET_EXPORT_SUBJECT_PREFIX)
+    return bool(run_id) and len(run_id.split()) == 1
+
+
+def _git_tree_sha(repo_root: Path, rev: str) -> str:
+    """Return the 40-hex tree SHA of ``rev`` in ``repo_root``."""
     done = subprocess.run(
-        ["git", "-C", str(repo_root), "rev-parse", "HEAD"],
+        ["git", "-C", str(repo_root), "rev-parse", f"{rev}^{{tree}}"],
         capture_output=True,
         text=True,
         check=False,
     )
     if done.returncode != 0:
-        raise RuntimeError(f"git rev-parse HEAD failed in {repo_root}: {done.stderr.strip()}")
-    return _require_hex_digest(done.stdout.strip(), 40, "git HEAD")
+        raise RuntimeError(
+            f"git rev-parse {rev}^{{tree}} failed in {repo_root}: {done.stderr.strip()}"
+        )
+    return _require_hex_digest(done.stdout.strip(), 40, f"git {rev} tree")
+
+
+def git_commit_sha(repo_root: Path = REPO_ROOT) -> str:
+    """Return the 40-hex source commit SHA of ``repo_root``.
+
+    When ``HEAD`` is a synthetic ``fleet export <run id>`` commit created by fleet staging
+    (matching ``fleet <fleet@corvis.invalid>`` and identical tree to its single parent),
+    unwraps it to its parent commit so render records name the pushed commit. Refuses a
+    parentless synthetic stage commit rather than recording it.
+    """
+    done = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo_root),
+            "show",
+            "-s",
+            "--format=%H%x00%T%x00%P%x00%an%x00%ae%x00%s",
+            "HEAD",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if done.returncode != 0:
+        raise RuntimeError(f"git show HEAD failed in {repo_root}: {done.stderr.strip()}")
+    fields = done.stdout.removesuffix("\n").split("\x00")
+    if len(fields) != 6:
+        raise RuntimeError(f"unexpected git show output in {repo_root}: {done.stdout!r}")
+    head_sha = _require_hex_digest(fields[0], 40, "git HEAD")
+    head_tree = _require_hex_digest(fields[1], 40, "git HEAD tree")
+    parents = fields[2].split()
+    author_name, author_email, subject = fields[3], fields[4], fields[5]
+
+    if not _is_fleet_export_commit(author_name, author_email, subject):
+        return head_sha
+    if not parents:
+        raise RuntimeError(
+            f"refusing parentless synthetic fleet export commit {head_sha} in {repo_root}"
+        )
+    if len(parents) != 1:
+        return head_sha
+    parent_sha = _require_hex_digest(parents[0], 40, "git HEAD parent")
+    parent_tree = _git_tree_sha(repo_root, parent_sha)
+    if hmac.compare_digest(head_tree, parent_tree):
+        return parent_sha
+    return head_sha
 
 
 def read_build_record_digest(record_path: Path = DEFAULT_BUILD_RECORD) -> str:
@@ -231,6 +296,9 @@ __all__ = [
     "DEFAULT_BUILD_RECORD",
     "DEFAULT_SOURCES_FILE",
     "DEFAULT_STUDIO_DIR",
+    "FLEET_EXPORT_AUTHOR_EMAIL",
+    "FLEET_EXPORT_AUTHOR_NAME",
+    "FLEET_EXPORT_SUBJECT_PREFIX",
     "REPO_ROOT",
     "cat_blender_digest",
     "cat_blender_files",
