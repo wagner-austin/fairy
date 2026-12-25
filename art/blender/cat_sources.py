@@ -82,6 +82,39 @@ def sources_manifest_sha256(sources_file: Path = DEFAULT_SOURCES_FILE) -> str:
     return hashlib.sha256(sources_file.read_bytes()).hexdigest()
 
 
+#: Paths that must match ``HEAD`` cleanly before recording render provenance.
+CLEAN_PROVENANCE_PATHS: Final[tuple[str, ...]] = ("art/blender", "assets")
+
+
+def git_dirty_paths(
+    repo_root: Path = REPO_ROOT,
+    paths: tuple[str, ...] = CLEAN_PROVENANCE_PATHS,
+) -> tuple[str, ...]:
+    """Return any modified, staged, deleted, or untracked paths under ``paths``."""
+    done = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo_root),
+            "status",
+            "--porcelain=v1",
+            "--untracked-files=all",
+            "--",
+            *paths,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if done.returncode != 0:
+        raise RuntimeError(f"git status failed in {repo_root}: {done.stderr.strip()}")
+    dirty: list[str] = []
+    for line in done.stdout.splitlines():
+        if len(line) > 3:
+            dirty.append(line[3:])
+    return tuple(sorted(dirty))
+
+
 def git_commit_sha(repo_root: Path = REPO_ROOT) -> str:
     """Return the 40-hex HEAD commit SHA of ``repo_root``."""
     done = subprocess.run(
@@ -101,7 +134,18 @@ def render_provenance(
     repo_root: Path = REPO_ROOT,
     sources_file: Path | None = None,
 ) -> dict[str, str]:
-    """Build the provenance fields recorded in ``render.json``."""
+    """Build the provenance fields recorded in ``render.json``.
+
+    Refuses when ``art/blender`` or ``assets`` has uncommitted or untracked changes so
+    ``render.json`` never names a commit that did not make the picture.
+    """
+    dirty = git_dirty_paths(repo_root)
+    if dirty:
+        joined = ", ".join(dirty)
+        raise RuntimeError(
+            f"refusing render provenance on dirty tree in {repo_root}: "
+            f"uncommitted or untracked path(s) under art/blender or assets: {joined}"
+        )
     manifest_path = (
         repo_root / "assets" / "room-sources" / "sources.sha256"
         if sources_file is None
