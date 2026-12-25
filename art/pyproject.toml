@@ -56,7 +56,7 @@ explicit_package_bases = true
 # typing, disallow_any_explicit, and disallow_any_generics enabled while allowing
 # NumPy expressions in the pure-numpy cat math modules and their test module.
 [[tool.mypy.overrides]]
-module = ["cat_fields", "cat_lids", "cat_pose", "cat_motion", "cat_sculpt", "cat_print", "tests.test_cat_math", "tests.test_cat_motion"]
+module = ["cat_fields", "cat_lids", "cat_pose", "cat_motion", "cat_comb", "cat_sculpt", "cat_print", "tests.test_cat_math", "tests.test_cat_motion", "tests.test_cat_clips"]
 disallow_any_expr = false
 
 [tool.ruff]
