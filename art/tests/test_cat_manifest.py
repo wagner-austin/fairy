@@ -446,6 +446,68 @@ def test_cat_sources_load_time_and_render_provenance_helpers(tmp_path: Path) -> 
         cat_sources.render_provenance("bad", PIN_B, repo_root=REPO, sources_file=REAL_ROOM_SOURCES)
 
 
+def _git(repo: Path, *args: str) -> str:
+    done = subprocess.run(
+        ["git", "-C", str(repo), *args],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=30,
+    )
+    return done.stdout.strip()
+
+
+def test_render_provenance_accepts_clean_repo_and_refuses_dirty_art_or_assets(
+    tmp_path: Path,
+) -> None:
+    """``render_provenance`` succeeds on a clean repo and refuses dirty art/blender or assets."""
+    repo, manifest = _make_room_sources(tmp_path)
+    blender_dir = repo / "art" / "blender"
+    blender_dir.mkdir(parents=True)
+    tracked_cat = blender_dir / "cat_sample.py"
+    tracked_cat.write_text("X = 1\n", encoding="utf-8")
+    readme = repo / "README.md"
+    readme.write_text("hello\n", encoding="utf-8")
+
+    _git(repo, "init", "-b", "main")
+    _git(repo, "config", "user.name", "Test User")
+    _git(repo, "config", "user.email", "test@example.com")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-m", "initial")
+    head = _git(repo, "rev-parse", "HEAD")
+
+    clean_prov = cat_sources.render_provenance(PIN_A, PIN_B, repo_root=repo, sources_file=manifest)
+    assert clean_prov == {
+        "commit": head,
+        "sculpt_sha256": PIN_A,
+        "tones_sha256": PIN_B,
+        "sources_sha256": sha256_hex(manifest.read_bytes()),
+    }
+
+    # Unrelated changes outside art/blender and assets do not taint render provenance.
+    readme.write_text("edited outside art and assets\n", encoding="utf-8")
+    assert cat_sources.git_dirty_paths(repo) == ()
+    assert cat_sources.render_provenance(PIN_A, PIN_B, repo_root=repo)["commit"] == head
+
+    # Modifying a tracked file under art/blender refuses by name.
+    tracked_cat.write_text("X = 2\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match=r"art/blender/cat_sample\.py"):
+        cat_sources.render_provenance(PIN_A, PIN_B, repo_root=repo)
+    tracked_cat.write_text("X = 1\n", encoding="utf-8")
+
+    # An untracked file under assets/ also refuses by name.
+    untracked = repo / "assets" / "room-sources" / "draft.tmp"
+    untracked.write_bytes(b"draft")
+    with pytest.raises(RuntimeError, match=r"assets/room-sources/draft\.tmp"):
+        cat_sources.render_provenance(PIN_A, PIN_B, repo_root=repo)
+
+    # A non-git directory refuses clearly.
+    non_git = tmp_path / "not-a-repo"
+    non_git.mkdir()
+    with pytest.raises(RuntimeError, match="git status failed"):
+        cat_sources.git_dirty_paths(non_git)
+
+
 def test_blender_load_and_render_wiring_points_to_cat_sources() -> None:
     """``cat_materials``, ``cat_cloth``, and ``cat_preview`` wire ``cat_sources``."""
     checks = (

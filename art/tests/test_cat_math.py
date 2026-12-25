@@ -16,22 +16,48 @@ FloatArr = NDArray[np.float64]
 IntArr = NDArray[np.intp]
 
 
-def _max_chain_stretch(line: cat_pose._Line, s_grid: FloatArr, ring: FloatArr) -> float:
-    """Measure the worst edge-length ratio across stations carried by ``line``."""
+def _chain_tube_stretch(
+    line: cat_pose._Line,
+    s_grid: FloatArr,
+    radius: float = 0.003,
+    rest_line: cat_pose._Line | None = None,
+) -> tuple[float, float]:
+    """Return ``(max_centerline_ratio, max_tube_stretch)`` along a carried 3D tube."""
     rings = len(s_grid)
-    spokes = len(ring)
+    spokes = 6
+    source = line if rest_line is None else rest_line
+    center = np.stack(
+        [np.interp(s_grid, source.at, source.rest[:, axis]) for axis in range(3)],
+        axis=1,
+    )
+    tangent = cat_fields.unit(np.asarray(np.gradient(center, axis=0), dtype=np.float64))
+    ref_x = np.array([1.0, 0.0, 0.0], dtype=np.float64)
+    ref_z = np.array([0.0, 0.0, 1.0], dtype=np.float64)
+    use_z = (np.abs(tangent[:, 0]) > 0.8)[:, None]
+    ref = np.where(use_z, ref_z, ref_x)
+    u_axis = cat_fields.unit(np.cross(tangent, ref))
+    v_axis = cat_fields.unit(np.cross(tangent, u_axis))
+    angles = np.linspace(0.0, 2.0 * np.pi, spokes, endpoint=False)
+    offsets = (
+        np.cos(angles)[None, :, None] * u_axis[:, None, :]
+        + np.sin(angles)[None, :, None] * v_axis[:, None, :]
+    ) * radius
+    rest_grid = center[:, None, :] + offsets
     s_all = np.repeat(s_grid, spokes)
-    base_y = np.repeat(np.interp(s_grid, line.at, line.rest[:, 1]), spokes)
-    pts = np.tile(ring, (rings, 1))
-    pts[:, 1] += base_y
-    dirs = np.tile(np.array([[0.0, 1.0, 0.0]], dtype=np.float64), (len(pts), 1))
+    pts = rest_grid.reshape(-1, 3)
+    dirs = np.repeat(tangent, spokes, axis=0)
     moved, _ = line.carry(s_all, pts, dirs)
-    rest_grid = pts.reshape(rings, spokes, 3)
     moved_grid = moved.reshape(rings, spokes, 3)
+
+    moved_center, _ = line.carry(s_grid, center, tangent)
+    c_was = np.linalg.norm(np.diff(center, axis=0), axis=-1)
+    c_now = np.linalg.norm(np.diff(moved_center, axis=0), axis=-1)
+    center_ratio = float((c_now / np.maximum(c_was, 1e-9)).max())
+
     was = np.linalg.norm(np.diff(rest_grid, axis=0), axis=-1)
     now = np.linalg.norm(np.diff(moved_grid, axis=0), axis=-1)
-    ratios = now / np.maximum(was, 1e-9)
-    return float(ratios.max())
+    tube_stretch = float((now / np.maximum(was, 1e-9)).max())
+    return center_ratio, tube_stretch
 
 
 def test_cat_fields_unit_ramp_waves_near_mean_and_curve() -> None:
@@ -190,15 +216,170 @@ def test_cat_pose_identity_rigidity_rested_folds_and_torn_chain() -> None:
 
     # 2. A smooth bent chain stays bounded in edge stretch; injecting a tear breaks the bound.
     s_grid = np.linspace(0.0, 1.0, 40, dtype=np.float64)
-    smooth_stretch = _max_chain_stretch(bent_line, s_grid, ring)
+    center_ratio, smooth_stretch = _chain_tube_stretch(bent_line, s_grid, radius=0.02)
+    assert center_ratio <= 1.01
     assert smooth_stretch < 1.35
 
     torn_line = cat_pose._Line(
-        bent_line.at, bent_line.rest, bent_line.turn, np.array([0.1, -0.2, 0.15], dtype=np.float64)
+        bent_line.at,
+        bent_line.rest,
+        bent_line.turn,
+        np.array([0.1, -0.2, 0.15], dtype=np.float64),
     )
     torn_line.now[len(torn_line.now) // 2 :] += np.array([0.0, 0.0, 0.25], dtype=np.float64)
-    torn_stretch = _max_chain_stretch(torn_line, s_grid, ring)
+    _, torn_stretch = _chain_tube_stretch(torn_line, s_grid, radius=0.02)
     assert torn_stretch > 5.0
+
+
+def _synthetic_cat_mesh() -> tuple[FloatArr, FloatArr, FloatArr, FloatArr, IntArr]:
+    """Build a small standing-cat-shaped triangle mesh spanning trunk, head, limbs, and tail."""
+    all_pts: list[FloatArr] = []
+    all_tris: list[IntArr] = []
+    offset = 0
+
+    def add_tube(centerline: FloatArr, radii: FloatArr, spokes: int = 8) -> None:
+        nonlocal offset
+        rings = len(centerline)
+        tangent = cat_fields.unit(np.asarray(np.gradient(centerline, axis=0), dtype=np.float64))
+        ref_x = np.array([1.0, 0.0, 0.0], dtype=np.float64)
+        ref_z = np.array([0.0, 0.0, 1.0], dtype=np.float64)
+        ref = np.where((np.abs(tangent[:, 0]) > 0.8)[:, None], ref_z, ref_x)
+        u_axis = cat_fields.unit(np.cross(tangent, ref))
+        v_axis = cat_fields.unit(np.cross(tangent, u_axis))
+        angles = np.linspace(0.0, 2.0 * np.pi, spokes, endpoint=False)
+        ring_pts = (
+            centerline[:, None, :]
+            + (
+                np.cos(angles)[None, :, None] * u_axis[:, None, :]
+                + np.sin(angles)[None, :, None] * v_axis[:, None, :]
+            )
+            * radii[:, None, None]
+        )
+        all_pts.append(ring_pts.reshape(-1, 3))
+        tris: list[tuple[int, int, int]] = []
+        for r in range(rings - 1):
+            for s in range(spokes):
+                s_next = (s + 1) % spokes
+                a = offset + r * spokes + s
+                b = offset + r * spokes + s_next
+                c = offset + (r + 1) * spokes + s_next
+                d = offset + (r + 1) * spokes + s
+                tris.append((a, b, c))
+                tris.append((a, c, d))
+        all_tris.append(np.array(tris, dtype=np.intp))
+        offset += rings * spokes
+
+    # Trunk from rump to skull.
+    y_trunk = np.linspace(0.16, -0.25, 16)
+    z_trunk = np.interp(y_trunk, [-0.25, -0.15, 0.16], [0.31, 0.27, 0.25])
+    trunk_line = np.stack([np.zeros_like(y_trunk), y_trunk, z_trunk], axis=1)
+    add_tube(trunk_line, np.full(len(y_trunk), 0.045, dtype=np.float64))
+
+    # Four hanging limbs.
+    for side in (-1.0, 1.0):
+        for y_leg in (-0.15, 0.11):
+            z_leg = np.linspace(0.23, 0.015, 8)
+            leg_line = np.stack(
+                [np.full_like(z_leg, side * 0.038), np.full_like(z_leg, y_leg), z_leg], axis=1
+            )
+            add_tube(leg_line, np.full(len(z_leg), 0.014, dtype=np.float64), spokes=6)
+
+    # Tail along TAIL_PATH.
+    tail_pts = cat_fields.curve(
+        cat_sculpt.TAIL_PATH, np.linspace(0.0, float(len(cat_sculpt.TAIL_PATH) - 1), 12)
+    )
+    add_tube(tail_pts, np.linspace(0.015, 0.006, len(tail_pts)), spokes=6)
+
+    p = np.concatenate(all_pts, axis=0)
+    tris_all = np.concatenate(all_tris, axis=0)
+    edges = cat_sculpt.neighbours(tris_all)
+    d = cat_fields.unit(np.tile(np.array([[0.0, 1.0, -0.2]], dtype=np.float64), (len(p), 1)))
+    _, tail = cat_sculpt.tail_path(p)
+    head = cat_sculpt.head_share(p)
+    return p, d, tail, head, edges
+
+
+def test_real_parker_chains_stay_unbroken_and_real_chain_tear_fails() -> None:
+    """Real SPINE, NECK, four LIMBS, and TAIL stay within stretch bounds; a real tear breaks it."""
+    # Bounds equal each chain's measured tube stretch at body-part radius plus a 0.10-0.14 margin:
+    # SPINE 1.216 (r=25 mm), NECK 1.167 (r=15 mm), hind right 1.442 / hind left 1.508 /
+    # fore right 1.372 / fore left 1.424 (r=5 mm), TAIL 1.156 (r=8 mm).
+    chain_specs: tuple[tuple[str, cat_pose.Chain, float, float, float], ...] = (
+        ("SPINE", cat_pose.SPINE, 1.0, 0.025, 1.35),
+        ("NECK", cat_pose.NECK, 1.0, 0.015, 1.30),
+        ("hind right", cat_pose.LIMBS["hind right"], 1.0, 0.005, 1.55),
+        ("hind left", cat_pose.LIMBS["hind left"], -1.0, 0.005, 1.62),
+        ("fore right", cat_pose.LIMBS["fore right"], 1.0, 0.005, 1.50),
+        ("fore left", cat_pose.LIMBS["fore left"], -1.0, 0.005, 1.55),
+    )
+    origin = np.array(cat_pose.RUMP, dtype=np.float64)
+    for name, chain, side, radius, max_stretch in chain_specs:
+        line = cat_pose._line(chain, origin, side)
+        s_grid = np.linspace(chain.at[0], chain.at[-1], 48, dtype=np.float64)
+        center_ratio, tube_stretch = _chain_tube_stretch(line, s_grid, radius=radius)
+        assert center_ratio <= 1.01, f"{name} centerline stretched: {center_ratio}"
+        assert tube_stretch <= max_stretch, f"{name} tube stretch {tube_stretch} > {max_stretch}"
+
+    # Real TAIL chain driven by cat_pose.TAIL.
+    p, d, tail, head, edges = _synthetic_cat_mesh()
+    spine_line = cat_pose._line(cat_pose.SPINE, origin)
+    tail_line_obj = cat_pose._tail(p, spine_line.turn[0], origin)
+    tail_s = np.linspace(0.0, 1.0, 48, dtype=np.float64)
+    tail_center, tail_stretch = _chain_tube_stretch(tail_line_obj, tail_s, radius=0.008)
+    assert tail_center <= 1.01
+    assert tail_stretch <= 1.30
+
+    # Broken-invariant tests on real SPINE: mutating either a turn or a station breaks the bound.
+    spine_s = np.linspace(cat_pose.SPINE.at[0], cat_pose.SPINE.at[-1], 48, dtype=np.float64)
+    h1, r1, l1 = cat_pose.SPINE.turns[1]
+    torn_turns = (
+        cat_pose.SPINE.turns[0],
+        (h1 + 180.0, r1, l1),
+        cat_pose.SPINE.turns[2],
+        cat_pose.SPINE.turns[3],
+    )
+    turn_torn_line = cat_pose._line(
+        cat_pose.Chain(cat_pose.SPINE.at, cat_pose.SPINE.rest, torn_turns),
+        origin,
+    )
+    _, turn_torn_stretch = _chain_tube_stretch(turn_torn_line, spine_s, radius=0.025)
+    assert turn_torn_stretch > 1.35
+
+    torn_rest = (
+        cat_pose.SPINE.rest[0],
+        (cat_pose.SPINE.rest[1][0] - 0.25, cat_pose.SPINE.rest[1][1], cat_pose.SPINE.rest[1][2]),
+        cat_pose.SPINE.rest[2],
+        cat_pose.SPINE.rest[3],
+    )
+    station_torn_line = cat_pose._line(
+        cat_pose.Chain(cat_pose.SPINE.at, torn_rest, cat_pose.SPINE.turns),
+        origin,
+    )
+    station_center_ratio, station_torn_stretch = _chain_tube_stretch(
+        station_torn_line, spine_s, radius=0.025, rest_line=spine_line
+    )
+    assert station_center_ratio > 1.01
+    assert station_torn_stretch > 1.35
+
+    # End-to-end curled() on the synthetic cat mesh: finite, above seat, bounded neighbour edges.
+    out, way, frame, fold = cat_pose.curled(p, d, tail, head, edges)
+    assert out.shape == p.shape
+    assert way.shape == d.shape
+    assert frame.shape == (4, 4)
+    assert fold.shape == (len(p),)
+    assert np.isfinite(out).all()
+    assert np.isfinite(way).all()
+    assert np.isfinite(frame).all()
+    assert np.isfinite(fold).all()
+    assert bool((out[:, 2] > 0.0).all())
+    assert np.allclose(np.linalg.norm(way, axis=1), 1.0, atol=1e-6)
+    assert bool((fold >= 0.0).all() and (fold <= 1.0).all())
+    assert np.allclose(frame[3], [0.0, 0.0, 0.0, 1.0])
+    assert np.isclose(float(np.linalg.det(frame[:3, :3])), cat_sculpt.HEAD_GROW**3, atol=1e-4)
+    was_edge = np.linalg.norm(p[edges[:, 0]] - p[edges[:, 1]], axis=1)
+    now_edge = np.linalg.norm(out[edges[:, 0]] - out[edges[:, 1]], axis=1)
+    assert float((now_edge / np.maximum(was_edge, 1e-6)).max()) < 2.0
+    assert float(now_edge.max()) < 0.08
 
 
 def test_cat_sculpt_helpers_and_fail_closed_load(tmp_path: Path) -> None:
