@@ -28,7 +28,7 @@ _lint-readonly:
 	uv run --no-sync python scripts/guard.py
 	uv run --no-sync ruff check .
 	uv run --no-sync ruff format --check .
-	uv run --no-sync mypy src tests scripts blender/cat_fields.py blender/cat_lids.py blender/cat_sculpt.py blender/cat_pose.py blender/cat_motion.py blender/cat_comb.py blender/cat_clip_state.py blender/cat_print.py blender/cat_sources.py
+	uv run --no-sync mypy src tests scripts blender/cat_fields.py blender/cat_lids.py blender/cat_sculpt.py blender/cat_pose.py blender/cat_motion.py blender/cat_comb.py blender/cat_clip_state.py blender/cat_print.py blender/cat_sources.py blender/lamp_exr.py
 
 test: setup
 	$(PYTHON) $(MAKETOOLS_RUN) check-lock
