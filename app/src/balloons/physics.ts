@@ -414,7 +414,7 @@ export class BalloonWorld {
 
   private contacts(): void {
     const heart = this.tethered?.heart ?? null;
-    const ignoreHeartContacts = this.tether.mode === "anchored";
+    const ignoreHeartContacts = this.tether.mode === "anchored" || this.tether.mode === "returning";
     for (let pass = 0; pass < 4; pass++) {
       let resolved = false;
       for (const [index, a] of this.bodies.entries()) for (const b of this.bodies.slice(index + 1)) {
