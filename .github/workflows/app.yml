@@ -3,6 +3,7 @@ name: Fairy app
 on:
   push:
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -22,16 +23,9 @@ jobs:
           cache-dependency-path: app/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npx tsc --noEmit
-      - run: npx eslint "src/**/*.ts" "tests/**/*.ts" vitest.config.ts --max-warnings=0
-      - run: npx vitest run --coverage
-      - name: Build the delivered page
-        run: |
-          mkdir -p dist
-          npx esbuild src/bear/page.ts --bundle --format=esm --target=es2022 --minify --sourcemap --outfile=dist/bear.js --log-level=warning
-          cp static/index.html static/bear.html static/manifest.webmanifest dist/
-          cp -rL static/bear dist/
-      - run: node tests/delivery/bear.ts
+      - run: make _lint-readonly
+      - run: make _test-unlocked
+      - run: make _verify-visual-unlocked
       - name: Save native and phone screenshots
         uses: actions/upload-artifact@v4
         with:
