@@ -133,6 +133,22 @@ def test_comb_gate_passes_rigid_rotation_and_small_turn_and_refuses_jump(tmp_pat
             tmp_path, "breathe", cat_code_sha256=DIGEST_A, hairs=2000, seed=9
         )
 
+    # Missing required numeric fields (no silent defaults) or loosened limits refuse by field name.
+    for field in ("angle_deg", "threshold", "max_fraction"):
+        tampered = dict(good_rec)
+        tampered.pop(field)
+        (tmp_path / cat_comb.COMB_GATE_FILENAME).write_text(json.dumps(tampered), encoding="utf-8")
+        with pytest.raises(RuntimeError, match=rf"missing numeric '{field}'"):
+            cat_comb.require_passing_comb_gate(
+                tmp_path, "breathe", cat_code_sha256=DIGEST_A, hairs=2000, seed=7
+            )
+    loosened = {**good_rec, "threshold": 0.5}
+    (tmp_path / cat_comb.COMB_GATE_FILENAME).write_text(json.dumps(loosened), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="mismatch on 'threshold'"):
+        cat_comb.require_passing_comb_gate(
+            tmp_path, "breathe", cat_code_sha256=DIGEST_A, hairs=2000, seed=7
+        )
+
 
 def _sample_key(frame: int = 0) -> dict[str, object]:
     return {
@@ -209,6 +225,15 @@ def test_resume_inspect_frame_skips_matching_allows_commit_change_and_refuses_mi
     exr_path.unlink()
     with pytest.raises(RuntimeError, match=r"frame_000_groups\.exr is missing"):
         cat_clip_state.inspect_frame(tmp_path, 0, key)
+
+    # Restore frame 0 and confirm plan_clip_frames keeps frames outside [start, end) in completed.
+    exr_path.write_bytes(b"fake-exr-bytes")
+    base_key = {k: v for k, v in key.items() if k != "frame"}
+    completed, pending = cat_clip_state.plan_clip_frames(
+        tmp_path, 16, 8, 16, base_key, max_frames=4
+    )
+    assert completed == [0]
+    assert pending == [8, 9, 10, 11]
 
 
 def test_budget_stop_and_proc_memory_reader(tmp_path: Path) -> None:
