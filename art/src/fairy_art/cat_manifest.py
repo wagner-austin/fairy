@@ -24,11 +24,15 @@ from mcp_shared_py.file_io import read_file
 from mcp_shared_py.validation import require_bool, require_float, require_int, require_str
 from mcp_shared_py.validation_containers import require_list, require_mapping
 
+from .cat_digest import (
+    BEAR_ONLY_MODULES,
+    CAT_ENTRYPOINTS,
+    cat_blender_digest,
+    cat_blender_files,
+    module_imports,
+)
 from .errors import AnimationFileMissingError, AssetFileChangedError
 from .record import RecordMalformedError, require_digest, require_exact_keys, sha256_hex
-
-#: Declared cat Blender entrypoint scripts that must each define top-level ``main``.
-CAT_ENTRYPOINTS: Final[tuple[str, ...]] = ("cat_preview.py", "cat_cloth.py")
 
 #: Private-input SHA-256 pin constants verified by AST extraction.
 CAT_PINS: Final[tuple[tuple[str, str], ...]] = (
@@ -51,6 +55,7 @@ BUILD_RECORD_FIELDS: Final[tuple[str, ...]] = (
     "sculpt_sha256",
     "tones_sha256",
     "sources_sha256",
+    "cat_code_sha256",
     "two_builds_agree",
     "poses",
 )
@@ -85,9 +90,11 @@ BUILD_AGREEMENT_FIELDS: Final[tuple[str, ...]] = (
 
 
 class CatStudioReport(TypedDict):
-    """Summary of verified cat Blender modules and private-input pins."""
+    """Summary of verified cat Blender modules, import digest, and private-input pins."""
 
     modules: tuple[Path, ...]
+    imported_modules: tuple[Path, ...]
+    digest: str
     entrypoints: tuple[str, ...]
     pins: dict[str, str]
 
@@ -122,6 +129,7 @@ class CatBuildRecord(TypedDict):
     sculpt_sha256: str
     tones_sha256: str
     sources_sha256: str
+    cat_code_sha256: str
     two_builds_agree: bool
     poses: dict[str, CatBuildPoseRecord]
 
@@ -156,18 +164,7 @@ def _require_xyz(value: object, field: str, source: str) -> tuple[float, float, 
 
 def _cat_imports(tree: ast.Module) -> set[str]:
     """Return every ``cat_*`` module stem imported anywhere in ``tree``."""
-    imported: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                root, _, _ = alias.name.partition(".")
-                if root.startswith("cat_"):
-                    imported.add(root)
-        elif isinstance(node, ast.ImportFrom):
-            root, _, _ = (node.module or "").partition(".")
-            if root.startswith("cat_"):
-                imported.add(root)
-    return imported
+    return {stem for stem in module_imports(tree) if stem.startswith("cat_")}
 
 
 def _extract_module_pin(tree: ast.Module, name: str, module_path: Path) -> str:
@@ -245,7 +242,15 @@ def verify_cat_studio(studio_dir: Path) -> CatStudioReport:
     _check_cat_entrypoints(studio_dir, trees)
     _check_cat_reachability(studio_dir, trees)
     pins = _check_cat_pins(studio_dir, trees)
-    return CatStudioReport(modules=tuple(cat_files), entrypoints=CAT_ENTRYPOINTS, pins=pins)
+    imported_modules = cat_blender_files(studio_dir)
+    digest = cat_blender_digest(studio_dir)
+    return CatStudioReport(
+        modules=tuple(cat_files),
+        imported_modules=imported_modules,
+        digest=digest,
+        entrypoints=CAT_ENTRYPOINTS,
+        pins=pins,
+    )
 
 
 def _parse_room_source_line(
@@ -406,8 +411,11 @@ def verify_cat_build_record(
     record_path: Path,
     pins: Mapping[str, str],
     sources_file: Path,
+    expected_code_digest: str,
 ) -> CatBuildRecord:
-    """Decode and cross-check ``assets/cat-sources/build-record.json`` against pins and sources."""
+    """Decode and cross-check ``assets/cat-sources/build-record.json`` against pins, sources,
+    and the live cat Blender code digest.
+    """
     if not record_path.is_file():
         raise AnimationFileMissingError(
             str(record_path.parent), f"{record_path.name} is not present"
@@ -435,6 +443,13 @@ def verify_cat_build_record(
             source,
             f"sources_sha256 {sources_sha} does not match {sources_file} {actual_sources_sha}",
         )
+    code_sha = require_digest(doc["cat_code_sha256"], "cat_code_sha256", source)
+    if not hmac.compare_digest(code_sha, expected_code_digest):
+        raise AssetFileChangedError(
+            source,
+            f"cat_code_sha256 {code_sha} does not match live cat studio digest "
+            f"{expected_code_digest}",
+        )
     poses_raw = require_exact_keys(doc["poses"], REQUIRED_BUILD_POSES, "poses", source)
     poses = {
         stance: _decode_build_pose(poses_raw[stance], stance, source)
@@ -453,12 +468,14 @@ def verify_cat_build_record(
         sculpt_sha256=sculpt_sha,
         tones_sha256=tones_sha,
         sources_sha256=sources_sha,
+        cat_code_sha256=code_sha,
         two_builds_agree=two_builds_agree,
         poses=poses,
     )
 
 
 __all__ = [
+    "BEAR_ONLY_MODULES",
     "BUILD_AGREEMENT_FIELDS",
     "BUILD_POSE_FIELDS",
     "BUILD_RECORD_FIELDS",
@@ -469,6 +486,8 @@ __all__ = [
     "CatBuildPoseRecord",
     "CatBuildRecord",
     "CatStudioReport",
+    "cat_blender_digest",
+    "cat_blender_files",
     "verify_cat_build_record",
     "verify_cat_studio",
     "verify_room_sources",

@@ -100,7 +100,7 @@ def _verify_cat(rest: Sequence[str]) -> list[str]:
     record_path = Path(rest[5])
     report = verify_cat_studio(studio_dir)
     sources = verify_room_sources(sources_file)
-    record = verify_cat_build_record(record_path, report["pins"], sources_file)
+    record = verify_cat_build_record(record_path, report["pins"], sources_file, report["digest"])
     return [
         f"verified cat {studio_dir}: {len(report['modules'])} cat modules, "
         f"{len(sources)} room sources, build record at {record['commit'][:8]} "
