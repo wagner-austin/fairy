@@ -12,7 +12,7 @@ import type { BalloonArt } from "../balloons/scene.js";
 import type { ThemeRegistry } from "../bear/themes.js";
 
 const slug = z.string().regex(/^[a-z][a-z0-9-]*$/, "must be a lowercase slug");
-const assetPath = z.string().regex(/^\/[a-z0-9][a-z0-9/_-]*$/, "must be a root-relative path without a trailing slash");
+const assetPath = z.string().regex(/^(\/[a-z0-9][a-z0-9_-]*)+$/, "must be a root-relative path without a trailing or double slash");
 const stageHeight = z.number().int().positive().max(8192);
 
 const balloonsEnabledSchema = z.object({
