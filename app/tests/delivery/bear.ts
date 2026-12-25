@@ -12,15 +12,15 @@ import { createServer } from "node:http";
 import { chromium } from "playwright";
 import type { Page } from "playwright";
 
-interface State { readonly clip: string; readonly facing: string; readonly x: number }
+interface State { readonly clip: string; readonly facing: string; readonly posture: string; readonly x: number }
 
 /** The most the page may fetch before he first moves: the size a phone's mobile data brings in a few seconds. */
 const WAKING_BUDGET = 4_000_000;
 
 async function state(page: Page): Promise<State> {
   const data = await page.locator("canvas").evaluate(canvas => ({ ...canvas.dataset }));
-  assert(data.clip !== undefined && data.facing !== undefined);
-  return { clip: data.clip, facing: data.facing, x: Number(data.x) };
+  assert(data.clip !== undefined && data.facing !== undefined && data.posture !== undefined);
+  return { clip: data.clip, facing: data.facing, posture: data.posture, x: Number(data.x) };
 }
 
 /** How many of his pictures the page's bar says have arrived, of how many, and whether the bar still shows. */
@@ -213,13 +213,13 @@ async function check(): Promise<void> {
     assert.equal(await page.locator("canvas").evaluate(canvas => canvas instanceof HTMLCanvasElement ? canvas.width : 0), screen.canvas);
     assert.equal(await page.locator("output,.turn,button:not(#fs-toggle)").count(), 0);
     assert.equal(await page.locator("#fs-toggle").count(), 1);
-    assert.deepEqual(await state(page), { clip: "idle", facing: "front", x: 620 });
+    assert.deepEqual(await state(page), { clip: "idle", facing: "front", posture: "standing", x: 620 });
     await shoot("standing");
 
     // A touch on his belly before his wave has arrived: he breathes while it loads.
     await touch(page, 620, 530);
     for (let frame = 0; frame < 20; frame += 1) await page.clock.fastForward(100);
-    assert.deepEqual(await state(page), { clip: "idle", facing: "front", x: 620 });
+    assert.deepEqual(await state(page), { clip: "idle", facing: "front", posture: "standing", x: 620 });
     await shoot("kept-touch");
 
     // The wave arrives: he waves, whole, where he stands, with no second touch, and the words go.
@@ -227,7 +227,7 @@ async function check(): Promise<void> {
     await page.waitForFunction(() => Number(document.querySelector("progress")?.value) >= 44);
     await until(page, now => now.clip === "wave", 5);
     for (let frame = 0; frame < 9; frame += 1) await page.clock.fastForward(100);
-    assert.deepEqual(await state(page), { clip: "wave", facing: "front", x: 620 });
+    assert.deepEqual(await state(page), { clip: "wave", facing: "front", posture: "standing", x: 620 });
     await shoot("waving");
     const waved = await until(page, now => now.clip === "idle", 30);
     // 24 pictures at 12 a second: two seconds, so the rest of it is 9 to 11 more frames a tenth of a second apart.
@@ -242,14 +242,12 @@ async function check(): Promise<void> {
     assert.deepEqual(stepNames, ["opened", "poster", "awake", "whole"]);
     assert.deepEqual(reported()[3], ["whole", 366, 366, ""]);
 
-    // A bear poke chooses sitting, with no button on the clearing.
-    await page.evaluate(() => { document.documentElement.dataset.testRandom = "0.9"; });
+    // A second direct poke on the standing bear plays his alternating notice reaction (look).
+    assert.equal(await page.locator("canvas").evaluate(canvas => canvas.dataset.cadence), "lively");
     await touch(page, 620, 530);
-    await until(page, now => now.clip === "sitIdle", 20);
-    await shoot("sitting");
-    await page.evaluate(() => { document.documentElement.dataset.testRandom = "0"; });
+    await until(page, now => now.clip === "look", 10);
 
-    // A touch on the ground by the rock: he stands back up (12 frames), curves into his walk (12 frames at 1.4x), walks, and curves back to front under it.
+    // A touch on the ground by the rock: he curves into his walk (12 frames at 1.4x), walks, and curves back to front under it.
     await touch(page, 1150, 695);
     await until(page, now => now.clip === "walkR", 30);
     for (let frame = 0; frame < 8; frame += 1) await page.clock.fastForward(100);
@@ -261,15 +259,24 @@ async function check(): Promise<void> {
     assert((await state(page)).x > 1150 - 37 && (await state(page)).x < 1150 + 37, JSON.stringify(await state(page)));
     await shoot("by-the-rock");
 
-    // A touch at the far left: he walks back across the clearing and stops at the end of his strip, behind the grasses.
+    // Left alone under lively cadence, he settles into a seated rest without a button on the clearing.
+    await page.evaluate(() => { document.documentElement.dataset.testRandom = "0.9"; });
+    await until(page, now => now.posture === "sitting" && now.clip !== "sitDown", 260);
+    await shoot("sitting");
+    await page.evaluate(() => { document.documentElement.dataset.testRandom = "0"; });
+
+    // A touch at the far left: he stands back up (12 frames), walks back across the clearing, and stops at the end of his strip, behind the grasses.
     await touch(page, 30, 695);
+    await until(page, now => now.clip === "standUp", 20);
     await until(page, now => now.clip === "walkL" && now.x < 900, 120);
     await shoot("walking-back");
     await until(page, now => now.facing === "front" && now.clip === "idle", 240);
     assert((await state(page)).x > 170 - 37 && (await state(page)).x < 170 + 37, JSON.stringify(await state(page)));
     await shoot("behind-the-grasses");
     await touch(page, (await state(page)).x, 520);
-    await until(page, now => now.clip === "wave", 5);
+    await until(page, now => now.clip === "look", 5);
+    await touch(page, (await state(page)).x, 520);
+    await until(page, now => now.clip === "wave", 25);
     for (let frame = 0; frame < 9; frame += 1) await page.clock.fastForward(100);
     await shoot("waving-behind-the-grasses");
     assert.deepEqual(errors, []);
