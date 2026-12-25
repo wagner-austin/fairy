@@ -26,6 +26,87 @@ FRAME_KEY_FIELDS: Final[tuple[str, ...]] = (
     "sources_sha256",
 )
 
+#: OpenEXR 2.0 file signature (little-endian 0x01312f76).
+_EXR_MAGIC: Final[bytes] = b"\x76\x2f\x31\x01"
+#: Maximum header prefix read when inspecting OpenEXR channel declarations.
+_EXR_HEADER_MAX_BYTES: Final[int] = 1_048_576
+#: Size of each OpenEXR ``chlist`` channel descriptor after its null-terminated name.
+_EXR_CHLIST_ENTRY_BYTES: Final[int] = 16
+
+
+def _read_cstring(buf: bytes, pos: int, exr_path: Path) -> tuple[bytes, int]:
+    """Read one null-terminated ASCII string starting at ``pos``."""
+    end = buf.find(b"\x00", pos)
+    if end < 0:
+        raise RuntimeError(f"{exr_path}: truncated OpenEXR header string at byte {pos}")
+    return buf[pos:end], end + 1
+
+
+def _parse_exr_chlist(val: bytes, exr_path: Path) -> tuple[str, ...]:
+    """Parse channel names from an OpenEXR ``channels`` (``chlist``) attribute payload."""
+    pos = 0
+    names: list[str] = []
+    while pos < len(val):
+        raw_name, pos = _read_cstring(val, pos, exr_path)
+        if not raw_name:
+            break
+        if pos + _EXR_CHLIST_ENTRY_BYTES > len(val):
+            raise RuntimeError(f"{exr_path}: truncated OpenEXR channel descriptor")
+        names.append(raw_name.decode("ascii", errors="strict"))
+        pos += _EXR_CHLIST_ENTRY_BYTES
+    if not names:
+        raise RuntimeError(f"{exr_path}: OpenEXR channels attribute is empty")
+    return tuple(sorted(names))
+
+
+def exr_channel_names(exr_path: Path) -> tuple[str, ...]:
+    """Return sorted channel names from an OpenEXR header without loading pixel scanlines."""
+    if not exr_path.is_file():
+        raise RuntimeError(f"{exr_path}: OpenEXR file is missing")
+    with exr_path.open("rb") as handle:
+        data = handle.read(_EXR_HEADER_MAX_BYTES)
+    if len(data) < 8 or data[:4] != _EXR_MAGIC:
+        raise RuntimeError(f"{exr_path}: invalid OpenEXR magic header")
+    pos = 8
+    while pos < len(data):
+        attr_name, pos = _read_cstring(data, pos, exr_path)
+        if not attr_name:
+            raise RuntimeError(f"{exr_path}: OpenEXR header is missing required 'channels'")
+        _attr_type, pos = _read_cstring(data, pos, exr_path)
+        if pos + 4 > len(data):
+            raise RuntimeError(f"{exr_path}: truncated OpenEXR attribute size")
+        size = int.from_bytes(data[pos : pos + 4], "little")
+        pos += 4
+        if pos + size > len(data):
+            raise RuntimeError(f"{exr_path}: truncated OpenEXR attribute payload")
+        payload = data[pos : pos + size]
+        pos += size
+        if attr_name == b"channels":
+            return _parse_exr_chlist(payload, exr_path)
+    raise RuntimeError(f"{exr_path}: unterminated OpenEXR header")
+
+
+def _has_rgb_pass(channels: tuple[str, ...], pass_name: str) -> bool:
+    """Return True when ``channels`` holds R, G, and B channels for ``pass_name``."""
+    return all(
+        any(ch == f"{pass_name}.{axis}" or ch.endswith(f".{pass_name}.{axis}") for ch in channels)
+        for axis in ("R", "G", "B")
+    )
+
+
+def require_exr_lightgroups(exr_path: Path, groups: tuple[str, ...]) -> tuple[str, ...]:
+    """Verify ``exr_path`` contains ``Combined`` and every ``Combined_<group>`` RGB pass."""
+    channels = exr_channel_names(exr_path)
+    required = ("Combined", *(f"Combined_{group}" for group in groups))
+    missing = [pass_name for pass_name in required if not _has_rgb_pass(channels, pass_name)]
+    if missing:
+        found = ", ".join(channels)
+        raise RuntimeError(
+            f"{exr_path}: missing required OpenEXR light-group pass(es) "
+            f"{', '.join(missing)} (found channels: {found})"
+        )
+    return channels
+
 
 def frame_paths(out_dir: Path, frame_idx: int) -> tuple[Path, Path, Path]:
     """Return canonical ``(png_path, exr_path, json_path)`` for ``frame_idx``."""

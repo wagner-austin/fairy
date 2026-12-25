@@ -142,34 +142,46 @@ def _run_comb_only(
         )
 
 
-def _save_png_and_groups_exr(
+def _render_frame_and_save(
     scene: bpy.types.Scene,
     png_tmp: Path,
     exr_tmp: Path,
     png_path: Path,
     exr_path: Path,
+    groups: tuple[str, ...],
 ) -> None:
-    """Save the active Render Result twice: AgX PNG and 16-bit ZIP multilayer light-group EXR."""
-    result_img = bpy.data.images["Render Result"]
+    """Render once to multilayer light-group EXR, verify passes, then save AgX PNG atomically.
+
+    If ``exr_tmp`` lacks ``Combined`` or any light group in ``groups``, removes ``exr_tmp`` and
+    raises before promoting either file so previously finished frames stay intact for resume.
+    """
+    from cat_clip_state import require_exr_lightgroups
+
     settings = scene.render.image_settings
-
-    settings.media_type = "IMAGE"
-    settings.file_format = "PNG"
-    settings.color_mode = "RGBA"
-    settings.color_depth = "8"
-    result_img.save_render(str(png_tmp), scene=scene)
-    os.replace(png_tmp, png_path)
-
+    scene.render.use_compositing = False
+    scene.render.use_file_extension = False
     settings.media_type = "MULTI_LAYER_IMAGE"
     settings.file_format = "OPEN_EXR_MULTILAYER"
     settings.color_mode = "RGBA"
     settings.color_depth = "16"
     settings.exr_codec = "ZIP"
-    result_img.save_render(str(exr_tmp), scene=scene)
-    os.replace(exr_tmp, exr_path)
+    scene.render.filepath = str(exr_tmp)
+    bpy.ops.render.render(write_still=True)
 
+    try:
+        require_exr_lightgroups(exr_tmp, groups)
+    except RuntimeError:
+        exr_tmp.unlink(missing_ok=True)
+        raise
+
+    result_img = bpy.data.images["Render Result"]
     settings.media_type = "IMAGE"
     settings.file_format = "PNG"
+    settings.color_mode = "RGBA"
+    settings.color_depth = "8"
+    result_img.save_render(str(png_tmp), scene=scene)
+    os.replace(exr_tmp, exr_path)
+    os.replace(png_tmp, png_path)
 
 
 def _write_clip_summary(
@@ -219,7 +231,7 @@ def main() -> None:
     from cat_motion import clip_by_name
     from cat_pose import POSES
     from cat_preview import _border
-    from cat_room import dress_room, layer, rebind_cat
+    from cat_room import GROUPS, dress_room, layer, rebind_cat
     from cat_sculpt import SHA256
     from cat_sources import DEFAULT_BUILD_RECORD, render_provenance, require_matching_cat_digest
 
@@ -323,8 +335,7 @@ def main() -> None:
 
         png_path, exr_path, json_path = frame_paths(args.out, idx)
         png_tmp, exr_tmp, _ = frame_tmp_paths(args.out, idx)
-        bpy.ops.render.render(write_still=False)
-        _save_png_and_groups_exr(scene, png_tmp, exr_tmp, png_path, exr_path)
+        _render_frame_and_save(scene, png_tmp, exr_tmp, png_path, exr_path, GROUPS)
 
         frame_seconds = time.monotonic() - frame_start
         longest_frame_s = max(longest_frame_s, frame_seconds)
