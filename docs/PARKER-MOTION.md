@@ -91,14 +91,15 @@ are estimates: they let the whole render time grow with the samples, and scale
 the graphics card alone by its Blender benchmark score (4,824 against 1,254, the
 latter from a single benchmark).
 
-| Samples | Measured card | RTX A2000 12GB, estimate |
-| --- | --- | --- |
-| 64 | 4.4 h, from measured means | 8 h |
-| 192 | up to 7 h, estimate | 18 h |
-| 768 | up to 19 h, estimate | 64 h |
+| Samples | Measured card | RTX A2000 12GB, estimate | Frames an hour on the A2000 |
+| --- | --- | --- | --- |
+| 64 | 4.4 h, from measured means | 8 h | 8 |
+| 192 | up to 7 h, estimate | 19 h | 3 |
+| 768 | up to 20 h, estimate | 69 h | 1, with nothing to spare |
 
-Clips render only the box that moves, which is under half of the measured
-800x600. The saving is not measured.
+A job lasts at most one hour, so slower frames mean more jobs and more starts;
+the hours include them. Clips render only the box that moves, which is under half
+of the measured 800x600. The saving is not measured.
 
 ### What the frames show
 
@@ -175,9 +176,10 @@ samples holds 256 in the same view.
 
 **Choice:** render one pair of neighbouring frames at 192 and 768 samples before
 the long render, compose them over the room and pick the lower count at which the
-haunch stays calm. The denoiser stays off, because it smears fur and the renderer
-already refuses it. Everything outside a clip's box comes from the still picture,
-so it cannot shimmer.
+haunch stays calm. The denoiser stays off, as the renderer already demands. A
+frame that does not fit in a job of one hour is rendered in parts with different
+seeds, and their light is averaged before the view transform. Everything outside
+a clip's box comes from the still picture, so it cannot shimmer.
 
 ## Layers
 
@@ -230,17 +232,25 @@ job kind in the existing dispatch, with no second runner.
 
 | Property | Value |
 | --- | --- |
-| Memory limit | 20 GiB, from the upper bound of 19.4 GiB, and no swap |
+| Memory limit | Set from the peak measured on the node itself, and no swap. Until then 20 GiB, from the upper bound of 19.4 GiB |
 | At the limit | The job ends and reports it; the host does not swap |
 | Free GPU memory needed | 6 GiB; one frame's session used 4.2 GiB |
-| Frames in a job | At most 8. Finished frames are kept, and the next job continues after them |
-| Node | NVIDIA card with that much free, 20 GiB of free memory, and not the active stack host |
+| Length of a job | At most 8 frames and at most one hour, whichever comes first. Finished frames are kept, and the next job continues after them |
+| Node | NVIDIA card with that much free, free memory for the limit, and not the active stack host |
 | Priority | Below checks and services |
 
-The stack host is excluded by its role when the job is claimed and again before
-each frame, because the role moves. If it arrives during a job, the job stops
-after its frame. Search does not notice the render, because search runs on the
-active stack host and the job never does. The renderer cannot push another
+The stack host is excluded by its role when the job is claimed, because the role
+moves. If the role arrives during a job, the job stops at once, in the middle of
+a frame: the stack needs that memory in the same minute. The lost frame is
+rendered again.
+
+The only card that fits today is in the standby. About 9 of its 30.8 GiB are to
+be protected for the stack, so a job of 20 GiB leaves almost nothing for a check.
+The render task therefore measures the real peak there first. If a render and a
+check do not both fit, a render runs only while no check does.
+
+Search does not notice the render, because search runs on the active stack host
+and the job never does. The renderer cannot push another
 service into swap, because its own limit ends it first.
 
 All frames and both room pictures come from the same kind of card. Whether two
@@ -304,17 +314,14 @@ the still room and never the Bear's art.
 
 | Step | Deliverable | Repository | Waits on |
 | --- | --- | --- | --- |
-| 1 | Digest of the cat's sources | fairy | none |
-| 2 | Clips as poses, with breath and comb gate | fairy | none |
-| 3 | Clip renderer | fairy | 1, 2 |
-| 4 | Bounded render job | API, MCPs | none |
-| 5 | First moving frames for the operator | none | 3, 4 |
-| 6 | Floor lamp: test frame, then two room pictures | fairy | 3, 4 |
-| 7 | Web frames and pack check (`ccc15738`) | fairy | 3, 6 |
-| 8 | Emma's page (`d1e15a63`) | fairy | 7, `820cac99` |
-| 9 | Origin for Emma's name | MCPs | none |
-| 10 | Long render | none | operator's yes on 5; 6 |
-| 11 | Release with served check | fairy, MCPs | 7, 8, 9, 10 |
+| 1 | Clips and their renderer, with the source digest and the comb gate | fairy | none |
+| 2 | Bounded render job | API, MCPs | none |
+| 3 | First moving frames for the operator | none | 1, 2 |
+| 4 | Floor lamp: test frame, then two room pictures | fairy | 1, 2 |
+| 5 | Web frames and pack check (`ccc15738`) | fairy | 1, 4, `820cac99` |
+| 6 | Emma's page (`d1e15a63`) | fairy | 5, `820cac99` |
+| 7 | Long render | none | operator's yes on 3; 4 |
+| 8 | Emma's origin and release | MCPs, fairy | 6, 7, and the manager's word to go live |
 
 ## Choices
 
