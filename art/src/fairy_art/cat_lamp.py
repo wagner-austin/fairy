@@ -101,9 +101,7 @@ def _verify_a1(raw: Mapping[str, object], source: str) -> tuple[bool, float]:
         )
     threshold = _require_finite_nonneg(raw["threshold"], "a1.threshold", source)
     if threshold not in (A1_THRESHOLD,):
-        raise RecordMalformedError(
-            source, f"a1.threshold must be {A1_THRESHOLD}, got {threshold}"
-        )
+        raise RecordMalformedError(source, f"a1.threshold must be {A1_THRESHOLD}, got {threshold}")
     box = require_list(raw["parker_box"], "a1.parker_box")
     if len(box) not in (4,):
         raise RecordMalformedError(source, f"a1.parker_box must have 4 ints, got {len(box)}")
