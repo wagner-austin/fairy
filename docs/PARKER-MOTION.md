@@ -135,18 +135,31 @@ poses. No render is needed for this.
 | Tail tip, 20 to 30 degrees | 0 | 0 |
 | Fold smoothing switched on, standing cat | 113.2 degrees | mean 15.0 degrees |
 
-The reported jump comes from `cat_roots.fold_smooth_flow_and_shade`, which does
-nothing without a fold and everything with one. Every lying pose has a fold, so
-the switch cannot happen in these clips. What remains is single hairs beside the
-fold; the enlarged shoulder shows no patch that flips.
+The reported jump came from recomputing `cat_roots.fold_smooth_flow` in 3D
+space on every frame: besides the on/off switch between standing and lying
+poses, lowering the chest onto the pad (`head-down`) aligns the underside skin
+normal with the downward chest growth vector, producing a tangent-projection
+singularity that flips over 1 percent of trunk hairs by up to 180 degrees in a
+single step.
 
-**Answer:** leave the smoothing as it is and let the clip renderer refuse a clip
-whose comb jumps. The gate reads neighbouring frames before any GPU time is
-spent: at most 1 trunk hair in 1,000 may turn by more than 5 degrees.
+**Answer:** take each hair's smoothed comb direction once on the approved lying
+pose (`ROOT_POSE = "curled"`), store all three components in its own triangle's
+3D orthonormal frame (`cat_fields.encode_triangle_flow`), and carry them into
+every other lying pose by reconstructing in the posed triangle's frame and
+normalising to unit length (`cat_fields.transport_triangle_flow`,
+`cat_roots.pose_hair_flow`). At `ROOT_POSE` the stored direction
+`roots.ref_flow[rows]` is used directly with no round-trip so the approved room
+picture stays identical to the last bit; standing poses (`pose.lying is None`,
+including `facing`) keep `skin.flow[rows]`, and markings keep their own
+`fold_smooth_shade` blending.
 
-A lying cat that gets up needs smoothing that grows with the depth of the fold
-and is unchanged at the approved pose. That belongs to the task that makes her
-stand up.
+Because a hair's angle inside its own triangle is constant under triangle-frame
+transport, the comb gate measures what the coat puts out in 3D space before any
+GPU time is spent: from frame to frame, each trunk hair's tangent coat
+direction is compared against the mean 3D turn of the skin within 10 mm around
+it. At most 1 trunk hair in 1,000 may turn by more than 5 degrees against its
+surroundings, no triangle may turn over (`n_a · n_b <= 0`), and no triangle may
+shrink to nearly no area (`area_now / area_ref < 0.05`).
 
 Closing the lids from 0.16 to 0.50 in one step turns 0.3 percent of all hairs by
 more than 5 degrees, around the eyes, where skin does move. Lids are therefore
@@ -158,8 +171,9 @@ the skin under each root
 [Houdini](https://www.sidefx.com/docs/houdini/fur/guidedeform.html)). Pixar
 reports that constraints on hair suffer when the mesh under them deforms
 ([Holding the Shape in Hair Simulation](https://history.siggraph.org/?p=82811),
-abstract only). Our fixed triangle and weights per root do what Blender's node
-does; the node itself needs a UV map, which this skin does not have.
+abstract only). Our fixed triangle, barycentric weights and local-frame flow
+transport do what Blender's node does; the node itself needs a UV map, which
+this skin does not have.
 
 ### Changes after the build record
 
