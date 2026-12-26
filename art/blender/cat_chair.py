@@ -176,17 +176,18 @@ def _frame(center: Triple) -> None:
     tube("Rattan cradle", brace, 0.0105, core)
 
 
-def seat_height(center: Triple) -> float:
-    """Height of the plump middle of the seat below the bowl's center."""
-    return center[2] - BOWL + DEEP * 0.92 + HEART
+def build_pressed_pad(body: bpy.types.Object, seat: Triple, center: Triple) -> bpy.types.Object:
+    """Build the solid quilted pad backing pressed under ``body`` at ``seat`` (no fleece)."""
+    pad = _pad(center)
+    _press(pad, body, seat, center)
+    return pad
 
 
 def papasan(center: Triple, body: bpy.types.Object, seat: Triple, seed: int) -> None:
     """Build frame, pressed pad and fleece; ``body`` is the cat's skin resting at ``seat``."""
-    pad = _pad(center)
+    pad = build_pressed_pad(body, seat, center)
     backing = solid("Fleece backing", (0.62, 0.56, 0.46), 0.95)
     pad.data.materials.append(backing)
-    _press(pad, body, seat, center)
     _frame(center)
     points = np.empty(len(pad.data.vertices) * 3)
     pad.data.vertices.foreach_get("co", points)

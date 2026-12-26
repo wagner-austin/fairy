@@ -8,6 +8,7 @@ from pathlib import Path
 
 import cat_clip_state
 import cat_comb
+import cat_comb_record
 import cat_fields
 import numpy as np
 import pytest
@@ -44,13 +45,20 @@ def _flat_sheet(
     return points, normals, tris, pick, bary, trunk
 
 
-def test_comb_gate_passes_rigid_rotation_and_small_turn_and_refuses_jump(tmp_path: Path) -> None:
-    """Rigid rotation gives 0 deg turn; >1/1000 hairs over 5 deg, flips, or collapses fail."""
+def test_comb_gate_passes_rigid_rotation_and_small_turn_and_refuses_jump() -> None:
+    """Rigid rotation gives 0 deg turn; >1/1000 seen hairs over 5 deg, flips, collapses, or blind
+    cameras fail while unseen occluded defects are still recorded separately.
+    """
+    from dataclasses import replace
+
+    import cat_motion
+
     points, normals, tris, pick, bary, trunk = _flat_sheet(2000)
     active_tris = np.unique(pick)
     trunk_pick = pick[trunk]
+    cam = cat_motion.room_camera()
     flow_a = np.tile(np.array([[1.0, 0.0, 0.0]], dtype=np.float64), (len(pick), 1))
-    frame_a = cat_comb.make_comb_frame(points, normals, tris, pick, bary, flow_a, trunk)
+    frame_a = cat_comb.make_comb_frame(points, normals, tris, pick, bary, flow_a, trunk, camera=cam)
     ref_areas = frame_a.tri_areas
 
     # Rotate BOTH the skin mesh and the hair flow rigidly by 40 degrees about Z:
@@ -60,16 +68,18 @@ def test_comb_gate_passes_rigid_rotation_and_small_turn_and_refuses_jump(tmp_pat
         [[math.cos(rad), -math.sin(rad), 0.0], [math.sin(rad), math.cos(rad), 0.0], [0.0, 0.0, 1.0]]
     )
     frame_rot = cat_comb.make_comb_frame(
-        points @ rot.T, normals @ rot.T, tris, pick, bary, flow_a @ rot.T, trunk
+        points @ rot.T, normals @ rot.T, tris, pick, bary, flow_a @ rot.T, trunk, camera=cam
     )
     step_rigid = cat_comb.comb_step_metrics(
         0, 1, frame_a, frame_rot, ref_areas, trunk_pick, active_tris
     )
     assert step_rigid["passed"] is True
-    assert step_rigid["turned_count"] == 0
-    assert step_rigid["flipped_triangles"] == 0
-    assert step_rigid["collapsed_triangles"] == 0
-    assert step_rigid["max_turn_deg"] < 1e-6
+    assert step_rigid["seen_trunk_hairs"] == 2000
+    assert step_rigid["unseen_trunk_hairs"] == 0
+    assert step_rigid["turned_seen_count"] == 0
+    assert step_rigid["flipped_triangles_seen"] == 0
+    assert step_rigid["collapsed_triangles_seen"] == 0
+    assert step_rigid["max_seen_turn_deg"] < 1e-6
 
     # Smooth 2 deg turn across all hairs passes; a jump (3 of 2000 hairs = 0.0015 > 0.001
     # turning by 25 deg against the surrounding skin) fails the gate.
@@ -77,7 +87,9 @@ def test_comb_gate_passes_rigid_rotation_and_small_turn_and_refuses_jump(tmp_pat
     flow_small = np.tile(
         np.array([[math.cos(small), math.sin(small), 0.0]], dtype=np.float64), (len(pick), 1)
     )
-    frame_small = cat_comb.make_comb_frame(points, normals, tris, pick, bary, flow_small, trunk)
+    frame_small = cat_comb.make_comb_frame(
+        points, normals, tris, pick, bary, flow_small, trunk, camera=cam
+    )
     good_rec = cat_comb.evaluate_comb_sequence(
         "breathe",
         [frame_a, frame_small],
@@ -88,16 +100,22 @@ def test_comb_gate_passes_rigid_rotation_and_small_turn_and_refuses_jump(tmp_pat
         hairs=2000,
         seed=7,
         commit=COMMIT_1,
+        camera_name=cam.name,
     )
     assert good_rec["passed"] is True
-    assert good_rec["max_fraction"] == 0.0
-    assert good_rec["flipped_triangles"] == 0
-    assert good_rec["collapsed_triangles"] == 0
+    assert good_rec["camera"] == "cat_motion.room_camera"
+    assert good_rec["max_seen_fraction"] == 0.0
+    assert good_rec["first_seen_trunk_hairs"] == 2000
+    assert good_rec["first_seen_active_triangles"] == 2
+    assert good_rec["flipped_triangles_seen"] == 0
+    assert good_rec["collapsed_triangles_seen"] == 0
 
     flow_jump = flow_a.copy()
     jump_rad = math.radians(25.0)
     flow_jump[:3] = np.array([math.cos(jump_rad), math.sin(jump_rad), 0.0], dtype=np.float64)
-    frame_jump = cat_comb.make_comb_frame(points, normals, tris, pick, bary, flow_jump, trunk)
+    frame_jump = cat_comb.make_comb_frame(
+        points, normals, tris, pick, bary, flow_jump, trunk, camera=cam
+    )
     bad_rec = cat_comb.evaluate_comb_sequence(
         "breathe",
         [frame_a, frame_jump],
@@ -108,13 +126,39 @@ def test_comb_gate_passes_rigid_rotation_and_small_turn_and_refuses_jump(tmp_pat
         hairs=2000,
         seed=7,
         commit=COMMIT_1,
+        camera_name=cam.name,
     )
     assert bad_rec["passed"] is False
-    assert bad_rec["steps"][0]["turned_count"] == 3
-    assert bad_rec["max_fraction"] == pytest.approx(3 / 2000)
+    assert bad_rec["steps"][0]["turned_seen_count"] == 3
+    assert bad_rec["steps"][0]["turned_unseen_count"] == 0
+    assert bad_rec["max_seen_fraction"] == pytest.approx(3 / 2000)
 
-    # Broken-invariant check: twisting one triangle by 25 deg while nearby triangles stay still
-    # is caught even when hair flow is rigidly transported by each hair's own triangle!
+    # Condition 2: a camera turned away sees zero hairs and zero triangles and MUST fail.
+    away_cam = replace(cam, look=(0.0, -5.0, 1.10))
+    away_a = cat_comb.make_comb_frame(
+        points, normals, tris, pick, bary, flow_a, trunk, camera=away_cam
+    )
+    away_b = cat_comb.make_comb_frame(
+        points, normals, tris, pick, bary, flow_small, trunk, camera=away_cam
+    )
+    away_rec = cat_comb.evaluate_comb_sequence(
+        "breathe",
+        [away_a, away_b],
+        ref_areas,
+        trunk_pick,
+        active_tris,
+        cat_code_sha256=DIGEST_A,
+        hairs=2000,
+        seed=7,
+        commit=COMMIT_1,
+        camera_name=cam.name,
+    )
+    assert away_rec["passed"] is False
+    assert away_rec["first_seen_trunk_hairs"] == 0
+    assert away_rec["first_seen_active_triangles"] == 0
+
+    # Condition 2: losing >50% of first-step seen hairs on a later step also fails the gate.
+    # Build a 10-triangle strip, hide 7 triangles on step 1->2 behind an opaque front blocker.
     grid_pts: list[list[float]] = []
     grid_tris: list[list[int]] = []
     for idx in range(10):
@@ -133,7 +177,8 @@ def test_comb_gate_passes_rigid_rotation_and_small_turn_and_refuses_jump(tmp_pat
     g_flow_a = np.tile(np.array([[1.0, 0.0, 0.0]], dtype=np.float64), (len(g_pick), 1))
     g_local = cat_fields.encode_triangle_flow(g_pts_a, g_tris, g_pick, g_flow_a)
 
-    # Twist ONLY triangle 5 in-plane by 25 deg about its centroid.
+    # Broken-invariant check: twisting one seen triangle by 25 deg while nearby triangles stay
+    # still is caught even when hair flow is rigidly transported by each hair's own triangle.
     g_pts_b = g_pts_a.copy()
     t5 = g_pts_b[15:18]
     c5 = t5.mean(axis=0, keepdims=True)
@@ -143,122 +188,123 @@ def test_comb_gate_passes_rigid_rotation_and_small_turn_and_refuses_jump(tmp_pat
     )
     g_pts_b[15:18] = (t5 - c5) @ r_tw.T + c5
     g_flow_b = cat_fields.transport_triangle_flow(g_pts_b, g_tris, g_pick, g_local)
-    gf_a = cat_comb.make_comb_frame(g_pts_a, g_nrm, g_tris, g_pick, g_bary, g_flow_a, g_trunk)
-    gf_b = cat_comb.make_comb_frame(g_pts_b, g_nrm, g_tris, g_pick, g_bary, g_flow_b, g_trunk)
+    gf_a = cat_comb.make_comb_frame(
+        g_pts_a, g_nrm, g_tris, g_pick, g_bary, g_flow_a, g_trunk, camera=cam
+    )
+    gf_b = cat_comb.make_comb_frame(
+        g_pts_b, g_nrm, g_tris, g_pick, g_bary, g_flow_b, g_trunk, camera=cam
+    )
     step_twist = cat_comb.comb_step_metrics(
         0, 1, gf_a, gf_b, gf_a.tri_areas, g_pick, np.unique(g_pick)
     )
     assert step_twist["passed"] is False
-    assert step_twist["turned_count"] == 10
+    assert step_twist["turned_seen_count"] == 10
+
+    # Build a ray-aligned solid 2-triangle blocker right in front of [x_lo, x_hi].
+    def _blocker_sheet(x_lo: float, x_hi: float) -> tuple[FloatArr, IntArr]:
+        box = np.array(
+            [
+                [x_lo, -0.002, -0.004],
+                [x_hi, -0.002, -0.004],
+                [x_lo, 0.004, 0.004],
+                [x_hi, 0.004, 0.004],
+            ],
+            dtype=np.float64,
+        )
+        eye_local = np.array(cam.eye, dtype=np.float64) - np.array(cam.seat, dtype=np.float64)
+        ray = eye_local - box
+        ray_u = ray / np.linalg.norm(ray, axis=1, keepdims=True)
+        return box + ray_u * 0.03, np.array([[0, 1, 2], [1, 3, 2]], dtype=np.intp)
+
+    # Occluding only triangle 5 (x=0.010..0.0118) while triangles 0..4 and 6..9 stay visible
+    # moves its 10 twisted hairs into turned_unseen_count while recording both counts.
+    tri5_blocker = _blocker_sheet(0.0098, 0.0120)
+    short_len = np.full(len(g_pick), 0.0005, dtype=np.float64)
+    gf_a_occ = cat_comb.make_comb_frame(
+        g_pts_a,
+        g_nrm,
+        g_tris,
+        g_pick,
+        g_bary,
+        g_flow_a,
+        g_trunk,
+        camera=cam,
+        hair_lengths=short_len,
+        occluders=(tri5_blocker,),
+    )
+    gf_b_occ = cat_comb.make_comb_frame(
+        g_pts_b,
+        g_nrm,
+        g_tris,
+        g_pick,
+        g_bary,
+        g_flow_b,
+        g_trunk,
+        camera=cam,
+        hair_lengths=short_len,
+        occluders=(tri5_blocker,),
+    )
+    step_occ = cat_comb.comb_step_metrics(
+        0, 1, gf_a_occ, gf_b_occ, gf_a_occ.tri_areas, g_pick, np.unique(g_pick)
+    )
+    assert step_occ["turned_unseen_count"] == 10
+    assert step_occ["turned_seen_count"] == 0
+    assert step_occ["seen_trunk_hairs"] >= 50
+    assert step_occ["passed"] is True
+
+    big_blocker = _blocker_sheet(-0.002, 0.014)  # hides 7 of 10 triangles -> < 50% visibility!
+    gf_drop = cat_comb.make_comb_frame(
+        g_pts_a,
+        g_nrm,
+        g_tris,
+        g_pick,
+        g_bary,
+        g_flow_a,
+        g_trunk,
+        camera=cam,
+        hair_lengths=short_len,
+        occluders=(big_blocker,),
+    )
+    drop_rec = cat_comb.evaluate_comb_sequence(
+        "breathe",
+        [gf_a, gf_drop, gf_drop],
+        gf_a.tri_areas,
+        g_pick,
+        np.unique(g_pick),
+        cat_code_sha256=DIGEST_A,
+        hairs=len(g_pick),
+        seed=7,
+        commit=COMMIT_1,
+        camera_name=cam.name,
+    )
+    assert drop_rec["first_seen_trunk_hairs"] == len(g_pick)
+    assert drop_rec["min_seen_trunk_hairs"] < 0.5 * drop_rec["first_seen_trunk_hairs"]
+    assert drop_rec["passed"] is False
 
     # Triangle turnover (flipped normal) and area collapse (<5% of reference area) each fail.
     pts_flip = points.copy()
     pts_flip[2] = np.array([0.0, -0.004, 0.0], dtype=np.float64)
-    frame_flip = cat_comb.make_comb_frame(pts_flip, normals, tris, pick, bary, flow_a, trunk)
+    frame_flip = cat_comb.make_comb_frame(
+        pts_flip, normals, tris, pick, bary, flow_a, trunk, camera=cam
+    )
     step_flip = cat_comb.comb_step_metrics(
         0, 1, frame_a, frame_flip, ref_areas, trunk_pick, active_tris
     )
     assert step_flip["passed"] is False
-    assert step_flip["flipped_triangles"] >= 1
-    assert step_flip["min_normal_dot"] <= 0.0
+    assert step_flip["flipped_triangles_seen"] >= 1
+    assert step_flip["min_seen_normal_dot"] <= 0.0
 
     pts_collapse = points.copy()
     pts_collapse[2] = np.array([0.0, 0.00005, 0.0], dtype=np.float64)
     frame_collapse = cat_comb.make_comb_frame(
-        pts_collapse, normals, tris, pick, bary, flow_a, trunk
+        pts_collapse, normals, tris, pick, bary, flow_a, trunk, camera=cam
     )
     step_collapse = cat_comb.comb_step_metrics(
         0, 1, frame_a, frame_collapse, ref_areas, trunk_pick, active_tris
     )
     assert step_collapse["passed"] is False
-    assert step_collapse["collapsed_triangles"] >= 1
-    assert step_collapse["min_area_ratio"] < cat_comb.TRIANGLE_MIN_AREA_RATIO
-
-    # Gate file key enforcement: lids is exempt; missing/failed/key-mismatched gate refuses.
-    assert (
-        cat_comb.require_passing_comb_gate(
-            tmp_path, "lids", cat_code_sha256=DIGEST_A, hairs=2000, seed=7
-        )
-        is None
-    )
-    with pytest.raises(RuntimeError, match="missing"):
-        cat_comb.require_passing_comb_gate(
-            tmp_path, "breathe", cat_code_sha256=DIGEST_A, hairs=2000, seed=7
-        )
-
-    cat_comb.write_comb_gate_record(tmp_path, bad_rec)
-    with pytest.raises(RuntimeError, match="did not pass comb gate"):
-        cat_comb.require_passing_comb_gate(
-            tmp_path, "breathe", cat_code_sha256=DIGEST_A, hairs=2000, seed=7
-        )
-
-    cat_comb.write_comb_gate_record(tmp_path, good_rec)
-    loaded = cat_comb.require_passing_comb_gate(
-        tmp_path, "breathe", cat_code_sha256=DIGEST_A, hairs=2000, seed=7
-    )
-    assert loaded is not None
-    assert loaded["passed"] is True
-
-    with pytest.raises(RuntimeError, match="mismatch on 'clip'"):
-        cat_comb.require_passing_comb_gate(
-            tmp_path, "tail", cat_code_sha256=DIGEST_A, hairs=2000, seed=7
-        )
-    with pytest.raises(RuntimeError, match="mismatch on 'cat_code_sha256'"):
-        cat_comb.require_passing_comb_gate(
-            tmp_path, "breathe", cat_code_sha256=DIGEST_B, hairs=2000, seed=7
-        )
-    with pytest.raises(RuntimeError, match="mismatch on 'hairs'"):
-        cat_comb.require_passing_comb_gate(
-            tmp_path, "breathe", cat_code_sha256=DIGEST_A, hairs=5000, seed=7
-        )
-    with pytest.raises(RuntimeError, match="mismatch on 'seed'"):
-        cat_comb.require_passing_comb_gate(
-            tmp_path, "breathe", cat_code_sha256=DIGEST_A, hairs=2000, seed=9
-        )
-
-    # Missing required numeric/integer fields or loosened limits refuse by field name.
-    for field in (
-        "angle_deg",
-        "threshold",
-        "neighbour_reach_m",
-        "min_area_ratio_limit",
-        "max_fraction",
-        "min_normal_dot",
-        "min_area_ratio",
-    ):
-        tampered = dict(good_rec)
-        tampered.pop(field)
-        (tmp_path / cat_comb.COMB_GATE_FILENAME).write_text(json.dumps(tampered), encoding="utf-8")
-        with pytest.raises(RuntimeError, match=rf"missing numeric '{field}'"):
-            cat_comb.require_passing_comb_gate(
-                tmp_path, "breathe", cat_code_sha256=DIGEST_A, hairs=2000, seed=7
-            )
-    for field in ("flipped_triangles", "collapsed_triangles"):
-        tampered = dict(good_rec)
-        tampered.pop(field)
-        (tmp_path / cat_comb.COMB_GATE_FILENAME).write_text(json.dumps(tampered), encoding="utf-8")
-        with pytest.raises(RuntimeError, match=rf"missing integer '{field}'"):
-            cat_comb.require_passing_comb_gate(
-                tmp_path, "breathe", cat_code_sha256=DIGEST_A, hairs=2000, seed=7
-            )
-        bad_count = {**good_rec, field: 1}
-        (tmp_path / cat_comb.COMB_GATE_FILENAME).write_text(json.dumps(bad_count), encoding="utf-8")
-        with pytest.raises(RuntimeError, match="did not pass comb gate"):
-            cat_comb.require_passing_comb_gate(
-                tmp_path, "breathe", cat_code_sha256=DIGEST_A, hairs=2000, seed=7
-            )
-    loosened = {**good_rec, "threshold": 0.5}
-    (tmp_path / cat_comb.COMB_GATE_FILENAME).write_text(json.dumps(loosened), encoding="utf-8")
-    with pytest.raises(RuntimeError, match="mismatch on 'threshold'"):
-        cat_comb.require_passing_comb_gate(
-            tmp_path, "breathe", cat_code_sha256=DIGEST_A, hairs=2000, seed=7
-        )
-    loosened_area = {**good_rec, "min_area_ratio_limit": 0.001}
-    (tmp_path / cat_comb.COMB_GATE_FILENAME).write_text(json.dumps(loosened_area), encoding="utf-8")
-    with pytest.raises(RuntimeError, match="mismatch on 'min_area_ratio_limit'"):
-        cat_comb.require_passing_comb_gate(
-            tmp_path, "breathe", cat_code_sha256=DIGEST_A, hairs=2000, seed=7
-        )
+    assert step_collapse["collapsed_triangles_seen"] >= 1
+    assert step_collapse["min_seen_area_ratio"] < cat_comb_record.TRIANGLE_MIN_AREA_RATIO
 
 
 def _sample_key(frame: int = 0) -> dict[str, object]:
