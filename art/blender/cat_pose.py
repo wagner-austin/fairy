@@ -162,9 +162,13 @@ class Lying:
     neck: Chain
     limbs: Limbs
     tail: tuple[Triple, ...]
+    neck_stretch: float = 1.0
 
     def __post_init__(self) -> None:
         _require_finite_triple(self.rump, "rump")
+        _require_finite_scalar(self.neck_stretch, "neck_stretch")
+        if self.neck_stretch <= 0.0:
+            raise ValueError(f"neck_stretch must be positive, got {self.neck_stretch!r}")
         if len(self.tail) < 2:
             raise ValueError(f"tail must have at least 2 aim directions, got {len(self.tail)}")
         for idx, aim in enumerate(self.tail):
@@ -256,7 +260,9 @@ def _turned(turns: Field) -> Field:
 class _Line:
     """A middle line laid out anew: at each place where it was, where it is and how it is turned."""
 
-    def __init__(self, at: Field, rest: Field, turn: Field, start: Field) -> None:
+    def __init__(
+        self, at: Field, rest: Field, turn: Field, start: Field, stretch: float = 1.0
+    ) -> None:
         self.at: Field = at
         self.rest: Field = rest
         self.turn: Field = turn
@@ -264,6 +270,8 @@ class _Line:
             np.einsum("nij,nj->ni", 0.5 * (turn[1:] + turn[:-1]), np.diff(rest, axis=0)),
             dtype=np.float64,
         )
+        if stretch != 1.0:
+            way = way * stretch
         self.now: Field = np.asarray(
             start + np.concatenate([np.zeros((1, 3), dtype=np.float64), np.cumsum(way, axis=0)]),
             dtype=np.float64,
@@ -281,7 +289,7 @@ class _Line:
         return carried_p, carried_d
 
 
-def _line(chain: Chain, start: Field, side: float = 1.0) -> _Line:
+def _line(chain: Chain, start: Field, side: float = 1.0, stretch: float = 1.0) -> _Line:
     """Cut a chain fine and lay it out from where its first station comes to lie."""
     if len(chain.at) < 2 or len(chain.rest) != len(chain.at) or len(chain.turns) != len(chain.at):
         raise ValueError("chain must have at least 2 stations of matching lengths")
@@ -298,7 +306,7 @@ def _line(chain: Chain, start: Field, side: float = 1.0) -> _Line:
             out[1:-1] = 0.25 * out[:-2] + 0.5 * out[1:-1] + 0.25 * out[2:]
         return np.asarray(out, dtype=np.float64)
 
-    return _Line(at, fine(rest), _turned(fine(turns)), start)
+    return _Line(at, fine(rest), _turned(fine(turns)), start, stretch=stretch)
 
 
 def _tail(p: Field, root: Field, start: Field, tail_aims: tuple[Triple, ...] = TAIL) -> _Line:
@@ -480,7 +488,7 @@ def _lying(
     there, thither = root.carry(tail_lead(p)[0], p, d)
     out += (there - out) * tail[:, None]
     way += (thither - way) * tail[:, None]
-    neck = _line(lying.neck, at_trunk(lying.neck.rest[0]))
+    neck = _line(lying.neck, at_trunk(lying.neck.rest[0]), stretch=lying.neck_stretch)
     up = p[:, 2] - 0.90 * p[:, 1]
     s = np.clip((up - 0.415) / (0.530 - 0.415), 0.0, 1.0)
     there, thither = neck.carry(s, p, d)

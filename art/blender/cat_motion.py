@@ -63,27 +63,50 @@ def room_camera(width: int = BASE_WIDTH, height: int = BASE_HEIGHT) -> RoomCamer
 
 #: Neck station turn weights for ``look-right`` and ``look-left`` (station 0 stays fixed).
 _NECK_WEIGHTS: Final[tuple[float, ...]] = (0.0, 0.35, 0.70, 1.0)
-#: Chest/shoulder sink + level-head rest deltas for ``head-down`` (rump station 0 fixed;
-#: ``NECK[0..1]`` match ``SPINE[3]`` for zero throat-to-chest fold bend; wrists 5..7 stay flat).
-HEAD_DOWN_FRAMES: Final[int] = 60
-HEAD_DOWN_SPINE_DROP_DEG: Final[tuple[float, ...]] = (0.0, -5.0, -13.0, -16.0)
-HEAD_DOWN_NECK_DROP_DEG: Final[tuple[float, ...]] = (-16.0, -16.0, -18.0, -10.0)
+#: Forward-stretched neck and resting chin-on-paws deltas for ``head-down`` (rump station 0
+#: fixed; neck stretches forward to lay the lower jaw level on the planted forepaws with wrists
+#: 5..7 staying flat on the pad).
+HEAD_DOWN_FRAMES: Final[int] = 90
+HEAD_DOWN_SPINE_DROP_DEG: Final[tuple[float, ...]] = (0.0, -3.0, -7.0, -10.0)
+HEAD_DOWN_NECK_HEADING_DEG: Final[tuple[float, ...]] = (0.0, 4.0, 8.0, 10.0)
+HEAD_DOWN_NECK_DROP_DEG: Final[tuple[float, ...]] = (-12.0, -75.0, -79.0, -5.0)
+HEAD_DOWN_NECK_STRETCH: Final[float] = 1.38
+HEAD_DOWN_FORE_RIGHT_HEADING_DEG: Final[tuple[float, ...]] = (
+    0.0,
+    3.0,
+    8.0,
+    8.0,
+    4.0,
+    -4.0,
+    -8.0,
+    -8.0,
+)
 HEAD_DOWN_FORE_RIGHT_LIFT_DEG: Final[tuple[float, ...]] = (
     0.0,
-    15.0,
-    10.5,
-    35.0,
-    14.0,
+    6.0,
+    5.0,
+    10.0,
+    4.0,
     0.0,
     0.0,
     0.0,
 )
+HEAD_DOWN_FORE_LEFT_HEADING_DEG: Final[tuple[float, ...]] = (
+    0.0,
+    0.0,
+    -2.0,
+    -2.0,
+    -4.0,
+    -8.0,
+    -10.0,
+    -10.0,
+)
 HEAD_DOWN_FORE_LEFT_LIFT_DEG: Final[tuple[float, ...]] = (
-    15.0,
-    5.0,
-    3.5,
-    35.0,
-    14.0,
+    6.0,
+    3.0,
+    2.0,
+    10.0,
+    4.0,
     0.0,
     0.0,
     0.0,
@@ -108,11 +131,16 @@ def _half_cosine(count: int) -> tuple[float, ...]:
     return tuple(0.5 * (1.0 - math.cos(math.pi * i / (count - 1))) for i in range(count))
 
 
-def _shift_chain_raise(chain: Chain, deltas: tuple[float, ...], scale: float) -> Chain:
-    """Scale per-station raise deltas onto ``chain`` while leaving headings and leans intact."""
+def _shift_chain(
+    chain: Chain,
+    heading_deltas: tuple[float, ...],
+    raise_deltas: tuple[float, ...],
+    scale: float,
+) -> Chain:
+    """Scale per-station heading and raise deltas onto ``chain`` while leaving leans intact."""
     turns = tuple(
-        (h, r + delta * scale, lean)
-        for (h, r, lean), delta in zip(chain.turns, deltas, strict=True)
+        (h + dh * scale, r + dr * scale, lean)
+        for (h, r, lean), dh, dr in zip(chain.turns, heading_deltas, raise_deltas, strict=True)
     )
     return Chain(chain.at, chain.rest, turns)
 
@@ -170,6 +198,7 @@ def _build_look(sign: float) -> tuple[Pose, ...]:
 
 def _build_head_down() -> tuple[Pose, ...]:
     rest = POSES["curled"]
+    zero_spine = (0.0,) * len(SPINE.turns)
     return tuple(
         rest
         if i == 0
@@ -178,17 +207,24 @@ def _build_head_down() -> tuple[Pose, ...]:
             close=t,
             lying=replace(
                 LYING,
-                spine=_shift_chain_raise(SPINE, HEAD_DOWN_SPINE_DROP_DEG, t),
-                neck=_shift_chain_raise(NECK, HEAD_DOWN_NECK_DROP_DEG, t),
+                spine=_shift_chain(SPINE, zero_spine, HEAD_DOWN_SPINE_DROP_DEG, t),
+                neck=_shift_chain(NECK, HEAD_DOWN_NECK_HEADING_DEG, HEAD_DOWN_NECK_DROP_DEG, t),
                 limbs=replace(
                     LYING.limbs,
-                    fore_right=_shift_chain_raise(
-                        LYING.limbs.fore_right, HEAD_DOWN_FORE_RIGHT_LIFT_DEG, t
+                    fore_right=_shift_chain(
+                        LYING.limbs.fore_right,
+                        HEAD_DOWN_FORE_RIGHT_HEADING_DEG,
+                        HEAD_DOWN_FORE_RIGHT_LIFT_DEG,
+                        t,
                     ),
-                    fore_left=_shift_chain_raise(
-                        LYING.limbs.fore_left, HEAD_DOWN_FORE_LEFT_LIFT_DEG, t
+                    fore_left=_shift_chain(
+                        LYING.limbs.fore_left,
+                        HEAD_DOWN_FORE_LEFT_HEADING_DEG,
+                        HEAD_DOWN_FORE_LEFT_LIFT_DEG,
+                        t,
                     ),
                 ),
+                neck_stretch=1.0 + (HEAD_DOWN_NECK_STRETCH - 1.0) * t,
             ),
         )
         for i, t in enumerate(_half_cosine(HEAD_DOWN_FRAMES))

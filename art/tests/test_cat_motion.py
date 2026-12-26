@@ -141,31 +141,47 @@ def test_six_clips_start_at_curled_and_respect_step_table() -> None:
         else:
             assert peak_nose_x < rest_nose_x, "look-left must turn nose toward -X (lamp side)"
 
-    # Head-down: chest/shoulders sink with level head, throat-junction stations 0..1 match
-    # spine station 3, wrists 5..7 stay flat, lids close 0 -> 1, and head lowers above pad.
+    # Head-down: neck stretches forward to lay the chin on planted forepaws with level head,
+    # rump station 0 fixed, wrist raises 5..7 stay flat on the pad, lids close 0 -> 1.
     head_down_poses = cat_motion.CLIPS["head-down"]
     spine_drops: list[float] = []
+    neck_drops: list[float] = []
     fore_lifts: list[float] = []
+    stretches: list[float] = []
     close_vals: list[float] = []
     for pose in head_down_poses:
         assert pose.lying is not None
         assert pose.lying.spine.turns[0] == cat_pose.SPINE.turns[0]
         sp3_delta = pose.lying.spine.turns[-1][1] - cat_pose.SPINE.turns[-1][1]
-        nk0_delta = pose.lying.neck.turns[0][1] - cat_pose.NECK.turns[0][1]
-        nk1_delta = pose.lying.neck.turns[1][1] - cat_pose.NECK.turns[1][1]
-        assert math.isclose(nk0_delta, sp3_delta, abs_tol=1e-9)
-        assert math.isclose(nk1_delta, sp3_delta, abs_tol=1e-9)
-        assert pose.lying.limbs.fore_right.turns[5:] == cat_pose.LYING.limbs.fore_right.turns[5:]
-        assert pose.lying.limbs.fore_left.turns[5:] == cat_pose.LYING.limbs.fore_left.turns[5:]
+        nk2_delta = pose.lying.neck.turns[2][1] - cat_pose.NECK.turns[2][1]
+        for idx in range(5, len(cat_pose.LYING.limbs.fore_right.turns)):
+            assert math.isclose(
+                pose.lying.limbs.fore_right.turns[idx][1],
+                cat_pose.LYING.limbs.fore_right.turns[idx][1],
+                abs_tol=1e-9,
+            )
+            assert math.isclose(
+                pose.lying.limbs.fore_left.turns[idx][1],
+                cat_pose.LYING.limbs.fore_left.turns[idx][1],
+                abs_tol=1e-9,
+            )
         spine_drops.append(-sp3_delta)
+        neck_drops.append(-nk2_delta)
         fore_lifts.append(
             pose.lying.limbs.fore_right.turns[3][1] - cat_pose.LYING.limbs.fore_right.turns[3][1]
         )
+        stretches.append(pose.lying.neck_stretch)
         close_vals.append(pose.close)
     assert math.isclose(spine_drops[-1], -cat_motion.HEAD_DOWN_SPINE_DROP_DEG[-1], abs_tol=1e-9)
+    assert math.isclose(neck_drops[-1], -cat_motion.HEAD_DOWN_NECK_DROP_DEG[2], abs_tol=1e-9)
+    assert math.isclose(stretches[0], 1.0, abs_tol=1e-12)
+    assert math.isclose(stretches[-1], cat_motion.HEAD_DOWN_NECK_STRETCH, abs_tol=1e-12)
     assert math.isclose(close_vals[0], 0.0, abs_tol=1e-12)
     assert math.isclose(close_vals[-1], 1.0, abs_tol=1e-12)
     assert max(abs(b - a) for a, b in itertools.pairwise(spine_drops)) <= (
+        cat_motion.HEAD_DOWN_MAX_STEP_DEG
+    )
+    assert max(abs(b - a) for a, b in itertools.pairwise(neck_drops)) <= (
         cat_motion.HEAD_DOWN_MAX_STEP_DEG
     )
     assert max(abs(b - a) for a, b in itertools.pairwise(fore_lifts)) <= (
