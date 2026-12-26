@@ -9,18 +9,15 @@
   <style>
     * { box-sizing: border-box; }
     html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #1a1510; }
-    main { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; }
-    picture, .poster, video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; user-select: none; -webkit-user-select: none; }
+    main { position: absolute; inset: 0; margin: auto; width: min(100vw, 222.2222vh); height: min(45vw, 100vh); overflow: hidden; }
+    .poster, video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; user-select: none; -webkit-user-select: none; }
     video { opacity: 0; transition: opacity 160ms linear; }
     video[data-ready="true"] { opacity: 1; }
   </style>
 </head>
 <body>
   <main>
-    <picture>
-      <source media="(max-aspect-ratio: 3/4)" srcset="/emma/poster-phone.webp">
-      <img class="poster" src="/emma/poster-desktop.webp" alt="Parker curled up in a cozy armchair" fetchpriority="high">
-    </picture>
+    <img class="poster" src="/emma/poster.webp" width="1920" height="864" alt="Parker curled up in a cozy living room" fetchpriority="high">
     <video autoplay loop muted playsinline webkit-playsinline disablepictureinpicture disableremoteplayback aria-label="Parker breathing peacefully in her chair"></video>
   </main>
   <script type="module">

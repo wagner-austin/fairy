@@ -1,19 +1,18 @@
 /**
- * Emma's living-room page in headless Chromium: startup, phone vs desktop crop
- * selection, muted inline autoplay that keeps advancing under both
- * `prefers-reduced-motion` settings (including live changes while playing), and
- * first-tap retry when the browser refuses autoplay.
+ * Emma's living-room page in headless Chromium: single 20:9 room stage matching
+ * Bear's stage format on every screen, muted inline autoplay that keeps
+ * advancing under both `prefers-reduced-motion` settings (including live changes
+ * while playing), and first-tap retry when the browser refuses autoplay.
  */
 import { afterEach, expect, it } from "vitest";
 import { commands } from "vitest/browser";
 
-import { openEmma, PORTRAIT_QUERY } from "../../src/emma/page.js";
+import { openEmma } from "../../src/emma/page.js";
 
 function mountMarkup(): { readonly poster: HTMLImageElement; readonly video: HTMLVideoElement } {
   document.body.innerHTML = [
     "<main>",
-    '<picture><source media="(max-aspect-ratio: 3/4)" srcset="/emma/poster-phone.webp">',
-    '<img class="poster" src="/emma/poster-desktop.webp" alt="Parker"></picture>',
+    '<img class="poster" src="/emma/poster.webp" width="1920" height="864" alt="Parker">',
     '<video autoplay loop muted playsinline webkit-playsinline disablepictureinpicture disableremoteplayback></video>',
     "</main>",
   ].join("");
@@ -23,50 +22,6 @@ function mountMarkup(): { readonly poster: HTMLImageElement; readonly video: HTM
     throw new Error("Test markup missing poster or video");
   }
   return { poster, video };
-}
-
-function makePortraitWindow(initialPortrait: boolean): {
-  readonly win: Window;
-  readonly setPortrait: (matches: boolean) => void;
-} {
-  let portrait = initialPortrait;
-  const portraitListeners = new Set<() => void>();
-
-  const list: Record<string, unknown> = {
-    media: PORTRAIT_QUERY,
-    get matches(): boolean {
-      return portrait;
-    },
-    onchange: null,
-    addEventListener: (_type: string, fn: () => void): void => {
-      portraitListeners.add(fn);
-    },
-    removeEventListener: (_type: string, fn: () => void): void => {
-      portraitListeners.delete(fn);
-    },
-  };
-  const portraitList: MediaQueryList = Object.setPrototypeOf(list, EventTarget.prototype);
-
-  const proxy = new Proxy(window, {
-    get(target, prop, receiver): unknown {
-      if (prop === "matchMedia") {
-        return (query: string): MediaQueryList =>
-          query === PORTRAIT_QUERY ? portraitList : target.matchMedia(query);
-      }
-      const value: unknown = Reflect.get(target, prop, receiver);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-
-  return {
-    win: proxy,
-    setPortrait(matches: boolean): void {
-      portrait = matches;
-      for (const fn of portraitListeners) {
-        fn();
-      }
-    },
-  };
 }
 
 async function waitForAdvance(video: HTMLVideoElement, minDelta = 0.08): Promise<number> {
@@ -101,21 +56,19 @@ it("refuses a page missing its poster image or video element", () => {
   }
 });
 
-it("keeps Parker's video advancing across both reduced-motion settings, live preference toggles, and viewport switches", async () => {
-  await commands.serveSyntheticVideo("**/emma/parker-*.mp4*");
+it("plays the single 20:9 room video across both reduced-motion settings and live preference toggles", async () => {
+  await commands.serveSyntheticVideo("**/emma/parker.mp4*");
   await commands.setReducedMotion("no-preference");
   const { video } = mountMarkup();
-  const fake = makePortraitWindow(false);
 
-  const ctrl = openEmma(document, fake.win, { assetVersion: "0123456789ab" });
+  const ctrl = openEmma(document, window, { assetVersion: "0123456789ab" });
   try {
-    expect(ctrl.variant()).toBe("desktop");
     expect(video.muted).toBe(true);
     expect(video.defaultMuted).toBe(true);
     expect(video.loop).toBe(true);
     expect(video.playsInline).toBe(true);
     expect(video.getAttribute("webkit-playsinline")).toBe("");
-    expect(video.getAttribute("src")).toBe("/emma/parker-desktop.mp4?v=0123456789ab");
+    expect(video.getAttribute("src")).toBe("/emma/parker.mp4?v=0123456789ab");
 
     const tNoPref = await waitForAdvance(video);
     expect(tNoPref).toBeGreaterThan(0);
@@ -132,31 +85,20 @@ it("keeps Parker's video advancing across both reduced-motion settings, live pre
     await commands.touchTap(120, 120);
     document.dispatchEvent(new Event("visibilitychange"));
     expect(video.paused).toBe(false);
-
-    // Switching to portrait aspect switches to the phone room crop and keeps advancing.
-    fake.setPortrait(true);
-    expect(ctrl.variant()).toBe("phone");
-    expect(video.getAttribute("src")).toBe("/emma/parker-phone.mp4?v=0123456789ab");
-    await waitForAdvance(video);
-
-    // Re-firing change with the same variant keeps the same src without reloading.
-    fake.setPortrait(true);
-    expect(video.getAttribute("src")).toBe("/emma/parker-phone.mp4?v=0123456789ab");
   } finally {
     ctrl.dispose();
   }
 });
 
-it("starts and advances video immediately when the browser already has prefers-reduced-motion: reduce", async () => {
-  await commands.serveSyntheticVideo("**/emma/parker-*.mp4*");
+it("starts and advances the unversioned 20:9 video when prefers-reduced-motion: reduce is already active", async () => {
+  await commands.serveSyntheticVideo("**/emma/parker.mp4*");
   await commands.setReducedMotion("reduce");
   expect(window.matchMedia("(prefers-reduced-motion: reduce)").matches).toBe(true);
 
   const { video } = mountMarkup();
-  const fake = makePortraitWindow(true);
-  const ctrl = openEmma(document, fake.win);
+  const ctrl = openEmma(document, window);
   try {
-    expect(video.getAttribute("src")).toBe("/emma/parker-phone.mp4");
+    expect(video.getAttribute("src")).toBe("/emma/parker.mp4");
     await waitForAdvance(video);
     expect(video.paused).toBe(false);
   } finally {
@@ -165,11 +107,10 @@ it("starts and advances video immediately when the browser already has prefers-r
 });
 
 it("keeps the poster visible when autoplay is blocked and starts playback on the first tap or visibility return", async () => {
-  await commands.serveSyntheticVideo("**/emma/parker-*.mp4*");
+  await commands.serveSyntheticVideo("**/emma/parker.mp4*");
   document.body.innerHTML = [
     "<main>",
-    '<picture><source media="(max-aspect-ratio: 3/4)" srcset="/emma/poster-phone.webp">',
-    '<img class="poster" src="/emma/poster-desktop.webp" alt="Parker"></picture>',
+    '<img class="poster" src="/emma/poster.webp" width="1920" height="864" alt="Parker">',
     '<video loop muted playsinline webkit-playsinline disablepictureinpicture disableremoteplayback></video>',
     "</main>",
   ].join("");
@@ -193,8 +134,7 @@ it("keeps the poster visible when autoplay is blocked and starts playback on the
     return nativePlay();
   };
 
-  const fake = makePortraitWindow(false);
-  const ctrl = openEmma(document, fake.win, { assetVersion: "abcdef012345" });
+  const ctrl = openEmma(document, window, { assetVersion: "abcdef012345" });
   try {
     await new Promise<void>(resolve => {
       setTimeout(resolve, 60);

@@ -19,10 +19,8 @@ export const EMMA_PROVENANCE_FILE = ".emma-build-provenance.json";
 
 /** Closed set of versioned media files hashed into `assets-<12hex>`. */
 export const EMMA_MEDIA_FILES: readonly string[] = [
-  "emma/parker-desktop.mp4",
-  "emma/parker-phone.mp4",
-  "emma/poster-desktop.webp",
-  "emma/poster-phone.webp",
+  "emma/parker.mp4",
+  "emma/poster.webp",
 ];
 
 /** Closed set of top-level served files. */
@@ -42,8 +40,7 @@ const FORBIDDEN_MARKERS: readonly string[] = [
   "lavf",
 ];
 
-const PHONE_POSTER_PATH = "/emma/poster-phone.webp";
-const DESKTOP_POSTER_PATH = "/emma/poster-desktop.webp";
+const POSTER_PATH = "/emma/poster.webp";
 const EMMA_JS_IMPORT = "./emma.js";
 const OPEN_EMMA_CALL = 'openEmma(document, window, { assetVersion: "" });';
 
@@ -147,15 +144,9 @@ export function stampEmma(emmaDir: string): EmmaVersions {
   const rawHtml = readFileSync(join(emmaDir, "index.html"), "utf8");
   let stampedHtml = requireReplace(
     rawHtml,
-    PHONE_POSTER_PATH,
-    `${PHONE_POSTER_PATH}?v=${assetVersion}`,
-    "phone poster path",
-  );
-  stampedHtml = requireReplace(
-    stampedHtml,
-    DESKTOP_POSTER_PATH,
-    `${DESKTOP_POSTER_PATH}?v=${assetVersion}`,
-    "desktop poster path",
+    POSTER_PATH,
+    `${POSTER_PATH}?v=${assetVersion}`,
+    "poster path",
   );
   stampedHtml = requireReplace(
     stampedHtml,

@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Build Emma's stripped breathing MP4s and WebP posters from local private renders.
+"""Build Emma's stripped 20:9 breathing MP4 and WebP poster from local private renders.
 
 Verifies the approved still room SHA-256 and every ``breathe`` frame JSON/PNG SHA-256,
 blends each frame onto the 3840x2160 still room with a 24 px raised-cosine feather,
-crops full-room desktop (`1920x1080`) and room-framed phone (`1320x1080`: floor lamp,
-window side, and whole chair) views, encodes metadata-free H.264 `yuv420p` Main/L4.0
-`+faststart` MP4s and WebP posters, verifies `ffprobe` carries zero metadata tags, and
-writes `.emma-build-provenance.json` with input/output hashes and zero private paths.
+crops the full-width 20:9 stage band (`3840x1728` from `y=180`, matching Bear's 20:9
+stage on every screen with no phone crop), slows the breath cycle to 4.5 s (13.33 bpm)
+by linearly blending consecutive rendered frames at 12 fps (54 frames per cycle),
+encodes a metadata-free H.264 `yuv420p` Main/L4.0 `+faststart` MP4 (`1920x864`) and
+WebP poster, verifies `ffprobe` carries zero metadata tags, and writes
+`.emma-build-provenance.json` with input/output hashes and zero private paths.
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import struct
 import subprocess
 from pathlib import Path
@@ -28,16 +31,14 @@ APPROVED_STILL_SHA256: Final[str] = (
 BASE_WIDTH: Final[int] = 3840
 BASE_HEIGHT: Final[int] = 2160
 CLIP_FPS: Final[int] = 12
+TARGET_CYCLE_FRAMES: Final[int] = 54  # 54 / 12 fps = 4.50 s per breath (13.33 bpm)
 FEATHER_PX: Final[int] = 24
 LOOP_CYCLES: Final[int] = 1
 
-# Desktop full-room 16:9 frame in 4K coordinates (sofa, lamp, window, whole chair) -> 1920x1080.
-DESKTOP_CROP: Final[tuple[int, int, int, int]] = (0, 0, 3840, 2160)
-DESKTOP_SIZE: Final[tuple[int, int]] = (1920, 1080)
-
-# Phone room frame in 4K coordinates (floor lamp, window side, whole chair, no super-zoom) -> 1320x1080.
-PHONE_CROP: Final[tuple[int, int, int, int]] = (900, 0, 3540, 2160)
-PHONE_SIZE: Final[tuple[int, int]] = (1320, 1080)
+# Single full-width 20:9 stage band in 4K coordinates (lamp shade, sofa, window, whole chair
+# with legs, Parker, mug) -> encoded 1920x864 (exact 20:9, H.264 Main/L4.0, matching Bear).
+STAGE_CROP: Final[tuple[int, int, int, int]] = (0, 180, 3840, 1908)
+STAGE_SIZE: Final[tuple[int, int]] = (1920, 864)
 
 U8Img = NDArray[np.uint8]
 F32Img = NDArray[np.float32]
@@ -135,25 +136,49 @@ def load_breathe_frames(
 def compose_sequence(
     base_rgb: F32Img,
     frames: list[tuple[tuple[int, int, int, int], F32Img]],
-) -> list[U8Img]:
-    composed: list[U8Img] = []
+    crop: tuple[int, int, int, int],
+) -> list[F32Img]:
+    left, top, right, bottom = crop
+    composed: list[F32Img] = []
     masks: dict[tuple[int, int], F32Img] = {}
-    for crop, patch in frames:
-        left, top, right, bottom = crop
-        key = (right - left, bottom - top)
+    for patch_crop, patch in frames:
+        pl, pt, pr, pb = patch_crop
+        key = (pr - pl, pb - pt)
         alpha = masks.get(key)
         if alpha is None:
             alpha = feather_mask(key[0], key[1])
             masks[key] = alpha
         canvas = base_rgb.copy()
-        region = canvas[top:bottom, left:right, :]
-        canvas[top:bottom, left:right, :] = region * (1.0 - alpha) + patch * alpha
-        composed.append(np.clip(np.rint(canvas), 0, 255).astype(np.uint8))
+        region = canvas[pt:pb, pl:pr, :]
+        canvas[pt:pb, pl:pr, :] = region * (1.0 - alpha) + patch * alpha
+        composed.append(np.ascontiguousarray(canvas[top:bottom, left:right, :]))
     return composed
 
 
-def encode_variant(
-    composed_frames: list[U8Img],
+def resample_cycle(composed_frames: list[F32Img], target_frames: int) -> list[U8Img]:
+    """Stretch the seamless ping-pong cycle to ``target_frames`` via linear blending in float32."""
+    n = len(composed_frames)
+    raw_cycle = [*range(n), *range(n - 2, 0, -1)]
+    raw_len = len(raw_cycle)
+    out: list[U8Img] = []
+    for k in range(target_frames):
+        pos = (k * raw_len) / target_frames
+        i0 = int(math.floor(pos)) % raw_len
+        i1 = (i0 + 1) % raw_len
+        alpha = float(pos - math.floor(pos))
+        if alpha == 0.0:
+            blended = composed_frames[raw_cycle[i0]]
+        else:
+            blended = (
+                composed_frames[raw_cycle[i0]] * (1.0 - alpha)
+                + composed_frames[raw_cycle[i1]] * alpha
+            )
+        out.append(np.clip(np.rint(blended), 0, 255).astype(np.uint8))
+    return out
+
+
+def encode_stage(
+    cycle_frames: list[U8Img],
     crop: tuple[int, int, int, int],
     out_size: tuple[int, int],
     mp4_path: Path,
@@ -166,7 +191,6 @@ def encode_variant(
     mp4_path.parent.mkdir(parents=True, exist_ok=True)
 
     # First frame poster WebP (stripped metadata).
-    first_crop = np.ascontiguousarray(composed_frames[0][top:bottom, left:right, :])
     poster_proc = subprocess.Popen(
         [
             "ffmpeg",
@@ -194,14 +218,10 @@ def encode_variant(
         ],
         stdin=subprocess.PIPE,
     )
-    poster_proc.communicate(first_crop.tobytes())
+    poster_proc.communicate(np.ascontiguousarray(cycle_frames[0]).tobytes())
     if poster_proc.returncode != 0:
         raise RuntimeError(f"ffmpeg WebP poster encode failed for {poster_path}")
 
-    # Seamless ping-pong breathing cycle repeated LOOP_CYCLES times.
-    n = len(composed_frames)
-    cycle_indices = [*range(n), *range(n - 2, 0, -1)]
-    all_indices = cycle_indices * LOOP_CYCLES
     mp4_proc = subprocess.Popen(
         [
             "ffmpeg",
@@ -234,7 +254,7 @@ def encode_variant(
             "-preset",
             "slow",
             "-g",
-            str(len(cycle_indices)),
+            str(len(cycle_frames)),
             "-movflags",
             "+faststart",
             "-map_metadata",
@@ -253,12 +273,9 @@ def encode_variant(
         stdin=subprocess.PIPE,
     )
     assert mp4_proc.stdin is not None
-    cropped_bytes = [
-        np.ascontiguousarray(frame[top:bottom, left:right, :]).tobytes()
-        for frame in composed_frames
-    ]
-    for idx in all_indices:
-        mp4_proc.stdin.write(cropped_bytes[idx])
+    for _ in range(LOOP_CYCLES):
+        for frame in cycle_frames:
+            mp4_proc.stdin.write(np.ascontiguousarray(frame).tobytes())
     mp4_proc.stdin.close()
     if mp4_proc.wait() != 0:
         raise RuntimeError(f"ffmpeg MP4 encode failed for {mp4_path}")
@@ -310,39 +327,34 @@ def main() -> None:
 
     base_rgb = load_rgb_u8(args.still, scale=(BASE_WIDTH, BASE_HEIGHT)).astype(np.float32)
     frames, frame_records, cat_code_sha256 = load_breathe_frames(args.breathe_dir)
-    composed = compose_sequence(base_rgb, frames)
+    composed = compose_sequence(base_rgb, frames, STAGE_CROP)
+    cycle_frames = resample_cycle(composed, TARGET_CYCLE_FRAMES)
 
     media_dir = args.out / "emma"
     media_dir.mkdir(parents=True, exist_ok=True)
-    encode_variant(
-        composed,
-        DESKTOP_CROP,
-        DESKTOP_SIZE,
-        media_dir / "parker-desktop.mp4",
-        media_dir / "poster-desktop.webp",
-    )
-    encode_variant(
-        composed,
-        PHONE_CROP,
-        PHONE_SIZE,
-        media_dir / "parker-phone.mp4",
-        media_dir / "poster-phone.webp",
+    encode_stage(
+        cycle_frames,
+        STAGE_CROP,
+        STAGE_SIZE,
+        media_dir / "parker.mp4",
+        media_dir / "poster.webp",
     )
 
     n = len(frames)
-    cycle_frames = 2 * n - 2
+    rendered_cycle = 2 * n - 2
     provenance = {
         "still_sha256": still_sha,
         "cat_code_sha256": cat_code_sha256,
         "fps": CLIP_FPS,
         "half_cycle_frames": n,
-        "cycle_frames": cycle_frames,
-        "bpm": round(60.0 * CLIP_FPS / cycle_frames, 2),
+        "rendered_cycle_frames": rendered_cycle,
+        "output_cycle_frames": TARGET_CYCLE_FRAMES,
+        "cycle_seconds": round(TARGET_CYCLE_FRAMES / CLIP_FPS, 2),
+        "bpm": round(60.0 * CLIP_FPS / TARGET_CYCLE_FRAMES, 2),
+        "blended": True,
         "loop_cycles": LOOP_CYCLES,
-        "desktop_crop_4k": list(DESKTOP_CROP),
-        "desktop_size": list(DESKTOP_SIZE),
-        "phone_crop_4k": list(PHONE_CROP),
-        "phone_size": list(PHONE_SIZE),
+        "stage_crop_4k": list(STAGE_CROP),
+        "stage_size": list(STAGE_SIZE),
         "breathe_frames": frame_records,
     }
     prov_path = args.out / ".emma-build-provenance.json"

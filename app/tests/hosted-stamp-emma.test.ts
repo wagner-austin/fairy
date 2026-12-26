@@ -15,9 +15,8 @@ const APP_ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
 const BASE_EMMA_HTML = [
   "<!doctype html>",
-  '<picture><source media="(max-aspect-ratio: 3/4)" srcset="/emma/poster-phone.webp">',
-  '<img class="poster" src="/emma/poster-desktop.webp"></picture>',
-  '<video autoplay loop muted playsinline></video>',
+  '<main><img class="poster" src="/emma/poster.webp" width="1920" height="864">',
+  '<video autoplay loop muted playsinline></video></main>',
   '<script type="module">',
   "import { openEmma } from './emma.js';",
   'openEmma(document, window, { assetVersion: "" });',
@@ -27,7 +26,7 @@ const BASE_EMMA_HTML = [
 function makeEmmaFixture(overrides: {
   readonly html?: string;
   readonly js?: string;
-  readonly desktopBytes?: string;
+  readonly videoBytes?: string;
   readonly omitFile?: string;
   readonly extraFile?: readonly [string, string];
   readonly provenance?: string;
@@ -38,10 +37,8 @@ function makeEmmaFixture(overrides: {
     "index.html": overrides.html ?? BASE_EMMA_HTML,
     "emma.js": overrides.js ?? "export function openEmma(){}\n",
     "manifest.webmanifest": '{"name":"Parker"}\n',
-    "emma/parker-desktop.mp4": overrides.desktopBytes ?? "ftypisom-desktop-v1",
-    "emma/parker-phone.mp4": "ftypisom-phone-v1",
-    "emma/poster-desktop.webp": "RIFFdesktop",
-    "emma/poster-phone.webp": "RIFFphone",
+    "emma/parker.mp4": overrides.videoBytes ?? "ftypisom-stage-v1",
+    "emma/poster.webp": "RIFFstage",
   };
   for (const [rel, content] of Object.entries(files)) {
     if (rel === overrides.omitFile) {
@@ -68,8 +65,7 @@ describe("emma-build version stamper", () => {
       expect(first.emmaJsVersion).toMatch(/^[0-9a-f]{12}$/);
 
       const html = readFileSync(join(dir, "index.html"), "utf8");
-      expect(html).toContain(`/emma/poster-phone.webp?v=${first.assetVersion}`);
-      expect(html).toContain(`/emma/poster-desktop.webp?v=${first.assetVersion}`);
+      expect(html).toContain(`/emma/poster.webp?v=${first.assetVersion}`);
       expect(html).toContain(`./emma.js?v=${first.emmaJsVersion}`);
       expect(html).toContain(`assetVersion: "${first.assetVersion}"`);
 
@@ -86,7 +82,7 @@ describe("emma-build version stamper", () => {
       });
 
       writeFileSync(join(dir, "index.html"), BASE_EMMA_HTML, "utf8");
-      writeFileSync(join(dir, "emma", "parker-desktop.mp4"), "ftypisom-desktop-v2", "utf8");
+      writeFileSync(join(dir, "emma", "parker.mp4"), "ftypisom-stage-v2", "utf8");
       const second = stampEmma(dir);
       expect(second.assetVersion).not.toBe(first.assetVersion);
       const sentinels = readdirSync(join(dir, EMMA_VERSIONS_DIR));
@@ -97,10 +93,10 @@ describe("emma-build version stamper", () => {
     }
   });
 
-  it("refuses missing or unexpected files, private markers, malformed HTML/provenance, and bad CLI argv", () => {
-    const missing = makeEmmaFixture({ omitFile: "emma/parker-phone.mp4" });
-    const unexpected = makeEmmaFixture({ extraFile: ["emma/debug.png", "PNG"] });
-    const leakyMedia = makeEmmaFixture({ desktopBytes: "contains /home/private path" });
+  it("refuses missing or unexpected files, retired phone crops, private markers, malformed HTML/provenance, and bad CLI argv", () => {
+    const missing = makeEmmaFixture({ omitFile: "emma/parker.mp4" });
+    const unexpected = makeEmmaFixture({ extraFile: ["emma/parker-phone.mp4", "MP4"] });
+    const leakyMedia = makeEmmaFixture({ videoBytes: "contains /home/private path" });
     const leakyHtml = makeEmmaFixture({ html: `${BASE_EMMA_HTML}\n<!-- Blender 5.0 -->` });
     const badHtml = makeEmmaFixture({ html: "<!doctype html><video></video>" });
     const badProv = makeEmmaFixture({ provenance: "[1,2,3]\n" });

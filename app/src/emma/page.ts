@@ -1,27 +1,19 @@
 /**
  * Emma's living-room page (`emma.austinwagner.org`): Parker breathing in her chair.
  *
- * Selects the phone room crop or full-room desktop crop by viewport aspect ratio,
- * starts muted inline looping playback regardless of `prefers-reduced-motion`
- * (matching Bear's companion engine), keeps the matching first-frame poster visible
- * only until playback begins, and retries playback on the first tap when the
- * browser refuses autoplay.
+ * Serves one full-width 20:9 room stage matching Bear's stage geometry on every
+ * screen, starts muted inline looping playback regardless of `prefers-reduced-motion`
+ * (ruling `b379d516`), keeps the first-frame poster visible only until playback
+ * begins, and retries playback on the first tap when the browser refuses autoplay.
  */
-
-/** Media query selecting the phone room crop for upright screens (`384x824`, `390x844`). */
-export const PORTRAIT_QUERY = "(max-aspect-ratio: 3/4)";
-
-/** Layout crop served for the current viewport. */
-export type EmmaVariant = "desktop" | "phone";
 
 /** Optional build stamp passed by `stamp-emma.ts` into `dist-emma/index.html`. */
 export interface EmmaOptions {
   readonly assetVersion?: string;
 }
 
-/** Live handle returned by `openEmma` for inspection and clean teardown. */
+/** Live handle returned by `openEmma` for clean teardown. */
 export interface EmmaController {
-  readonly variant: () => EmmaVariant;
   readonly dispose: () => void;
 }
 
@@ -30,7 +22,7 @@ function versioned(path: string, assetVersion: string): string {
 }
 
 /**
- * Bind Parker's muted breathing loop to `doc` and `win`.
+ * Bind Parker's muted 20:9 breathing loop to `doc` and `win`.
  *
  * Throws `FAIRY_EMMA_MARKUP` if the page is missing its `.poster` image or `<video>` element.
  */
@@ -42,8 +34,6 @@ export function openEmma(doc: Document, win: Window, options: EmmaOptions = {}):
   }
 
   const assetVersion = options.assetVersion ?? "";
-  const portraitQuery = win.matchMedia(PORTRAIT_QUERY);
-  let currentVariant: EmmaVariant = portraitQuery.matches ? "phone" : "desktop";
 
   const onBlocked = (): void => {
     delete video.dataset.ready;
@@ -59,32 +49,6 @@ export function openEmma(doc: Document, win: Window, options: EmmaOptions = {}):
     video.dataset.playback = "playing";
   };
 
-  const apply = (): void => {
-    currentVariant = portraitQuery.matches ? "phone" : "desktop";
-    doc.documentElement.dataset.variant = currentVariant;
-    video.dataset.variant = currentVariant;
-
-    video.muted = true;
-    video.defaultMuted = true;
-    video.loop = true;
-    video.playsInline = true;
-    video.autoplay = true;
-    video.setAttribute("muted", "");
-    video.setAttribute("playsinline", "");
-    video.setAttribute("webkit-playsinline", "");
-
-    const target = versioned(
-      currentVariant === "phone" ? "/emma/parker-phone.mp4" : "/emma/parker-desktop.mp4",
-      assetVersion,
-    );
-    if (video.getAttribute("src") !== target) {
-      delete video.dataset.ready;
-      video.setAttribute("src", target);
-      video.load();
-    }
-    startPlayback();
-  };
-
   const onFirstTap = (): void => {
     if (video.paused) {
       startPlayback();
@@ -97,17 +61,28 @@ export function openEmma(doc: Document, win: Window, options: EmmaOptions = {}):
     }
   };
 
+  video.muted = true;
+  video.defaultMuted = true;
+  video.loop = true;
+  video.playsInline = true;
+  video.autoplay = true;
+  video.setAttribute("muted", "");
+  video.setAttribute("playsinline", "");
+  video.setAttribute("webkit-playsinline", "");
+
+  const target = versioned("/emma/parker.mp4", assetVersion);
+  delete video.dataset.ready;
+  video.setAttribute("src", target);
+  video.load();
+
   video.addEventListener("playing", onPlaying);
-  portraitQuery.addEventListener("change", apply);
   win.addEventListener("click", onFirstTap, { passive: true });
   doc.addEventListener("visibilitychange", onVisibility);
-  apply();
+  startPlayback();
 
   return {
-    variant: (): EmmaVariant => currentVariant,
     dispose: (): void => {
       video.removeEventListener("playing", onPlaying);
-      portraitQuery.removeEventListener("change", apply);
       win.removeEventListener("click", onFirstTap);
       doc.removeEventListener("visibilitychange", onVisibility);
       video.pause();
