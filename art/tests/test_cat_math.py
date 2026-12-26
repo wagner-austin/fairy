@@ -419,6 +419,24 @@ def test_pose_validation_named_defaults_and_small_turn_has_no_jump() -> None:
             cat_pose.LYING.limbs,
             ((0.0, 0.0, 0.0), (1.0, 0.0, 0.0)),
         )
+    with pytest.raises(ValueError, match="neck_stretch must be positive"):
+        cat_pose.Lying(
+            cat_pose.SPINE,
+            cat_pose.RUMP,
+            cat_pose.NECK,
+            cat_pose.LYING.limbs,
+            cat_pose.TAIL,
+            neck_stretch=0.0,
+        )
+    with pytest.raises(ValueError, match="neck_stretch must be finite"):
+        cat_pose.Lying(
+            cat_pose.SPINE,
+            cat_pose.RUMP,
+            cat_pose.NECK,
+            cat_pose.LYING.limbs,
+            cat_pose.TAIL,
+            neck_stretch=float("nan"),
+        )
     with pytest.raises(ValueError, match="unknown limb"):
         cat_pose.LYING.limbs.by_name("middle")
 
