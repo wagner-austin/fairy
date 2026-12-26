@@ -13,7 +13,7 @@ from typing import Final
 
 import numpy as np
 from cat_fields import Field, Triple
-from cat_pose import LYING, NECK, POSES, TAIL, Chain, Pose
+from cat_pose import LYING, NECK, POSES, SPINE, TAIL, Chain, Pose
 
 CropBox = tuple[int, int, int, int]  # (left, top, right, bottom) in 3840x2160 room pixels
 
@@ -32,8 +32,31 @@ ROOM_SEAT: Final[Triple] = (0.47, -0.365, 1.000 - 0.53 + 0.140 * 0.92 + 0.035 - 
 
 #: Neck station turn weights for ``look-right`` and ``look-left`` (station 0 stays fixed).
 _NECK_WEIGHTS: Final[tuple[float, ...]] = (0.0, 0.35, 0.70, 1.0)
-#: Distal neck pitch weights for ``head-down`` (stations 0..1 stay fixed at shoulders/throat).
-_HEAD_DOWN_WEIGHTS: Final[tuple[float, ...]] = (0.0, 0.0, 0.5, 1.0)
+#: Chest/shoulder sink + level-head rest deltas for ``head-down`` (rump station 0 fixed;
+#: ``NECK[0..1]`` match ``SPINE[3]`` for zero throat-to-chest fold bend; wrists 5..7 stay flat).
+HEAD_DOWN_FRAMES: Final[int] = 45
+HEAD_DOWN_SPINE_DROP_DEG: Final[tuple[float, ...]] = (0.0, -5.0, -13.0, -16.0)
+HEAD_DOWN_NECK_DROP_DEG: Final[tuple[float, ...]] = (-16.0, -16.0, -18.0, -10.0)
+HEAD_DOWN_FORE_RIGHT_LIFT_DEG: Final[tuple[float, ...]] = (
+    0.0,
+    15.0,
+    10.5,
+    35.0,
+    14.0,
+    0.0,
+    0.0,
+    0.0,
+)
+HEAD_DOWN_FORE_LEFT_LIFT_DEG: Final[tuple[float, ...]] = (
+    15.0,
+    5.0,
+    3.5,
+    35.0,
+    14.0,
+    0.0,
+    0.0,
+    0.0,
+)
 #: Distal tail station lift weights (proximal stations 0..3 stay fixed at croup/haunch).
 _TAIL_WEIGHTS: Final[tuple[float, ...]] = (0.0, 0.0, 0.0, 0.0, 0.15, 0.45, 0.80, 1.0)
 
@@ -43,8 +66,7 @@ BREATH_MAX_STEP_M: Final[float] = 0.0004
 LOOK_PEAK_DEG: Final[float] = 25.0
 LOOK_NOD_DEG: Final[float] = 3.0
 LOOK_MAX_STEP_DEG: Final[float] = 3.0
-HEAD_DOWN_PEAK_DEG: Final[float] = 30.0
-HEAD_DOWN_MAX_STEP_DEG: Final[float] = 4.0
+HEAD_DOWN_MAX_STEP_DEG: Final[float] = 1.5
 TAIL_PEAK_DEG: Final[float] = 30.0
 TAIL_MAX_STEP_DEG: Final[float] = 4.0
 LIDS_MAX_STEP_SHARE: Final[float] = 0.125
@@ -55,15 +77,20 @@ def _half_cosine(count: int) -> tuple[float, ...]:
     return tuple(0.5 * (1.0 - math.cos(math.pi * i / (count - 1))) for i in range(count))
 
 
-def _turned_neck(
-    heading_deg: float,
-    nod_deg: float,
-    weights: tuple[float, ...] = _NECK_WEIGHTS,
-) -> Chain:
-    """Shift ``NECK`` heading and raise smoothly along ``weights``; fixed stations keep rest."""
+def _shift_chain_raise(chain: Chain, deltas: tuple[float, ...], scale: float) -> Chain:
+    """Scale per-station raise deltas onto ``chain`` while leaving headings and leans intact."""
+    turns = tuple(
+        (h, r + delta * scale, lean)
+        for (h, r, lean), delta in zip(chain.turns, deltas, strict=True)
+    )
+    return Chain(chain.at, chain.rest, turns)
+
+
+def _turned_neck(heading_deg: float, nod_deg: float) -> Chain:
+    """Shift ``NECK`` heading and raise smoothly along ``_NECK_WEIGHTS``; station 0 stays fixed."""
     turns = tuple(
         (h + heading_deg * w, r + nod_deg * w, lean)
-        for (h, r, lean), w in zip(NECK.turns, weights, strict=True)
+        for (h, r, lean), w in zip(NECK.turns, _NECK_WEIGHTS, strict=True)
     )
     return Chain(NECK.at, NECK.rest, turns)
 
@@ -117,12 +144,23 @@ def _build_head_down() -> tuple[Pose, ...]:
         if i == 0
         else replace(
             rest,
+            close=t,
             lying=replace(
                 LYING,
-                neck=_turned_neck(0.0, -HEAD_DOWN_PEAK_DEG * t, _HEAD_DOWN_WEIGHTS),
+                spine=_shift_chain_raise(SPINE, HEAD_DOWN_SPINE_DROP_DEG, t),
+                neck=_shift_chain_raise(NECK, HEAD_DOWN_NECK_DROP_DEG, t),
+                limbs=replace(
+                    LYING.limbs,
+                    fore_right=_shift_chain_raise(
+                        LYING.limbs.fore_right, HEAD_DOWN_FORE_RIGHT_LIFT_DEG, t
+                    ),
+                    fore_left=_shift_chain_raise(
+                        LYING.limbs.fore_left, HEAD_DOWN_FORE_LEFT_LIFT_DEG, t
+                    ),
+                ),
             ),
         )
-        for i, t in enumerate(_half_cosine(15))
+        for i, t in enumerate(_half_cosine(HEAD_DOWN_FRAMES))
     )
 
 
@@ -164,7 +202,7 @@ CLIP_BOXES: Final[MappingProxyType[str, CropBox]] = MappingProxyType(
         "breathe": (2360, 980, 2940, 1380),
         "look-right": (2440, 880, 3420, 1380),
         "look-left": (2440, 880, 3300, 1380),
-        "head-down": (2560, 880, 3260, 1440),
+        "head-down": (2320, 880, 3260, 1480),
         "tail": (2320, 1020, 2860, 1480),
         "lids": (2820, 1000, 3140, 1220),
     }

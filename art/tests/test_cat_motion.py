@@ -103,7 +103,7 @@ def test_six_clips_start_at_curled_and_respect_step_table() -> None:
     assert len(cat_motion.CLIPS["breathe"]) == 19
     assert len(cat_motion.CLIPS["look-right"]) == 15
     assert len(cat_motion.CLIPS["look-left"]) == 15
-    assert len(cat_motion.CLIPS["head-down"]) == 15
+    assert len(cat_motion.CLIPS["head-down"]) == cat_motion.HEAD_DOWN_FRAMES
     assert len(cat_motion.CLIPS["tail"]) == 15
     assert len(cat_motion.CLIPS["lids"]) == 9
     for name, poses in cat_motion.CLIPS.items():
@@ -141,18 +141,39 @@ def test_six_clips_start_at_curled_and_respect_step_table() -> None:
         else:
             assert peak_nose_x < rest_nose_x, "look-left must turn nose toward -X (lamp side)"
 
-    # Head-down: distal neck pitches down 30 deg, stations 0..1 fixed, max step <= 4 deg,
-    # head lowers strictly while staying above the pad.
+    # Head-down: chest/shoulders sink with level head, throat-junction stations 0..1 match
+    # spine station 3, wrists 5..7 stay flat, lids close 0 -> 1, and head lowers above pad.
     head_down_poses = cat_motion.CLIPS["head-down"]
-    drops: list[float] = []
+    spine_drops: list[float] = []
+    fore_lifts: list[float] = []
+    close_vals: list[float] = []
     for pose in head_down_poses:
         assert pose.lying is not None
-        assert pose.lying.neck.turns[:2] == cat_pose.NECK.turns[:2]
-        assert pose.lying.neck.turns[-1][0] == cat_pose.NECK.turns[-1][0]
-        drops.append(cat_pose.NECK.turns[-1][1] - pose.lying.neck.turns[-1][1])
-    assert math.isclose(drops[-1], cat_motion.HEAD_DOWN_PEAK_DEG, abs_tol=1e-9)
-    drop_steps = [abs(b - a) for a, b in itertools.pairwise(drops)]
-    assert max(drop_steps) <= cat_motion.HEAD_DOWN_MAX_STEP_DEG
+        assert pose.lying.spine.turns[0] == cat_pose.SPINE.turns[0]
+        sp3_delta = pose.lying.spine.turns[-1][1] - cat_pose.SPINE.turns[-1][1]
+        nk0_delta = pose.lying.neck.turns[0][1] - cat_pose.NECK.turns[0][1]
+        nk1_delta = pose.lying.neck.turns[1][1] - cat_pose.NECK.turns[1][1]
+        assert math.isclose(nk0_delta, sp3_delta, abs_tol=1e-9)
+        assert math.isclose(nk1_delta, sp3_delta, abs_tol=1e-9)
+        assert pose.lying.limbs.fore_right.turns[5:] == cat_pose.LYING.limbs.fore_right.turns[5:]
+        assert pose.lying.limbs.fore_left.turns[5:] == cat_pose.LYING.limbs.fore_left.turns[5:]
+        spine_drops.append(-sp3_delta)
+        fore_lifts.append(
+            pose.lying.limbs.fore_right.turns[3][1] - cat_pose.LYING.limbs.fore_right.turns[3][1]
+        )
+        close_vals.append(pose.close)
+    assert math.isclose(spine_drops[-1], -cat_motion.HEAD_DOWN_SPINE_DROP_DEG[-1], abs_tol=1e-9)
+    assert math.isclose(close_vals[0], 0.0, abs_tol=1e-12)
+    assert math.isclose(close_vals[-1], 1.0, abs_tol=1e-12)
+    assert max(abs(b - a) for a, b in itertools.pairwise(spine_drops)) <= (
+        cat_motion.HEAD_DOWN_MAX_STEP_DEG
+    )
+    assert max(abs(b - a) for a, b in itertools.pairwise(fore_lifts)) <= (
+        cat_motion.HEAD_DOWN_MAX_STEP_DEG
+    )
+    assert max(abs(b - a) for a, b in itertools.pairwise(close_vals)) <= (
+        cat_motion.LIDS_MAX_STEP_SHARE
+    )
     rest_out, _, rest_hd_frame, _ = cat_pose.apply(
         cat_pose.POSES["curled"], p, d, tail, head, edges
     )
