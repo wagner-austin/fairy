@@ -81,8 +81,9 @@ build-hosted: build build-balloons
 	node -e "import('./src/hosted/stamp.ts').then(m => m.runStampCli(process.argv.slice(1)))" dist-hosted
 
 # Emma's hosted tree (emma.austinwagner.org): built from local renders supplied
-# via EMMA_STILL and EMMA_BREATHE_DIR, never committed to git and never mixed
-# into dist/ or dist-hosted/.
+# via EMMA_STILL, EMMA_BREATHE_DIR, and optional EMMA_TAIL_DIR /
+# EMMA_HEAD_DOWN_DIR, never committed to git and never mixed into dist/ or
+# dist-hosted/.
 build-emma:
 	test -n "$(EMMA_STILL)" && test -n "$(EMMA_BREATHE_DIR)"
 	rm -rf dist-emma.next
@@ -90,7 +91,7 @@ build-emma:
 	npx esbuild src/emma/page.ts --bundle --format=esm --target=es2022 --minify --outfile=dist-emma.next/emma.js --log-level=warning
 	cp static/emma.html dist-emma.next/index.html
 	cp static/emma-manifest.webmanifest dist-emma.next/manifest.webmanifest
-	python3 scripts/build-emma-media.py --still "$(EMMA_STILL)" --breathe-dir "$(EMMA_BREATHE_DIR)" --out dist-emma.next
+	python3 scripts/build-emma-media.py --still "$(EMMA_STILL)" --breathe-dir "$(EMMA_BREATHE_DIR)" $(if $(EMMA_TAIL_DIR),--tail-dir "$(EMMA_TAIL_DIR)") $(if $(EMMA_HEAD_DOWN_DIR),--head-down-dir "$(EMMA_HEAD_DOWN_DIR)") $(if $(EMMA_HEAD_DOWN_HOLD_SECONDS),--head-down-hold-seconds "$(EMMA_HEAD_DOWN_HOLD_SECONDS)") --out dist-emma.next
 	node -e "import('./src/hosted/stamp-emma.ts').then(m => m.runEmmaStampCli(process.argv.slice(1)))" dist-emma.next
 	if [ -d dist-emma ]; then rm -rf .dist-emma-rollback && cp -a dist-emma .dist-emma-rollback; fi
 	mkdir -p dist-emma
