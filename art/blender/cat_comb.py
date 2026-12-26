@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import atexit
 import multiprocessing
 import os
 import sys
 from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
-from multiprocessing.shared_memory import SharedMemory
 from pathlib import Path
 from typing import Final
 
@@ -37,10 +35,6 @@ from numpy.typing import NDArray
 #: Upper cap on parallel worker processes for ``--comb-only`` (keeps peak RAM well under 16 GB).
 COMB_MAX_WORKERS: Final[int] = 6
 
-#: Type alias for one shared-memory numpy buffer descriptor ``(shm_name, shape, dtype_str)``.
-_ShmSpec = tuple[str, tuple[int, ...], str]
-
-_WORKER_SHMS: list[SharedMemory] = []
 _WORKER_ARRAYS: dict[str, Field] = {}
 _WORKER_EDGES: list[IntField] = []
 _WORKER_EYE_FRAMES: list[tuple[Field, Field, float]] = []
@@ -370,34 +364,23 @@ def pose_skin_vertices(
     return np.asarray(place, dtype=np.float32)
 
 
-def _close_worker_shms() -> None:
-    for shm in _WORKER_SHMS:
-        shm.close()
-    _WORKER_SHMS.clear()
-
-
 def _init_pose_worker(
-    specs: dict[str, _ShmSpec],
-    edge_spec: _ShmSpec,
+    stand: Field,
+    skull: Field,
+    flow: Field,
+    head: Field,
+    tail: Field,
+    edges: IntField,
     eye_frames: list[tuple[Field, Field, float]],
 ) -> None:
-    _close_worker_shms()
     _WORKER_ARRAYS.clear()
-    _WORKER_EDGES.clear()
+    _WORKER_ARRAYS["stand"] = stand
+    _WORKER_ARRAYS["skull"] = skull
+    _WORKER_ARRAYS["flow"] = flow
+    _WORKER_ARRAYS["head"] = head
+    _WORKER_ARRAYS["tail"] = tail
+    _WORKER_EDGES[:] = [edges]
     _WORKER_EYE_FRAMES[:] = eye_frames
-    for key, (name, shape, dtype_str) in specs.items():
-        shm = SharedMemory(name=name, create=False)
-        _WORKER_SHMS.append(shm)
-        arr: Field = np.ndarray(shape, dtype=np.dtype(dtype_str), buffer=shm.buf)
-        arr.flags.writeable = False
-        _WORKER_ARRAYS[key] = arr
-    e_name, e_shape, e_dtype = edge_spec
-    e_shm = SharedMemory(name=e_name, create=False)
-    _WORKER_SHMS.append(e_shm)
-    e_arr: IntField = np.ndarray(e_shape, dtype=np.dtype(e_dtype), buffer=e_shm.buf)
-    e_arr.flags.writeable = False
-    _WORKER_EDGES.append(e_arr)
-    atexit.register(_close_worker_shms)
 
 
 def _pose_worker_eval(pose: Pose) -> NDArray[np.float32]:
@@ -411,18 +394,6 @@ def _pose_worker_eval(pose: Pose) -> NDArray[np.float32]:
         _WORKER_EDGES[0],
         _WORKER_EYE_FRAMES,
     )
-
-
-def _share_array(
-    arr: Field | IntField,
-    owned: list[SharedMemory],
-) -> _ShmSpec:
-    contig = np.ascontiguousarray(arr)
-    shm = SharedMemory(create=True, size=max(1, contig.nbytes))
-    owned.append(shm)
-    dst: Field | IntField = np.ndarray(contig.shape, dtype=contig.dtype, buffer=shm.buf)
-    np.copyto(dst, contig)
-    return (shm.name, contig.shape, contig.dtype.str)
 
 
 def compute_posed_vertices(
@@ -451,27 +422,13 @@ def compute_posed_vertices(
             pose_skin_vertices(pose, stand, skull, flow, head, tail, edges, eye_list)
             for pose in poses
         ]
-    owned: list[SharedMemory] = []
-    try:
-        specs: dict[str, _ShmSpec] = {
-            "stand": _share_array(stand, owned),
-            "skull": _share_array(skull, owned),
-            "flow": _share_array(flow, owned),
-            "head": _share_array(head, owned),
-            "tail": _share_array(tail, owned),
-        }
-        edge_spec = _share_array(edges, owned)
-        exe_name = Path(sys.executable).name.lower()
-        ctx_method = "spawn" if "python" in exe_name else "fork"
-        ctx = multiprocessing.get_context(ctx_method)
-        with ProcessPoolExecutor(
-            max_workers=workers,
-            mp_context=ctx,
-            initializer=_init_pose_worker,
-            initargs=(specs, edge_spec, eye_list),
-        ) as pool:
-            return list(pool.map(_pose_worker_eval, poses))
-    finally:
-        for shm in owned:
-            shm.close()
-            shm.unlink()
+    exe_name = Path(sys.executable).name.lower()
+    ctx_method = "spawn" if "python" in exe_name else "fork"
+    ctx = multiprocessing.get_context(ctx_method)
+    with ProcessPoolExecutor(
+        max_workers=workers,
+        mp_context=ctx,
+        initializer=_init_pose_worker,
+        initargs=(stand, skull, flow, head, tail, edges, eye_list),
+    ) as pool:
+        return list(pool.map(_pose_worker_eval, poses))

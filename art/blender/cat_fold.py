@@ -30,6 +30,8 @@ NECK_PAIR_ALIGNMENT: Final[float] = 0.5
 NECK_MIN_NORMAL_DOT: Final[float] = 0.0
 
 #: Minimum allowed visible edge squeeze ratio ``L_now / L_f0`` along the neck line.
+#: Guards against a sharp pale-over-dark collar-scar pinch across the ventral chest/neck
+#: (unrepaired rigid-arm neck crank collapsed to 0.127 while smooth flexion stays above 0.16).
 NECK_MIN_SQUEEZE: Final[float] = 0.16
 
 #: Minimum posed height above seat contact (2.5x ``cat_pose._rested`` soft=0.006 m) for squeeze.

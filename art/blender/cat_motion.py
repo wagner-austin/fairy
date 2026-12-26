@@ -66,14 +66,14 @@ _NECK_WEIGHTS: Final[tuple[float, ...]] = (0.0, 0.35, 0.70, 1.0)
 #: Forward-stretched neck and resting chin-on-paws deltas for ``head-down`` (rump station 0
 #: fixed; neck stretches forward to lay the lower jaw level on the planted forepaws with wrists
 #: 5..7 staying flat on the pad).
-HEAD_DOWN_FRAMES: Final[int] = 80
-HEAD_DOWN_SPINE_DROP_DEG: Final[tuple[float, ...]] = (0.0, -3.0, -7.0, -10.0)
-HEAD_DOWN_NECK_HEADING_DEG: Final[tuple[float, ...]] = (0.0, 4.0, 8.0, 10.0)
-HEAD_DOWN_NECK_DROP_DEG: Final[tuple[float, ...]] = (-12.0, -75.0, -79.0, -5.0)
-HEAD_DOWN_NECK_STRETCH: Final[float] = 1.38
-HEAD_DOWN_SCHEDULE_AMP: Final[float] = 3.2
-HEAD_DOWN_SCHEDULE_MU: Final[float] = 0.22
-HEAD_DOWN_SCHEDULE_SIGMA: Final[float] = 0.30
+HEAD_DOWN_FRAMES: Final[int] = 88
+HEAD_DOWN_SPINE_DROP_DEG: Final[tuple[float, ...]] = (0.0, -2.76, -6.44, -9.20)
+HEAD_DOWN_NECK_HEADING_DEG: Final[tuple[float, ...]] = (0.0, 3.68, 7.36, 9.20)
+HEAD_DOWN_NECK_DROP_DEG: Final[tuple[float, ...]] = (-11.04, -69.0, -72.68, -4.60)
+HEAD_DOWN_NECK_STRETCH: Final[float] = 1.3496
+HEAD_DOWN_SCHEDULE_AMP: Final[float] = 1.0
+HEAD_DOWN_SCHEDULE_MU: Final[float] = 0.82
+HEAD_DOWN_SCHEDULE_SIGMA: Final[float] = 0.25
 HEAD_DOWN_SCHEDULE_EDGE_POWER: Final[float] = 0.5
 HEAD_DOWN_FORE_RIGHT_HEADING_DEG: Final[tuple[float, ...]] = (
     0.0,

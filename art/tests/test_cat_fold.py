@@ -114,6 +114,21 @@ def test_rodrigues_slerp_and_blend_neck_delta_invariants() -> None:
     assert np.allclose(out_moved[1], expected_skull, atol=1e-12)
     assert np.allclose(way_moved[1], rot90 @ way0[1], atol=1e-12)
 
+    # c1_flat_ramp: endpoints 0/1, monotonic, peak slope < smoothstep, refuses bad args.
+    xs = np.linspace(0.20, 0.60, 401, dtype=np.float64)
+    ys = cat_pose_bend.c1_flat_ramp(xs, 0.270, 0.530)
+    assert ys[0] == 0.0
+    assert ys[-1] == 1.0
+    assert float(np.diff(ys).min()) >= -1e-12
+    peak_slope = float(np.diff(ys).max()) / (float(xs[1] - xs[0]) / (0.530 - 0.270))
+    assert peak_slope < 1.25
+    with pytest.raises(ValueError, match="low != high"):
+        cat_pose_bend.c1_flat_ramp(xs, 0.5, 0.5)
+    with pytest.raises(ValueError, match="margin"):
+        cat_pose_bend.c1_flat_ramp(xs, 0.0, 1.0, margin=0.0)
+    with pytest.raises(ValueError, match="margin"):
+        cat_pose_bend.c1_flat_ramp(xs, 0.0, 1.0, margin=0.5)
+
 
 def test_cat_pose_curled_unchanged_and_head_down_uses_smooth_bend() -> None:
     """``POSES['curled']`` stays identical and ``head-down`` / ``look-left`` execute the SLERP

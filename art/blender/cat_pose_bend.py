@@ -20,6 +20,9 @@ NECK_BEND_Y_RANGE: Final[tuple[float, float]] = (-0.075, -0.165)
 #: Smooth ``up = z - 0.90*y`` blend range from lower chest to full skull rigidity (standing metres).
 NECK_BEND_UP_RANGE: Final[tuple[float, float]] = (0.270, 0.530)
 
+#: C1 quadratic-ease margin at each end of ``NECK_BEND_UP_RANGE`` (peak slope ``1 / (1 - m)``).
+NECK_BEND_RAMP_MARGIN: Final[float] = 0.18
+
 #: Number of fine samples laid out along each kinematic chain.
 _FINE: Final[int] = 96
 
@@ -150,6 +153,36 @@ def rodrigues_slerp(rot_delta: Field, weights: Field, vectors: Field) -> Field:
     )
 
 
+def c1_flat_ramp(
+    values: Field,
+    low: float,
+    high: float,
+    margin: float = NECK_BEND_RAMP_MARGIN,
+) -> Field:
+    """C1 linear ramp with quadratic ease-in/out over ``margin`` at both ends.
+
+    Keeps peak slope ``1 / (1 - margin)`` (~1.22 vs cubic smoothstep's 1.50) so neck flexion
+    distributes evenly across ``[low, high]`` without concentrating vertical compression at the
+    midpoint.
+    """
+    if high == low:
+        raise ValueError("c1_flat_ramp requires low != high")
+    if not (0.0 < margin < 0.5):
+        raise ValueError(f"c1_flat_ramp margin must lie in (0, 0.5), got {margin!r}")
+    u = np.clip((values - low) / (high - low), 0.0, 1.0)
+    slope = 1.0 / (1.0 - margin)
+    out = np.where(
+        u < margin,
+        0.5 * slope * (u * u) / margin,
+        np.where(
+            u > 1.0 - margin,
+            1.0 - 0.5 * slope * ((1.0 - u) ** 2) / margin,
+            slope * (u - 0.5 * margin),
+        ),
+    )
+    return np.asarray(out, dtype=np.float64)
+
+
 def blend_neck_delta(
     p_stand: Field,
     raw_curled: Field,
@@ -166,12 +199,12 @@ def blend_neck_delta(
     """Apply a C1 SLERP neck-and-head pose delta relative to ``CURLED`` across the chest-neck span.
 
     At zero neck/trunk delta returns ``(raw_curled, way_curled)`` exactly; on the skull
-    (``up >= 0.500`` and ``y <= -0.165``) weight is identically ``1.0`` so the skull matches
+    (``up >= 0.530`` and ``y <= -0.165``) weight is identically ``1.0`` so the skull matches
     the neck's rigid head frame with zero distortion.
     """
     up = p_stand[:, 2] - 0.90 * p_stand[:, 1]
     weight = np.asarray(
-        ramp(p_stand[:, 1], *NECK_BEND_Y_RANGE) * ramp(up, *NECK_BEND_UP_RANGE),
+        ramp(p_stand[:, 1], *NECK_BEND_Y_RANGE) * c1_flat_ramp(up, *NECK_BEND_UP_RANGE),
         dtype=np.float64,
     )
     rot_delta = np.asarray(head_rot @ head_rot0.T, dtype=np.float64)
