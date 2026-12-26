@@ -6,7 +6,7 @@
   "sculpt_sha256": "c837e3863fdb5c7775346ac4711ef0020b3336b69504882bf3e1d5942bcff824",
   "tones_sha256": "07af6d60fb80ca9db221d085371cc0f179c31cc745c8ad0f6e13cde4d5fb12b5",
   "sources_sha256": "2f510978080ce3119cd57610dd52c4e47a8d6d3c45523d2c51e81febc99378e6",
-  "cat_code_sha256": "d3ae53e8a055a0c55910bdf35f0cc9b382c0a597488897de907b6b9739e8e7e2",
+  "cat_code_sha256": "25e988b1b7e09c7b29060131873c1f11ed8b24b1b15cc4bf0059af09b902da26",
   "two_builds_agree": true,
   "poses": {
     "facing": {
