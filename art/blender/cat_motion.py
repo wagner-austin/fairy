@@ -1,4 +1,4 @@
-"""Parker's five motion clips as immutable ``Pose`` sequences and their room crop boxes.
+"""Parker's six motion clips as immutable ``Pose`` sequences and their room crop boxes.
 
 Pure numpy with no Blender dependency so ``pytest`` verifies every step bound, breath zero-mask,
 eyelid closure gap, and camera-projected crop box without importing ``bpy``.
@@ -32,6 +32,8 @@ ROOM_SEAT: Final[Triple] = (0.47, -0.365, 1.000 - 0.53 + 0.140 * 0.92 + 0.035 - 
 
 #: Neck station turn weights for ``look-right`` and ``look-left`` (station 0 stays fixed).
 _NECK_WEIGHTS: Final[tuple[float, ...]] = (0.0, 0.35, 0.70, 1.0)
+#: Distal neck pitch weights for ``head-down`` (stations 0..1 stay fixed at shoulders/throat).
+_HEAD_DOWN_WEIGHTS: Final[tuple[float, ...]] = (0.0, 0.0, 0.5, 1.0)
 #: Distal tail station lift weights (proximal stations 0..3 stay fixed at croup/haunch).
 _TAIL_WEIGHTS: Final[tuple[float, ...]] = (0.0, 0.0, 0.0, 0.0, 0.15, 0.45, 0.80, 1.0)
 
@@ -41,6 +43,8 @@ BREATH_MAX_STEP_M: Final[float] = 0.0004
 LOOK_PEAK_DEG: Final[float] = 25.0
 LOOK_NOD_DEG: Final[float] = 3.0
 LOOK_MAX_STEP_DEG: Final[float] = 3.0
+HEAD_DOWN_PEAK_DEG: Final[float] = 30.0
+HEAD_DOWN_MAX_STEP_DEG: Final[float] = 4.0
 TAIL_PEAK_DEG: Final[float] = 30.0
 TAIL_MAX_STEP_DEG: Final[float] = 4.0
 LIDS_MAX_STEP_SHARE: Final[float] = 0.125
@@ -51,11 +55,15 @@ def _half_cosine(count: int) -> tuple[float, ...]:
     return tuple(0.5 * (1.0 - math.cos(math.pi * i / (count - 1))) for i in range(count))
 
 
-def _turned_neck(heading_deg: float, nod_deg: float) -> Chain:
-    """Shift ``NECK`` heading and raise smoothly along ``_NECK_WEIGHTS``; station 0 stays fixed."""
+def _turned_neck(
+    heading_deg: float,
+    nod_deg: float,
+    weights: tuple[float, ...] = _NECK_WEIGHTS,
+) -> Chain:
+    """Shift ``NECK`` heading and raise smoothly along ``weights``; fixed stations keep rest."""
     turns = tuple(
         (h + heading_deg * w, r + nod_deg * w, lean)
-        for (h, r, lean), w in zip(NECK.turns, _NECK_WEIGHTS, strict=True)
+        for (h, r, lean), w in zip(NECK.turns, weights, strict=True)
     )
     return Chain(NECK.at, NECK.rest, turns)
 
@@ -102,6 +110,22 @@ def _build_look(sign: float) -> tuple[Pose, ...]:
     )
 
 
+def _build_head_down() -> tuple[Pose, ...]:
+    rest = POSES["curled"]
+    return tuple(
+        rest
+        if i == 0
+        else replace(
+            rest,
+            lying=replace(
+                LYING,
+                neck=_turned_neck(0.0, -HEAD_DOWN_PEAK_DEG * t, _HEAD_DOWN_WEIGHTS),
+            ),
+        )
+        for i, t in enumerate(_half_cosine(15))
+    )
+
+
 def _build_tail() -> tuple[Pose, ...]:
     rest = POSES["curled"]
     return tuple(
@@ -117,19 +141,22 @@ def _build_lids() -> tuple[Pose, ...]:
     return tuple(rest if i == 0 else replace(rest, close=i / 8.0) for i in range(9))
 
 
-#: All five motion clips of ``docs/PARKER-MOTION.md``, each starting at ``POSES["curled"]``.
+#: All six motion clips of ``docs/PARKER-MOTION.md``, each starting at ``POSES["curled"]``.
 CLIPS: Final[MappingProxyType[str, tuple[Pose, ...]]] = MappingProxyType(
     {
         "breathe": _build_breathe(),
         "look-right": _build_look(1.0),
         "look-left": _build_look(-1.0),
+        "head-down": _build_head_down(),
         "tail": _build_tail(),
         "lids": _build_lids(),
     }
 )
 
 #: Clips that require the trunk comb-direction gate (``lids`` is judged by eye per plan).
-COMB_GATED_CLIPS: Final[frozenset[str]] = frozenset({"breathe", "look-right", "look-left", "tail"})
+COMB_GATED_CLIPS: Final[frozenset[str]] = frozenset(
+    {"breathe", "look-right", "look-left", "head-down", "tail"}
+)
 
 #: Declared per-clip boxes in 3840x2160 room pixels (opaque, >=24 px border, >=100 px right margin).
 CLIP_BOXES: Final[MappingProxyType[str, CropBox]] = MappingProxyType(
@@ -137,6 +164,7 @@ CLIP_BOXES: Final[MappingProxyType[str, CropBox]] = MappingProxyType(
         "breathe": (2360, 980, 2940, 1380),
         "look-right": (2440, 880, 3420, 1380),
         "look-left": (2440, 880, 3300, 1380),
+        "head-down": (2560, 880, 3260, 1440),
         "tail": (2320, 1020, 2860, 1480),
         "lids": (2820, 1000, 3140, 1220),
     }

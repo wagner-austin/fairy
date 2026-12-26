@@ -1,4 +1,4 @@
-"""Pure-numpy tests for Parker's five clips, breath zero-mask, true lid closure, and crop boxes."""
+"""Pure-numpy tests for Parker's six clips, breath zero-mask, true lid closure, and crop boxes."""
 
 from __future__ import annotations
 
@@ -83,19 +83,34 @@ def _synthetic_cat_mesh() -> tuple[FloatArr, FloatArr, FloatArr, FloatArr, IntAr
     return p, d, tail, head, edges
 
 
-def test_five_clips_start_at_curled_and_respect_step_table() -> None:
+def test_six_clips_start_at_curled_and_respect_step_table() -> None:
     """Every clip starts at POSES['curled'], matches its frame count, and obeys step bounds."""
-    assert set(cat_motion.CLIPS) == {"breathe", "look-right", "look-left", "tail", "lids"}
+    assert set(cat_motion.CLIPS) == {
+        "breathe",
+        "look-right",
+        "look-left",
+        "head-down",
+        "tail",
+        "lids",
+    }
+    assert set(cat_motion.COMB_GATED_CLIPS) == {
+        "breathe",
+        "look-right",
+        "look-left",
+        "head-down",
+        "tail",
+    }
     assert len(cat_motion.CLIPS["breathe"]) == 19
     assert len(cat_motion.CLIPS["look-right"]) == 15
     assert len(cat_motion.CLIPS["look-left"]) == 15
+    assert len(cat_motion.CLIPS["head-down"]) == 15
     assert len(cat_motion.CLIPS["tail"]) == 15
     assert len(cat_motion.CLIPS["lids"]) == 9
     for name, poses in cat_motion.CLIPS.items():
         assert poses[0] is cat_pose.POSES["curled"], f"{name} frame 0 must be POSES['curled']"
         assert cat_motion.clip_by_name(name) is poses
 
-    with pytest.raises(ValueError, match="breathe, look-right, look-left, tail, lids"):
+    with pytest.raises(ValueError, match="breathe, look-right, look-left, head-down, tail, lids"):
         cat_motion.clip_by_name("walk")
 
     # Breathe: 0 -> 4.0 mm over 19 half-cycle frames (20 bpm at 12 fps), step <= 0.4 mm.
@@ -125,6 +140,26 @@ def test_five_clips_start_at_curled_and_respect_step_table() -> None:
             assert peak_nose_x > rest_nose_x, "look-right must turn nose toward +X (picture right)"
         else:
             assert peak_nose_x < rest_nose_x, "look-left must turn nose toward -X (lamp side)"
+
+    # Head-down: distal neck pitches down 30 deg, stations 0..1 fixed, max step <= 4 deg,
+    # head lowers strictly while staying above the pad.
+    head_down_poses = cat_motion.CLIPS["head-down"]
+    drops: list[float] = []
+    for pose in head_down_poses:
+        assert pose.lying is not None
+        assert pose.lying.neck.turns[:2] == cat_pose.NECK.turns[:2]
+        assert pose.lying.neck.turns[-1][0] == cat_pose.NECK.turns[-1][0]
+        drops.append(cat_pose.NECK.turns[-1][1] - pose.lying.neck.turns[-1][1])
+    assert math.isclose(drops[-1], cat_motion.HEAD_DOWN_PEAK_DEG, abs_tol=1e-9)
+    drop_steps = [abs(b - a) for a, b in itertools.pairwise(drops)]
+    assert max(drop_steps) <= cat_motion.HEAD_DOWN_MAX_STEP_DEG
+    rest_out, _, rest_hd_frame, _ = cat_pose.apply(
+        cat_pose.POSES["curled"], p, d, tail, head, edges
+    )
+    peak_out, _, peak_hd_frame, _ = cat_pose.apply(head_down_poses[-1], p, d, tail, head, edges)
+    assert float(peak_hd_frame[2, 3]) < float(rest_hd_frame[2, 3])
+    assert float(peak_out[head > 0.5, 2].min()) > 0.0
+    assert float(peak_out[head > 0.5, 2].mean()) < float(rest_out[head > 0.5, 2].mean())
 
     # Tail: proximal stations 0..3 unchanged, distal tip pitched up 30 deg, max step <= 4 deg.
     tail_poses = cat_motion.CLIPS["tail"]
@@ -264,13 +299,17 @@ def test_breath_moves_only_upper_ribs_and_zero_on_head_paws_tail_and_pad() -> No
 
 def test_clip_boxes_enclose_projected_motion_and_scale_cleanly() -> None:
     """Every declared clip box encloses moving vertices with >=24 px border and scales cleanly."""
+    import lamp_exr
+
     p, d, tail, head, edges = _synthetic_cat_mesh()
     rest_out, _, _, _ = cat_pose.apply(cat_pose.POSES["curled"], p, d, tail, head, edges)
+    pl, pt, pr, pb = lamp_exr.PARKER_BOX_3840
 
-    for name in ("breathe", "look-right", "look-left", "tail"):
+    for name in ("breathe", "look-right", "look-left", "head-down", "tail"):
         left, top, right, bottom = cat_motion.CLIP_BOXES[name]
         assert 0 <= left < right <= cat_motion.BASE_WIDTH
         assert 0 <= top < bottom <= cat_motion.BASE_HEIGHT
+        assert pl <= left and pt <= top and right <= pr and bottom <= pb
         peak_out, _, _, _ = cat_pose.apply(cat_motion.CLIPS[name][-1], p, d, tail, head, edges)
         moved = np.linalg.norm(peak_out - rest_out, axis=1) > 1e-4
         assert bool(moved.any())
