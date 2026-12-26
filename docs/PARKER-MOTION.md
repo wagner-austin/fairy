@@ -294,6 +294,16 @@ the still room and never the Bear's art.
 - **Origin:** the existing static origin `bear-files` gets a second server name
   with its own read-only tree. A copied service would be a fork. The tree has its
   own entry and list of allowed files in the session mirror.
+- **Mirror cutover on both stack hosts:** the session mirror refuses a pull that
+  deletes more than 50 percent of a tree's files (`deletesAtMostPercent=50`).
+  Any Emma release that replaces more than half of the mirrored files (for
+  example renaming media or retiring a layout) must first inspect the exact
+  deletion list with `--dry-run` and then run `session-mirror-pull --source
+  ziggurat --node ziggurat --accept-deletions emma-app` for **both** stack hosts
+  — once for the active host (without `--standby`) and once for the standby host
+  (with `--standby`) — verify SHA-256 parity on both hosts against `dist-emma`,
+  and confirm the next scheduled `standby-mirror-pull-ziggurat` hub run exits 0,
+  so a stack move never serves a stale tree.
 - **Bear unchanged:** the hash of every file served at `bear.austinwagner.org` is
   the same before and after.
 - **Served check:** fetch every file in the version list through the public name
