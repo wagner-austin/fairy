@@ -276,17 +276,12 @@ Nothing is copied before that task has its GO.
 
 ## The page
 
-| | Phone, upright | Desktop |
-| --- | --- | --- |
-| Picture | Fills the height, starts on Parker, and slides sideways to the lamp | The whole room, filling the window |
-| Set served | 3840 stage | 1920 stage, or 3840 on dense or wide screens |
-| Clip download | up to 15 MB | up to 3 MB, or 15 MB |
-| Decoded clips | up to 132 MB | up to 33 MB, or 132 MB |
-
-Sizes are upper values: 69 full test boxes at WebP quality 90, 219 KB each on the
-3840 stage and 43 KB on the 1920 stage. The room at 1920 is 359 KB. The current
-Bear folder is 43 MB. The room picture shows first; `breathe` loads next, then
-`lids`, the looks and the tail.
+Emma uses the Bear's single `20:9` stage (`1600x720` logical stage, uniform fit
+and centred on every screen) with the full width of the room on phones and
+desktops alike, with no separate portrait phone crop. The room picture shows
+first; `breathe` plays at 12 frames a second (~4.5 s per breath, ~13 breaths a
+minute), followed by `tail`, lowered head, `lids`, looks, and floor-lamp shade
+toggle.
 
 The page is an entry in the companion registry (`820cac99`). It uses the Bear's
 loader, cadence and entrypoint owners with Emma's asset root. A missing pack shows
