@@ -6,12 +6,13 @@ the full chest-to-skull span without a rigid-arm chest fold or C0 clamp kink.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from itertools import pairwise
 from typing import Final
 
 import numpy as np
-from cat_fields import Field, ramp
+from cat_fields import Field, Triple, ramp
 
 #: Smooth ``y`` blend range from back of shoulders to neck/chest base (standing metres).
 NECK_BEND_Y_RANGE: Final[tuple[float, float]] = (-0.075, -0.165)
@@ -191,3 +192,94 @@ def blend_neck_delta(
         dtype=np.float64,
     )
     return raw_out, raw_way
+
+
+@dataclass(frozen=True)
+class MeshRestCache:
+    """Standing-mesh invariants cached once per mesh for repeated lying poses."""
+
+    p: Field
+    tail: Field
+    limb_shares: dict[str, Field]
+    tail_start: Triple
+    tail_lead0: Field
+
+
+@dataclass(frozen=True)
+class CurledBaseCache:
+    """Cached ``LYING`` trunk-and-neck base for one standing mesh ``(p, d, tail)``."""
+
+    p: Field
+    d: Field
+    tail: Field
+    raw_curled: Field
+    way_curled: Field
+    out0: Field
+    way0: Field
+    head_pos0: Field
+    head_rot0: Field
+
+
+_REST_CACHE: list[MeshRestCache] = []
+_CURLED_CACHE: list[CurledBaseCache] = []
+
+
+def cached_mesh_rest(
+    p: Field,
+    tail: Field,
+    builder: Callable[[], tuple[dict[str, Field], Triple, Field]],
+) -> MeshRestCache:
+    """Return cached standing limb/tail geometry for ``(p, tail)``, computing once per mesh."""
+    if _REST_CACHE:
+        cached = _REST_CACHE[0]
+        if (
+            p.shape == cached.p.shape
+            and tail.shape == cached.tail.shape
+            and np.array_equal(p, cached.p)
+            and np.array_equal(tail, cached.tail)
+        ):
+            return cached
+    limb_shares, tail_start, tail_lead0 = builder()
+    built = MeshRestCache(
+        p=p.copy(),
+        tail=tail.copy(),
+        limb_shares=limb_shares,
+        tail_start=tail_start,
+        tail_lead0=tail_lead0,
+    )
+    _REST_CACHE[:] = [built]
+    return built
+
+
+def cached_curled_base(
+    p: Field,
+    d: Field,
+    tail: Field,
+    builder: Callable[[], tuple[Field, Field, Field, Field, Field, Field]],
+) -> CurledBaseCache:
+    """Return cached ``LYING`` trunk-and-neck base for ``(p, d, tail)``, computing once per mesh."""
+    if _CURLED_CACHE:
+        cached = _CURLED_CACHE[0]
+        if (
+            p.shape == cached.p.shape
+            and d.shape == cached.d.shape
+            and tail.shape == cached.tail.shape
+            and np.array_equal(p, cached.p)
+            and np.array_equal(d, cached.d)
+            and np.array_equal(tail, cached.tail)
+        ):
+            return cached
+    raw_curled, way_curled, out0, way0, head_pos0, head_rot0 = builder()
+    built = CurledBaseCache(
+        p=p.copy(),
+        d=d.copy(),
+        tail=tail.copy(),
+        raw_curled=raw_curled,
+        way_curled=way_curled,
+        out0=out0,
+        way0=way0,
+        head_pos0=head_pos0.copy(),
+        head_rot0=head_rot0.copy(),
+    )
+    _CURLED_CACHE[:] = [built]
+    return built

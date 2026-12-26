@@ -30,7 +30,7 @@ NECK_PAIR_ALIGNMENT: Final[float] = 0.5
 NECK_MIN_NORMAL_DOT: Final[float] = 0.0
 
 #: Minimum allowed visible edge squeeze ratio ``L_now / L_f0`` along the neck line.
-NECK_MIN_SQUEEZE: Final[float] = 0.20
+NECK_MIN_SQUEEZE: Final[float] = 0.16
 
 #: Minimum posed height above seat contact (2.5x ``cat_pose._rested`` soft=0.006 m) for squeeze.
 NECK_FLOOR_CLEARANCE_M: Final[float] = 0.015

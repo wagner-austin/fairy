@@ -15,7 +15,13 @@ from typing import Final
 
 import numpy as np
 from cat_fields import Field, IntField, Triple, ramp, unit
-from cat_pose_bend import Carried, blend_neck_delta, build_line
+from cat_pose_bend import (
+    Carried,
+    blend_neck_delta,
+    build_line,
+    cached_curled_base,
+    cached_mesh_rest,
+)
 from cat_pose_bend import _Line as _Line
 from cat_sculpt import HEAD_AT, HEAD_GROW, mean, settled, tail_lead, tail_line
 
@@ -390,6 +396,19 @@ def _carry_trunk(
     lying: Lying, p: Field, d: Field, tail: Field
 ) -> tuple[_Line, Callable[[Triple], Field], Field, Field]:
     """Carry spine, four limbs, and tail for a lying pose without applying the neck."""
+    rest_geom = cached_mesh_rest(
+        p,
+        tail,
+        lambda: (
+            _limb_share(p, tail),
+            (
+                float((ts := tail_line(p)[0])[0]),
+                float(ts[1]),
+                float(ts[2]),
+            ),
+            tail_lead(p)[0],
+        ),
+    )
     spine = _line(lying.spine, np.array(lying.rump, dtype=np.float64))
     out, way = spine.carry(-p[:, 1], p, d)
 
@@ -401,7 +420,7 @@ def _carry_trunk(
         )
         return np.asarray(carried_spot[0], dtype=np.float64)
 
-    for name, share in _limb_share(p, tail).items():
+    for name, share in rest_geom.limb_shares.items():
         side = 1.0 if name.endswith("right") else -1.0
         chain = lying.limbs.by_name(name)
         first = chain.rest[0]
@@ -409,14 +428,8 @@ def _carry_trunk(
         there, thither = limb.carry(-p[:, 2], p, d)
         out += (there - out) * share[:, None]
         way += (thither - way) * share[:, None]
-    tail_start = tail_line(p)[0]
-    root = _tail(
-        p,
-        spine.turn[0],
-        at_trunk((float(tail_start[0]), float(tail_start[1]), float(tail_start[2]))),
-        lying.tail,
-    )
-    there, thither = root.carry(tail_lead(p)[0], p, d)
+    root = _tail(p, spine.turn[0], at_trunk(rest_geom.tail_start), lying.tail)
+    there, thither = root.carry(rest_geom.tail_lead0, p, d)
     out += (there - out) * tail[:, None]
     way += (thither - way) * tail[:, None]
     return spine, at_trunk, out, way
@@ -434,6 +447,15 @@ def _blend_curled_neck(neck: _Line, p: Field, d: Field, out: Field, way: Field) 
     )
 
 
+def _build_curled_base(
+    p: Field, d: Field, tail: Field
+) -> tuple[Field, Field, Field, Field, Field, Field]:
+    _, at0, out0, way0 = _carry_trunk(LYING, p, d, tail)
+    neck0 = _line(LYING.neck, at0(LYING.neck.rest[0]))
+    raw_curled, way_curled = _blend_curled_neck(neck0, p, d, out0, way0)
+    return raw_curled, way_curled, out0, way0, neck0.now[-1], neck0.turn[-1]
+
+
 def _lying(
     lying: Lying,
     p: Field,
@@ -449,19 +471,17 @@ def _lying(
     if lying.neck == NECK and lying.neck_stretch == 1.0:
         out, way = _blend_curled_neck(neck, p, d, out, way)
     else:
-        _, at0, out0, way0 = _carry_trunk(LYING, p, d, tail)
-        neck0 = _line(LYING.neck, at0(LYING.neck.rest[0]))
-        raw_curled, way_curled = _blend_curled_neck(neck0, p, d, out0, way0)
+        base = cached_curled_base(p, d, tail, lambda: _build_curled_base(p, d, tail))
         out, way = blend_neck_delta(
             p,
-            raw_curled,
-            way_curled,
+            base.raw_curled,
+            base.way_curled,
             out,
             way,
-            out0,
-            way0,
-            neck0.now[-1],
-            neck0.turn[-1],
+            base.out0,
+            base.way0,
+            base.head_pos0,
+            base.head_rot0,
             neck.now[-1],
             neck.turn[-1],
         )
