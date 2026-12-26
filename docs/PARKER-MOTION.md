@@ -13,8 +13,9 @@ render.
 Parker lies in her chair and breathes. Now and then the tip of her tail lifts.
 A tap beside her turns her head to that side; a tap on her earns a slow blink.
 A tap on the floor lamp switches it off and on. No text and no buttons are
-needed. With reduced motion set in the browser she rests in one still picture
-and the lamp still works.
+needed. Parker keeps moving under either `prefers-reduced-motion` setting, as
+the Bear does; the still picture shows only until the first video frame can
+play, and a first tap starts playback if the browser blocks autoplay.
 
 ## Movements
 
