@@ -7,7 +7,7 @@ eyelid closure gap, and camera-projected crop box without importing ``bpy``.
 from __future__ import annotations
 
 import math
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Final
 
@@ -30,11 +30,42 @@ ROOM_LENS_MM: Final[float] = 32.0
 ROOM_SENSOR_MM: Final[float] = 36.0
 ROOM_SEAT: Final[Triple] = (0.47, -0.365, 1.000 - 0.53 + 0.140 * 0.92 + 0.035 - 0.016)
 
+
+@dataclass(frozen=True)
+class RoomCamera:
+    """Single camera and resting seat owner shared by room rendering and the comb gate."""
+
+    name: str
+    eye: Triple
+    look: Triple
+    lens_mm: float
+    sensor_mm: float
+    seat: Triple
+    width: int = BASE_WIDTH
+    height: int = BASE_HEIGHT
+
+
+def room_camera(width: int = BASE_WIDTH, height: int = BASE_HEIGHT) -> RoomCamera:
+    """Return the room render camera and resting seat position at ``width x height``."""
+    if width <= 0 or height <= 0:
+        raise ValueError(f"resolution must be positive, got {width}x{height}")
+    return RoomCamera(
+        name="cat_motion.room_camera",
+        eye=ROOM_EYE,
+        look=ROOM_LOOK,
+        lens_mm=ROOM_LENS_MM,
+        sensor_mm=ROOM_SENSOR_MM,
+        seat=ROOM_SEAT,
+        width=width,
+        height=height,
+    )
+
+
 #: Neck station turn weights for ``look-right`` and ``look-left`` (station 0 stays fixed).
 _NECK_WEIGHTS: Final[tuple[float, ...]] = (0.0, 0.35, 0.70, 1.0)
 #: Chest/shoulder sink + level-head rest deltas for ``head-down`` (rump station 0 fixed;
 #: ``NECK[0..1]`` match ``SPINE[3]`` for zero throat-to-chest fold bend; wrists 5..7 stay flat).
-HEAD_DOWN_FRAMES: Final[int] = 45
+HEAD_DOWN_FRAMES: Final[int] = 60
 HEAD_DOWN_SPINE_DROP_DEG: Final[tuple[float, ...]] = (0.0, -5.0, -13.0, -16.0)
 HEAD_DOWN_NECK_DROP_DEG: Final[tuple[float, ...]] = (-16.0, -16.0, -18.0, -10.0)
 HEAD_DOWN_FORE_RIGHT_LIFT_DEG: Final[tuple[float, ...]] = (
@@ -239,19 +270,22 @@ def project_room_points(
     points_cat_local: Field,
     width: int = BASE_WIDTH,
     height: int = BASE_HEIGHT,
+    *,
+    camera: RoomCamera | None = None,
 ) -> Field:
     """Project cat-local 3D points into room image pixel coordinates ``(u, v)``."""
-    eye = np.array(ROOM_EYE, dtype=np.float64)
-    look = np.array(ROOM_LOOK, dtype=np.float64)
-    seat = np.array(ROOM_SEAT, dtype=np.float64)
+    cam = room_camera(width, height) if camera is None else camera
+    eye = np.array(cam.eye, dtype=np.float64)
+    look = np.array(cam.look, dtype=np.float64)
+    seat = np.array(cam.seat, dtype=np.float64)
     fwd = look - eye
     fwd = fwd / float(np.linalg.norm(fwd))
     right = np.cross(fwd, np.array([0.0, 0.0, 1.0], dtype=np.float64))
     right = right / float(np.linalg.norm(right))
     up = np.cross(right, fwd)
-    fx = width * (ROOM_LENS_MM / ROOM_SENSOR_MM)
+    fx = cam.width * (cam.lens_mm / cam.sensor_mm)
     rel = points_cat_local + seat - eye
     z = rel @ fwd
-    u = width / 2.0 + fx * ((rel @ right) / z)
-    v = height / 2.0 - fx * ((rel @ up) / z)
+    u = cam.width / 2.0 + fx * ((rel @ right) / z)
+    v = cam.height / 2.0 - fx * ((rel @ up) / z)
     return np.asarray(np.column_stack([u, v]), dtype=np.float64)

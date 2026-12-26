@@ -76,20 +76,18 @@ def _run_comb_only(
     seed: int,
     provenance: dict[str, str],
 ) -> None:
-    from cat_comb import (
-        CombFrame,
-        CombStepMetrics,
-        build_comb_gate_record,
-        comb_step_metrics,
-        make_comb_frame,
-        write_comb_gate_record,
-    )
+    from cat_chair import build_pressed_pad
+    from cat_comb import CombFrame, comb_step_metrics, make_comb_frame
+    from cat_comb_record import CombStepMetrics, build_comb_gate_record, write_comb_gate_record
     from cat_model import prepare_cat
-    from cat_motion import clip_by_name
+    from cat_motion import clip_by_name, room_camera
+    from cat_pose import POSES, ROOT_POSE
+    from cat_room import BOWL_CENTER
     from cat_roots import pose_hair_flow
     from cat_skin import normals, points, pose_skin
 
     poses = clip_by_name(clip_name)
+    cam = room_camera()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     session = prepare_cat(hairs, seed)
     roots = session.roots
@@ -102,6 +100,17 @@ def _run_comb_only(
     trunk_pick = roots.tri[trunk_mask]
     active_tris = np.unique(roots.tri)
 
+    # Build the exact solid pressed pad backing (zero fleece pile) for real-camera occlusion.
+    ref_skin = pose_skin(session.rest, POSES[ROOT_POSE])
+    pad_obj = build_pressed_pad(ref_skin.obj, cam.seat, BOWL_CENTER)
+    pad_pts_local = points(pad_obj) - np.array(cam.seat, dtype=np.float64)
+    pad_mesh = pad_obj.data
+    pad_mesh.calc_loop_triangles()
+    pad_tv = np.empty(len(pad_mesh.loop_triangles) * 3, dtype=np.int32)
+    pad_mesh.loop_triangles.foreach_get("vertices", pad_tv)
+    pad_tris = pad_tv.reshape(-1, 3).astype(np.intp)
+    pad_occluders = ((pad_pts_local, pad_tris),)
+
     prev_frame: CombFrame | None = None
     ref_tri_areas = np.empty(0, dtype=np.float64)
     steps: list[CombStepMetrics] = []
@@ -112,7 +121,16 @@ def _run_comb_only(
         n_now = normals(skin.obj)
         hair_flow = pose_hair_flow(skin, p_now, roots, pose)
         curr_frame = make_comb_frame(
-            p_now, n_now, roots.triangles, roots.tri, roots.bary, hair_flow, trunk_mask
+            p_now,
+            n_now,
+            roots.triangles,
+            roots.tri,
+            roots.bary,
+            hair_flow,
+            trunk_mask,
+            camera=cam,
+            hair_lengths=roots.len_fac,
+            occluders=pad_occluders,
         )
         if idx == 0:
             ref_tri_areas = curr_frame.tri_areas
@@ -141,6 +159,7 @@ def _run_comb_only(
         hairs=hairs,
         seed=seed,
         commit=provenance["commit"],
+        camera_name=cam.name,
     )
     gate_path = write_comb_gate_record(out_dir, record)
     print(
@@ -148,13 +167,21 @@ def _run_comb_only(
         json.dumps(
             {
                 "clip": clip_name,
+                "camera": record["camera"],
                 "passed": record["passed"],
-                "max_fraction": record["max_fraction"],
+                "max_seen_fraction": record["max_seen_fraction"],
+                "max_total_fraction": record["max_total_fraction"],
                 "threshold": record["threshold"],
-                "flipped_triangles": record["flipped_triangles"],
-                "collapsed_triangles": record["collapsed_triangles"],
-                "min_normal_dot": record["min_normal_dot"],
-                "min_area_ratio": record["min_area_ratio"],
+                "first_seen_trunk_hairs": record["first_seen_trunk_hairs"],
+                "min_seen_trunk_hairs": record["min_seen_trunk_hairs"],
+                "first_seen_active_triangles": record["first_seen_active_triangles"],
+                "min_seen_active_triangles": record["min_seen_active_triangles"],
+                "flipped_triangles_seen": record["flipped_triangles_seen"],
+                "flipped_triangles_unseen": record["flipped_triangles_unseen"],
+                "collapsed_triangles_seen": record["collapsed_triangles_seen"],
+                "collapsed_triangles_unseen": record["collapsed_triangles_unseen"],
+                "min_seen_normal_dot": record["min_seen_normal_dot"],
+                "min_seen_area_ratio": record["min_seen_area_ratio"],
                 "path": str(gate_path),
             }
         ),
@@ -162,11 +189,13 @@ def _run_comb_only(
     if not record["passed"]:
         raise RuntimeError(
             f"comb gate failed for clip {clip_name!r}: "
-            f"max_fraction={record['max_fraction']:.6f} > {record['threshold']:.6f} "
-            f"(flipped_triangles={record['flipped_triangles']}, "
-            f"collapsed_triangles={record['collapsed_triangles']}, "
-            f"min_normal_dot={record['min_normal_dot']:.4f}, "
-            f"min_area_ratio={record['min_area_ratio']:.4f})"
+            f"max_seen_fraction={record['max_seen_fraction']:.6f} "
+            f"(limit {record['threshold']:.6f}), "
+            f"seen_hairs={record['min_seen_trunk_hairs']}/{record['first_seen_trunk_hairs']}, "
+            f"seen_tris={record['min_seen_active_triangles']}/"
+            f"{record['first_seen_active_triangles']}, "
+            f"flipped_seen={record['flipped_triangles_seen']}, "
+            f"collapsed_seen={record['collapsed_triangles_seen']}"
         )
 
 
@@ -252,7 +281,7 @@ def main() -> None:
         read_proc_memory_bytes,
         should_stop_for_budget,
     )
-    from cat_comb import require_passing_comb_gate
+    from cat_comb_record import require_passing_comb_gate
     from cat_markings import TONES
     from cat_model import prepare_cat
     from cat_motion import clip_by_name

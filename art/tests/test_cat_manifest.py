@@ -740,6 +740,10 @@ def test_blender_load_and_render_wiring_points_to_cat_sources() -> None:
         ("cat_clips.py", "main", "require_passing_comb_gate"),
         ("cat_clips.py", "_run_comb_only", "pose_hair_flow"),
         ("cat_clips.py", "_run_comb_only", "comb_step_metrics"),
+        ("cat_clips.py", "_run_comb_only", "room_camera"),
+        ("cat_clips.py", "_run_comb_only", "build_pressed_pad"),
+        ("cat_room.py", "_camera", "room_camera"),
+        ("cat_room.py", "room_seat", "room_camera"),
         ("cat_coat.py", "coat", "pose_hair_flow"),
         ("cat_coat.py", "coat", "fold_smooth_shade"),
     )

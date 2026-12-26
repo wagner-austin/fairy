@@ -12,16 +12,15 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 import bpy
-from cat_chair import papasan, seat_height
+from cat_chair import papasan
 from cat_materials import Triple, glowing
+from cat_motion import room_camera
 from cat_props import lamp, post, pothos, rug, stool, table, tall_plant
 from cat_shapes import aim, block, link
 from cat_sofa import sofa
 from cat_studio import BOXES
 from cat_window import SIDE, WALL, perch, picture, shell, windows
 
-EYE: Triple = (0.0, -2.40, 1.10)
-LOOK: Triple = (0.0, 0.0, 0.762)
 BOWL_CENTER: Triple = (0.47, -0.36, 1.000)
 GROUPS = ("sun", "sky", "lamp")
 
@@ -91,7 +90,7 @@ _SUN_MISSED_ROOM_NAMES = (
 
 def room_seat() -> Triple:
     """Resting world position of the cat inside the papasan bowl."""
-    return (BOWL_CENTER[0], BOWL_CENTER[1] - 0.005, seat_height(BOWL_CENTER) - 0.016)
+    return room_camera().seat
 
 
 def _cat_lighting_groups(
@@ -204,11 +203,12 @@ def rebind_cat(scene: bpy.types.Scene, cat: bpy.types.Object, seat: Triple) -> N
 
 
 def _camera(scene: bpy.types.Scene) -> None:
+    cam = room_camera()
     camera = scene.camera
-    camera.location = EYE
-    aim(camera, LOOK)
+    camera.location = cam.eye
+    aim(camera, cam.look)
     camera.data.sensor_fit = "HORIZONTAL"
-    camera.data.lens, camera.data.sensor_width = 32.0, 36.0
+    camera.data.lens, camera.data.sensor_width = cam.lens_mm, cam.sensor_mm
     camera.data.dof.use_dof = True
     camera.data.dof.focus_distance = 2.06
     camera.data.dof.aperture_fstop = 25.0  # fibres stay sharp from throw to window
