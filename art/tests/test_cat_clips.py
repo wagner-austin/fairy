@@ -635,18 +635,23 @@ def test_parallel_posed_vertices_matches_serial_bit_for_bit() -> None:
     """Parallel worker pose evaluation matches serial ``pose_skin_vertices`` bit-for-bit on two
     lying poses and validates worker-count bounds.
     """
+    import cat_comb_worker
     import cat_motion
     import cat_pose
     import cat_sculpt
 
-    assert cat_comb.resolve_comb_workers(1, cpu_count=16) == 1
-    assert cat_comb.resolve_comb_workers(80, cpu_count=16) == cat_comb.COMB_MAX_WORKERS
-    assert cat_comb.resolve_comb_workers(80, cpu_count=4) == 2
-    assert cat_comb.resolve_comb_workers(80, cpu_count=16, max_workers=2) == 2
+    assert cat_comb_worker.resolve_comb_workers(1, cpu_count=16) == 1
+    assert (
+        cat_comb_worker.resolve_comb_workers(80, cpu_count=16) == cat_comb_worker.COMB_MAX_WORKERS
+    )
+    assert cat_comb_worker.resolve_comb_workers(80, cpu_count=4) == 2
+    assert cat_comb_worker.resolve_comb_workers(80, cpu_count=16, max_workers=2) == 2
     with pytest.raises(ValueError, match="pose_count"):
-        cat_comb.resolve_comb_workers(0)
+        cat_comb_worker.resolve_comb_workers(0)
     with pytest.raises(ValueError, match="max_workers"):
-        cat_comb.resolve_comb_workers(2, max_workers=0)
+        cat_comb_worker.resolve_comb_workers(2, max_workers=0)
+    with pytest.raises(ValueError, match="expected <work_dir>"):
+        cat_comb_worker.main(["only-one"])
 
     stand = np.array(
         [
@@ -678,12 +683,14 @@ def test_parallel_posed_vertices_matches_serial_bit_for_bit() -> None:
     ]
     poses = [cat_pose.POSES["curled"], cat_motion.clip_by_name("head-down")[-1]]
     with pytest.raises(ValueError, match="non-empty"):
-        cat_comb.compute_posed_vertices([], stand, skull, flow, head, tail, edges, eye_frames)
+        cat_comb_worker.compute_posed_vertices(
+            [], stand, skull, flow, head, tail, edges, eye_frames
+        )
 
-    serial = cat_comb.compute_posed_vertices(
+    serial = cat_comb_worker.compute_posed_vertices(
         poses, stand, skull, flow, head, tail, edges, eye_frames, max_workers=1
     )
-    parallel = cat_comb.compute_posed_vertices(
+    parallel = cat_comb_worker.compute_posed_vertices(
         poses, stand, skull, flow, head, tail, edges, eye_frames, max_workers=2
     )
     assert len(serial) == len(parallel) == 2
@@ -691,3 +698,113 @@ def test_parallel_posed_vertices_matches_serial_bit_for_bit() -> None:
         assert s_arr.dtype == np.float32
         assert p_arr.dtype == np.float32
         assert np.array_equal(s_arr, p_arr)
+
+
+def test_parallel_posed_vertices_survives_unimportable_main_with_large_arrays(
+    tmp_path: Path,
+) -> None:
+    """Parallel pose evaluation succeeds with >6 MB arrays even when ``__main__`` raises at import
+    (like ``cat_clips.py`` importing ``bpy`` outside Blender) and matches serial bit-for-bit.
+    """
+    import os
+    import subprocess
+    import sys
+
+    blender_dir = Path(__file__).resolve().parents[1] / "blender"
+    driver = tmp_path / "unimportable_main.py"
+    driver.write_text(
+        "import os, sys\n"
+        "if os.environ.get('ALLOW_MAIN_ONCE') != '1':\n"
+        "    raise ModuleNotFoundError(\"No module named '_bpy'\")\n"
+        "if __name__ == '__main__':\n"
+        "    del os.environ['ALLOW_MAIN_ONCE']\n"
+        f"    sys.path.insert(0, {str(blender_dir)!r})\n"
+        "    import numpy as np\n"
+        "    import cat_comb_worker, cat_motion, cat_pose, cat_sculpt\n"
+        "    n = 50000\n"
+        "    stand = np.zeros((n, 3), dtype=np.float64)\n"
+        "    stand[:, 0] = np.linspace(-0.04, 0.04, n)\n"
+        "    stand[:, 1] = np.linspace(-0.24, 0.16, n)\n"
+        "    stand[:, 2] = np.linspace(0.18, 0.32, n)\n"
+        "    skull = cat_sculpt.to_head(stand)\n"
+        "    flow = np.tile(np.array([[0.0, 1.0, 0.0]], dtype=np.float64), (n, 1))\n"
+        "    head = cat_sculpt.head_share(stand)\n"
+        "    tail = np.zeros(n, dtype=np.float64)\n"
+        "    edges = np.column_stack(\n"
+        "        [np.arange(n - 1, dtype=np.intp), np.arange(1, n, dtype=np.intp)]\n"
+        "    )\n"
+        "    eye_frames = [\n"
+        "        (np.eye(3, dtype=np.float64), np.array([s * 0.02, -0.04, 0.04]), 0.011)\n"
+        "        for s in (-1.0, 1.0)\n"
+        "    ]\n"
+        "    poses = [cat_pose.POSES['curled'], cat_motion.clip_by_name('head-down')[-1]]\n"
+        "    ser = cat_comb_worker.compute_posed_vertices(\n"
+        "        poses, stand, skull, flow, head, tail, edges, eye_frames, max_workers=1\n"
+        "    )\n"
+        "    par = cat_comb_worker.compute_posed_vertices(\n"
+        "        poses, stand, skull, flow, head, tail, edges, eye_frames, max_workers=2\n"
+        "    )\n"
+        "    assert len(ser) == len(par) == 2\n"
+        "    for a, b in zip(ser, par, strict=True):\n"
+        "        assert np.array_equal(a, b)\n"
+        "    print('BIT_FOR_BIT_OK')\n",
+        encoding="utf-8",
+    )
+    env = dict(os.environ, ALLOW_MAIN_ONCE="1")
+    proc = subprocess.run(
+        [sys.executable, str(driver)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=False,
+    )
+    assert proc.returncode == 0, f"rc={proc.returncode} stderr={proc.stderr}"
+    assert "BIT_FOR_BIT_OK" in proc.stdout
+
+
+def test_parallel_posed_vertices_fails_fast_when_worker_dies_at_start(tmp_path: Path) -> None:
+    """A worker dying immediately terminates siblings and raises a named error within seconds."""
+    import time
+
+    import cat_comb_worker
+    import cat_motion
+    import cat_pose
+    import cat_sculpt
+
+    crash_script = tmp_path / "crash_worker.py"
+    crash_script.write_text(
+        "import sys, time\n"
+        "if sys.argv[2] == '0':\n"
+        "    sys.stderr.write('worker-zero-died-at-start\\n')\n"
+        "    sys.exit(17)\n"
+        "time.sleep(30)\n",
+        encoding="utf-8",
+    )
+    stand = np.zeros((16, 3), dtype=np.float64)
+    stand[:, 1] = np.linspace(-0.24, 0.16, 16)
+    stand[:, 2] = np.linspace(0.18, 0.32, 16)
+    skull = cat_sculpt.to_head(stand)
+    flow = np.tile(np.array([[0.0, 1.0, 0.0]], dtype=np.float64), (16, 1))
+    head = cat_sculpt.head_share(stand)
+    tail = np.zeros(16, dtype=np.float64)
+    edges = np.column_stack([np.arange(15, dtype=np.intp), np.arange(1, 16, dtype=np.intp)])
+    eye_frames = [
+        (np.eye(3, dtype=np.float64), np.array([s * 0.02, -0.04, 0.04]), 0.011) for s in (-1.0, 1.0)
+    ]
+    poses = [cat_pose.POSES["curled"], cat_motion.clip_by_name("head-down")[-1]]
+    t0 = time.monotonic()
+    with pytest.raises(RuntimeError, match=r"exited with code 17.*worker-zero-died-at-start"):
+        cat_comb_worker.compute_posed_vertices(
+            poses,
+            stand,
+            skull,
+            flow,
+            head,
+            tail,
+            edges,
+            eye_frames,
+            max_workers=2,
+            worker_script=crash_script,
+        )
+    assert time.monotonic() - t0 < 5.0

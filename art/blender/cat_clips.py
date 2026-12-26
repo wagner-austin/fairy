@@ -77,14 +77,9 @@ def _run_comb_only(
     provenance: dict[str, str],
 ) -> None:
     from cat_chair import build_pressed_pad
-    from cat_comb import (
-        CombFrame,
-        comb_step_metrics,
-        compute_posed_vertices,
-        make_comb_frame,
-        resolve_comb_workers,
-    )
+    from cat_comb import CombFrame, comb_step_metrics, make_comb_frame
     from cat_comb_record import CombStepMetrics, build_comb_gate_record, write_comb_gate_record
+    from cat_comb_worker import compute_posed_vertices, resolve_comb_workers
     from cat_fold import (
         NeckFoldFrameMetrics,
         build_neck_fold_topology,
