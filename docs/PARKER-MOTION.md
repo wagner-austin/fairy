@@ -157,9 +157,14 @@ Because a hair's angle inside its own triangle is constant under triangle-frame
 transport, the comb gate measures what the coat puts out in 3D space before any
 GPU time is spent: from frame to frame, each trunk hair's tangent coat
 direction is compared against the mean 3D turn of the skin within 10 mm around
-it. At most 1 trunk hair in 1,000 may turn by more than 5 degrees against its
-surroundings, no triangle may turn over (`n_a · n_b <= 0`), and no triangle may
-shrink to nearly no area (`area_now / area_ref < 0.05`).
+it, using the room's own camera (`cat_motion.room_camera`) and the solid
+pressed pad backing (`cat_chair.build_pressed_pad`, zero fleece-pile credit) to
+separate seen from unseen hairs and triangles. Both seen and unseen counts are
+recorded per step; at most 1 seen trunk hair in 1,000 may turn by more than 5
+degrees against its surroundings, no seen hair-bearing triangle may turn over
+(`n_a · n_b <= 0`) or shrink to nearly no area (`area_now / area_ref < 0.05`),
+and the gate refuses if zero hairs or triangles are seen or if seen coverage
+drops below half of the first step.
 
 Closing the lids from 0.16 to 0.50 in one step turns 0.3 percent of all hairs by
 more than 5 degrees, around the eyes, where skin does move. Lids are therefore
