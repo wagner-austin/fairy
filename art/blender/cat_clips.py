@@ -83,7 +83,7 @@ def _run_comb_only(
     from cat_motion import clip_by_name, room_camera
     from cat_pose import POSES, ROOT_POSE
     from cat_room import BOWL_CENTER
-    from cat_roots import pose_hair_flow
+    from cat_roots import fold_smooth_flow
     from cat_skin import normals, points, pose_skin
 
     poses = clip_by_name(clip_name)
@@ -119,7 +119,7 @@ def _run_comb_only(
         skin = pose_skin(session.rest, pose)
         p_now = points(skin.obj)
         n_now = normals(skin.obj)
-        hair_flow = pose_hair_flow(skin, p_now, roots, pose)
+        hair_flow = fold_smooth_flow(skin, p_now, n_now)[rows]
         curr_frame = make_comb_frame(
             p_now,
             n_now,
