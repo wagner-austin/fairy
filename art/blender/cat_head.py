@@ -24,6 +24,7 @@ from cat_lids import (
 )
 from cat_lids import (
     drowsy_points,
+    lid_close_shift,
 )
 from cat_lids import (
     lid_edges as lid_edges,
@@ -150,6 +151,15 @@ def drowsy(p: Field, drop: float, close: float = 0.0) -> Field:
         for side, (center, radius) in zip((-1.0, 1.0), eye_centers(), strict=True)
     ]
     return drowsy_points(p, drop, close, frames=frames)
+
+
+def drowsy_close_shift(p: Field, drop: float, close: float) -> Field:
+    """Pure ``close`` displacement in head coordinates for anchoring closed-lid markings."""
+    frames = [
+        (np.array(eye_frame(side)), np.array(center), radius)
+        for side, (center, radius) in zip((-1.0, 1.0), eye_centers(), strict=True)
+    ]
+    return lid_close_shift(p, drop, close, frames=frames)
 
 
 def eye_gap(p: Field) -> Field:

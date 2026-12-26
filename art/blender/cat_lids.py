@@ -129,6 +129,29 @@ def drowsy_points(
     return np.asarray(out, dtype=np.float64)
 
 
+def lid_close_shift(
+    p: Field,
+    drop: float,
+    close: float,
+    *,
+    frames: Sequence[tuple[Field, Field, float]] | None = None,
+) -> Field:
+    """Return the pure ``close`` displacement ``drowsy_points(close) - drowsy_points(0)``.
+
+    Identically zero when ``close == 0.0`` so resting poses keep bit-identical coat markings.
+    When ``close > 0.0``, adding this shift to skull coordinates anchors upper-eyelid markings to
+    the closed eye socket instead of dragging lighter brow fur down across the dark seal mask.
+    """
+    if not math.isfinite(close) or close < 0.0 or close > 1.0:
+        raise ValueError(f"close must be finite in [0, 1], got {close!r}")
+    if close == 0.0:
+        return np.zeros_like(p, dtype=np.float64)
+    return np.asarray(
+        drowsy_points(p, drop, close, frames=frames) - drowsy_points(p, drop, 0.0, frames=frames),
+        dtype=np.float64,
+    )
+
+
 def lid_opening_gaps(drop: float, close: float, u: Field) -> Field:
     """Measure upper-minus-lower angular gap across ``u`` after ``drowsy_points(drop, close)``."""
     top, low = lid_edges(u)

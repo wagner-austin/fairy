@@ -22,7 +22,7 @@ from cat_head import (
     lip_line,
     tear_duct,
 )
-from cat_sculpt import tail_lead, tail_path
+from cat_sculpt import HEAD_GROW, tail_lead, tail_path
 from cat_skin import Skin
 
 CM = 0.01
@@ -157,7 +157,8 @@ def _measured(p: Field) -> Field:
 
 def darkness(skin: Skin) -> Field:
     """Zero is the palest throat and one is the seal of nose, ears, paws and tail."""
-    p, q = skin.stand, skin.skull
+    p = skin.stand + skin.lid_shift * HEAD_GROW
+    q = skin.skull + skin.lid_shift
     inward = ramp(np.abs(p[:, 0]), 0.0, 0.02)
     limb = 0.85 * ramp(p[:, 2], 0.235, 0.130) * inward
     limb = np.maximum(skin.leg * ramp(p[:, 2], 0.245, 0.150), limb)

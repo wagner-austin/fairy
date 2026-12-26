@@ -175,6 +175,59 @@ def test_lids_close_cleanly_across_entire_eye_width_without_overshoot() -> None:
         cat_lids.drowsy_points(lower_pts, 0.16, 1.5)
 
 
+def test_lid_close_shift_anchors_closed_lid_markings_without_touching_rest() -> None:
+    """Closing-lid marking shift is exact zero at rest and maps descending lid skin into the eye."""
+    axes = cat_lids.eye_axes(1.0)
+    center, radius = cat_lids.eye_center_coords()[1]
+    u = np.linspace(-0.45, 0.45, 19, dtype=np.float64)
+    top, low = cat_lids.lid_edges(u)
+
+    # Upper-lid skin sitting 0.16 rad above the open margin (where pale brow markings begin).
+    w_brow_band = top + 0.16
+    upper_pts = (
+        np.stack(
+            [
+                np.sin(u) * np.cos(w_brow_band),
+                np.cos(u) * np.cos(w_brow_band),
+                np.sin(w_brow_band),
+            ],
+            axis=1,
+        )
+        * (radius + 0.0020)
+    ) @ axes.T + center
+    lower_pts = (
+        np.stack([np.sin(u) * np.cos(low), np.cos(u) * np.cos(low), np.sin(low)], axis=1)
+        * (radius + 0.0009)
+    ) @ axes.T + center
+    far_pts = np.array([[0.0, -0.060, 0.025], [0.040, -0.015, 0.090]], dtype=np.float64)
+    sample = np.concatenate([upper_pts, lower_pts, far_pts], axis=0)
+
+    # At close == 0.0, shift is bit-for-bit zero everywhere so resting poses are unchanged.
+    rest_shift = cat_lids.lid_close_shift(sample, 0.16, 0.0)
+    assert np.array_equal(rest_shift, np.zeros_like(sample))
+
+    # Across CLIPS["lids"], upper-lid shift grows monotonically and moves brow-band points
+    # straight into the open eye aperture (lid_gap == 0.0 -> dark seal-point eye-socket mask).
+    prev_mag = np.zeros(len(upper_pts), dtype=np.float64)
+    for pose in cat_motion.CLIPS["lids"]:
+        shift = cat_lids.lid_close_shift(sample, pose.drowsy, pose.close)
+        upper_mag = np.linalg.norm(shift[: len(upper_pts)], axis=1)
+        assert bool((upper_mag >= prev_mag - 1e-12).all())
+        prev_mag = upper_mag
+        # Lower-lid and off-eye points never shift.
+        assert np.allclose(shift[len(upper_pts) :], 0.0, atol=1e-12)
+
+    closed_shift = cat_lids.lid_close_shift(upper_pts, 0.16, 1.0)
+    q_rest_local = (upper_pts - center) @ axes
+    q_shifted_local = (upper_pts + closed_shift - center) @ axes
+    assert float(cat_lids.lid_gap(q_rest_local).min()) > 0.10
+    assert float(cat_lids.lid_gap(q_shifted_local).max()) == 0.0
+
+    for bad_close in (-0.1, 1.1, math.nan):
+        with pytest.raises(ValueError, match="close must be finite in"):
+            cat_lids.lid_close_shift(sample, 0.16, bad_close)
+
+
 def test_breath_moves_only_upper_ribs_and_zero_on_head_paws_tail_and_pad() -> None:
     """Breath moves no vertex of head, paws/limbs, tail, or pad underside, and keeps frame/fold."""
     p, d, tail, head, edges = _synthetic_cat_mesh()

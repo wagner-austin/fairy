@@ -12,6 +12,7 @@ import numpy as np
 from cat_fields import Field, ramp, unit
 from cat_head import (
     drowsy,
+    drowsy_close_shift,
     ear,
     ear_place,
     ear_pocket,
@@ -59,6 +60,7 @@ class Skin:
     tail: Field
     frame: Field  # four by four, from the head's own frame to the posed cat
     fold: Field  # where the pose has folded or pulled the skin, nought to one
+    lid_shift: Field  # pure close displacement in skull coords (zeros when pose.close == 0)
 
 
 def mesh_object(name: str, v: Field, f: Field) -> bpy.types.Object:
@@ -227,14 +229,31 @@ def build_rest_skin() -> RestSkin:
 
 def pose_skin(rest: RestSkin, pose: Pose) -> Skin:
     """Deform ``rest`` in place into ``pose`` and return the posed ``Skin``."""
+    on_head = rest.head[:, None] > 0.5
     sunk = np.where(
-        rest.head[:, None] > 0.5,
+        on_head,
         (drowsy(rest.skull, pose.drowsy, pose.close) - rest.skull) * HEAD_GROW,
         0,
+    )
+    lid_shift = (
+        np.zeros_like(rest.skull)
+        if pose.close == 0.0
+        else np.where(on_head, drowsy_close_shift(rest.skull, pose.drowsy, pose.close), 0.0)
     )
     place, flow, frame, fold = apply_pose(
         pose, rest.stand + sunk, rest.flow, rest.tail, rest.head, rest.edges
     )
     rest.obj.data.vertices.foreach_set("co", place.astype(np.float32).ravel())
     rest.obj.data.update()
-    return Skin(rest.obj, rest.stand, rest.skull, flow, rest.head, rest.leg, rest.tail, frame, fold)
+    return Skin(
+        rest.obj,
+        rest.stand,
+        rest.skull,
+        flow,
+        rest.head,
+        rest.leg,
+        rest.tail,
+        frame,
+        fold,
+        lid_shift,
+    )
