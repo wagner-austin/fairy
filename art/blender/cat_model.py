@@ -84,7 +84,7 @@ class CatSession:
             ),
             *eyes(Matrix(skin.frame.tolist()), resolved.drowsy, resolved.close),
             nose(skin.skull[skin.head > 0.5], skin.frame),
-            creases(skin),
+            creases(skin, resolved.close, resolved.drowsy),
             whiskers(skin, self.seed),
         ]
         handle = bpy.data.objects.new("Cat", None)

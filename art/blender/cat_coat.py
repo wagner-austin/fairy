@@ -328,6 +328,15 @@ def coat(
     thick = np.where(roots.under, 0.000066, np.where(single, 0.000170, 0.000096))
     # On the short hair of face and paws only the single ones are wide enough to be told apart.
     thick *= np.clip(size[rows] / 0.012, 0.50 + 0.30 * (face + leg) * single, 1.0)
+    if skin.lid_shift.any():
+        # Closing stretches the upper lid ~2-3x vertically; restore short-mask length and width
+        # on those descending follicles so the closed lid shows velvety fur, not bare skin.
+        lid_stretch = ramp(np.linalg.norm(skin.lid_shift[rows], axis=1), 0.0005, 0.0040) * (
+            head > 0.5
+        )
+        metres = metres * (1.0 + 0.95 * lid_stretch)
+        thick = thick * (1.0 + 0.45 * lid_stretch)
+        lay = lay * (1.0 - 0.15 * lid_stretch)
     radius = thick[:, None] * (1 - 0.86 * t**1.6)[None, :]
     strand_pts, strand_size, gather = _comb_strands(
         roots,

@@ -22,7 +22,7 @@ from cat_head import (
     lip_line,
     tear_duct,
 )
-from cat_sculpt import HEAD_GROW, tail_lead, tail_path
+from cat_sculpt import tail_lead, tail_path
 from cat_skin import Skin
 
 CM = 0.01
@@ -157,8 +157,8 @@ def _measured(p: Field) -> Field:
 
 def darkness(skin: Skin) -> Field:
     """Zero is the palest throat and one is the seal of nose, ears, paws and tail."""
-    p = skin.stand + skin.lid_shift * HEAD_GROW
-    q = skin.skull + skin.lid_shift
+    p = skin.stand
+    q = skin.skull
     inward = ramp(np.abs(p[:, 0]), 0.0, 0.02)
     limb = 0.85 * ramp(p[:, 2], 0.235, 0.130) * inward
     limb = np.maximum(skin.leg * ramp(p[:, 2], 0.245, 0.150), limb)
@@ -173,7 +173,16 @@ def darkness(skin: Skin) -> Field:
     trunk += (0.94 - trunk) * 0.92 * np.exp(-(np.maximum(root, 0) ** 2))
     shade = trunk + (_face(q) - trunk) * skin.head
     ear = skin.head * ear_mask(q)
-    return np.clip(shade + _measured(p) * (1 - ear) * (1 - 0.9 * skin.tail), 0, 1)
+    out = np.clip(shade + _measured(p) * (1 - ear) * (1 - 0.9 * skin.tail), 0, 1)
+    if skin.lid_shift.any():
+        # Blend descending upper-lid body smoothly into surrounding seal-mask tone (~0.86)
+        # with organic grain, avoiding both pale brow drag and a flat 0.99 dark socket disc.
+        lid_move = ramp(np.linalg.norm(skin.lid_shift, axis=1), 0.0005, 0.0040) * (skin.head > 0.5)
+        lid_grain = 0.035 * waves(q, 31, 0.9 * CM) + 0.025 * waves(q, 32, 0.35 * CM)
+        target_lid = np.clip(0.865 + lid_grain, 0.81, 0.91)
+        lid_body = lid_move * ramp(eye_gap(q), 0.025, 0.085)
+        out = np.clip(out + (target_lid - out) * (0.75 * lid_body), 0, 1)
+    return out
 
 
 def bare(skin: Skin) -> Field:

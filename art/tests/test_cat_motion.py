@@ -303,6 +303,27 @@ def test_lid_close_shift_anchors_closed_lid_markings_without_touching_rest() -> 
         with pytest.raises(ValueError, match="close must be finite in"):
             cat_lids.lid_close_shift(sample, 0.16, bad_close)
 
+    # Closed-lid seam curve is absent at rest and half-open, appears when lids meet, and tapers
+    # to zero at both corners along the outer upper-lid edge.
+    assert cat_lids.closed_lid_seam_curve(1.0, 0.16, 0.0) is None
+    assert cat_lids.closed_lid_seam_curve(-1.0, 0.16, 0.68) is None
+    seam_mid = cat_lids.closed_lid_seam_curve(1.0, 0.16, 0.86)
+    seam_shut = cat_lids.closed_lid_seam_curve(1.0, 0.16, 1.0)
+    seam_right = cat_lids.closed_lid_seam_curve(-1.0, 0.16, 1.0)
+    assert seam_mid is not None and seam_shut is not None and seam_right is not None
+    pts_shut, rad_shut = seam_shut
+    _, rad_mid = seam_mid
+    assert pts_shut.shape == (28, 3)
+    assert rad_shut.shape == (28,)
+    assert math.isclose(float(rad_shut[0]), 0.0, abs_tol=1e-12)
+    assert math.isclose(float(rad_shut[-1]), 0.0, abs_tol=1e-12)
+    assert float(rad_shut.max()) > float(rad_mid.max()) > 0.0
+    assert np.allclose(seam_right[0][:, 0], -pts_shut[:, 0], atol=1e-12)
+    with pytest.raises(ValueError, match="close must be finite in"):
+        cat_lids.closed_lid_seam_curve(1.0, 0.16, 1.2)
+    with pytest.raises(ValueError, match="steps must be"):
+        cat_lids.closed_lid_seam_curve(1.0, 0.16, 1.0, steps=2)
+
 
 def test_breath_moves_only_upper_ribs_and_zero_on_head_paws_tail_and_pad() -> None:
     """Breath moves no vertex of head, paws/limbs, tail, or pad underside, and keeps frame/fold."""

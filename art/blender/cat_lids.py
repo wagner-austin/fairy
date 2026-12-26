@@ -168,3 +168,49 @@ def lid_opening_gaps(drop: float, close: float, u: Field) -> Field:
     w_up = np.arcsin(np.clip(upper_moved[:, 2] / np.linalg.norm(upper_moved, axis=1), -1.0, 1.0))
     w_lo = np.arcsin(np.clip(lower_moved[:, 2] / np.linalg.norm(lower_moved, axis=1), -1.0, 1.0))
     return np.asarray(w_up - w_lo, dtype=np.float64)
+
+
+#: Half-width in head-local metres of the closed-eyelid meeting seam at its centre.
+LID_SEAM_MAX_RADIUS_M: Final[float] = 0.00052
+
+#: Outward offset in head-local metres placing the closed-lid seam proud of the upper-lid hood.
+LID_SEAM_SURFACE_LIFT_M: Final[float] = 0.00045
+
+
+def closed_lid_seam_curve(
+    side: float,
+    drop: float,
+    close: float,
+    *,
+    steps: int = 28,
+) -> tuple[Field, Field] | None:
+    """Return ``(points, radii)`` in head-local metres for the closed-eyelid meeting crease.
+
+    Returns ``None`` whenever ``close <= 0.75`` (so resting and half-open eyes stay unchanged).
+    As ``close`` rises through ``0.75..0.96``, rides the outer upper-lid edge down onto the lower
+    lid margin, tapering smoothly to zero width at both inner and outer corners.
+    """
+    if not math.isfinite(close) or close < 0.0 or close > 1.0:
+        raise ValueError(f"close must be finite in [0, 1], got {close!r}")
+    if steps < 4:
+        raise ValueError(f"steps must be >= 4, got {steps}")
+    seam_arr = ramp(np.array([close], dtype=np.float64), 0.75, 0.96)
+    seam = float(seam_arr[0])
+    if seam <= 0.0:
+        return None
+    idx = 0 if side < 0.0 else 1
+    center, radius = eye_center_coords()[idx]
+    axes = eye_axes(side)
+    u = np.linspace(-0.92 * CORNER, 0.92 * LID, steps, dtype=np.float64)
+    top, _ = lid_edges(u)
+    # Match cat_head.lids upper-hood outer shell thickness so the crease lies on the outer skin.
+    hood = 0.0015 + (0.0026 - 0.0015) * np.exp(-((u / 0.62) ** 4))
+    r_outer = radius + hood + LID_SEAM_SURFACE_LIFT_M
+    upper_local = (
+        np.stack([np.sin(u) * np.cos(top), np.cos(u) * np.cos(top), np.sin(top)], axis=1)
+        * r_outer[:, None]
+    )
+    pts = drowsy_points(upper_local @ axes.T + center, drop, close, frames=[(axes, center, radius)])
+    taper = np.sin(np.linspace(0.0, math.pi, steps, dtype=np.float64)) ** 0.65
+    radii = np.asarray(LID_SEAM_MAX_RADIUS_M * seam * taper, dtype=np.float64)
+    return pts, radii

@@ -10,6 +10,7 @@ from bear_mesh import make_principled
 from cat_coat import hair_material, strands
 from cat_fields import Field, curve, ramp
 from cat_head import CORNER, LID, drowsy, eye_centers, eye_frame, lid_edges
+from cat_lids import closed_lid_seam_curve
 from cat_skin import Skin
 from cat_skin import points as skin_points
 from mathutils import Matrix, Vector
@@ -151,8 +152,8 @@ def _tear(center: Vector, radius: float, frame: Field) -> bpy.types.Object:
     return strands("Cornea tear", path[None], thick[None], mat)
 
 
-def creases(skin: Skin) -> bpy.types.Object:
-    """The cleft below the nose and the mouth, finer than the skin's own mesh.
+def creases(skin: Skin, close: float = 0.0, drop: float = 0.16) -> bpy.types.Object:
+    """The cleft below the nose, the mouth, and (when closed) the soft curved eyelid meeting line.
 
     Each is a dark thread laid on the skin through points in head millimetres (across, up)
     with its half width there.
@@ -164,6 +165,7 @@ def creases(skin: Skin) -> bpy.types.Object:
     rest = skin.skull[front]
     co = skin_points(skin.obj)[front]
     head = skin.frame[:3, :3]
+    head_scale = float(np.linalg.norm(head[:, 0]))
     points, radius = [], []
     for line in lines:
         path = curve(np.array(line), np.linspace(0, 3, 28)) * 0.001
@@ -173,7 +175,14 @@ def creases(skin: Skin) -> bpy.types.Object:
         share = np.exp(-gap / 0.0011**2)
         spot = share.T @ co / share.sum(axis=0)[:, None]
         points.append(spot + head @ np.array([0, -0.0005, 0]))
-        radius.append(path[:, 2] * np.linalg.norm(head[:, 0]))
+        radius.append(path[:, 2] * head_scale)
+    if close > 0.0:
+        for side in (-1.0, 1.0):
+            seam = closed_lid_seam_curve(side, drop, close, steps=28)
+            if seam is not None:
+                local_pts, local_radii = seam
+                points.append(local_pts @ head.T + skin.frame[:3, 3])
+                radius.append(local_radii * head_scale)
     dark = make_principled("Crease", (0.0016, 0.0012, 0.0011), 0.85)
     dark.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.05
     return strands("Creases", np.array(points), np.array(radius), dark)
