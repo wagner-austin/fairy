@@ -1,17 +1,15 @@
 /**
  * Emma's living-room page (`emma.austinwagner.org`): Parker breathing in her chair.
  *
- * Selects the phone portrait crop or desktop crop by viewport aspect ratio,
- * starts muted inline looping playback (iOS Safari autoplay safe), keeps the
- * matching first-frame poster visible until video playback begins, and stays on
- * the static poster with video paused and hidden under `prefers-reduced-motion: reduce`.
+ * Selects the phone room crop or full-room desktop crop by viewport aspect ratio,
+ * starts muted inline looping playback regardless of `prefers-reduced-motion`
+ * (matching Bear's companion engine), keeps the matching first-frame poster visible
+ * only until playback begins, and retries playback on the first tap when the
+ * browser refuses autoplay.
  */
 
-/** Media query selecting the tighter portrait crop for phones (`384x824` etc.). */
+/** Media query selecting the phone room crop for upright screens (`384x824`, `390x844`). */
 export const PORTRAIT_QUERY = "(max-aspect-ratio: 3/4)";
-
-/** Media query disabling looping motion in favor of the matching still poster. */
-export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
 /** Layout crop served for the current viewport. */
 export type EmmaVariant = "desktop" | "phone";
@@ -24,20 +22,11 @@ export interface EmmaOptions {
 /** Live handle returned by `openEmma` for inspection and clean teardown. */
 export interface EmmaController {
   readonly variant: () => EmmaVariant;
-  readonly reducedMotion: () => boolean;
   readonly dispose: () => void;
 }
 
 function versioned(path: string, assetVersion: string): string {
   return assetVersion === "" ? path : `${path}?v=${assetVersion}`;
-}
-
-function ignorePlayFailure(): void {
-  // Leaving the stripped first-frame poster visible is the safe fallback when autoplay is blocked.
-}
-
-function startPlayback(video: HTMLVideoElement): void {
-  void video.play().catch(ignorePlayFailure);
 }
 
 /**
@@ -54,33 +43,27 @@ export function openEmma(doc: Document, win: Window, options: EmmaOptions = {}):
 
   const assetVersion = options.assetVersion ?? "";
   const portraitQuery = win.matchMedia(PORTRAIT_QUERY);
-  const reducedQuery = win.matchMedia(REDUCED_MOTION_QUERY);
   let currentVariant: EmmaVariant = portraitQuery.matches ? "phone" : "desktop";
-  let currentReduced = reducedQuery.matches;
+
+  const onBlocked = (): void => {
+    delete video.dataset.ready;
+    video.dataset.playback = "blocked";
+  };
+
+  const startPlayback = (): void => {
+    void video.play().catch(onBlocked);
+  };
 
   const onPlaying = (): void => {
     video.dataset.ready = "true";
+    video.dataset.playback = "playing";
   };
 
   const apply = (): void => {
     currentVariant = portraitQuery.matches ? "phone" : "desktop";
-    currentReduced = reducedQuery.matches;
     doc.documentElement.dataset.variant = currentVariant;
     video.dataset.variant = currentVariant;
-    video.dataset.motion = currentReduced ? "reduced" : "active";
 
-    if (currentReduced) {
-      video.pause();
-      video.hidden = true;
-      delete video.dataset.ready;
-      if (video.hasAttribute("src")) {
-        video.removeAttribute("src");
-        video.load();
-      }
-      return;
-    }
-
-    video.hidden = false;
     video.muted = true;
     video.defaultMuted = true;
     video.loop = true;
@@ -99,28 +82,33 @@ export function openEmma(doc: Document, win: Window, options: EmmaOptions = {}):
       video.setAttribute("src", target);
       video.load();
     }
-    startPlayback(video);
+    startPlayback();
+  };
+
+  const onFirstTap = (): void => {
+    if (video.paused) {
+      startPlayback();
+    }
   };
 
   const onVisibility = (): void => {
-    if (!doc.hidden && !currentReduced) {
-      startPlayback(video);
+    if (!doc.hidden && video.paused) {
+      startPlayback();
     }
   };
 
   video.addEventListener("playing", onPlaying);
   portraitQuery.addEventListener("change", apply);
-  reducedQuery.addEventListener("change", apply);
+  win.addEventListener("click", onFirstTap, { passive: true });
   doc.addEventListener("visibilitychange", onVisibility);
   apply();
 
   return {
     variant: (): EmmaVariant => currentVariant,
-    reducedMotion: (): boolean => currentReduced,
     dispose: (): void => {
       video.removeEventListener("playing", onPlaying);
       portraitQuery.removeEventListener("change", apply);
-      reducedQuery.removeEventListener("change", apply);
+      win.removeEventListener("click", onFirstTap);
       doc.removeEventListener("visibilitychange", onVisibility);
       video.pause();
     },

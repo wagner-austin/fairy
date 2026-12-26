@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <link rel="icon" href="data:,">
   <link rel="manifest" href="./manifest.webmanifest">
   <title>Parker</title>
   <style>
     * { box-sizing: border-box; }
     html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #1a1510; }
     main { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; }
-    picture, .poster, video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; user-select: none; -webkit-user-select: none; }
+    picture, .poster, video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; user-select: none; -webkit-user-select: none; }
     video { opacity: 0; transition: opacity 160ms linear; }
     video[data-ready="true"] { opacity: 1; }
-    video[hidden] { display: none; }
   </style>
 </head>
 <body>

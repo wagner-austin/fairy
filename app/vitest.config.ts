@@ -1,7 +1,7 @@
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 
-import { collectRequests, collectedRequests, failRequestsCount, holdRequests, passRequests, pointerSwipe, pointerSwipeToBear, refuseRequests, releaseRequests, requestAttempts, touchDrag, touchDragCancel, touchDragToBear, touchTap } from "./tests/browser/commands.js";
+import { collectRequests, collectedRequests, failRequestsCount, holdRequests, passRequests, pointerSwipe, pointerSwipeToBear, refuseRequests, releaseRequests, requestAttempts, serveSyntheticVideo, setReducedMotion, touchDrag, touchDragCancel, touchDragToBear, touchTap } from "./tests/browser/commands.js";
 
 /**
  * Two test projects, one coverage report, and nothing excluded from it.
@@ -50,7 +50,7 @@ export default defineConfig({
             }),
             headless: true,
             instances: [{ browser: "chromium" }],
-            commands: { touchTap, pointerSwipe, pointerSwipeToBear, touchDrag, touchDragToBear, touchDragCancel, holdRequests, passRequests, refuseRequests, failRequestsCount, requestAttempts, collectRequests, collectedRequests, releaseRequests },
+            commands: { touchTap, pointerSwipe, pointerSwipeToBear, touchDrag, touchDragToBear, touchDragCancel, holdRequests, passRequests, refuseRequests, failRequestsCount, requestAttempts, collectRequests, collectedRequests, serveSyntheticVideo, setReducedMotion, releaseRequests },
           },
         },
       },

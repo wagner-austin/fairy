@@ -300,6 +300,30 @@ export const collectRequests: BrowserCommand<[pattern: string]> = async (context
 /** The bodies collected since this was last asked, in the order they arrived. */
 export const collectedRequests: BrowserCommand<[]> = () => collected.splice(0);
 
+/** 2-second 16x16 12fps silent VP8 WebM used by browser tests to verify real advancing video. */
+const SYNTHETIC_VIDEO_BYTES = Buffer.from(
+  "GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwH/////////EU2bdKtNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHNTbuMU6uEElTDZ1OsggEa7AEAAAAAAABoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmpyrXsYMPQkBNgI1MYXZmNjIuMTIuMTAyV0GNTGF2ZjYyLjEyLjEwMhZUrmvIrgEAAAAAAAA/14EBc8WIHj8XeMCkmBKcgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QE95DV4JCwgRC6gRCagQJVsIRVuYEBElTDZ9hzc6BjwIBnyJpFo4dFTkNPREVSRIeNTGF2ZjYyLjEyLjEwMnNzsmPAi2PFiB4/F3jApJgSZ8ihRaOHRU5DT0RFUkSHlExhdmM2Mi4yOC4xMDIgbGlidnB4H0O2dUFF54EAo6yBAACAMAIAnQEqEAAQAABHCIWFiIWEiAICAnT0bzyA/v90b8jDRruk/U/lAKOVgQBTALEBAAEQEAAYABhYL/QACAAAo5WBAKcAsQEAARAQABgAGFgv9AAIAACjlYEA+gCxAQABEBAAGAAYWC/0AAgAAKOVgQFNALEBAAEQEAAYABhYL/QACAAAo5WBAaEAsQEAARAQABgAGFgv9AAIAACjlYEB9ACxAQABEBAAGAAYWC/0AAgAAKOVgQJHALEBAAEQEBRgAGFgv9AAIAAAo5WBApsAsQEAARAQABgAGFgv9AAIAACjlYEC7gCxAQABEBAAGAAYWC/0AAgAAKOVgQNBALEBAAEQEAAYABhYL/QACAAAo5WBA5UAsQEAARAQABgAGFgv9AAIAACjlYED6ACxAQABEBAAGAAYWC/0AAgAAB9DtnVBAeeCBDujlYEAAACxAQABEBAAGAAYWC/0AAgAAKOVgQBUALEBAAEQEAAYABhYL/QACAAAo5WBAKcAsQEAARAQABgAGFgv9AAIAACjlYEA+gCxAQABEBAAGAAYWC/0AAgAAKOVgQFOALEBAAEQEAAYABhYL/QACAAAo5WBAaEAsQEAARAQFGAAYWC/0AAgAACjlYEB9ACxAQABEBAAGAAYWC/0AAgAAKOVgQJIALEBAAEQEAAYABhYL/QACAAAo5WBApsAsQEAARAQABgAGFgv9AAIAACjlYEC7gCxAQABEBAAGAAYWC/0AAgAAKOVgQNCALEBAAEQEAAYABhYL/QACAAA",
+  "base64",
+);
+
+/** Fulfill video requests matching `pattern` with a tiny deterministic playable WebM stream until `releaseRequests`. */
+export const serveSyntheticVideo: BrowserCommand<[pattern: string]> = async (context, pattern) => {
+  refusals.push(pattern);
+  await context.page.route(pattern, route =>
+    route.fulfill({
+      status: 200,
+      contentType: "video/webm",
+      headers: { "Cache-Control": "no-store" },
+      body: SYNTHETIC_VIDEO_BYTES,
+    }),
+  );
+};
+
+/** Emulate the browser's `prefers-reduced-motion` media feature in real Chromium. */
+export const setReducedMotion: BrowserCommand<[mode: "reduce" | "no-preference"]> = async (context, mode) => {
+  await context.page.emulateMedia({ reducedMotion: mode });
+};
+
 /**
  * Let every held request through, and hold, refuse or collect none from now on.
  *
@@ -332,6 +356,8 @@ declare module "vitest/browser" {
     requestAttempts: (pattern: string) => Promise<number>;
     collectRequests: (pattern: string) => Promise<void>;
     collectedRequests: () => Promise<string[]>;
+    serveSyntheticVideo: (pattern: string) => Promise<void>;
+    setReducedMotion: (mode: "reduce" | "no-preference") => Promise<void>;
     releaseRequests: () => Promise<void>;
   }
 }

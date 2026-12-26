@@ -3,10 +3,10 @@
 
 Verifies the approved still room SHA-256 and every ``breathe`` frame JSON/PNG SHA-256,
 blends each frame onto the 3840x2160 still room with a 24 px raised-cosine feather,
-crops desktop (`1920x1080`) and tighter portrait phone (`768x1648`) views, encodes
-metadata-free H.264 `yuv420p` Main/L4.0 `+faststart` MP4s and WebP posters, verifies
-`ffprobe` carries zero metadata tags, and writes `.emma-build-provenance.json` with
-input/output hashes and zero private paths.
+crops full-room desktop (`1920x1080`) and room-framed phone (`1320x1080`: floor lamp,
+window side, and whole chair) views, encodes metadata-free H.264 `yuv420p` Main/L4.0
+`+faststart` MP4s and WebP posters, verifies `ffprobe` carries zero metadata tags, and
+writes `.emma-build-provenance.json` with input/output hashes and zero private paths.
 """
 
 from __future__ import annotations
@@ -31,13 +31,13 @@ CLIP_FPS: Final[int] = 12
 FEATHER_PX: Final[int] = 24
 LOOP_CYCLES: Final[int] = 1
 
-# Desktop 16:9 crop in 4K coordinates -> encoded 1920x1080.
-DESKTOP_CROP: Final[tuple[int, int, int, int]] = (1920, 680, 3680, 1670)
+# Desktop full-room 16:9 frame in 4K coordinates (sofa, lamp, window, whole chair) -> 1920x1080.
+DESKTOP_CROP: Final[tuple[int, int, int, int]] = (0, 0, 3840, 2160)
 DESKTOP_SIZE: Final[tuple[int, int]] = (1920, 1080)
 
-# Tight portrait phone crop (exact 384:824 aspect, Parker fills ~85% width) -> encoded 768x1648.
-PHONE_CROP: Final[tuple[int, int, int, int]] = (2340, 360, 3140, 2077)
-PHONE_SIZE: Final[tuple[int, int]] = (768, 1648)
+# Phone room frame in 4K coordinates (floor lamp, window side, whole chair, no super-zoom) -> 1320x1080.
+PHONE_CROP: Final[tuple[int, int, int, int]] = (900, 0, 3540, 2160)
+PHONE_SIZE: Final[tuple[int, int]] = (1320, 1080)
 
 U8Img = NDArray[np.uint8]
 F32Img = NDArray[np.float32]
