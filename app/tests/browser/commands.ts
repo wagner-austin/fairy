@@ -18,6 +18,10 @@
 import type {} from "@vitest/browser-playwright";
 import type { BrowserCommand, BrowserCommandContext } from "vitest/node";
 
+import { Posture } from "../../src/bear/director.js";
+import { bearAttachPoint } from "../../src/bear/layout.js";
+import { STAGE_HEIGHT, STAGE_WIDTH } from "../../src/stage.js";
+
 /**
  * A point in the tester iframe, as page coordinates.
  *
@@ -42,6 +46,34 @@ export const touchTap: BrowserCommand<[x: number, y: number]> = async (context, 
   await context.page.touchscreen.tap(at.x, at.y);
 };
 
+/** Read the bear's live attach center inside the tester iframe and map it to page coordinates. */
+async function liveBearAttachInPage(context: BrowserCommandContext): Promise<{ x: number; y: number }> {
+  const frame = await context.frame();
+  const sample = await frame.evaluate(() => {
+    const canvas = document.querySelector("canvas");
+    if (canvas === null) return null;
+    const rect = canvas.getBoundingClientRect();
+    return {
+      bearX: Number(canvas.dataset.x),
+      posture: canvas.dataset.posture ?? "",
+      left: rect.left,
+      top: rect.top,
+      width: rect.width,
+      height: rect.height,
+    };
+  });
+  if (sample === null || !Number.isFinite(sample.bearX) || sample.width <= 0 || sample.height <= 0) {
+    throw new Error("BROWSER_BEAR_UNREADABLE: canvas or live bear coordinates are unavailable");
+  }
+  const posture = sample.posture === Posture.Sitting ? Posture.Sitting : Posture.Standing;
+  const stage = bearAttachPoint(sample.bearX, posture);
+  return inPage(
+    context,
+    sample.left + (stage.x * sample.width) / STAGE_WIDTH,
+    sample.top + (stage.y * sample.height) / STAGE_HEIGHT,
+  );
+}
+
 /** Exercise the browser's native captured mouse path, including moves past the canvas. */
 export const pointerSwipe: BrowserCommand<[x: number, y: number, toX: number, toY: number]> = async (context, x, y, toX, toY) => {
   const from = await inPage(context, x, y);
@@ -50,6 +82,71 @@ export const pointerSwipe: BrowserCommand<[x: number, y: number, toX: number, to
   await context.page.mouse.down();
   await context.page.mouse.move(to.x, to.y, { steps: 8 });
   await context.page.mouse.up();
+};
+
+/** Drag with native mouse events and aim at the bear's live attach center at the moment of release. */
+export const pointerSwipeToBear: BrowserCommand<[x: number, y: number, stepDelayMs?: number]> = async (context, x, y, stepDelayMs = 0) => {
+  const from = await inPage(context, x, y);
+  await context.page.mouse.move(from.x, from.y);
+  await context.page.mouse.down();
+  const steps = 8;
+  for (let i = 1; i <= steps; i += 1) {
+    if (stepDelayMs > 0) await context.page.waitForTimeout(stepDelayMs);
+    const target = await liveBearAttachInPage(context);
+    await context.page.mouse.move(
+      from.x + ((target.x - from.x) * i) / steps,
+      from.y + ((target.y - from.y) * i) / steps,
+    );
+  }
+  const releaseTarget = await liveBearAttachInPage(context);
+  await context.page.mouse.move(releaseTarget.x, releaseTarget.y);
+  await context.page.mouse.up();
+};
+
+/** Drag with native CDP touch events and aim at the bear's live attach center at the moment of release. */
+export const touchDragToBear: BrowserCommand<[x: number, y: number, stepDelayMs?: number]> = async (context, x, y, stepDelayMs = 0) => {
+  const from = await inPage(context, x, y);
+  const cdp = await context.page.context().newCDPSession(context.page);
+  try {
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: from.x, y: from.y, radiusX: 6, radiusY: 6, force: 1, id: 1 }],
+    });
+    const steps = 8;
+    for (let i = 1; i <= steps; i += 1) {
+      if (stepDelayMs > 0) await context.page.waitForTimeout(stepDelayMs);
+      const target = await liveBearAttachInPage(context);
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{
+          x: from.x + ((target.x - from.x) * i) / steps,
+          y: from.y + ((target.y - from.y) * i) / steps,
+          radiusX: 6,
+          radiusY: 6,
+          force: 1,
+          id: 1,
+        }],
+      });
+    }
+    const releaseTarget = await liveBearAttachInPage(context);
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{
+        x: releaseTarget.x,
+        y: releaseTarget.y,
+        radiusX: 6,
+        radiusY: 6,
+        force: 1,
+        id: 1,
+      }],
+    });
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+  } finally {
+    await cdp.detach();
+  }
 };
 
 /** Drive a real Chromium touch drag via CDP Input.dispatchTouchEvent (trusted touch PointerEvents). */
@@ -224,7 +321,9 @@ declare module "vitest/browser" {
   interface BrowserCommands {
     touchTap: (x: number, y: number) => Promise<void>;
     pointerSwipe: (x: number, y: number, toX: number, toY: number) => Promise<void>;
+    pointerSwipeToBear: (x: number, y: number, stepDelayMs?: number) => Promise<void>;
     touchDrag: (x: number, y: number, toX: number, toY: number) => Promise<void>;
+    touchDragToBear: (x: number, y: number, stepDelayMs?: number) => Promise<void>;
     touchDragCancel: (x: number, y: number, toX: number, toY: number) => Promise<void>;
     holdRequests: (pattern: string) => Promise<void>;
     passRequests: (pattern: string) => Promise<void>;
