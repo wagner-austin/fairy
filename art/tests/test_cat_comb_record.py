@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import cat_comb_record
+import cat_fold
 import cat_motion
 import pytest
 
@@ -52,6 +53,29 @@ def _step(
     )
 
 
+def _neck_fold(
+    *,
+    limit: float = cat_fold.NECK_MIN_SQUEEZE,
+    seen_edges: int = 10,
+    seen_pairs: int = 8,
+    min_squeeze: float = 0.75,
+    turned_seen: int = 0,
+    turned_unseen: int = 0,
+    min_dot: float = 0.9,
+    passed: bool = True,
+) -> cat_fold.NeckFoldSummary:
+    return cat_fold.NeckFoldSummary(
+        min_neck_squeeze_limit=limit,
+        min_seen_neck_edges=seen_edges,
+        min_seen_neck_pairs=seen_pairs,
+        min_seen_neck_squeeze=min_squeeze,
+        turned_neck_pairs_seen=turned_seen,
+        turned_neck_pairs_unseen=turned_unseen,
+        min_seen_neck_pair_dot=min_dot,
+        passed=passed,
+    )
+
+
 def test_comb_gate_record_enforces_keys_camera_visibility_floor_and_limits(tmp_path: Path) -> None:
     """Exempt lids, missing files, bad keys/camera, blind or <50% visibility, and tampered limits
     all behave as specified.
@@ -65,6 +89,7 @@ def test_comb_gate_record_enforces_keys_camera_visibility_floor_and_limits(tmp_p
         seed=7,
         commit=COMMIT_1,
         camera_name=cam_name,
+        neck_fold=_neck_fold(),
     )
     assert good_rec["passed"] is True
 
@@ -218,6 +243,38 @@ def test_comb_gate_record_enforces_keys_camera_visibility_floor_and_limits(tmp_p
         loosened[field] = bad_val
         gate_file.write_text(json.dumps(loosened), encoding="utf-8")
         with pytest.raises(RuntimeError, match=rf"mismatch on '{field}'"):
+            cat_comb_record.require_passing_comb_gate(
+                tmp_path, "breathe", cat_code_sha256=DIGEST_A, hairs=2000, seed=7
+            )
+
+    # Missing, loosened, or failing neck_fold summary must be refused.
+    no_nf = dict(good_rec)
+    no_nf.pop("neck_fold")
+    gate_file.write_text(json.dumps(no_nf), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="missing 'neck_fold'"):
+        cat_comb_record.require_passing_comb_gate(
+            tmp_path, "breathe", cat_code_sha256=DIGEST_A, hairs=2000, seed=7
+        )
+
+    loose_nf = dict(good_rec)
+    loose_nf["neck_fold"] = dict(_neck_fold(limit=0.05))
+    gate_file.write_text(json.dumps(loose_nf), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="mismatch on 'min_neck_squeeze_limit'"):
+        cat_comb_record.require_passing_comb_gate(
+            tmp_path, "breathe", cat_code_sha256=DIGEST_A, hairs=2000, seed=7
+        )
+
+    for bad_nf in (
+        _neck_fold(min_squeeze=0.10, passed=True),
+        _neck_fold(turned_seen=1, passed=True),
+        _neck_fold(seen_edges=0, passed=True),
+        _neck_fold(seen_pairs=0, passed=True),
+        _neck_fold(passed=False),
+    ):
+        bad_rec_nf = dict(good_rec)
+        bad_rec_nf["neck_fold"] = dict(bad_nf)
+        gate_file.write_text(json.dumps(bad_rec_nf), encoding="utf-8")
+        with pytest.raises(RuntimeError, match="did not pass neck-fold gate"):
             cat_comb_record.require_passing_comb_gate(
                 tmp_path, "breathe", cat_code_sha256=DIGEST_A, hairs=2000, seed=7
             )

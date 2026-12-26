@@ -8,15 +8,17 @@ and lying poses yet. Metres, x to her left, y back, z up; lying poses rest on ``
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Final
 
 import numpy as np
 from cat_fields import Field, IntField, Triple, ramp, unit
+from cat_pose_bend import Carried, blend_neck_delta, build_line
+from cat_pose_bend import _Line as _Line
 from cat_sculpt import HEAD_AT, HEAD_GROW, mean, settled, tail_lead, tail_line
 
-Carried = tuple[Field, Field]  # points and directions
 _STAND_NECK: Final[Field] = np.array([0.0, -0.205, 0.315], dtype=np.float64)
 
 
@@ -128,7 +130,6 @@ TAIL: tuple[Triple, ...] = (
     (0.98, 0.12, 0.00),
     (0.95, 0.30, 0.00),
 )
-_FINE = 96
 
 
 @dataclass(frozen=True)
@@ -240,73 +241,9 @@ def pose_by_name(name: str) -> Pose:
     return POSES[name]
 
 
-def _turned(turns: Field) -> Field:
-    """Rotations from headings, raises and leans in degrees."""
-    rad = np.radians(turns)
-    a, b, c = rad[:, 0], rad[:, 1], rad[:, 2]
-    nought = np.zeros(len(a), dtype=np.float64)
-    one = np.ones(len(a), dtype=np.float64)
-    head = [np.cos(a), -np.sin(a), nought, np.sin(a), np.cos(a), nought, nought, nought, one]
-    lean = [np.cos(c), nought, np.sin(c), nought, one, nought, -np.sin(c), nought, np.cos(c)]
-    lift = [one, nought, nought, nought, np.cos(b), np.sin(b), nought, -np.sin(b), np.cos(b)]
-    return np.asarray(
-        np.stack(head, 1).reshape(-1, 3, 3)
-        @ np.stack(lean, 1).reshape(-1, 3, 3)
-        @ np.stack(lift, 1).reshape(-1, 3, 3),
-        dtype=np.float64,
-    )
-
-
-class _Line:
-    """A middle line laid out anew: at each place where it was, where it is and how it is turned."""
-
-    def __init__(
-        self, at: Field, rest: Field, turn: Field, start: Field, stretch: float = 1.0
-    ) -> None:
-        self.at: Field = at
-        self.rest: Field = rest
-        self.turn: Field = turn
-        way = np.asarray(
-            np.einsum("nij,nj->ni", 0.5 * (turn[1:] + turn[:-1]), np.diff(rest, axis=0)),
-            dtype=np.float64,
-        )
-        if stretch != 1.0:
-            way = way * stretch
-        self.now: Field = np.asarray(
-            start + np.concatenate([np.zeros((1, 3), dtype=np.float64), np.cumsum(way, axis=0)]),
-            dtype=np.float64,
-        )
-
-    def carry(self, s: Field, p: Field, d: Field) -> Carried:
-        """Points and directions that belong to the places ``s``."""
-        i = np.clip(np.searchsorted(self.at, s) - 1, 0, len(self.at) - 2)
-        t = np.clip((s - self.at[i]) / (self.at[i + 1] - self.at[i]), 0.0, 1.0)[:, None]
-        rest = self.rest[i] * (1.0 - t) + self.rest[i + 1] * t
-        now = self.now[i] * (1.0 - t) + self.now[i + 1] * t
-        turn = self.turn[i] * (1.0 - t[..., None]) + self.turn[i + 1] * t[..., None]
-        carried_p = np.asarray(now + np.einsum("nij,nj->ni", turn, p - rest), dtype=np.float64)
-        carried_d = np.asarray(np.einsum("nij,nj->ni", turn, d), dtype=np.float64)
-        return carried_p, carried_d
-
-
 def _line(chain: Chain, start: Field, side: float = 1.0, stretch: float = 1.0) -> _Line:
     """Cut a chain fine and lay it out from where its first station comes to lie."""
-    if len(chain.at) < 2 or len(chain.rest) != len(chain.at) or len(chain.turns) != len(chain.at):
-        raise ValueError("chain must have at least 2 stations of matching lengths")
-    if any(b <= a for a, b in zip(chain.at, chain.at[1:], strict=False)):
-        raise ValueError("chain station parameters must be strictly increasing")
-    at = np.linspace(chain.at[0], chain.at[-1], _FINE)
-    side_scale = np.array([side, 1.0, 1.0], dtype=np.float64)
-    rest = np.array(chain.rest, dtype=np.float64) * side_scale
-    turns = np.array(chain.turns, dtype=np.float64)
-
-    def fine(rows: Field) -> Field:
-        out = np.stack([np.interp(at, chain.at, rows[:, col]) for col in range(3)], axis=1)
-        for _ in range(10):  # joints are round, not folded
-            out[1:-1] = 0.25 * out[:-2] + 0.5 * out[1:-1] + 0.25 * out[2:]
-        return np.asarray(out, dtype=np.float64)
-
-    return _Line(at, fine(rest), _turned(fine(turns)), start, stretch=stretch)
+    return build_line(chain.at, chain.rest, chain.turns, start, side=side, stretch=stretch)
 
 
 def _tail(p: Field, root: Field, start: Field, tail_aims: tuple[Triple, ...] = TAIL) -> _Line:
@@ -449,16 +386,10 @@ def _apply_breath(
     return np.asarray(posed + unit(radial) * (breath * ribs)[:, None], dtype=np.float64)
 
 
-def _lying(
-    lying: Lying,
-    p: Field,
-    d: Field,
-    tail: Field,
-    head: Field,
-    e: IntField,
-    breath: float = 0.0,
-) -> tuple[Field, Field, Field, Field]:
-    """Lay the standing points down; returns points, directions, the head's frame and the folds."""
+def _carry_trunk(
+    lying: Lying, p: Field, d: Field, tail: Field
+) -> tuple[_Line, Callable[[Triple], Field], Field, Field]:
+    """Carry spine, four limbs, and tail for a lying pose without applying the neck."""
     spine = _line(lying.spine, np.array(lying.rump, dtype=np.float64))
     out, way = spine.carry(-p[:, 1], p, d)
 
@@ -488,13 +419,52 @@ def _lying(
     there, thither = root.carry(tail_lead(p)[0], p, d)
     out += (there - out) * tail[:, None]
     way += (thither - way) * tail[:, None]
-    neck = _line(lying.neck, at_trunk(lying.neck.rest[0]), stretch=lying.neck_stretch)
+    return spine, at_trunk, out, way
+
+
+def _blend_curled_neck(neck: _Line, p: Field, d: Field, out: Field, way: Field) -> Carried:
+    """Apply the canonical ``CURLED`` neck carry onto trunk ``(out, way)``."""
     up = p[:, 2] - 0.90 * p[:, 1]
     s = np.clip((up - 0.415) / (0.530 - 0.415), 0.0, 1.0)
     there, thither = neck.carry(s, p, d)
     share = (ramp(p[:, 1], -0.095, -0.160) * ramp(up, 0.345, 0.440))[:, None]
-    out += (there - out) * share
-    way += (thither - way) * share
+    return (
+        np.asarray(out + (there - out) * share, dtype=np.float64),
+        np.asarray(way + (thither - way) * share, dtype=np.float64),
+    )
+
+
+def _lying(
+    lying: Lying,
+    p: Field,
+    d: Field,
+    tail: Field,
+    head: Field,
+    e: IntField,
+    breath: float = 0.0,
+) -> tuple[Field, Field, Field, Field]:
+    """Lay the standing points down; returns points, directions, the head's frame and the folds."""
+    spine, at_trunk, out, way = _carry_trunk(lying, p, d, tail)
+    neck = _line(lying.neck, at_trunk(lying.neck.rest[0]), stretch=lying.neck_stretch)
+    if lying.neck == NECK and lying.neck_stretch == 1.0:
+        out, way = _blend_curled_neck(neck, p, d, out, way)
+    else:
+        _, at0, out0, way0 = _carry_trunk(LYING, p, d, tail)
+        neck0 = _line(LYING.neck, at0(LYING.neck.rest[0]))
+        raw_curled, way_curled = _blend_curled_neck(neck0, p, d, out0, way0)
+        out, way = blend_neck_delta(
+            p,
+            raw_curled,
+            way_curled,
+            out,
+            way,
+            out0,
+            way0,
+            neck0.now[-1],
+            neck0.turn[-1],
+            neck.now[-1],
+            neck.turn[-1],
+        )
     corners = np.array(
         [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], dtype=np.float64
     )

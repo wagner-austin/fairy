@@ -304,8 +304,8 @@ COMB_GATED_CLIPS: Final[frozenset[str]] = frozenset(
 CLIP_BOXES: Final[MappingProxyType[str, CropBox]] = MappingProxyType(
     {
         "breathe": (2360, 980, 2940, 1380),
-        "look-right": (2440, 880, 3420, 1380),
-        "look-left": (2440, 880, 3300, 1380),
+        "look-right": (2440, 880, 3420, 1460),
+        "look-left": (2440, 880, 3300, 1460),
         "head-down": (2320, 880, 3260, 1480),
         "tail": (2320, 1020, 2860, 1480),
         "lids": (2820, 1000, 3140, 1220),

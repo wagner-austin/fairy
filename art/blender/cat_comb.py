@@ -17,6 +17,7 @@ from cat_comb_record import (
     build_comb_gate_record,
 )
 from cat_fields import BoolField, Field, IntField, near_mean, place_roots, triangle_frames, unit
+from cat_fold import NeckFoldSummary
 from cat_motion import RoomCamera, room_camera
 from cat_visibility import build_visibility_zbuf, points_seen_by_camera
 
@@ -33,6 +34,7 @@ class CombFrame:
     trunk_dirs: Field  # (n_trunk, 3) unit 3D coat output directions for trunk hairs
     trunk_seen: BoolField  # (n_trunk,) True when root or tip is seen by camera
     tri_seen: BoolField  # (nt,) True when centroid or any corner is seen by camera
+    vert_seen: BoolField  # (nv,) True when skin vertex is seen by camera
 
 
 def tangent_hair_directions(hair_flow: Field, hair_normal: Field) -> Field:
@@ -91,6 +93,7 @@ def make_comb_frame(
         | points_seen_by_camera(v2, zbuf, cam),
         dtype=np.bool_,
     )
+    vert_seen = points_seen_by_camera(points, zbuf, cam)
     return CombFrame(
         centroids=centroids,
         edge1=edge1,
@@ -100,6 +103,7 @@ def make_comb_frame(
         trunk_dirs=trunk_dirs,
         trunk_seen=trunk_seen,
         tri_seen=tri_seen,
+        vert_seen=vert_seen,
     )
 
 
@@ -268,6 +272,7 @@ def evaluate_comb_sequence(
     max_fraction: float = COMB_MAX_FRACTION,
     neighbour_reach_m: float = COMB_NEIGHBOUR_REACH_M,
     min_area_ratio: float = TRIANGLE_MIN_AREA_RATIO,
+    neck_fold: NeckFoldSummary | None = None,
 ) -> CombGateRecord:
     """Evaluate every consecutive frame pair of a clip and return a keyed ``CombGateRecord``."""
     if len(frames) < 2:
@@ -300,4 +305,5 @@ def evaluate_comb_sequence(
         max_fraction=max_fraction,
         neighbour_reach_m=neighbour_reach_m,
         min_area_ratio=min_area_ratio,
+        neck_fold=neck_fold,
     )

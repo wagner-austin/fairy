@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Final, TypedDict
 
+from cat_fold import NECK_MIN_SQUEEZE, NeckFoldSummary
 from cat_motion import COMB_GATED_CLIPS, room_camera
 
 #: Maximum allowed angular turn of a seen trunk hair against its 10 mm skin neighbourhood.
@@ -84,6 +85,7 @@ class CombGateRecord(TypedDict):
     collapsed_triangles_unseen: int
     min_seen_normal_dot: float
     min_seen_area_ratio: float
+    neck_fold: NeckFoldSummary | None
     passed: bool
     steps: list[CombStepMetrics]
 
@@ -102,6 +104,7 @@ def build_comb_gate_record(
     neighbour_reach_m: float = COMB_NEIGHBOUR_REACH_M,
     min_area_ratio: float = TRIANGLE_MIN_AREA_RATIO,
     visibility_min_ratio: float = VISIBILITY_MIN_RATIO,
+    neck_fold: NeckFoldSummary | None = None,
 ) -> CombGateRecord:
     """Assemble a keyed ``CombGateRecord`` and enforce the non-zero / >=50% visibility floor."""
     if not steps:
@@ -117,6 +120,7 @@ def build_comb_gate_record(
         and min_hairs >= visibility_min_ratio * first_hairs
         and min_tris >= visibility_min_ratio * first_tris
     )
+    neck_ok = True if neck_fold is None else neck_fold["passed"]
     return CombGateRecord(
         clip=clip,
         cat_code_sha256=cat_code_sha256,
@@ -141,7 +145,8 @@ def build_comb_gate_record(
         collapsed_triangles_unseen=sum(step["collapsed_triangles_unseen"] for step in step_list),
         min_seen_normal_dot=min(step["min_seen_normal_dot"] for step in step_list),
         min_seen_area_ratio=min(step["min_seen_area_ratio"] for step in step_list),
-        passed=visibility_ok and all(step["passed"] for step in step_list),
+        neck_fold=neck_fold,
+        passed=visibility_ok and neck_ok and all(step["passed"] for step in step_list),
         steps=step_list,
     )
 
@@ -240,6 +245,45 @@ def _check_gate_limits(
         )
 
 
+def _validate_neck_fold(gate_path: Path, raw: dict[object, object]) -> NeckFoldSummary:
+    nf = raw.get("neck_fold")
+    if not isinstance(nf, dict):
+        raise RuntimeError(f"{gate_path} is missing 'neck_fold' summary")
+    limit = _require_float_field(gate_path, nf, "min_neck_squeeze_limit")
+    if limit < NECK_MIN_SQUEEZE:
+        raise RuntimeError(
+            f"{gate_path} mismatch on 'min_neck_squeeze_limit': {limit!r} < {NECK_MIN_SQUEEZE!r}"
+        )
+    min_edges = _require_int_field(gate_path, nf, "min_seen_neck_edges")
+    min_pairs = _require_int_field(gate_path, nf, "min_seen_neck_pairs")
+    min_sq = _require_float_field(gate_path, nf, "min_seen_neck_squeeze")
+    turned_seen = _require_int_field(gate_path, nf, "turned_neck_pairs_seen")
+    turned_unseen = _require_int_field(gate_path, nf, "turned_neck_pairs_unseen")
+    min_dot = _require_float_field(gate_path, nf, "min_seen_neck_pair_dot")
+    if (
+        nf.get("passed") is not True
+        or min_edges <= 0
+        or min_pairs <= 0
+        or turned_seen > 0
+        or min_sq < limit
+    ):
+        raise RuntimeError(
+            f"{gate_path} did not pass neck-fold gate "
+            f"(min_seen_neck_squeeze={min_sq!r}, limit={limit!r}, "
+            f"turned_neck_pairs_seen={turned_seen!r}, seen={min_edges}/{min_pairs})"
+        )
+    return NeckFoldSummary(
+        min_neck_squeeze_limit=limit,
+        min_seen_neck_edges=min_edges,
+        min_seen_neck_pairs=min_pairs,
+        min_seen_neck_squeeze=min_sq,
+        turned_neck_pairs_seen=turned_seen,
+        turned_neck_pairs_unseen=turned_unseen,
+        min_seen_neck_pair_dot=min_dot,
+        passed=True,
+    )
+
+
 def require_passing_comb_gate(
     out_dir: Path,
     clip: str,
@@ -301,6 +345,7 @@ def require_passing_comb_gate(
             f"(max_seen_fraction={max_seen_fraction!r}, threshold={threshold!r}, "
             f"flipped_triangles_seen={flipped_seen!r}, collapsed_triangles_seen={collapsed_seen!r})"
         )
+    neck_fold = _validate_neck_fold(gate_path, raw)
     commit = raw.get("commit")
     if not isinstance(commit, str) or not commit:
         raise RuntimeError(f"{gate_path} is missing non-empty 'commit'")
@@ -331,6 +376,7 @@ def require_passing_comb_gate(
         collapsed_triangles_unseen=collapsed_unseen,
         min_seen_normal_dot=min_seen_normal_dot,
         min_seen_area_ratio=min_seen_area_ratio,
+        neck_fold=neck_fold,
         passed=True,
         steps=steps_raw,
     )

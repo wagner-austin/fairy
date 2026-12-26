@@ -79,6 +79,13 @@ def _run_comb_only(
     from cat_chair import build_pressed_pad
     from cat_comb import CombFrame, comb_step_metrics, make_comb_frame
     from cat_comb_record import CombStepMetrics, build_comb_gate_record, write_comb_gate_record
+    from cat_fold import (
+        NeckFoldFrameMetrics,
+        build_neck_fold_topology,
+        measure_neck_fold_frame,
+        neck_edge_lengths,
+        summarize_neck_fold,
+    )
     from cat_model import prepare_cat
     from cat_motion import clip_by_name, room_camera
     from cat_pose import POSES, ROOT_POSE
@@ -111,6 +118,15 @@ def _run_comb_only(
     pad_tris = pad_tv.reshape(-1, 3).astype(np.intp)
     pad_occluders = ((pad_pts_local, pad_tris),)
 
+    neck_topology = build_neck_fold_topology(
+        session.rest.stand,
+        roots.triangles,
+        session.rest.edges.astype(np.intp),
+        session.rest.head,
+        session.rest.tail,
+    )
+    ref_neck_edges = np.empty(0, dtype=np.float64)
+    neck_frames: list[NeckFoldFrameMetrics] = []
     prev_frame: CombFrame | None = None
     ref_tri_areas = np.empty(0, dtype=np.float64)
     steps: list[CombStepMetrics] = []
@@ -134,6 +150,18 @@ def _run_comb_only(
         )
         if idx == 0:
             ref_tri_areas = curr_frame.tri_areas
+            ref_neck_edges = neck_edge_lengths(p_now, neck_topology)
+        neck_frames.append(
+            measure_neck_fold_frame(
+                idx,
+                p_now,
+                curr_frame.tri_normals,
+                curr_frame.tri_seen,
+                curr_frame.vert_seen,
+                neck_topology,
+                ref_neck_edges,
+            )
+        )
         if prev_frame is not None:
             steps.append(
                 comb_step_metrics(
@@ -152,6 +180,7 @@ def _run_comb_only(
             flush=True,
         )
 
+    neck_summary = summarize_neck_fold(neck_frames)
     record = build_comb_gate_record(
         clip_name,
         steps,
@@ -160,6 +189,7 @@ def _run_comb_only(
         seed=seed,
         commit=provenance["commit"],
         camera_name=cam.name,
+        neck_fold=neck_summary,
     )
     gate_path = write_comb_gate_record(out_dir, record)
     print(
@@ -182,6 +212,7 @@ def _run_comb_only(
                 "collapsed_triangles_unseen": record["collapsed_triangles_unseen"],
                 "min_seen_normal_dot": record["min_seen_normal_dot"],
                 "min_seen_area_ratio": record["min_seen_area_ratio"],
+                "neck_fold": neck_summary,
                 "path": str(gate_path),
             }
         ),
@@ -195,7 +226,10 @@ def _run_comb_only(
             f"seen_tris={record['min_seen_active_triangles']}/"
             f"{record['first_seen_active_triangles']}, "
             f"flipped_seen={record['flipped_triangles_seen']}, "
-            f"collapsed_seen={record['collapsed_triangles_seen']}"
+            f"collapsed_seen={record['collapsed_triangles_seen']}, "
+            f"neck_squeeze={neck_summary['min_seen_neck_squeeze']:.4f} "
+            f"(limit {neck_summary['min_neck_squeeze_limit']:.4f}), "
+            f"neck_turned_seen={neck_summary['turned_neck_pairs_seen']}"
         )
 
 
