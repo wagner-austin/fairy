@@ -76,12 +76,17 @@ def _run_comb_only(
     seed: int,
     provenance: dict[str, str],
 ) -> None:
-    from cat_comb import evaluate_comb_sequence, local_comb_angles, write_comb_gate_record
-    from cat_fields import Field
+    from cat_comb import (
+        CombFrame,
+        CombStepMetrics,
+        build_comb_gate_record,
+        comb_step_metrics,
+        make_comb_frame,
+        write_comb_gate_record,
+    )
     from cat_model import prepare_cat
     from cat_motion import clip_by_name
-    from cat_pose import Pose
-    from cat_roots import fold_smooth_flow
+    from cat_roots import pose_hair_flow
     from cat_skin import normals, points, pose_skin
 
     poses = clip_by_name(clip_name)
@@ -94,29 +99,44 @@ def _run_comb_only(
         > 0.5,
         dtype=np.bool_,
     )
-    angles_by_pose: dict[Pose, Field] = {}
-    angles_by_frame: list[Field] = []
-    for idx, pose in enumerate(poses):
-        cached = angles_by_pose.get(pose)
-        if cached is None:
-            t0 = time.monotonic()
-            skin = pose_skin(session.rest, pose)
-            p_now = points(skin.obj)
-            n_now = normals(skin.obj)
-            flow_now = fold_smooth_flow(skin, p_now, n_now)
-            cached = local_comb_angles(p_now, roots.triangles, roots.tri, flow_now[rows])
-            angles_by_pose[pose] = cached
-            print(
-                f"COMB_POSE clip={clip_name} frame={idx} unique={len(angles_by_pose)} "
-                f"seconds={time.monotonic() - t0:.2f}",
-                flush=True,
-            )
-        angles_by_frame.append(cached)
+    trunk_pick = roots.tri[trunk_mask]
+    active_tris = np.unique(roots.tri)
 
-    record = evaluate_comb_sequence(
+    prev_frame: CombFrame | None = None
+    ref_tri_areas = np.empty(0, dtype=np.float64)
+    steps: list[CombStepMetrics] = []
+    for idx, pose in enumerate(poses):
+        t0 = time.monotonic()
+        skin = pose_skin(session.rest, pose)
+        p_now = points(skin.obj)
+        n_now = normals(skin.obj)
+        hair_flow = pose_hair_flow(skin, p_now, roots, pose)
+        curr_frame = make_comb_frame(
+            p_now, n_now, roots.triangles, roots.tri, roots.bary, hair_flow, trunk_mask
+        )
+        if idx == 0:
+            ref_tri_areas = curr_frame.tri_areas
+        if prev_frame is not None:
+            steps.append(
+                comb_step_metrics(
+                    idx - 1,
+                    idx,
+                    prev_frame,
+                    curr_frame,
+                    ref_tri_areas,
+                    trunk_pick,
+                    active_tris,
+                )
+            )
+        prev_frame = curr_frame
+        print(
+            f"COMB_POSE clip={clip_name} frame={idx} seconds={time.monotonic() - t0:.2f}",
+            flush=True,
+        )
+
+    record = build_comb_gate_record(
         clip_name,
-        angles_by_frame,
-        trunk_mask,
+        steps,
         cat_code_sha256=provenance["cat_code_sha256"],
         hairs=hairs,
         seed=seed,
@@ -131,6 +151,10 @@ def _run_comb_only(
                 "passed": record["passed"],
                 "max_fraction": record["max_fraction"],
                 "threshold": record["threshold"],
+                "flipped_triangles": record["flipped_triangles"],
+                "collapsed_triangles": record["collapsed_triangles"],
+                "min_normal_dot": record["min_normal_dot"],
+                "min_area_ratio": record["min_area_ratio"],
                 "path": str(gate_path),
             }
         ),
@@ -138,7 +162,11 @@ def _run_comb_only(
     if not record["passed"]:
         raise RuntimeError(
             f"comb gate failed for clip {clip_name!r}: "
-            f"max_fraction={record['max_fraction']:.6f} > {record['threshold']:.6f}"
+            f"max_fraction={record['max_fraction']:.6f} > {record['threshold']:.6f} "
+            f"(flipped_triangles={record['flipped_triangles']}, "
+            f"collapsed_triangles={record['collapsed_triangles']}, "
+            f"min_normal_dot={record['min_normal_dot']:.4f}, "
+            f"min_area_ratio={record['min_area_ratio']:.4f})"
         )
 
 

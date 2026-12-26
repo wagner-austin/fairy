@@ -13,16 +13,18 @@ from cat_fields import (
     Field,
     IntField,
     draw_roots_from_rng,
+    encode_triangle_flow,
     near_mean,
     place_roots,
     ramp,
+    transport_triangle_flow,
     unit,
     waves,
 )
 from cat_head import ear_place, tear_duct
-from cat_markings import bare, darkness, inner_ear, lengths
+from cat_markings import bare, inner_ear, lengths
 from cat_nose import leather
-from cat_pose import POSES, ROOT_POSE
+from cat_pose import POSES, ROOT_POSE, Pose
 from cat_skin import RestSkin, Skin, areas, normals, points, pose_skin
 from mathutils import Vector
 from mathutils.kdtree import KDTree
@@ -41,6 +43,7 @@ class CoatRoots:
     bary: Field  # (n, 3) barycentric weights per hair
     ref_root: Field  # (n, 3) root positions in ROOT_POSE
     ref_flow: Field  # (nv, 3) smoothed coat growth in ROOT_POSE
+    ref_flow_local: Field  # (n, 3) ref_flow[rows] in each hair's ROOT_POSE triangle frame
     surface_area: float
     guide: IntField  # (ng,) guide hair indices
     clump: IntField  # (n,) nearest guide index per hair in ROOT_POSE
@@ -86,19 +89,29 @@ def fold_smooth_flow(skin: Skin, p: Field, normal: Field) -> Field:
     return unit(flow + (unit(combed) - flow) * trunk[:, None])
 
 
-def fold_smooth_flow_and_shade(
-    skin: Skin, p: Field, normal: Field, shade: Field
-) -> tuple[Field, Field]:
-    """Blend trunk growth and markings where a lying pose folds skin parts together."""
-    flow = fold_smooth_flow(skin, p, normal)
+def fold_smooth_shade(skin: Skin, p: Field, shade: Field) -> Field:
+    """Blend markings where a lying pose folds skin parts together."""
     if not skin.fold.any():
-        return flow, shade
+        return shade
     # A fold brings markings side by side that lie apart when she stands: there they blend.
     area = areas(skin.obj)
     soft = np.clip(2.5 * near_mean(p, skin.fold, area, 0.016), 0, 1)
     soft *= (1 - skin.head) * (1 - skin.tail) * ramp(skin.stand[:, 2], 0.09, 0.15)
-    shade = shade + (near_mean(p, shade, area * (1 - skin.tail), 0.016) - shade) * soft
-    return flow, shade
+    return np.asarray(
+        shade + (near_mean(p, shade, area * (1 - skin.tail), 0.016) - shade) * soft,
+        dtype=np.float64,
+    )
+
+
+def pose_hair_flow(skin: Skin, p: Field, roots: CoatRoots, pose: Pose) -> Field:
+    """Return per-hair 3D comb flow: stored at ``ROOT_POSE``, transported on lying poses,
+    and ``skin.flow[roots.rows]`` on standing poses.
+    """
+    if pose == POSES[ROOT_POSE]:
+        return roots.ref_flow[roots.rows]
+    if pose.lying is not None:
+        return transport_triangle_flow(p, roots.triangles, roots.tri, roots.ref_flow_local)
+    return skin.flow[roots.rows]
 
 
 def cup_field(skin: Skin, normal: Field) -> tuple[Field, Field]:
@@ -118,8 +131,8 @@ def draw_coat_roots(rest: RestSkin, count: int, seed: int) -> CoatRoots:
     ref_skin = pose_skin(rest, POSES[ROOT_POSE])
     p_ref = points(ref_skin.obj)
     n_ref = normals(ref_skin.obj)
-    shade_ref, size_ref = darkness(ref_skin), lengths(ref_skin)
-    flow_ref, _ = fold_smooth_flow_and_shade(ref_skin, p_ref, n_ref, shade_ref)
+    size_ref = lengths(ref_skin)
+    flow_ref = fold_smooth_flow(ref_skin, p_ref, n_ref)
     naked = bare(ref_skin)
     raw_cup, cup = cup_field(ref_skin, n_ref)
     duct = tear_duct(ref_skin.skull) * ref_skin.head
@@ -182,6 +195,7 @@ def draw_coat_roots(rest: RestSkin, count: int, seed: int) -> CoatRoots:
     tri_verts = ref_tv[tri]
     corner_dist = np.linalg.norm(p_ref[tri_verts] - ref_root[:, None, :], axis=2)
     rows = np.asarray(tri_verts[np.arange(count), np.argmin(corner_dist, axis=1)], dtype=np.intp)
+    ref_flow_local = encode_triangle_flow(p_ref, ref_tv, tri, flow_ref[rows])
     len_fac = np.asarray((size_ref[tri_verts] * bary).sum(axis=1), dtype=np.float64)
 
     fan_rng = np.random.default_rng(seed + 22)
@@ -212,6 +226,7 @@ def draw_coat_roots(rest: RestSkin, count: int, seed: int) -> CoatRoots:
         bary=bary,
         ref_root=ref_root,
         ref_flow=flow_ref,
+        ref_flow_local=ref_flow_local,
         surface_area=surface_area,
         guide=guide,
         clump=clump,
