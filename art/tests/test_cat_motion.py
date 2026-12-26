@@ -178,6 +178,10 @@ def test_six_clips_start_at_curled_and_respect_step_table() -> None:
     assert math.isclose(stretches[-1], cat_motion.HEAD_DOWN_NECK_STRETCH, abs_tol=1e-12)
     assert math.isclose(close_vals[0], 0.0, abs_tol=1e-12)
     assert math.isclose(close_vals[-1], 1.0, abs_tol=1e-12)
+    close_steps = [b - a for a, b in itertools.pairwise(close_vals)]
+    assert min(close_steps) > 0.0
+    assert close_steps[0] < max(close_steps) * 0.25
+    assert close_steps[-1] < max(close_steps) * 0.35
     assert max(abs(b - a) for a, b in itertools.pairwise(spine_drops)) <= (
         cat_motion.HEAD_DOWN_MAX_STEP_DEG
     )
