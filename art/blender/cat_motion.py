@@ -66,11 +66,15 @@ _NECK_WEIGHTS: Final[tuple[float, ...]] = (0.0, 0.35, 0.70, 1.0)
 #: Forward-stretched neck and resting chin-on-paws deltas for ``head-down`` (rump station 0
 #: fixed; neck stretches forward to lay the lower jaw level on the planted forepaws with wrists
 #: 5..7 staying flat on the pad).
-HEAD_DOWN_FRAMES: Final[int] = 90
+HEAD_DOWN_FRAMES: Final[int] = 80
 HEAD_DOWN_SPINE_DROP_DEG: Final[tuple[float, ...]] = (0.0, -3.0, -7.0, -10.0)
 HEAD_DOWN_NECK_HEADING_DEG: Final[tuple[float, ...]] = (0.0, 4.0, 8.0, 10.0)
 HEAD_DOWN_NECK_DROP_DEG: Final[tuple[float, ...]] = (-12.0, -75.0, -79.0, -5.0)
 HEAD_DOWN_NECK_STRETCH: Final[float] = 1.38
+HEAD_DOWN_SCHEDULE_AMP: Final[float] = 3.2
+HEAD_DOWN_SCHEDULE_MU: Final[float] = 0.22
+HEAD_DOWN_SCHEDULE_SIGMA: Final[float] = 0.30
+HEAD_DOWN_SCHEDULE_EDGE_POWER: Final[float] = 0.5
 HEAD_DOWN_FORE_RIGHT_HEADING_DEG: Final[tuple[float, ...]] = (
     0.0,
     3.0,
@@ -120,7 +124,7 @@ BREATH_MAX_STEP_M: Final[float] = 0.0004
 LOOK_PEAK_DEG: Final[float] = 25.0
 LOOK_NOD_DEG: Final[float] = 3.0
 LOOK_MAX_STEP_DEG: Final[float] = 3.0
-HEAD_DOWN_MAX_STEP_DEG: Final[float] = 1.5
+HEAD_DOWN_MAX_STEP_DEG: Final[float] = 2.1
 TAIL_PEAK_DEG: Final[float] = 30.0
 TAIL_MAX_STEP_DEG: Final[float] = 4.0
 LIDS_MAX_STEP_SHARE: Final[float] = 0.125
@@ -129,6 +133,39 @@ LIDS_MAX_STEP_SHARE: Final[float] = 0.125
 def _half_cosine(count: int) -> tuple[float, ...]:
     """Smooth ease from 0.0 to 1.0 over ``count`` frames (``count >= 2``)."""
     return tuple(0.5 * (1.0 - math.cos(math.pi * i / (count - 1))) for i in range(count))
+
+
+def _head_down_schedule(count: int) -> tuple[float, ...]:
+    """C1 smooth-end schedule allocating finer steps across the lower-neck fold peak."""
+    grid = 4000
+    s_cum = [0.0]
+    for k in range(grid):
+        u = (k + 0.5) / grid
+        s_cum.append(s_cum[-1] + (math.sin(math.pi * u) ** HEAD_DOWN_SCHEDULE_EDGE_POWER))
+    s_tot = s_cum[-1]
+    s_norm = [v / s_tot for v in s_cum]
+
+    w_cum = [0.0]
+    for k in range(grid):
+        t = (k + 0.5) / grid
+        delta = (t - HEAD_DOWN_SCHEDULE_MU) / HEAD_DOWN_SCHEDULE_SIGMA
+        w_cum.append(w_cum[-1] + 1.0 + HEAD_DOWN_SCHEDULE_AMP * math.exp(-(delta * delta)))
+    w_tot = w_cum[-1]
+    w_norm = [v / w_tot for v in w_cum]
+
+    ts: list[float] = [0.0]
+    j = 0
+    for i in range(1, count - 1):
+        u = i / (count - 1)
+        idx_u = min(grid - 1, int(u * grid))
+        frac_u = u * grid - idx_u
+        target = s_norm[idx_u] * (1.0 - frac_u) + s_norm[idx_u + 1] * frac_u
+        while j < grid and w_norm[j + 1] < target:
+            j += 1
+        frac = (target - w_norm[j]) / max(w_norm[j + 1] - w_norm[j], 1e-12)
+        ts.append((j + frac) / grid)
+    ts.append(1.0)
+    return tuple(ts)
 
 
 def _shift_chain(
@@ -227,7 +264,7 @@ def _build_head_down() -> tuple[Pose, ...]:
                 neck_stretch=1.0 + (HEAD_DOWN_NECK_STRETCH - 1.0) * t,
             ),
         )
-        for i, t in enumerate(_half_cosine(HEAD_DOWN_FRAMES))
+        for i, t in enumerate(_head_down_schedule(HEAD_DOWN_FRAMES))
     )
 
 
