@@ -8,11 +8,13 @@ from bear_groom import K
 from cat_fields import BoolField, Field, partner_pull, place_roots, ramp, unit, waves
 from cat_head import EAR_IN, EAR_OUT, ear_place, ear_share, tear_duct
 from cat_markings import bare, darkness, flat_back, lengths
+from cat_pose import Pose
 from cat_roots import (
     CoatRoots,
     cup_field,
-    fold_smooth_flow_and_shade,
+    fold_smooth_shade,
     measure_partner_gaps,
+    pose_hair_flow,
 )
 from cat_skin import Skin, normals, points
 
@@ -247,6 +249,7 @@ def coat(
     skin: Skin,
     roots: CoatRoots,
     seed: int,
+    pose: Pose,
     *,
     fade_partners: bool = True,
     metrics: dict[str, int | float] | None = None,
@@ -254,7 +257,7 @@ def coat(
     """Groom ``skin`` from fixed ``roots`` and return the coat with ear-cup hairs."""
     p, normal = points(skin.obj), normals(skin.obj)
     shade, size = darkness(skin), lengths(skin)
-    flow, shade = fold_smooth_flow_and_shade(skin, p, normal, shade)
+    shade = fold_smooth_shade(skin, p, shade)
     naked = bare(skin)
     _, cup = cup_field(skin, normal)
     duct = tear_duct(skin.skull) * skin.head
@@ -274,7 +277,7 @@ def coat(
 
     posed_root, posed_normal = place_roots(p, normal, roots.triangles, roots.tri, roots.bary)
     rows = roots.rows
-    hair_flow = flow[rows]
+    hair_flow = pose_hair_flow(skin, p, roots, pose)
     metres = roots.len_fac.copy()
     head, leg, tail = skin.head[rows], skin.leg[rows], skin.tail[rows]
     q = skin.skull[rows]

@@ -646,3 +646,39 @@ def test_cat_print_fleece_print_shape_range_determinism_and_motifs() -> None:
     assert not np.allclose(img_a, img_c)
     # Motifs (navy/teal/coral/cat coats) differ noticeably from the rose background.
     assert float(img_a.std()) > 0.05
+
+
+def test_triangle_frame_flow_transport_preserves_3d_components_under_rotation() -> None:
+    """All three components of flow in a triangle frame survive rigid 3D rotation to unit length."""
+    pts = np.array(
+        [[0.0, 0.0, 0.0], [0.02, 0.0, 0.0], [0.0, 0.02, 0.0], [0.02, 0.02, 0.005]],
+        dtype=np.float64,
+    )
+    tris: IntArr = np.array([[0, 1, 2], [1, 3, 2]], dtype=np.intp)
+    pick: IntArr = np.array([0, 0, 1, 1], dtype=np.intp)
+    flow = cat_fields.unit(
+        np.array(
+            [[0.8, 0.4, 0.25], [-0.3, 0.9, -0.15], [0.2, -0.7, 0.5], [0.6, 0.6, -0.4]],
+            dtype=np.float64,
+        )
+    )
+    local = cat_fields.encode_triangle_flow(pts, tris, pick, flow)
+    assert local.shape == (4, 3)
+    # All three components (including out-of-plane normal component) round-trip identically.
+    assert float(np.abs(local[:, 2]).min()) > 0.1
+    reconstructed = cat_fields.transport_triangle_flow(pts, tris, pick, local)
+    assert np.allclose(reconstructed, flow, atol=1e-12)
+
+    # Rotate the mesh rigidly in 3D: transported 3D vectors equal the rotated originals.
+    a, b = 0.7, -0.45
+    rz = np.array([[np.cos(a), -np.sin(a), 0.0], [np.sin(a), np.cos(a), 0.0], [0.0, 0.0, 1.0]])
+    rx = np.array([[1.0, 0.0, 0.0], [0.0, np.cos(b), -np.sin(b)], [0.0, np.sin(b), np.cos(b)]])
+    rot = rz @ rx
+    transported = cat_fields.transport_triangle_flow(pts @ rot.T, tris, pick, local)
+    assert np.allclose(transported, flow @ rot.T, atol=1e-12)
+    assert np.allclose(np.linalg.norm(transported, axis=1), 1.0, atol=1e-12)
+
+    with pytest.raises(ValueError, match="out of bounds"):
+        cat_fields.encode_triangle_flow(pts, tris, np.array([5], dtype=np.intp), flow[:1])
+    with pytest.raises(ValueError, match="local_flow must have shape"):
+        cat_fields.transport_triangle_flow(pts, tris, pick, local[:2])

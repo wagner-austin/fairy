@@ -197,3 +197,67 @@ def partner_pull(
     dist = np.linalg.norm(delta, axis=1)
     fade = ramp(dist, cutoff_scale * ref_limit, ref_limit)
     return np.asarray(delta * fade[:, None], dtype=np.float64)
+
+
+def triangle_frames(
+    points: Field,
+    triangles: IntField,
+) -> tuple[Field, Field, Field, Field]:
+    """Return per-triangle orthonormal ``(e1, e2, normal)`` frames and areas."""
+    if points.ndim != 2 or points.shape[1] != 3:
+        raise ValueError(f"points must have shape (nv, 3), got {points.shape}")
+    if triangles.ndim != 2 or triangles.shape[1] != 3 or len(triangles) == 0:
+        raise ValueError(f"triangles must have shape (nt, 3) with nt > 0, got {triangles.shape}")
+    if int(triangles.min()) < 0 or int(triangles.max()) >= len(points):
+        raise ValueError(f"triangle vertex index out of bounds for {len(points)} points")
+    v0 = points[triangles[:, 0]]
+    v1 = points[triangles[:, 1]]
+    v2 = points[triangles[:, 2]]
+    d1 = v1 - v0
+    d2 = v2 - v0
+    cross = np.cross(d1, d2)
+    area = np.asarray(0.5 * np.linalg.norm(cross, axis=1), dtype=np.float64)
+    e1 = unit(d1)
+    normal = unit(cross)
+    e2 = unit(np.cross(normal, e1))
+    return e1, e2, normal, area
+
+
+def encode_triangle_flow(
+    points: Field,
+    triangles: IntField,
+    pick: IntField,
+    flow: Field,
+) -> Field:
+    """Express each hair's 3D ``flow`` in its own triangle's orthonormal ``(e1, e2, normal)``."""
+    e1_t, e2_t, n_t, _ = triangle_frames(points, triangles)
+    if pick.ndim != 1 or len(pick) == 0:
+        raise ValueError(f"pick must be a non-empty 1D array, got shape {pick.shape}")
+    if int(pick.min()) < 0 or int(pick.max()) >= len(triangles):
+        raise ValueError(f"pick index out of bounds for {len(triangles)} triangles")
+    if flow.shape != (len(pick), 3):
+        raise ValueError(f"flow must have shape ({len(pick)}, 3), got {flow.shape}")
+    c0 = (flow * e1_t[pick]).sum(axis=1)
+    c1 = (flow * e2_t[pick]).sum(axis=1)
+    c2 = (flow * n_t[pick]).sum(axis=1)
+    return np.asarray(np.column_stack([c0, c1, c2]), dtype=np.float64)
+
+
+def transport_triangle_flow(
+    points: Field,
+    triangles: IntField,
+    pick: IntField,
+    local_flow: Field,
+) -> Field:
+    """Reconstruct each hair's 3D unit flow from ``local_flow`` in its posed triangle frame."""
+    e1_t, e2_t, n_t, _ = triangle_frames(points, triangles)
+    if pick.ndim != 1 or len(pick) == 0:
+        raise ValueError(f"pick must be a non-empty 1D array, got shape {pick.shape}")
+    if int(pick.min()) < 0 or int(pick.max()) >= len(triangles):
+        raise ValueError(f"pick index out of bounds for {len(triangles)} triangles")
+    if local_flow.shape != (len(pick), 3):
+        raise ValueError(f"local_flow must have shape ({len(pick)}, 3), got {local_flow.shape}")
+    out = local_flow[:, 0:1] * e1_t[pick]
+    out = out + local_flow[:, 1:2] * e2_t[pick]
+    out = out + local_flow[:, 2:3] * n_t[pick]
+    return unit(out)

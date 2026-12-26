@@ -738,6 +738,10 @@ def test_blender_load_and_render_wiring_points_to_cat_sources() -> None:
         ("cat_clips.py", "main", "require_matching_cat_digest"),
         ("cat_clips.py", "main", "render_provenance"),
         ("cat_clips.py", "main", "require_passing_comb_gate"),
+        ("cat_clips.py", "_run_comb_only", "pose_hair_flow"),
+        ("cat_clips.py", "_run_comb_only", "comb_step_metrics"),
+        ("cat_coat.py", "coat", "pose_hair_flow"),
+        ("cat_coat.py", "coat", "fold_smooth_shade"),
     )
     for filename, func_name, callee in checks:
         tree = ast.parse((REAL_STUDIO / filename).read_text(encoding="utf-8"), filename=filename)
