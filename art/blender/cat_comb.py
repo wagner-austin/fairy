@@ -2,8 +2,16 @@
 
 from __future__ import annotations
 
+import atexit
+import multiprocessing
+import os
+import sys
 from collections.abc import Sequence
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
+from multiprocessing.shared_memory import SharedMemory
+from pathlib import Path
+from typing import Final
 
 import numpy as np
 from cat_comb_record import (
@@ -18,8 +26,24 @@ from cat_comb_record import (
 )
 from cat_fields import BoolField, Field, IntField, near_mean, place_roots, triangle_frames, unit
 from cat_fold import NeckFoldSummary
+from cat_lids import drowsy_points
 from cat_motion import RoomCamera, room_camera
+from cat_pose import Pose
+from cat_pose import apply as apply_pose
+from cat_sculpt import HEAD_GROW
 from cat_visibility import build_visibility_zbuf, points_seen_by_camera
+from numpy.typing import NDArray
+
+#: Upper cap on parallel worker processes for ``--comb-only`` (keeps peak RAM well under 16 GB).
+COMB_MAX_WORKERS: Final[int] = 6
+
+#: Type alias for one shared-memory numpy buffer descriptor ``(shm_name, shape, dtype_str)``.
+_ShmSpec = tuple[str, tuple[int, ...], str]
+
+_WORKER_SHMS: list[SharedMemory] = []
+_WORKER_ARRAYS: dict[str, Field] = {}
+_WORKER_EDGES: list[IntField] = []
+_WORKER_EYE_FRAMES: list[tuple[Field, Field, float]] = []
 
 
 @dataclass(frozen=True)
@@ -307,3 +331,147 @@ def evaluate_comb_sequence(
         min_area_ratio=min_area_ratio,
         neck_fold=neck_fold,
     )
+
+
+def resolve_comb_workers(
+    pose_count: int,
+    *,
+    cpu_count: int | None = None,
+    max_workers: int = COMB_MAX_WORKERS,
+) -> int:
+    """Return bounded worker process count for parallel ``--comb-only`` pose evaluation."""
+    if pose_count < 1:
+        raise ValueError(f"pose_count must be >= 1, got {pose_count}")
+    if max_workers < 1:
+        raise ValueError(f"max_workers must be >= 1, got {max_workers}")
+    cores = os.cpu_count() if cpu_count is None else cpu_count
+    usable = max(1, (cores or 1) // 2)
+    return min(pose_count, usable, max_workers)
+
+
+def pose_skin_vertices(
+    pose: Pose,
+    stand: Field,
+    skull: Field,
+    flow: Field,
+    head: Field,
+    tail: Field,
+    edges: IntField,
+    eye_frames: Sequence[tuple[Field, Field, float]],
+) -> NDArray[np.float32]:
+    """Compute float32-rounded skin vertex coordinates identically to ``cat_skin.pose_skin``."""
+    on_head = head[:, None] > 0.5
+    sunk = np.where(
+        on_head,
+        (drowsy_points(skull, pose.drowsy, pose.close, frames=eye_frames) - skull) * HEAD_GROW,
+        0.0,
+    )
+    place, _, _, _ = apply_pose(pose, stand + sunk, flow, tail, head, edges)
+    return np.asarray(place, dtype=np.float32)
+
+
+def _close_worker_shms() -> None:
+    for shm in _WORKER_SHMS:
+        shm.close()
+    _WORKER_SHMS.clear()
+
+
+def _init_pose_worker(
+    specs: dict[str, _ShmSpec],
+    edge_spec: _ShmSpec,
+    eye_frames: list[tuple[Field, Field, float]],
+) -> None:
+    _close_worker_shms()
+    _WORKER_ARRAYS.clear()
+    _WORKER_EDGES.clear()
+    _WORKER_EYE_FRAMES[:] = eye_frames
+    for key, (name, shape, dtype_str) in specs.items():
+        shm = SharedMemory(name=name, create=False)
+        _WORKER_SHMS.append(shm)
+        arr: Field = np.ndarray(shape, dtype=np.dtype(dtype_str), buffer=shm.buf)
+        arr.flags.writeable = False
+        _WORKER_ARRAYS[key] = arr
+    e_name, e_shape, e_dtype = edge_spec
+    e_shm = SharedMemory(name=e_name, create=False)
+    _WORKER_SHMS.append(e_shm)
+    e_arr: IntField = np.ndarray(e_shape, dtype=np.dtype(e_dtype), buffer=e_shm.buf)
+    e_arr.flags.writeable = False
+    _WORKER_EDGES.append(e_arr)
+    atexit.register(_close_worker_shms)
+
+
+def _pose_worker_eval(pose: Pose) -> NDArray[np.float32]:
+    return pose_skin_vertices(
+        pose,
+        _WORKER_ARRAYS["stand"],
+        _WORKER_ARRAYS["skull"],
+        _WORKER_ARRAYS["flow"],
+        _WORKER_ARRAYS["head"],
+        _WORKER_ARRAYS["tail"],
+        _WORKER_EDGES[0],
+        _WORKER_EYE_FRAMES,
+    )
+
+
+def _share_array(
+    arr: Field | IntField,
+    owned: list[SharedMemory],
+) -> _ShmSpec:
+    contig = np.ascontiguousarray(arr)
+    shm = SharedMemory(create=True, size=max(1, contig.nbytes))
+    owned.append(shm)
+    dst: Field | IntField = np.ndarray(contig.shape, dtype=contig.dtype, buffer=shm.buf)
+    np.copyto(dst, contig)
+    return (shm.name, contig.shape, contig.dtype.str)
+
+
+def compute_posed_vertices(
+    poses: Sequence[Pose],
+    stand: Field,
+    skull: Field,
+    flow: Field,
+    head: Field,
+    tail: Field,
+    edges: IntField,
+    eye_frames: Sequence[tuple[Field, Field, float]],
+    *,
+    max_workers: int | None = None,
+) -> list[NDArray[np.float32]]:
+    """Compute float32 skin vertices for ``poses`` in order across parallel worker processes."""
+    if not poses:
+        raise ValueError("poses must be non-empty")
+    cap = COMB_MAX_WORKERS if max_workers is None else max_workers
+    workers = resolve_comb_workers(len(poses), max_workers=cap)
+    eye_list = [
+        (np.asarray(f, dtype=np.float64), np.asarray(c, dtype=np.float64), float(r))
+        for f, c, r in eye_frames
+    ]
+    if workers <= 1:
+        return [
+            pose_skin_vertices(pose, stand, skull, flow, head, tail, edges, eye_list)
+            for pose in poses
+        ]
+    owned: list[SharedMemory] = []
+    try:
+        specs: dict[str, _ShmSpec] = {
+            "stand": _share_array(stand, owned),
+            "skull": _share_array(skull, owned),
+            "flow": _share_array(flow, owned),
+            "head": _share_array(head, owned),
+            "tail": _share_array(tail, owned),
+        }
+        edge_spec = _share_array(edges, owned)
+        exe_name = Path(sys.executable).name.lower()
+        ctx_method = "spawn" if "python" in exe_name else "fork"
+        ctx = multiprocessing.get_context(ctx_method)
+        with ProcessPoolExecutor(
+            max_workers=workers,
+            mp_context=ctx,
+            initializer=_init_pose_worker,
+            initargs=(specs, edge_spec, eye_list),
+        ) as pool:
+            return list(pool.map(_pose_worker_eval, poses))
+    finally:
+        for shm in owned:
+            shm.close()
+            shm.unlink()

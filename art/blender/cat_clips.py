@@ -77,7 +77,13 @@ def _run_comb_only(
     provenance: dict[str, str],
 ) -> None:
     from cat_chair import build_pressed_pad
-    from cat_comb import CombFrame, comb_step_metrics, make_comb_frame
+    from cat_comb import (
+        CombFrame,
+        comb_step_metrics,
+        compute_posed_vertices,
+        make_comb_frame,
+        resolve_comb_workers,
+    )
     from cat_comb_record import CombStepMetrics, build_comb_gate_record, write_comb_gate_record
     from cat_fold import (
         NeckFoldFrameMetrics,
@@ -86,6 +92,7 @@ def _run_comb_only(
         neck_edge_lengths,
         summarize_neck_fold,
     )
+    from cat_head import eye_centers, eye_frame
     from cat_model import prepare_cat
     from cat_motion import clip_by_name, room_camera
     from cat_pose import POSES, ROOT_POSE
@@ -125,17 +132,41 @@ def _run_comb_only(
         session.rest.head,
         session.rest.tail,
     )
+    if any(pose.lying is None for pose in poses):
+        raise ValueError(f"comb-gated clip {clip_name!r} must contain only lying poses")
+    eye_frames = [
+        (np.array(eye_frame(side)), np.array(center), radius)
+        for side, (center, radius) in zip((-1.0, 1.0), eye_centers(), strict=True)
+    ]
+    workers = resolve_comb_workers(len(poses))
+    t_pose_all = time.monotonic()
+    posed_coords = compute_posed_vertices(
+        poses,
+        session.rest.stand,
+        session.rest.skull,
+        session.rest.flow,
+        session.rest.head,
+        session.rest.tail,
+        session.rest.edges.astype(np.intp),
+        eye_frames,
+    )
+    print(
+        f"COMB_POSES_DONE clip={clip_name} frames={len(poses)} workers={workers} "
+        f"seconds={time.monotonic() - t_pose_all:.2f}",
+        flush=True,
+    )
     ref_neck_edges = np.empty(0, dtype=np.float64)
     neck_frames: list[NeckFoldFrameMetrics] = []
     prev_frame: CombFrame | None = None
     ref_tri_areas = np.empty(0, dtype=np.float64)
     steps: list[CombStepMetrics] = []
-    for idx, pose in enumerate(poses):
+    for idx, (pose, coords_f32) in enumerate(zip(poses, posed_coords, strict=True)):
         t0 = time.monotonic()
-        skin = pose_skin(session.rest, pose)
-        p_now = points(skin.obj)
-        n_now = normals(skin.obj)
-        hair_flow = pose_hair_flow(skin, p_now, roots, pose)
+        session.rest.obj.data.vertices.foreach_set("co", coords_f32.ravel())
+        session.rest.obj.data.update()
+        p_now = points(session.rest.obj)
+        n_now = normals(session.rest.obj)
+        hair_flow = pose_hair_flow(ref_skin, p_now, roots, pose)
         curr_frame = make_comb_frame(
             p_now,
             n_now,

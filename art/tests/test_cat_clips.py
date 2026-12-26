@@ -629,3 +629,65 @@ def test_require_exr_lightgroups_verifies_passes_and_preserves_prior_frames(tmp_
     assert completed == [0]
     assert pending == [1, 2, 3]
     assert exr1_tmp.is_file()
+
+
+def test_parallel_posed_vertices_matches_serial_bit_for_bit() -> None:
+    """Parallel worker pose evaluation matches serial ``pose_skin_vertices`` bit-for-bit on two
+    lying poses and validates worker-count bounds.
+    """
+    import cat_motion
+    import cat_pose
+    import cat_sculpt
+
+    assert cat_comb.resolve_comb_workers(1, cpu_count=16) == 1
+    assert cat_comb.resolve_comb_workers(80, cpu_count=16) == cat_comb.COMB_MAX_WORKERS
+    assert cat_comb.resolve_comb_workers(80, cpu_count=4) == 2
+    assert cat_comb.resolve_comb_workers(80, cpu_count=16, max_workers=2) == 2
+    with pytest.raises(ValueError, match="pose_count"):
+        cat_comb.resolve_comb_workers(0)
+    with pytest.raises(ValueError, match="max_workers"):
+        cat_comb.resolve_comb_workers(2, max_workers=0)
+
+    stand = np.array(
+        [
+            [-0.01, -0.14, 0.20],
+            [0.01, -0.14, 0.20],
+            [-0.01, -0.17, 0.233],
+            [0.01, -0.17, 0.233],
+            [0.0, 0.10, 0.24],
+            [0.0, -0.2415, 0.3119],
+            [0.0, 0.16, 0.22],
+        ],
+        dtype=np.float64,
+    )
+    skull = cat_sculpt.to_head(stand)
+    flow = np.tile(np.array([[0.0, 1.0, 0.0]], dtype=np.float64), (len(stand), 1))
+    head = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0], dtype=np.float64)
+    tail = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0], dtype=np.float64)
+    edges: IntArr = np.array(
+        [[0, 1], [2, 3], [0, 2], [1, 3], [0, 4], [2, 5], [4, 6]],
+        dtype=np.intp,
+    )
+    eye_frames = [
+        (
+            np.eye(3, dtype=np.float64),
+            np.array([side * 0.02, -0.04, 0.04], dtype=np.float64),
+            0.011,
+        )
+        for side in (-1.0, 1.0)
+    ]
+    poses = [cat_pose.POSES["curled"], cat_motion.clip_by_name("head-down")[-1]]
+    with pytest.raises(ValueError, match="non-empty"):
+        cat_comb.compute_posed_vertices([], stand, skull, flow, head, tail, edges, eye_frames)
+
+    serial = cat_comb.compute_posed_vertices(
+        poses, stand, skull, flow, head, tail, edges, eye_frames, max_workers=1
+    )
+    parallel = cat_comb.compute_posed_vertices(
+        poses, stand, skull, flow, head, tail, edges, eye_frames, max_workers=2
+    )
+    assert len(serial) == len(parallel) == 2
+    for s_arr, p_arr in zip(serial, parallel, strict=True):
+        assert s_arr.dtype == np.float32
+        assert p_arr.dtype == np.float32
+        assert np.array_equal(s_arr, p_arr)
